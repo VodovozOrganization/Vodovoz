@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using System.Linq;
 using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Models.TrueMark;
@@ -361,37 +361,37 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		public void Facade_ParsesWaterAndPetFood()
 		{
 			Assert.True(_facade.TryParse(WaterCode(), out var water));
-			Assert.Equal(TrueMarkProductGroup.Water, water.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, water.ProductGroup);
 
 			Assert.True(_facade.TryParse(PetShort(), out var petShort));
-			Assert.Equal(TrueMarkProductGroup.PetFood, petShort.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.petfood, petShort.ProductGroup);
 
 			Assert.True(_facade.TryParse(PetLong(), out var petLong));
-			Assert.Equal(TrueMarkProductGroup.PetFood, petLong.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.petfood, petLong.ProductGroup);
 		}
 
 		[Fact]
 		public void Facade_FallsBackToManualInput()
 		{
 			Assert.True(_facade.TryParse($"01{WaterGtin}21{WaterSerial}93{WaterCheck} лишний текст", out var code));
-			Assert.Equal(TrueMarkProductGroup.Water, code.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, code.ProductGroup);
 		}
 
 		[Fact]
 		public void Facade_From1c_RoutesToCorrectGroup()
 		{
 			Assert.True(_facade.TryParseCodeFrom1c(WaterCode(sep: "|ГС|"), out var water));
-			Assert.Equal(TrueMarkProductGroup.Water, water.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, water.ProductGroup);
 
 			Assert.True(_facade.TryParseCodeFrom1c(PetShort("|ГС|"), out var pet));
-			Assert.Equal(TrueMarkProductGroup.PetFood, pet.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.petfood, pet.ProductGroup);
 		}
 
 		[Fact]
 		public void Facade_Fuzzy()
 		{
 			Assert.True(_facade.FuzzyParse(WaterSerial, out var water));
-			Assert.Equal(TrueMarkProductGroup.Water, water.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, water.ProductGroup);
 
 			Assert.False(_facade.FuzzyParse("", out _));
 		}

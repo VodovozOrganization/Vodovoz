@@ -68,7 +68,6 @@ namespace TrueMark.Contracts
 		/// Товарная группа (water, petfood и т.д.)
 		/// </summary>
 		[JsonPropertyName("productGroup")]
-		[JsonConverter(typeof(TrueMarkProductGroupJsonConverter))]
 		public TrueMarkProductGroup? ProductGroup { get; set; }
 
 		/// <summary>

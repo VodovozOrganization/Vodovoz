@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -733,7 +733,7 @@ namespace EdoServices.Tests
 				IsSuccess = true,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal,
 				WithdrawalEdoTask = withdrawalTask,
-				ProductGroup = TrueMarkProductGroup.Water
+				ProductGroup = TrueMarkProductGroup.water
 			};
 			var petFoodDoc = new TrueMarkDocument
 			{
@@ -742,7 +742,7 @@ namespace EdoServices.Tests
 				IsSuccess = true,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal,
 				WithdrawalEdoTask = withdrawalTask,
-				ProductGroup = TrueMarkProductGroup.PetFood
+				ProductGroup = TrueMarkProductGroup.petfood
 			};
 			var resendRequest = new ManualEdoRequest { Id = 456, Order = order };
 
@@ -789,7 +789,7 @@ namespace EdoServices.Tests
 				IsSuccess = true,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal,
 				WithdrawalEdoTask = withdrawalTask,
-				ProductGroup = TrueMarkProductGroup.Water
+				ProductGroup = TrueMarkProductGroup.water
 			};
 			var waterDoc2 = new TrueMarkDocument
 			{
@@ -798,7 +798,7 @@ namespace EdoServices.Tests
 				IsSuccess = true,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal,
 				WithdrawalEdoTask = withdrawalTask,
-				ProductGroup = TrueMarkProductGroup.Water
+				ProductGroup = TrueMarkProductGroup.water
 			};
 
 			var uow = Substitute.For<IUnitOfWork>();

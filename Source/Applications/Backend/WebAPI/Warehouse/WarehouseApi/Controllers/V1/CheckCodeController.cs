@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -110,6 +110,7 @@ namespace WarehouseApi.Controllers.V1
 				return StatusCode(StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера");
 			}
 		}
+
 
 		private IEnumerable<TrueMarkCodeDto> PopulateStagingTrueMarkCode(StagingTrueMarkCode stagingCode, string parentCode = "")
 		{

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 
 namespace TrueMark.Contracts.Requests
 {
@@ -19,9 +19,8 @@ namespace TrueMark.Contracts.Requests
 
 		/// <summary>
 		/// Товарная группа маркировки: в JSON уходит как water/petfood,
-		/// значение для параметра pg= даёт <see cref="TrueMarkProductGroupExtensions.ToApiValue"/>.
+		/// значение для параметра pg= — имя члена перечисления (water/petfood).
 		/// </summary>
-		[JsonConverter(typeof(TrueMarkProductGroupJsonConverter))]
 		public TrueMarkProductGroup? ProductGroup { get; set; }
 	}
 }

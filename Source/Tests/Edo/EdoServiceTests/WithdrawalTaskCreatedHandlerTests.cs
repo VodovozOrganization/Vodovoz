@@ -1,4 +1,4 @@
-using Edo.Common;
+﻿using Edo.Common;
 using Edo.Problems;
 using Edo.Problems.Custom;
 using Edo.Problems.Custom.Sources.Withdrawal;
@@ -144,11 +144,11 @@ namespace EdoServices.Tests
 				});
 
 			_trueMarkApiClient.SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.Water, Arg.Any<CancellationToken>())
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.water, Arg.Any<CancellationToken>())
 				.Returns(Guid.NewGuid().ToString());
 
 			_trueMarkApiClient.SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.PetFood, Arg.Any<CancellationToken>())
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.petfood, Arg.Any<CancellationToken>())
 				.Returns(Guid.NewGuid().ToString());
 
 			var handler = CreateHandler();
@@ -158,9 +158,9 @@ namespace EdoServices.Tests
 
 			// Assert
 			await _trueMarkApiClient.Received(1).SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.Water, Arg.Any<CancellationToken>());
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.water, Arg.Any<CancellationToken>());
 			await _trueMarkApiClient.Received(1).SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.PetFood, Arg.Any<CancellationToken>());
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.petfood, Arg.Any<CancellationToken>());
 
 			await mainUow.Received(2).SaveAsync(Arg.Any<TrueMarkDocument>(), cancellationToken: Arg.Any<CancellationToken>());
 			await mainUow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
@@ -183,7 +183,7 @@ namespace EdoServices.Tests
 				Id = 1,
 				Order = task.FormalEdoRequest.Order,
 				WithdrawalEdoTask = task,
-				ProductGroup = TrueMarkProductGroup.Water,
+				ProductGroup = TrueMarkProductGroup.water,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal
 			};
 
@@ -203,7 +203,7 @@ namespace EdoServices.Tests
 				});
 
 			_trueMarkApiClient.SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.PetFood, Arg.Any<CancellationToken>())
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.petfood, Arg.Any<CancellationToken>())
 				.Returns(Guid.NewGuid().ToString());
 
 			var handler = CreateHandler();
@@ -213,9 +213,9 @@ namespace EdoServices.Tests
 
 			// Assert
 			await _trueMarkApiClient.DidNotReceive().SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.Water, Arg.Any<CancellationToken>());
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.water, Arg.Any<CancellationToken>());
 			await _trueMarkApiClient.Received(1).SendIndividualAccountingWithdrawalDocument(
-				Arg.Any<string>(), orgInn, TrueMarkProductGroup.PetFood, Arg.Any<CancellationToken>());
+				Arg.Any<string>(), orgInn, TrueMarkProductGroup.petfood, Arg.Any<CancellationToken>());
 
 			await mainUow.Received(1).SaveAsync(Arg.Any<TrueMarkDocument>(), cancellationToken: Arg.Any<CancellationToken>());
 			Assert.Equal(EdoTaskStatus.Completed, task.Status);
@@ -240,7 +240,7 @@ namespace EdoServices.Tests
 				Id = 2,
 				Order = task.FormalEdoRequest.Order,
 				WithdrawalEdoTask = otherTask,
-				ProductGroup = TrueMarkProductGroup.Water,
+				ProductGroup = TrueMarkProductGroup.water,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal
 			};
 
@@ -282,7 +282,7 @@ namespace EdoServices.Tests
 				Id = 3,
 				Order = task.FormalEdoRequest.Order,
 				WithdrawalEdoTask = null,
-				ProductGroup = TrueMarkProductGroup.Water,
+				ProductGroup = TrueMarkProductGroup.water,
 				Type = TrueMarkDocument.TrueMarkDocumentType.Withdrawal
 			};
 
@@ -412,7 +412,7 @@ namespace EdoServices.Tests
 				{
 					Gtin = "04600000000001",
 					SerialNumber = "water1",
-					ProductGroup = TrueMarkProductGroup.Water
+					ProductGroup = TrueMarkProductGroup.water
 				};
 				var waterProductCode = new AutoTrueMarkProductCode
 				{
@@ -441,7 +441,7 @@ namespace EdoServices.Tests
 				{
 					Gtin = "04600000000002",
 					SerialNumber = "petfood1",
-					ProductGroup = TrueMarkProductGroup.PetFood
+					ProductGroup = TrueMarkProductGroup.petfood
 				};
 				var petFoodProductCode = new AutoTrueMarkProductCode
 				{

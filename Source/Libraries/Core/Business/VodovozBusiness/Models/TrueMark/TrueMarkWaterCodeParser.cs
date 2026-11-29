@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -173,7 +173,7 @@ namespace Vodovoz.Models.TrueMark
 				Gtin = match.Groups[_gtinGroupName].Success ? match.Groups[_gtinGroupName].Value : null,
 				SerialNumber = serialGroup.Value,
 				CheckCode = match.Groups[_checkGroupName].Success ? match.Groups[_checkGroupName].Value : null,
-				ProductGroup = TrueMarkProductGroup.Water
+				ProductGroup = TrueMarkProductGroup.water
 			};
 
 			return true;
@@ -261,7 +261,7 @@ namespace Vodovoz.Models.TrueMark
 				Gtin = gtin,
 				SerialNumber = serialNumber,
 				CheckCode = checkCode,
-				ProductGroup = TrueMarkProductGroup.Water
+				ProductGroup = TrueMarkProductGroup.water
 			};
 
 			return true;

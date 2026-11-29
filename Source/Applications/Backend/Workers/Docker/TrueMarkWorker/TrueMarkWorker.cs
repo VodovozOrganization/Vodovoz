@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using TrueMark.Api.Extensions;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Documents;
 using TrueMarkWorker.Enums;
@@ -550,7 +551,7 @@ namespace TrueMarkWorker
 
 						counterparty.RegistrationInChestnyZnakStatus = RegistrationInChestnyZnakStatus.Registered;
 						counterparty.UpdateRegisteredTrueMarkProductGroups(
-							registration.ProductGroups?.Distinct().ToList() ?? new List<TrueMarkProductGroup>());
+							registration.ProductGroups.ToProductGroupsEnum().ToList());
 
 						uow.Save(counterparty);
 

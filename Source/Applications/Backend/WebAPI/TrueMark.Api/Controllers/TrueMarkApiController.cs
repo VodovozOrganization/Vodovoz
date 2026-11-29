@@ -1,4 +1,4 @@
-using MassTransit;
+﻿using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -183,7 +183,7 @@ public class TrueMarkApiController : ControllerBase
 				{
 					IdentificationCode = cisesInformation.CisInfo.RequestedCis,
 					Gtin = cisesInformation.CisInfo.Gtin,
-					ProductGroup = cisesInformation.CisInfo.ProductGroup,
+					ProductGroup = cisesInformation.CisInfo.ProductGroup.ToProductGroupEnum(),
 					Status = cisesInformation.CisInfo.Status.ToProductInstanceStatusEnum(),
 					GeneralPackageType = Enum.TryParse<GeneralPackageType>(cisesInformation.CisInfo.GeneralPackageType, true, out var generalPackageType) ? generalPackageType : null,
 					PackageType = Enum.TryParse<PackageType>(cisesInformation.CisInfo.PackageType, true, out var packageType) ? packageType : null,
@@ -317,9 +317,9 @@ public class TrueMarkApiController : ControllerBase
 			return BadRequest($"Не указана товарная группа (ProductGroup) при отправке документа: {documentData.Document}");
 		}
 
-		var productGroup = documentData.ProductGroup.Value.ToApiValue();
+		var productGroup = documentData.ProductGroup.Value;
 
-		var uri = $"v3/true-api/lk/documents/create?pg={Uri.EscapeDataString(productGroup)}";
+		var uri = $"v3/true-api/lk/documents/create?pg={productGroup}";
 
 		var document = documentData.Document;
 		var inn = documentData.Inn;
@@ -382,9 +382,9 @@ public class TrueMarkApiController : ControllerBase
 			return BadRequest($"Не указана товарная группа (ProductGroup) при отправке документа: {documentData.Document}");
 		}
 
-		var productGroup = documentData.ProductGroup.Value.ToApiValue();
+		var productGroup = documentData.ProductGroup.Value;
 
-		var uri = $"v3/true-api/lk/documents/create?pg={Uri.EscapeDataString(productGroup)}";
+		var uri = $"v3/true-api/lk/documents/create?pg={productGroup}";
 
 		var document = documentData.Document;
 		var inn = documentData.Inn;

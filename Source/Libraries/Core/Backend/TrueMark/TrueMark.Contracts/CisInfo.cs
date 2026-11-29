@@ -25,9 +25,8 @@ namespace TrueMark.Contracts
 		/// <summary>
 		/// Товарная группа (water, petfood и т.д.)
 		/// </summary>
-		[JsonPropertyName("productGroup")]		
-		[JsonConverter(typeof(TrueMarkProductGroupJsonConverter))]
-		public TrueMarkProductGroup? ProductGroup { get; set; }
+		[JsonPropertyName("productGroup")]
+		public string ProductGroup { get; set; }
 
 		/// <summary>
 		/// Уровень вложенности типа упаковки упаковки

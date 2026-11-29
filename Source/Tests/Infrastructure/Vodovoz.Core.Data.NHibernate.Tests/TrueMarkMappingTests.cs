@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using FluentNHibernate.Cfg;
 using FluentNHibernate.Cfg.Db;
 using System;
@@ -88,52 +88,52 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			var counterparty = new CounterpartyEntity();
 
 			// 1. Initial set: Water
-			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.Water });
+			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.water });
 			Assert.Single(counterparty.RegisteredTrueMarkProductGroups);
 			var waterItem = counterparty.RegisteredTrueMarkProductGroups[0];
-			Assert.Equal(TrueMarkProductGroup.Water, waterItem.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, waterItem.ProductGroup);
 			Assert.Same(counterparty, waterItem.Counterparty);
 
 			// 2. Add PetFood: existing Water instance should be preserved (Assert.Same)
-			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.Water, TrueMarkProductGroup.PetFood });
+			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.water, TrueMarkProductGroup.petfood });
 			Assert.Equal(2, counterparty.RegisteredTrueMarkProductGroups.Count);
-			Assert.Same(waterItem, counterparty.RegisteredTrueMarkProductGroups.First(x => x.ProductGroup == TrueMarkProductGroup.Water));
-			var petFoodItem = counterparty.RegisteredTrueMarkProductGroups.First(x => x.ProductGroup == TrueMarkProductGroup.PetFood);
+			Assert.Same(waterItem, counterparty.RegisteredTrueMarkProductGroups.First(x => x.ProductGroup == TrueMarkProductGroup.water));
+			var petFoodItem = counterparty.RegisteredTrueMarkProductGroups.First(x => x.ProductGroup == TrueMarkProductGroup.petfood);
 			Assert.Same(counterparty, petFoodItem.Counterparty);
 
 			// 3. Remove Water, keep PetFood: PetFood instance should be preserved (Assert.Same)
-			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.PetFood });
+			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.petfood });
 			Assert.Single(counterparty.RegisteredTrueMarkProductGroups);
 			Assert.Same(petFoodItem, counterparty.RegisteredTrueMarkProductGroups[0]);
 
 			// 4. Pass duplicates [Water, Water]: should result in single item
-			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.Water, TrueMarkProductGroup.Water });
+			counterparty.UpdateRegisteredTrueMarkProductGroups(new[] { TrueMarkProductGroup.water, TrueMarkProductGroup.water });
 			Assert.Single(counterparty.RegisteredTrueMarkProductGroups);
-			Assert.Equal(TrueMarkProductGroup.Water, counterparty.RegisteredTrueMarkProductGroups[0].ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.water, counterparty.RegisteredTrueMarkProductGroups[0].ProductGroup);
 
 			// 5. Pass null or empty: should clear collection without exceptions
 			counterparty.UpdateRegisteredTrueMarkProductGroups(null);
 			Assert.Empty(counterparty.RegisteredTrueMarkProductGroups);
 
 			// 6. Test AddRegisteredTrueMarkProductGroup / RemoveRegisteredTrueMarkProductGroup
-			counterparty.AddRegisteredTrueMarkProductGroup(TrueMarkProductGroup.PetFood);
+			counterparty.AddRegisteredTrueMarkProductGroup(TrueMarkProductGroup.petfood);
 			Assert.Single(counterparty.RegisteredTrueMarkProductGroups);
-			counterparty.AddRegisteredTrueMarkProductGroup(TrueMarkProductGroup.PetFood); // duplicate
+			counterparty.AddRegisteredTrueMarkProductGroup(TrueMarkProductGroup.petfood); // duplicate
 			Assert.Single(counterparty.RegisteredTrueMarkProductGroups);
-			counterparty.RemoveRegisteredTrueMarkProductGroup(TrueMarkProductGroup.PetFood);
+			counterparty.RemoveRegisteredTrueMarkProductGroup(TrueMarkProductGroup.petfood);
 			Assert.Empty(counterparty.RegisteredTrueMarkProductGroups);
 		}
 
 		[Theory]
-		[InlineData(RegistrationInChestnyZnakStatus.Unknown, "Water", TrueMarkProductGroup.Water, false)]
-		[InlineData(RegistrationInChestnyZnakStatus.InProcess, "Water", TrueMarkProductGroup.Water, false)]
-		[InlineData(RegistrationInChestnyZnakStatus.Blocked, "Water", TrueMarkProductGroup.Water, false)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "", TrueMarkProductGroup.Water, false)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water", TrueMarkProductGroup.Water, true)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water", TrueMarkProductGroup.PetFood, false)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "PetFood", TrueMarkProductGroup.PetFood, true)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water,PetFood", TrueMarkProductGroup.Water, true)]
-		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water,PetFood", TrueMarkProductGroup.PetFood, true)]
+		[InlineData(RegistrationInChestnyZnakStatus.Unknown, "Water", TrueMarkProductGroup.water, false)]
+		[InlineData(RegistrationInChestnyZnakStatus.InProcess, "Water", TrueMarkProductGroup.water, false)]
+		[InlineData(RegistrationInChestnyZnakStatus.Blocked, "Water", TrueMarkProductGroup.water, false)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "", TrueMarkProductGroup.water, false)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water", TrueMarkProductGroup.water, true)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water", TrueMarkProductGroup.petfood, false)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "PetFood", TrueMarkProductGroup.petfood, true)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water,PetFood", TrueMarkProductGroup.water, true)]
+		[InlineData(RegistrationInChestnyZnakStatus.Registered, "Water,PetFood", TrueMarkProductGroup.petfood, true)]
 		public void IsRegisteredInTrueMarkForProductGroup_ChecksCorrectly(
 			RegistrationInChestnyZnakStatus status,
 			string registeredGroupsCsv,

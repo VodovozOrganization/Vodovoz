@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using System;
 
 namespace Vodovoz.Core.Domain.TrueMark
@@ -60,10 +60,10 @@ namespace Vodovoz.Core.Domain.TrueMark
 			string prefix;
 			switch(productGroup)
 			{
-				case TrueMarkProductGroup.Water:
+				case TrueMarkProductGroup.water:
 					prefix = "93";
 					break;
-				case TrueMarkProductGroup.PetFood:
+				case TrueMarkProductGroup.petfood:
 					prefix = string.Empty;
 					break;
 				default:

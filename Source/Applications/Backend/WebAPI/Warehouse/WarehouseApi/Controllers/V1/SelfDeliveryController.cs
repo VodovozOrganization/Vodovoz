@@ -83,9 +83,10 @@ namespace WarehouseApi.Controllers.V1
 					_selfDeliveryService.CreateDocument(employee, request.OrderId, request.WarehouseId, cancellationToken))
 				.BindAsync(selfDeliveryDocument =>
 					_selfDeliveryService.AddCodes(selfDeliveryDocument, request.CodesToAdd, cancellationToken))
-				.BindAsync(employee =>
-					_selfDeliveryService.SetTareToReturn(employee, request.TareToReturn))
-				.BindAsync(selfDeliveryDocument => EndLoad(selfDeliveryDocument, cancellationToken))
+				.BindAsync(selfDeliveryDocument =>
+					_selfDeliveryService.SetTareToReturn(selfDeliveryDocument, request.TareToReturn))
+				.BindAsync(selfDeliveryDocument =>
+					_selfDeliveryService.EndLoad(selfDeliveryDocument, cancellationToken))
 				.BindAsync(selfDeliveryDocument => CreateResponse(selfDeliveryDocument, cancellationToken))
 				.MatchAsync<GetSelfDeliveryResponse, IActionResult>(
 					response => Ok(response),
@@ -112,12 +113,6 @@ namespace WarehouseApi.Controllers.V1
 					string.Join(", ", errors.Select(e => e.Message)),
 					statusCode: StatusCodes.Status400BadRequest));
 
-		private async Task<Result<SelfDeliveryDocument>> EndLoad(SelfDeliveryDocument selfDeliveryDocument, CancellationToken cancellationToken)
-		{
-			await _selfDeliveryService.EndLoad(selfDeliveryDocument, cancellationToken);
-
-			return selfDeliveryDocument;
-		}
 
 		private async Task<Result<GetSelfDeliveryResponse>> CreateResponse(
 			SelfDeliveryDocument selfDeliveryDocument,

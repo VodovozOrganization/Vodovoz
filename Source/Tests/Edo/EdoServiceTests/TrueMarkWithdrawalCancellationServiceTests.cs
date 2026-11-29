@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using Edo.Transport;
 using Edo.Withdrawal.Routine.Services;
 using Microsoft.Extensions.Logging;
@@ -131,13 +131,13 @@ namespace EdoServices.Tests
 				withdrawalDocumentGuid,
 				organization,
 				withdrawalTask);
-			request.WithdrawalDocument.ProductGroup = TrueMarkProductGroup.PetFood;
+			request.WithdrawalDocument.ProductGroup = TrueMarkProductGroup.petfood;
 
 			var uow = SetupUnitOfWork(request);
 			_trueMarkApiClient.SendIndividualAccountingWithdrawalCancellationDocument(
 				withdrawalDocumentGuid,
 				organization.INN,
-				TrueMarkProductGroup.PetFood,
+				TrueMarkProductGroup.petfood,
 				Arg.Any<CancellationToken>())
 				.Returns(cancellationDocumentGuid.ToString());
 			var service = CreateService();
@@ -146,11 +146,11 @@ namespace EdoServices.Tests
 
 			Assert.Equal(EdoResendAfterTrueMarkCancellationStatus.CancellationSent, request.Status);
 			Assert.NotNull(request.CancellationDocument);
-			Assert.Equal(TrueMarkProductGroup.PetFood, request.CancellationDocument.ProductGroup);
+			Assert.Equal(TrueMarkProductGroup.petfood, request.CancellationDocument.ProductGroup);
 			await _trueMarkApiClient.Received(1).SendIndividualAccountingWithdrawalCancellationDocument(
 				withdrawalDocumentGuid,
 				organization.INN,
-				TrueMarkProductGroup.PetFood,
+				TrueMarkProductGroup.petfood,
 				Arg.Any<CancellationToken>());
 		}
 

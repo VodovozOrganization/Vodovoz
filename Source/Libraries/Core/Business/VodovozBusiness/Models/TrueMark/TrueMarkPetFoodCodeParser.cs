@@ -198,7 +198,7 @@ namespace Vodovoz.Models.TrueMark
 					Gtin = gtin,
 					SerialNumber = serialNumber,
 					CheckCode = checkCode,
-					ProductGroup = TrueMarkProductGroup.PetFood
+					ProductGroup = TrueMarkProductGroup.petfood
 				};
 				return true;
 			}
@@ -209,7 +209,7 @@ namespace Vodovoz.Models.TrueMark
 				{
 					SourceCode = trimmed,
 					SerialNumber = trimmed,
-					ProductGroup = TrueMarkProductGroup.PetFood
+					ProductGroup = TrueMarkProductGroup.petfood
 				};
 				return true;
 			}
@@ -253,7 +253,7 @@ namespace Vodovoz.Models.TrueMark
 				Gtin = gtin,
 				SerialNumber = serialNumber,
 				CheckCode = checkCode,
-				ProductGroup = TrueMarkProductGroup.PetFood
+				ProductGroup = TrueMarkProductGroup.petfood
 			};
 		}
 	}

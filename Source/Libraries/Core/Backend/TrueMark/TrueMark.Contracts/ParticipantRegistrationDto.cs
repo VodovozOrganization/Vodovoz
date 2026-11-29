@@ -36,8 +36,7 @@ namespace TrueMark.Contracts
 		/// Группы продуктов, для которых зарегистрирован участник
 		/// </summary>
 		[JsonPropertyName("productGroups")]
-		[JsonConverter(typeof(TrueMarkProductGroupsJsonConverter))]
-		public IEnumerable<TrueMarkProductGroup> ProductGroups { get; set; }
+		public IEnumerable<string> ProductGroups { get; set; }
 
 	}
 }

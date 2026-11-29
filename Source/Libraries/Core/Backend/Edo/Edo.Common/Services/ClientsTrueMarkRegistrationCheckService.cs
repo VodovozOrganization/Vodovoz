@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using TrueMark.Api.Extensions;
 using TrueMark.Contracts;
 using TrueMarkApi.Client;
 using Vodovoz.Core.Domain.Clients;
@@ -151,7 +152,7 @@ namespace Edo.Common.Services
 			}
 
 			var productGroups = status == RegistrationInChestnyZnakStatus.Registered
-				? registrationData.ProductGroups?.Distinct().ToList() ?? new List<TrueMarkProductGroup>()
+				? registrationData.ProductGroups.ToProductGroupsEnum().ToList()
 				: new List<TrueMarkProductGroup>();
 
 			return new TrueMarkRegistrationInfo
