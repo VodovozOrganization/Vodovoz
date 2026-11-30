@@ -9,8 +9,10 @@ using QS.ViewModels.Control.EEVM;
 using System;
 using System.Linq;
 using Vodovoz.Core.Domain.Employees;
+using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Domain.Cash;
 using Vodovoz.Domain.Employees;
+using Vodovoz.FilterViewModels.Organization;
 using Vodovoz.Journals.JournalViewModels.Organizations;
 using Vodovoz.Tools;
 using Vodovoz.ViewModels.Journals.FilterViewModels.Employees;
@@ -68,7 +70,12 @@ namespace Vodovoz.ViewModels.ViewModels.Cash
 				.SetViewModel(this)
 				.ForProperty(this, x => x.CfzSubdivision)
 				.UseViewModelDialog<SubdivisionViewModel>()
-				.UseViewModelJournalAndAutocompleter<SubdivisionsJournalViewModel>()
+				.UseViewModelJournalAndAutocompleter<SubdivisionsJournalViewModel, SubdivisionFilterViewModel>(
+					filter =>
+					{
+						filter.RestrictSelectLevels = new[] { SubdivisionLevel.Sector };
+						filter.ShowAllLevelsInSelectionSearch = true;
+					})
 				.Finish();
 
 			AcceptCommand = new DelegateCommand(Accept, () => true);

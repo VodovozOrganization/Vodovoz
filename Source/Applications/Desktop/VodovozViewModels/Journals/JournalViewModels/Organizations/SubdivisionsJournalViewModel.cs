@@ -37,6 +37,13 @@ namespace Vodovoz.Journals.JournalViewModels.Organizations
 		private readonly IEmployeeJournalFactory _employeeJournalFactory;
 		private readonly ICurrentPermissionService _currentPermissionService;
 		private readonly SubdivisionFilterViewModel _filterViewModel;
+
+		/// <summary>
+		/// Настройка фильтра получена в конструкторе, так журнал открывается окном выбора,
+		/// автодополнение создаёт журнал без неё и настраивает фильтр после создания
+		/// </summary>
+		private readonly bool _isFilterConfiguredOnCreation;
+
 		private readonly ILifetimeScope _scope;
 		private readonly IGenericRepository<Subdivision> _subdivisionRepository;
 		private HierarchicalChunkLinqLoader<Subdivision, SubdivisionJournalNode> _hierarchicalChunkLinqLoader;
@@ -66,6 +73,8 @@ namespace Vodovoz.Journals.JournalViewModels.Organizations
 			{
 				_filterViewModel.SetAndRefilterAtOnce(filterConfig);
 			}
+
+			_isFilterConfiguredOnCreation = filterConfig != null;
 
 			JournalFilter = _filterViewModel;
 
@@ -130,6 +139,17 @@ namespace Vodovoz.Journals.JournalViewModels.Organizations
 		{
 			var searchString = string.IsNullOrWhiteSpace(_filterViewModel.SearchString) ? string.Empty : $"%{_filterViewModel.SearchString.ToLower()}%";
 
+			var showAllLevelsInSearch = _filterViewModel.ShowAllLevelsInSelectionSearch
+				&& _isFilterConfiguredOnCreation;
+			var onlySelectLevelsInAutocomplete = _filterViewModel.ShowAllLevelsInSelectionSearch
+				&& !_isFilterConfiguredOnCreation
+				&& _filterViewModel.RestrictSelectLevels.Length > 0;
+
+			if(onlySelectLevelsInAutocomplete && string.IsNullOrWhiteSpace(searchString))
+			{
+				return Enumerable.Empty<SubdivisionJournalNode>().AsQueryable();
+			}
+
 			return ((string.IsNullOrWhiteSpace(searchString) && _filterViewModel.IncludedSubdivisionsIds.Length == 0) || parentId == null)
 			? (from subdivision in unitOfWork.Session.Query<Subdivision>()
 			   where (
@@ -156,6 +176,7 @@ namespace Vodovoz.Journals.JournalViewModels.Organizations
 				   && (_filterViewModel.RestrictLevels.Length == 0 || _filterViewModel.RestrictLevels.Contains(subdivision.Level))
 				   && (_filterViewModel.RestrictSelectLevels.Length == 0
 					|| (string.IsNullOrWhiteSpace(searchString) && _filterViewModel.IncludedSubdivisionsIds.Length == 0)
+					|| showAllLevelsInSearch
 					|| _filterViewModel.RestrictSelectLevels.Contains(subdivision.Level))
 				   && (_filterViewModel.SubdivisionType == null
 					|| subdivision.SubdivisionType == _filterViewModel.SubdivisionType)

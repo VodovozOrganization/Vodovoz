@@ -14,6 +14,7 @@ namespace Vodovoz.FilterViewModels.Organization
 		private int? _restrictParentId;
 		private SubdivisionLevel[] _restrictLevels = Array.Empty<SubdivisionLevel>();
 		private SubdivisionLevel[] _restrictSelectLevels = Array.Empty<SubdivisionLevel>();
+		private bool _showAllLevelsInSelectionSearch;
 
 		public int[] ExcludedSubdivisionsIds
 		{
@@ -67,6 +68,16 @@ namespace Vodovoz.FilterViewModels.Organization
 		{
 			get => _restrictSelectLevels;
 			set => UpdateFilterField(ref _restrictSelectLevels, value);
+		}
+
+		/// <summary>
+		/// Окно выбора показывает в поиске все уровни, автодополнение - только уровни выбора,
+		/// при пустом вводе автодополнение ничего не выдаёт
+		/// </summary>
+		public bool ShowAllLevelsInSelectionSearch
+		{
+			get => _showAllLevelsInSelectionSearch;
+			set => UpdateFilterField(ref _showAllLevelsInSelectionSearch, value);
 		}
 
 		public override bool IsShow { get; set; } = true;

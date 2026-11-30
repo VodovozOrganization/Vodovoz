@@ -17,6 +17,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using Vodovoz.Core.Domain.Employees;
+using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Domain.Cash;
 using Vodovoz.Domain.Cash.FinancialCategoriesGroups;
 using Vodovoz.Domain.Documents;
@@ -26,6 +27,7 @@ using Vodovoz.Domain.Organizations;
 using Vodovoz.EntityRepositories.Cash;
 using Vodovoz.EntityRepositories.Employees;
 using Vodovoz.EntityRepositories.Operations;
+using Vodovoz.FilterViewModels.Organization;
 using Vodovoz.Journals.JournalViewModels.Organizations;
 using Vodovoz.PermissionExtensions;
 using Vodovoz.Settings.Cash;
@@ -379,7 +381,12 @@ namespace Vodovoz.ViewModels.Cash
 				.SetViewModel(this)
 				.ForProperty(Entity, subdivisionProperty)
 				.UseViewModelDialog<SubdivisionViewModel>()
-				.UseViewModelJournalAndAutocompleter<SubdivisionsJournalViewModel>()
+				.UseViewModelJournalAndAutocompleter<SubdivisionsJournalViewModel, SubdivisionFilterViewModel>(
+					filter =>
+					{
+						filter.RestrictSelectLevels = new[] { SubdivisionLevel.Sector };
+						filter.ShowAllLevelsInSelectionSearch = true;
+					})
 				.Finish();
 		}
 

@@ -15,6 +15,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using Vodovoz.Core.Domain.Cash;
+using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Domain.Cash;
 using Vodovoz.Domain.Cash.FinancialCategoriesGroups;
 using Vodovoz.Domain.Employees;
@@ -163,6 +164,8 @@ namespace Vodovoz.ViewModels.ViewModels.Cash
 				.UseViewModelJournalAndAutocompleter<SubdivisionsJournalViewModel, SubdivisionFilterViewModel>(
 					filter =>
 					{
+						filter.RestrictSelectLevels = new[] { SubdivisionLevel.Sector };
+						filter.ShowAllLevelsInSelectionSearch = true;
 					})
 				.Finish();
 
