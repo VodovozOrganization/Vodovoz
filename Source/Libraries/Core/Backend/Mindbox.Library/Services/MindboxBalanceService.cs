@@ -35,6 +35,11 @@ namespace Mindbox.Library.Services
 		{
 			var request = new MindboxGetBalanceHistoryRequest
 			{
+				Page = new MindboxGetBalanceHistoryPage
+				{
+					PageNumber = 1,
+					ItemsPerPage = 1000
+				},
 				Customer = new MindboxGetBalanceHistoryCustomer
 				{
 					Ids = MindboxIdentifierBuilder.BuildCustomerIds(_settings, erpCounterpartyId)

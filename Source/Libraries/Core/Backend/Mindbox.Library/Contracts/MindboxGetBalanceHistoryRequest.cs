@@ -7,6 +7,9 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxGetBalanceHistoryRequest
 	{
+		[JsonPropertyName("page")]
+		public MindboxGetBalanceHistoryPage Page { get; set; }
+
 		[JsonPropertyName("customer")]
 		public MindboxGetBalanceHistoryCustomer Customer { get; set; }
 	}
