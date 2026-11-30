@@ -71,11 +71,12 @@ namespace VodovozBusiness.EntityRepositories.Orders
 		/// <returns></returns>
 		bool HasOnlineOrderWithPromoSetForNewClients(IUnitOfWork uow, int deliveryPointId);
 		/// <summary>
-		/// Проверка наличия телефона в системе среди активных телефонов контрагентов и точек доставки
+		/// Получение идентификаторов контрагентов, у которых найден хотя бы один из указанных телефонов
+		/// в активных телефонах контрагента или его точек доставки
 		/// </summary>
 		/// <param name="uow">unit of work</param>
-		/// <param name="digitsNumber">Номер телефона в формате XXXXXXXXXX(только цифры)</param>
-		/// <returns><c>true</c>, если телефон найден в системе</returns>
-		bool PhoneExists(IUnitOfWork uow, string digitsNumber);
+		/// <param name="phoneNumbers">Номера телефонов в формате XXXXXXXXXX(только цифры)</param>
+		/// <returns>Идентификаторы уникальных контрагентов</returns>
+		IEnumerable<int> GetCounterpartyIdsByPhones(IUnitOfWork uow, IEnumerable<string> phoneNumbers);
 	}
 }

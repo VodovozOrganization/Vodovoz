@@ -141,6 +141,7 @@
     <Compile Include="Domain\Fuel\FuelDocumentTests.cs" />
     <Compile Include="Domain\Orders\OrderTests.cs" />
     <Compile Include="Domain\Orders\OrderItemTests.cs" />
+    <Compile Include="Domain\Orders\FreeLoaderCheckerTests.cs" />
     <Compile Include="AssertsAccumulator.cs" />
     <Compile Include="Domain\Logistic\RouteListItemTests.cs" />
     <Compile Include="Domain\Client\CounterpartyActivityKindTests.cs" />

@@ -277,20 +277,42 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 				.Any();
 		}
 
-		public bool PhoneExists(IUnitOfWork uow, string digitsNumber)
+		public IEnumerable<int> GetCounterpartyIdsByPhones(IUnitOfWork uow, IEnumerable<string> phoneNumbers)
 		{
-			if(string.IsNullOrWhiteSpace(digitsNumber))
+			var numbers = phoneNumbers?
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Distinct()
+				.ToArray();
+
+			if(numbers == null || numbers.Length == 0)
 			{
-				return false;
+				return Array.Empty<int>();
 			}
 
-			Phone phoneAlias = null;
+			Counterparty counterpartyAlias = null;
+			Phone counterpartyPhoneAlias = null;
 
-			return uow.Session.QueryOver(() => phoneAlias)
-				.Where(() => phoneAlias.DigitsNumber == digitsNumber)
-				.And(() => phoneAlias.Counterparty != null || phoneAlias.DeliveryPoint != null)
-				.And(() => !phoneAlias.IsArchive)
-				.RowCount() > 0;
+			var counterpartyIds = uow.Session.QueryOver(() => counterpartyAlias)
+				.JoinAlias(() => counterpartyAlias.Phones, () => counterpartyPhoneAlias)
+				.WhereRestrictionOn(() => counterpartyPhoneAlias.DigitsNumber).IsInG(numbers)
+				.And(() => !counterpartyPhoneAlias.IsArchive)
+				.Select(Projections.Distinct(Projections.Property(() => counterpartyAlias.Id)))
+				.List<int>();
+
+			DeliveryPoint deliveryPointAlias = null;
+			Phone deliveryPointPhoneAlias = null;
+
+			var deliveryPointCounterpartyIds = uow.Session.QueryOver(() => deliveryPointAlias)
+				.JoinAlias(() => deliveryPointAlias.Phones, () => deliveryPointPhoneAlias)
+				.WhereRestrictionOn(() => deliveryPointPhoneAlias.DigitsNumber).IsInG(numbers)
+				.And(() => !deliveryPointPhoneAlias.IsArchive)
+				.Select(Projections.Distinct(Projections.Property(() => deliveryPointAlias.Counterparty.Id)))
+				.List<int>();
+
+			return counterpartyIds
+				.Concat(deliveryPointCounterpartyIds)
+				.Distinct()
+				.ToArray();
 		}
 	}
 }
