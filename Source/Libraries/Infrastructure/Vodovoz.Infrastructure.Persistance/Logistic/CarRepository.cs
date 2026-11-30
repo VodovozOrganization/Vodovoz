@@ -156,9 +156,11 @@ namespace Vodovoz.Infrastructure.Persistance.Logistic
 					CarTypeOfUse = carModel.CarTypeOfUse,
 					CarRegNumber = car.RegistrationNumber,
 					DriverGeography =
-						car.Driver != null && car.Driver.Subdivision != null
-						? car.Driver.Subdivision.GetGeographicGroup().Name
-						: "",
+						car.Driver != null
+						&& car.Driver.Subdivision != null
+						&& car.Driver.Subdivision.GetGeographicGroup() != null
+							? car.Driver.Subdivision.GetGeographicGroup().Name
+							: "",
 					LastOdometerReading = car.OdometerReadings.OrderByDescending(r => r.StartDate).FirstOrDefault(),
 					LastTechInspectOdometer = lastTechInspectOdometer,
 					ManualTechInspectForKm = car.TechInspectForKm,
