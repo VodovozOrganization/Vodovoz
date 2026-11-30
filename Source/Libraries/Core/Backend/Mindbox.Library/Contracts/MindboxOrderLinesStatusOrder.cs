@@ -12,6 +12,7 @@ namespace Mindbox.Library.Contracts
 		public Dictionary<string, string> Ids { get; set; }
 
 		[JsonPropertyName("lines")]
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public List<MindboxOrderLinesStatusLine> Lines { get; set; }
 	}
 }

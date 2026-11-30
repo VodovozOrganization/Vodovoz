@@ -226,7 +226,7 @@ namespace Vodovoz.Settings.Database.Mindbox
 
 		/// <inheritdoc />
 		public string UpdateOrderLinesStatusOperation =>
-			GetOptionalString(UpdateOrderLinesStatusOperationSetting, "UpdateOrderLinesStatus");
+			GetOptionalString(UpdateOrderLinesStatusOperationSetting, "Update.OrderStatus");
 
 		/// <inheritdoc />
 		public string GetOrderInfoOperation =>
