@@ -207205,10 +207205,10 @@ not tooltip</property>
           </packing>
         </child>
         <child>
-          <widget class="Gtk.HPaned" id="hpanedMain">
+          <widget class="Gtk.HBox" id="hboxMain">
             <property name="MemberName" />
-            <property name="CanFocus">True</property>
-            <property name="Position">500</property>
+            <property name="Spacing">6</property>
+            <property name="Homogeneous">True</property>
             <child>
               <widget class="Gamma.GtkWidgets.yVBox" id="yvboxTrueMarkInfo">
                 <property name="MemberName" />
@@ -207246,7 +207246,10 @@ not tooltip</property>
                 </child>
               </widget>
               <packing>
-                <property name="Resize">True</property>
+                <property name="Position">0</property>
+                <property name="AutoSize">True</property>
+                <property name="Expand">True</property>
+                <property name="Fill">True</property>
               </packing>
             </child>
             <child>
@@ -207286,7 +207289,10 @@ not tooltip</property>
                 </child>
               </widget>
               <packing>
-                <property name="Resize">True</property>
+                <property name="Position">1</property>
+                <property name="AutoSize">True</property>
+                <property name="Expand">True</property>
+                <property name="Fill">True</property>
               </packing>
             </child>
           </widget>

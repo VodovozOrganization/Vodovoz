@@ -14,7 +14,7 @@ namespace Vodovoz.Views.TrueMark
 
 		private global::Gamma.GtkWidgets.yButton ybuttonSearch;
 
-		private global::Gtk.HPaned hpanedMain;
+		private global::Gtk.HBox hboxMain;
 
 		private global::Gamma.GtkWidgets.yVBox yvboxTrueMarkInfo;
 
@@ -79,10 +79,10 @@ namespace Vodovoz.Views.TrueMark
 			w4.Position = 0;
 			w4.Expand = false;
 			w4.Fill = false;
-			this.hpanedMain = new global::Gtk.HPaned();
-			this.hpanedMain.CanFocus = true;
-			this.hpanedMain.Name = "hpanedMain";
-			this.hpanedMain.Position = 500;
+			this.hboxMain = new global::Gtk.HBox();
+			this.hboxMain.Name = "hboxMain";
+			this.hboxMain.Spacing = 6;
+			this.hboxMain.Homogeneous = true;
 			this.yvboxTrueMarkInfo = new global::Gamma.GtkWidgets.yVBox();
 			this.yvboxTrueMarkInfo.Name = "yvboxTrueMarkInfo";
 			this.yvboxTrueMarkInfo.Spacing = 3;
@@ -109,9 +109,11 @@ namespace Vodovoz.Views.TrueMark
 			w6.Position = 1;
 			w6.Expand = true;
 			w6.Fill = true;
-			this.hpanedMain.Add(this.yvboxTrueMarkInfo);
-			global::Gtk.Paned.PanedChild w7 = ((global::Gtk.Paned.PanedChild)(this.hpanedMain[this.yvboxTrueMarkInfo]));
-			w7.Resize = true;
+			this.hboxMain.Add(this.yvboxTrueMarkInfo);
+			global::Gtk.Box.BoxChild w7 = ((global::Gtk.Box.BoxChild)(this.hboxMain[this.yvboxTrueMarkInfo]));
+			w7.Position = 0;
+			w7.Expand = true;
+			w7.Fill = true;
 			this.yvboxHistory = new global::Gamma.GtkWidgets.yVBox();
 			this.yvboxHistory.Name = "yvboxHistory";
 			this.yvboxHistory.Spacing = 3;
@@ -138,11 +140,13 @@ namespace Vodovoz.Views.TrueMark
 			w9.Position = 1;
 			w9.Expand = true;
 			w9.Fill = true;
-			this.hpanedMain.Add(this.yvboxHistory);
-			global::Gtk.Paned.PanedChild w10 = ((global::Gtk.Paned.PanedChild)(this.hpanedMain[this.yvboxHistory]));
-			w10.Resize = true;
-			this.yvboxMain.Add(this.hpanedMain);
-			global::Gtk.Box.BoxChild w11 = ((global::Gtk.Box.BoxChild)(this.yvboxMain[this.hpanedMain]));
+			this.hboxMain.Add(this.yvboxHistory);
+			global::Gtk.Box.BoxChild w10 = ((global::Gtk.Box.BoxChild)(this.hboxMain[this.yvboxHistory]));
+			w10.Position = 1;
+			w10.Expand = true;
+			w10.Fill = true;
+			this.yvboxMain.Add(this.hboxMain);
+			global::Gtk.Box.BoxChild w11 = ((global::Gtk.Box.BoxChild)(this.yvboxMain[this.hboxMain]));
 			w11.Position = 1;
 			w11.Expand = true;
 			w11.Fill = true;

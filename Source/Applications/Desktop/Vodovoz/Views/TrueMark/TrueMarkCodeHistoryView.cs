@@ -1,16 +1,11 @@
-﻿using Gamma.Binding;
-using Gamma.Binding.Core.RecursiveTreeConfig;
-using Gamma.ColumnConfig;
+﻿using Gamma.ColumnConfig;
 using Gamma.GtkWidgets;
-using Gamma.Widgets;
-using Gdk;
 using Gtk;
 using QS.Journal.GtkUI;
 using QS.Views.Dialog;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using Vodovoz.Infrastructure;
+using Vodovoz.TreeModels;
 using Vodovoz.ViewModels.TrueMark;
 
 namespace Vodovoz.Views.TrueMark
@@ -18,7 +13,7 @@ namespace Vodovoz.Views.TrueMark
 	/// <summary>
 	/// Представление диалога поиска и истории кода маркировки.
 	/// </summary>
-	[System.ComponentModel.ToolboxItem(true)]
+	[ToolboxItem(true)]
 	public partial class TrueMarkCodeHistoryView : DialogViewBase<TrueMarkCodeHistoryViewModel>
 	{
 		private Menu _historyPopup;
@@ -57,9 +52,9 @@ namespace Vodovoz.Views.TrueMark
 			ytreeviewTrueMarkInfo.Selection.Mode = SelectionMode.Single;
 			ytreeviewTrueMarkInfo.Binding.AddSource(ViewModel)
 				.AddFuncBinding(
-					vm => new RecursiveTreeModel<TrueMarkCodeInfoNode>(
+					vm => new TreeStoreNodeModel<TrueMarkCodeInfoNode>(
 						vm.TrueMarkInfoNodes,
-						new RecursiveConfig<TrueMarkCodeInfoNode>(x => x.Parent, x => x.Children)),
+						x => x.Children),
 					w => w.YTreeModel)
 				.AddBinding(vm => vm.SelectedTrueMarkInfoNode, w => w.SelectedRow)
 				.InitializeFromSource();
@@ -84,16 +79,14 @@ namespace Vodovoz.Views.TrueMark
 			ytreeviewHistory.Selection.Mode = SelectionMode.Single;
 			ytreeviewHistory.Binding.AddSource(ViewModel)
 				.AddFuncBinding(
-					vm => new RecursiveTreeModel<TrueMarkCodeHistoryNode>(
+					vm => new TreeStoreNodeModel<TrueMarkCodeHistoryNode>(
 						vm.HistoryNodes,
-						new RecursiveConfig<TrueMarkCodeHistoryNode>(x => x.Parent, x => x.Children)),
+						x => x.Children),
 					w => w.YTreeModel)
 				.AddBinding(vm => vm.SelectedHistoryNode, w => w.SelectedRow)
 				.InitializeFromSource();
 			ytreeviewHistory.AfterModelChanged += (sender, args) => ScheduleTreeRefresh(ytreeviewHistory);
 
-			// Раскрытие/сворачивание любого узла истории теперь обрабатывается
-			// тем же методом, что и у TrueMarkInfo: пересчёт высоты ScrolledWindow.
 			ytreeviewHistory.RowExpanded += (sender, args) => ScheduleTreeLayoutRefresh();
 			ytreeviewHistory.RowCollapsed += (sender, args) => ScheduleTreeLayoutRefresh();
 
@@ -213,33 +206,34 @@ namespace Vodovoz.Views.TrueMark
 
 		private void ScheduleTreeLayoutRefresh()
 		{
-			if(_isDestroyed || _layoutRefreshScheduled) return;
+			if(_isDestroyed || _layoutRefreshScheduled)
+			{
+				return;
+			}
+
 			_layoutRefreshScheduled = true;
 
 			GLib.Idle.Add(() =>
 			{
-				if(_isDestroyed) return false;
+				if(_isDestroyed)
+				{
+					return false;
+				}
 
 				try
 				{
-					// 1. Заставляем TreeView пересчитать содержимое
 					ytreeviewHistory.QueueResize();
 					ytreeviewTrueMarkInfo.QueueResize();
 
-					// 2. Заставляем ScrolledWindow пересчитать размеры
 					scrolledwindowHistory.QueueResize();
 					scrolledwindowTrueMarkInfo.QueueResize();
 
-					// 3. Заставляем все контейнеры-обёртки (VBox, HPaned) пересчитать размеры
 					yvboxHistory.QueueResize();
 					yvboxTrueMarkInfo.QueueResize();
-					hpanedMain.QueueResize();
+					hboxMain.QueueResize();
 					yvboxMain.QueueResize();
 
-					// 4. Заставляем само окно (Dialog) пересчитать layout
-					//    Это критически важно: без этого GTK может не применить новые размеры
-					//    к дочерним виджетам.
-					this.QueueResize(); // TrueMarkCodeHistoryView наследует Widget
+					this.QueueResize();
 				}
 				catch { }
 

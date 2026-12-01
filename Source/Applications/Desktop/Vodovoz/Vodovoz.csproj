@@ -742,6 +742,7 @@
     <Compile Include="TreeModels\IModelConfig.cs" />
     <Compile Include="TreeModels\ModelConfig.cs" />
     <Compile Include="TreeModels\RecursiveTreeModelWithCustomModel.cs" />
+    <Compile Include="TreeModels\TreeStoreNodeModel.cs" />
     <Compile Include="ViewModels\Cash\PaymentOnlineViewModel.cs" />
     <Compile Include="ViewModels\Logistic\RouteListsOnDayViewModel.FilterEnumParameterNode.cs" />
     <Compile Include="ViewModels\Logistic\RouteListsOnDayViewModel.AddressAdditionalParameterType.cs" />
