@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using QS.DomainModel.Entity;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.TrueMark;
 
@@ -17,6 +17,7 @@ namespace Edo.Common.Services
 		private readonly IGenericRepository<TrueMarkGroupCode> _trueMarkGroupCodeRepository;
 		private readonly IGenericRepository<TrueMarkTransportCode> _trueMarkTransportCodeRepository;
 		private readonly IGenericRepository<EdoUpdInventPositionCode> _edoUpdInventPositionCodeRepository;
+		private readonly IGenericRepository<UpdProductCode> _edoUpdDocumentCodeRepository; 
 		private readonly IGenericRepository<FiscalInventPosition> _fiscalInventPositionRepository;
 		private readonly IGenericRepository<TransferOrderTrueMarkCode> _transferOrderTrueMarkCodeRepository;
 
@@ -26,6 +27,7 @@ namespace Edo.Common.Services
 			IGenericRepository<TrueMarkGroupCode> trueMarkGroupCodeRepository,
 			IGenericRepository<TrueMarkTransportCode> trueMarkTransportCodeRepository,
 			IGenericRepository<EdoUpdInventPositionCode> edoUpdInventPositionCodeRepository,
+			IGenericRepository<UpdProductCode> edoUpdDocumentCodeRepository,
 			IGenericRepository<FiscalInventPosition> fiscalInventPositionRepository,
 			IGenericRepository<TransferOrderTrueMarkCode> transferOrderTrueMarkCodeRepository
 			)
@@ -36,6 +38,8 @@ namespace Edo.Common.Services
 				?? throw new ArgumentNullException(nameof(trueMarkTransportCodeRepository));
 			_edoUpdInventPositionCodeRepository = edoUpdInventPositionCodeRepository
 				?? throw new ArgumentNullException(nameof(edoUpdInventPositionCodeRepository));
+			_edoUpdDocumentCodeRepository = edoUpdDocumentCodeRepository
+				?? throw new ArgumentNullException(nameof(edoUpdDocumentCodeRepository));
 			_fiscalInventPositionRepository = fiscalInventPositionRepository
 				?? throw new ArgumentNullException(nameof(fiscalInventPositionRepository));
 			_transferOrderTrueMarkCodeRepository = transferOrderTrueMarkCodeRepository
@@ -117,6 +121,16 @@ namespace Edo.Common.Services
 				x => x.GroupCode != null && groupCodeIds.Contains(x.GroupCode.Id));
 
 			foreach(var positionCode in updPositionCodes)
+			{
+				positionCode.GroupCode = null;
+				await unitOfWork.SaveAsync(positionCode, cancellationToken: cancellationToken);
+			}
+
+			var updCodes = _edoUpdDocumentCodeRepository.Get(
+				unitOfWork,
+				x => x.GroupCode != null && groupCodeIds.Contains(x.GroupCode.Id));
+
+			foreach(var positionCode in updCodes)
 			{
 				positionCode.GroupCode = null;
 				await unitOfWork.SaveAsync(positionCode, cancellationToken: cancellationToken);
