@@ -103,7 +103,6 @@ namespace Edo.Documents
 
 				if(!isAllValid)
 				{
-					var hasGroupInvalidCodes = false;
 					foreach(var codeResult in taskValidationResult.CodeResults)
 					{
 						if(codeResult.IsValid)
@@ -119,7 +118,6 @@ namespace Edo.Documents
 							codeResult.EdoTaskItem.ProductCode.ResultCode = null;
 							codeResult.EdoTaskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.New;
 							codeResult.EdoTaskItem.ProductCode.Problem = ProductCodeProblem.Unscanned;
-							hasGroupInvalidCodes = true;
 						}
 						else
 						{
@@ -141,10 +139,8 @@ namespace Edo.Documents
 						}
 					}
 
-					if(hasGroupInvalidCodes)
-					{
-						documentEdoTask.Upd = null;
-					}
+					//т.к. это невалидное состояние, то удаляем прошлый документ, чтобы он переформировался по-новой
+					documentEdoTask.Upd = null;
 				}
 			} while(!isAllValid && attempts > 0);
 
