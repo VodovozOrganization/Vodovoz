@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -31,6 +32,10 @@ namespace Vodovoz.ViewModels.TrueMark
 	/// </summary>
 	public class TrueMarkCodeHistoryViewModel : DialogViewModelBase
 	{
+		private static readonly Regex _markingCodeRegex = new Regex(
+			@"^(?:\u001d|\u00e8)?(?:01)?\d{14}21[^\u001d]{13}(?:(?:\u001d|\\u001d)?93[^\u001d]{4})?$",
+			RegexOptions.Compiled);
+
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly ITrueMarkCodeInfoService _trueMarkCodeInfoService;
 		private readonly TrueMarkWaterCodeParser _trueMarkWaterCodeParser;
@@ -250,12 +255,13 @@ namespace Vodovoz.ViewModels.TrueMark
 				ParsedSearchCodeSerialNumber = null;
 				IsValidSearchCodeText = null;
 				StatusMessage = "Введите код маркировки для поиска";
-				TrueMarkInfoNodes = Enumerable.Empty<TrueMarkCodeInfoNode>();
-				SetHistoryNodes(Enumerable.Empty<TrueMarkCodeHistoryNode>());
 				return;
 			}
 
-			if(_trueMarkWaterCodeParser.FuzzyParse(_searchText, out var parsedCode))
+			var normalizedCode = NormalizeSearchText(_searchText);
+
+			if(_markingCodeRegex.IsMatch(normalizedCode)
+				&& _trueMarkWaterCodeParser.FuzzyParse(normalizedCode, out var parsedCode))
 			{
 				_currentCode = parsedCode;
 				_currentRawCode = null;
@@ -265,11 +271,11 @@ namespace Vodovoz.ViewModels.TrueMark
 				return;
 			}
 
-			if(_trueMarkWaterCodeParser.IsTransportCode(_searchText))
+			if(_trueMarkWaterCodeParser.IsTransportCode(normalizedCode))
 			{
 				_currentCode = null;
-				_currentRawCode = _searchText;
-				ParsedSearchCodeSerialNumber = _searchText;
+				_currentRawCode = normalizedCode;
+				ParsedSearchCodeSerialNumber = normalizedCode;
 				IsValidSearchCodeText = true;
 				StatusMessage = "Транспортный код корректен";
 				return;
@@ -280,6 +286,14 @@ namespace Vodovoz.ViewModels.TrueMark
 			ParsedSearchCodeSerialNumber = null;
 			IsValidSearchCodeText = false;
 			StatusMessage = "Введённый код имеет некорректный формат";
+		}
+
+		private static string NormalizeSearchText(string text)
+		{
+			return text?
+				.Replace("\\u001d", "\u001d")
+				.Replace("\\u00e8", "\u00e8")
+				.Trim();
 		}
 
 		private async Task SearchAsync(CancellationToken cancellationToken)

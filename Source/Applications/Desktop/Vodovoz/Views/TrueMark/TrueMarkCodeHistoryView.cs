@@ -25,9 +25,8 @@ namespace Vodovoz.Views.TrueMark
 		private MenuItem _openOrderMenuItem;
 		private MenuItem _openOrderCodesMenuItem;
 		private MenuItem _openEdoDialogMenuItem;
-		private MenuItem _openEdoTaskMenuItem;
 		private MenuItem _openEdoProcessMenuItem;
-		private MenuItem _openSourceDocumentMenuItem;
+		private yMenuItem _openSourceDocumentMenuItem;
 		private MenuItem _copyCodeMenuItem;
 		private MenuItem _copyHistoryChildCodesMenuItem;
 		private Menu _trueMarkInfoPopup;
@@ -122,16 +121,14 @@ namespace Vodovoz.Views.TrueMark
 			_openOrderMenuItem = new MenuItem("Открыть заказ");
 			_openOrderCodesMenuItem = new MenuItem("Открыть коды заказа");
 			_openEdoDialogMenuItem = new MenuItem("Открыть диалог ЭДО");
-			_openEdoTaskMenuItem = new MenuItem("Перейти в задачу (диалог ЭДО)");
 			_openEdoProcessMenuItem = new MenuItem("Открыть документооборот в журнале");
-			_openSourceDocumentMenuItem = new MenuItem("Открыть документ");
+			_openSourceDocumentMenuItem = new yMenuItem("Открыть документ");
 			_copyCodeMenuItem = new MenuItem("Копировать код");
 			_copyHistoryChildCodesMenuItem = new MenuItem("Копировать дочерние коды");
 
 			_historyPopup.Append(_openOrderMenuItem);
 			_historyPopup.Append(_openOrderCodesMenuItem);
 			_historyPopup.Append(_openEdoDialogMenuItem);
-			_historyPopup.Append(_openEdoTaskMenuItem);
 			_historyPopup.Append(_openEdoProcessMenuItem);
 			_historyPopup.Append(new SeparatorMenuItem());
 			_historyPopup.Append(_openSourceDocumentMenuItem);
@@ -142,7 +139,6 @@ namespace Vodovoz.Views.TrueMark
 			_openOrderMenuItem.Activated += (sender, args) => ViewModel.OpenOrderCommand.Execute(null);
 			_openOrderCodesMenuItem.Activated += (sender, args) => ViewModel.OpenOrderCodesCommand.Execute(null);
 			_openEdoDialogMenuItem.Activated += (sender, args) => ViewModel.OpenEdoDialogCommand.Execute(null);
-			_openEdoTaskMenuItem.Activated += (sender, args) => ViewModel.OpenEdoDialogCommand.Execute(null);
 			_openEdoProcessMenuItem.Activated += (sender, args) => ViewModel.OpenEdoProcessCommand.Execute(null);
 			_openSourceDocumentMenuItem.Activated += (sender, args) => ViewModel.OpenSourceDocumentCommand.Execute(null);
 			_copyCodeMenuItem.Activated += (sender, args) => ViewModel.CopyCodeCommand.Execute(null);
@@ -252,6 +248,18 @@ namespace Vodovoz.Views.TrueMark
 			});
 		}
 
+		private static string GetSourceDocumentMenuLabel(TrueMarkCodeHistoryNode node)
+		{
+			if(node is null
+				|| node.NodeType != TrueMarkCodeHistoryNodeType.SourceDocument
+				|| string.IsNullOrWhiteSpace(node.Title))
+			{
+				return "Открыть документ";
+			}
+
+			return $"Открыть: {node.Title}";
+		}
+
 		private void OnTreeViewHistoryButtonRelease(object sender, ButtonReleaseEventArgs args)
 		{
 			if(args.Event.Button != (uint)GtkMouseButton.Right)
@@ -262,10 +270,9 @@ namespace Vodovoz.Views.TrueMark
 			_openOrderMenuItem.Sensitive = ViewModel.OpenOrderCommand.CanExecute(null);
 			_openOrderCodesMenuItem.Sensitive = ViewModel.OpenOrderCodesCommand.CanExecute(null);
 			_openEdoDialogMenuItem.Sensitive = ViewModel.OpenEdoDialogCommand.CanExecute(null);
-			_openEdoTaskMenuItem.Sensitive = ViewModel.SelectedHistoryNode?.NodeType == TrueMarkCodeHistoryNodeType.Task
-				&& ViewModel.OpenEdoDialogCommand.CanExecute(null);
 			_openEdoProcessMenuItem.Sensitive = ViewModel.OpenEdoProcessCommand.CanExecute(null);
 			_openSourceDocumentMenuItem.Sensitive = ViewModel.OpenSourceDocumentCommand.CanExecute(null);
+			_openSourceDocumentMenuItem.Label = GetSourceDocumentMenuLabel(ViewModel.SelectedHistoryNode);
 			_copyCodeMenuItem.Sensitive = ViewModel.CopyCodeCommand.CanExecute(null);
 			_copyHistoryChildCodesMenuItem.Sensitive = ViewModel.CopyHistoryChildCodesCommand.CanExecute(null);
 
@@ -325,7 +332,6 @@ namespace Vodovoz.Views.TrueMark
 			_openOrderMenuItem?.Destroy();
 			_openOrderCodesMenuItem?.Destroy();
 			_openEdoDialogMenuItem?.Destroy();
-			_openEdoTaskMenuItem?.Destroy();
 			_openEdoProcessMenuItem?.Destroy();
 			_openSourceDocumentMenuItem?.Destroy();
 			_copyCodeMenuItem?.Destroy();

@@ -47,21 +47,20 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			{
 				codes = GetIdentificationCodes(uow, gtin, serialNumber);
 
-				if(!codes.Any())
-				{
-					var groupCode = GetGroupCodeByGtinAndSerialNumber(uow, gtin, serialNumber);
+				// Код может быть групповым. Даже если по нему нашлась запись
+				// экземплярного кода, нужно дополнительно развернуть дочерние коды группы.
+				var groupCode = GetGroupCodeByGtinAndSerialNumber(uow, gtin, serialNumber);
 
-					if(groupCode != null)
-					{
-						AddFoundAggregation(foundAggregations, CreateGroupAggregation(groupCode));
-						CollectIdentificationCodesFromGroup(
-							uow,
-							groupCode.Id,
-							codes,
-							foundAggregations,
-							new HashSet<int>(),
-							new HashSet<int>());
-					}
+				if(groupCode != null)
+				{
+					AddFoundAggregation(foundAggregations, CreateGroupAggregation(groupCode));
+					CollectIdentificationCodesFromGroup(
+						uow,
+						groupCode.Id,
+						codes,
+						foundAggregations,
+						new HashSet<int>(),
+						new HashSet<int>());
 				}
 			}
 			else
