@@ -6,6 +6,7 @@ using NHibernate.Dialect.Function;
 using NHibernate.Linq;
 using NHibernate.SqlCommand;
 using NHibernate.Transform;
+using NPOI.SS.Formula.Functions;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -223,47 +224,79 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			return routeListCodes;
 		}
 
-		public IEnumerable<CarLoadDocumentItemTrueMarkProductCode> GetCodesFromWarehouseByOrder(IUnitOfWork uow, int orderId)
+		/// <inheritdoc />
+		public IList<EdoTaskItem> GetItemsUsingCodesInOtherEdoTasks(IUnitOfWork uow, int taskId, IEnumerable<int> codeIds)
+		{
+			TrueMarkProductCode productCode = null;
+			var ids = codeIds.ToArray();
+			return uow.Session.QueryOver<EdoTaskItem>()
+				.Fetch(SelectMode.Fetch, x => x.CustomerEdoTask)
+				.Fetch(SelectMode.Fetch, x => x.ProductCode)
+				.JoinAlias(x => x.ProductCode, () => productCode)
+				.Where(x => x.CustomerEdoTask.Id != taskId)
+				.Where(Restrictions.Disjunction()
+					.Add(Restrictions.In(Projections.Property(() => productCode.SourceCode.Id), ids))
+					.Add(Restrictions.In(Projections.Property(() => productCode.ResultCode.Id), ids)))
+				.List();
+		}
+
+		public IEnumerable<CarLoadDocumentItemTrueMarkProductCode> GetCodesFromWarehouseByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null)
 		{
 			CarLoadDocumentItemTrueMarkProductCode carLoadTrueMarkProductCodeAlias = null;
 			CarLoadDocumentItem carLoadDocumentItemAlias = null;
 
 			var carLoadCodes = uow.Session.QueryOver(() => carLoadTrueMarkProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
-				.Left.JoinAlias(
-					() => carLoadTrueMarkProductCodeAlias.CarLoadDocumentItem,
-					() => carLoadDocumentItemAlias
-				)
-				.Where(() => carLoadDocumentItemAlias.OrderId == orderId)
-				.List();
+				.JoinEntityAlias(
+					() => carLoadDocumentItemAlias,
+					() => carLoadDocumentItemAlias.Id == carLoadTrueMarkProductCodeAlias.CarLoadDocumentItemId,
+					JoinType.LeftOuterJoin);
 
-			return carLoadCodes;
+			if(edoTaskId.HasValue)
+			{
+				carLoadCodes.WithSubquery.WhereProperty(x => x.Id).In(
+					QueryOver.Of<EdoTaskItem>()
+						.Where(x => x.CustomerEdoTask.Id == edoTaskId.Value)
+						.Select(x => x.ProductCode.Id));
+			}
+			else
+			{
+				carLoadCodes.Where(() => carLoadDocumentItemAlias.OrderId == orderId);
+			}
+
+			return carLoadCodes.List();
 		}
 
-		public IEnumerable<RouteListItemTrueMarkProductCode> GetCodesFromDriverByOrder(IUnitOfWork uow, int orderId)
+		public IEnumerable<RouteListItemTrueMarkProductCode> GetCodesFromDriverByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null)
 		{
 			RouteListItemTrueMarkProductCode routeListTrueMarkProductCodeAlias = null;
 			RouteListItem routeListItemAlias = null;
 
 			var routeListCodes = uow.Session.QueryOver(() => routeListTrueMarkProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
-				.Left.JoinAlias(
-					() => routeListTrueMarkProductCodeAlias.RouteListItem,
-					() => routeListItemAlias
-				)
-				.Where(() => routeListItemAlias.Order.Id == orderId)
-				.List();
+				.JoinEntityAlias(
+					() => routeListItemAlias,
+					() => routeListItemAlias.Id == routeListTrueMarkProductCodeAlias.RouteListItemId,
+					JoinType.LeftOuterJoin);
 
-			return routeListCodes;
+			if(edoTaskId.HasValue)
+			{
+				routeListCodes.WithSubquery.WhereProperty(x => x.Id).In(
+					QueryOver.Of<EdoTaskItem>()
+						.Where(x => x.CustomerEdoTask.Id == edoTaskId.Value)
+						.Select(x => x.ProductCode.Id));
+			}
+			else
+			{
+				routeListCodes.Where(() => routeListItemAlias.Order.Id == orderId);
+			}
+
+			return routeListCodes.List();
 		}
 
-		public IEnumerable<SelfDeliveryDocumentItemTrueMarkProductCode> GetCodesFromSelfdeliveryByOrder(IUnitOfWork uow, int orderId)
+		public IEnumerable<SelfDeliveryDocumentItemTrueMarkProductCode> GetCodesFromSelfdeliveryByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null)
 		{
 			SelfDeliveryDocumentItemTrueMarkProductCode selfdeliveryTrueMarkProductCodeAlias = null;
 			SelfDeliveryDocumentItemEntity selfDeliveryDocumentItemAlias = null;
@@ -271,34 +304,48 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 
 			var selfdeliveryCodes = uow.Session.QueryOver(() => selfdeliveryTrueMarkProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
-				.Left.JoinAlias(
-					() => selfdeliveryTrueMarkProductCodeAlias.SelfDeliveryDocumentItem,
-					() => selfDeliveryDocumentItemAlias
-				)
+				.JoinEntityAlias(
+					() => selfDeliveryDocumentItemAlias,
+					() => selfDeliveryDocumentItemAlias.Id == selfdeliveryTrueMarkProductCodeAlias.SelfDeliveryDocumentItemId,
+					JoinType.LeftOuterJoin)
 				.Left.JoinAlias(
 					() => selfDeliveryDocumentItemAlias.Document,
 					() => selfDeliveryDocumentAlias
-				)
-				.Where(() => selfDeliveryDocumentAlias.Order.Id == orderId)
-				.List();
+				);
 
-			return selfdeliveryCodes;
+			if(edoTaskId.HasValue)
+			{
+				selfdeliveryCodes.WithSubquery.WhereProperty(x => x.Id).In(
+					QueryOver.Of<EdoTaskItem>()
+						.Where(x => x.CustomerEdoTask.Id == edoTaskId.Value)
+						.Select(x => x.ProductCode.Id));
+			}
+			else
+			{
+				selfdeliveryCodes.Where(() => selfDeliveryDocumentAlias.Order.Id == orderId);
+			}
+
+			return selfdeliveryCodes.List();
 		}
 
-		public IEnumerable<AutoTrueMarkProductCode> GetCodesFromPoolByOrder(IUnitOfWork uow, int orderId)
+		public IEnumerable<AutoTrueMarkProductCode> GetCodesFromPoolByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null)
+			=> GetRequestCodesByOrder<AutoTrueMarkProductCode>(uow, orderId, edoTaskId);
+
+		/// <inheritdoc/>
+		public IEnumerable<ResentTrueMarkProductCode> GetResentCodesByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null)
+			=> GetRequestCodesByOrder<ResentTrueMarkProductCode>(uow, orderId, edoTaskId);
+
+		/// <inheritdoc/>
+		public IEnumerable<ManualTrueMarkProductCode> GetManualCodesByOrder(IUnitOfWork uow, int orderId)
 		{
-			AutoTrueMarkProductCode autoProductCodeAlias = null;
+			ManualTrueMarkProductCode autoProductCodeAlias = null;
 			FormalEdoRequest edoRequestAlias = null;
-			EdoTaskItem edoTaskItemAlias = null;	
+			EdoTaskItem edoTaskItemAlias = null;
 
 			var poolCodes = uow.Session.QueryOver(() => autoProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
 				.JoinEntityAlias(
 					() => edoTaskItemAlias,
 					() => edoTaskItemAlias.ProductCode.Id == autoProductCodeAlias.Id,
@@ -307,13 +354,43 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 				.Left.JoinAlias(
 					() => autoProductCodeAlias.CustomerEdoRequest,
 					() => edoRequestAlias
-				)
-				.Where(() => edoTaskItemAlias.CustomerEdoTask.Id == edoRequestAlias.Task.Id)
-				.Where(() => edoRequestAlias.Order.Id == orderId)
-				.Where(() => autoProductCodeAlias.SourceCodeStatus != SourceProductCodeStatus.SavedToPool)
-				.List();
+				);
+			poolCodes.Where(() => edoRequestAlias.Order.Id == orderId);
 
-			return poolCodes;
+			return poolCodes.List();
+		}
+
+		private IList<T> GetRequestCodesByOrder<T>(IUnitOfWork uow, int orderId, int? edoTaskId = null) where T : TrueMarkProductCode
+		{
+			T autoProductCodeAlias = null;
+			FormalEdoRequest edoRequestAlias = null;
+			EdoTaskItem edoTaskItemAlias = null;	
+
+			var poolCodes = uow.Session.QueryOver(() => autoProductCodeAlias)
+				.Fetch(SelectMode.Fetch, x => x.SourceCode)
+				.Fetch(SelectMode.Fetch, x => x.ResultCode)
+				.JoinEntityAlias(
+					() => edoTaskItemAlias,
+					() => edoTaskItemAlias.ProductCode.Id == autoProductCodeAlias.Id,
+					JoinType.LeftOuterJoin
+				)
+				.Left.JoinAlias(
+					() => autoProductCodeAlias.CustomerEdoRequest,
+					() => edoRequestAlias
+				);
+
+			if(edoTaskId.HasValue)
+			{
+				poolCodes.Where(() => edoTaskItemAlias.CustomerEdoTask.Id == edoTaskId.Value);
+			}
+			else
+			{
+				poolCodes.Where(() => edoRequestAlias.Order.Id == orderId);
+				poolCodes.Where(() => edoTaskItemAlias.CustomerEdoTask.Id == edoRequestAlias.Task.Id);
+				poolCodes.Where(() => autoProductCodeAlias.SourceCodeStatus != SourceProductCodeStatus.SavedToPool);
+			}
+
+			return poolCodes.List();
 		}
 
 		public IList<TrueMarkProductCode> GetRejectedProductCodesByOrder(IUnitOfWork uow, int orderId)
@@ -330,9 +407,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 
 			var routeListProductCodes = uow.Session.QueryOver(() => routeListProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.JoinAlias(
-					() => routeListProductCodeAlias.RouteListItem,
-					() => routeListItemAlias)
+				.JoinEntityAlias(
+					() => routeListItemAlias,
+					() => routeListItemAlias.Id == routeListProductCodeAlias.RouteListItemId,
+					JoinType.InnerJoin)
 				.Where(() => routeListItemAlias.Order.Id == orderId)
 				.Where(() => routeListProductCodeAlias.SourceCodeStatus == SourceProductCodeStatus.Rejected)
 				.Where(() => routeListProductCodeAlias.SourceCode != null)
@@ -340,9 +418,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 
 			var carLoadProductCodes = uow.Session.QueryOver(() => carLoadProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.JoinAlias(
-					() => carLoadProductCodeAlias.CarLoadDocumentItem,
-					() => carLoadDocumentItemAlias)
+				.JoinEntityAlias(
+					() => carLoadDocumentItemAlias,
+					() => carLoadDocumentItemAlias.Id == carLoadProductCodeAlias.CarLoadDocumentItemId,
+					JoinType.InnerJoin)
 				.Where(() => carLoadDocumentItemAlias.OrderId == orderId)
 				.Where(() => carLoadProductCodeAlias.SourceCodeStatus == SourceProductCodeStatus.Rejected)
 				.Where(() => carLoadProductCodeAlias.SourceCode != null)
@@ -350,9 +429,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 
 			var selfDeliveryProductCodes = uow.Session.QueryOver(() => selfDeliveryProductCodeAlias)
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.JoinAlias(
-					() => selfDeliveryProductCodeAlias.SelfDeliveryDocumentItem,
-					() => selfDeliveryDocumentItemAlias)
+				.JoinEntityAlias(
+					() => selfDeliveryDocumentItemAlias,
+					() => selfDeliveryDocumentItemAlias.Id == selfDeliveryProductCodeAlias.SelfDeliveryDocumentItemId,
+					JoinType.InnerJoin)
 				.JoinAlias(
 					() => selfDeliveryDocumentItemAlias.Document,
 					() => selfDeliveryDocumentAlias)
@@ -371,15 +451,22 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 				.Where(() => autoProductCodeAlias.SourceCode != null)
 				.List();
 
+			var resentProductCodes = uow.Session.Query<ResentTrueMarkProductCode>()
+				.Fetch(x => x.SourceCode)
+				.Where(x => x.CustomerEdoRequest.Order.Id == orderId)
+				.Where(x => x.SourceCodeStatus == SourceProductCodeStatus.Rejected && x.SourceCode != null)
+				.ToList();
+
 			return routeListProductCodes
 				.Cast<TrueMarkProductCode>()
 				.Concat(carLoadProductCodes)
 				.Concat(selfDeliveryProductCodes)
 				.Concat(autoProductCodes)
+				.Concat(resentProductCodes)
 				.ToList();
 		}
 
-		public IList<AutoTrueMarkProductCode> GetAutoProductCodesByManualEdoRequests(
+		public IList<TrueMarkProductCode> GetReusableProductCodesByManualEdoRequests(
 			IUnitOfWork uow,
 			int orderId,
 			string gtin,
@@ -389,10 +476,11 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			var statuses = sourceCodeStatuses ?? Array.Empty<SourceProductCodeStatus>();
 
 			return (
-				from productCode in uow.Session.Query<AutoTrueMarkProductCode>()
+				from productCode in uow.Session.Query<TrueMarkProductCode>()
 				join manualRequest in uow.Session.Query<ManualEdoRequest>()
 					on productCode.CustomerEdoRequest.Id equals manualRequest.Id
-				where manualRequest.Order.Id == orderId
+				where (productCode is AutoTrueMarkProductCode || productCode is ResentTrueMarkProductCode)
+					&& manualRequest.Order.Id == orderId
 					&& productCode.SourceCode != null
 					&& productCode.SourceCode.Gtin == gtin
 					&& statuses.Contains(productCode.SourceCodeStatus)
@@ -444,7 +532,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			OrderEntity routeListOrderAlias = null;
 
 			var routeListIdentificationCodeIds = uow.Session.QueryOver(() => routeListProductCodeAlias)
-				.JoinAlias(() => routeListProductCodeAlias.RouteListItem, () => routeListItemAlias)
+				.JoinEntityAlias(
+					() => routeListItemAlias,
+					() => routeListItemAlias.Id == routeListProductCodeAlias.RouteListItemId,
+					JoinType.InnerJoin)
 				.JoinAlias(() => routeListItemAlias.Order, () => routeListOrderAlias)
 				.WhereRestrictionOn(() => routeListProductCodeAlias.SourceCode.Id).IsIn(codeIds)
 				.Where(() => routeListProductCodeAlias.ResultCode == null)
@@ -458,7 +549,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			OrderEntity carLoadOrderAlias = null;
 
 			var carLoadIdentificationCodeIds = uow.Session.QueryOver(() => carLoadProductCodeAlias)
-				.JoinAlias(() => carLoadProductCodeAlias.CarLoadDocumentItem, () => carLoadDocumentItemAlias)
+				.JoinEntityAlias(
+					() => carLoadDocumentItemAlias,
+					() => carLoadDocumentItemAlias.Id == carLoadProductCodeAlias.CarLoadDocumentItemId,
+					JoinType.InnerJoin)
 				.JoinEntityAlias(() => carLoadOrderAlias, () => carLoadOrderAlias.Id == carLoadDocumentItemAlias.OrderId)
 				.WhereRestrictionOn(() => carLoadProductCodeAlias.SourceCode.Id).IsIn(codeIds)
 				.Where(() => carLoadProductCodeAlias.ResultCode == null)
@@ -473,7 +567,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			OrderEntity selfDeliveryOrderAlias = null;
 
 			var selfDeliveryIdentificationCodeIds = uow.Session.QueryOver(() => selfDeliveryProductCodeAlias)
-				.JoinAlias(() => selfDeliveryProductCodeAlias.SelfDeliveryDocumentItem, () => selfDeliveryDocumentItemAlias)
+				.JoinEntityAlias(
+					() => selfDeliveryDocumentItemAlias,
+					() => selfDeliveryDocumentItemAlias.Id == selfDeliveryProductCodeAlias.SelfDeliveryDocumentItemId,
+					JoinType.InnerJoin)
 				.JoinAlias(() => selfDeliveryDocumentItemAlias.Document, () => selfDeliveryDocumentAlias)
 				.JoinAlias(() => selfDeliveryDocumentAlias.Order, () => selfDeliveryOrderAlias)
 				.WhereRestrictionOn(() => selfDeliveryProductCodeAlias.SourceCode.Id).IsIn(codeIds)
@@ -500,7 +597,14 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			return new HashSet<int>(routeListIdentificationCodeIds
 				.Concat(carLoadIdentificationCodeIds)
 				.Concat(selfDeliveryIdentificationCodeIds)
-				.Concat(autoIdentificationCodeIds));
+				.Concat(autoIdentificationCodeIds)
+				.Concat(uow.Session.Query<ResentTrueMarkProductCode>()
+					.Where(x => codeIds.Contains(x.SourceCode.Id)
+						&& x.ResultCode == null
+						&& x.SourceCodeStatus == SourceProductCodeStatus.Rejected
+						&& x.CustomerEdoRequest.Order.OrderStatus == orderStatus)
+					.Select(x => x.SourceCode.Id)
+					.ToList()));
 		}
 
 		public IDictionary<int, int> GetProductCodesCountByOrderItems(IUnitOfWork uow, IEnumerable<int> orderItemIds)
@@ -659,74 +763,97 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 
 		public async Task<int?> GetOrderIdByTrueMarkProductCode(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode, CancellationToken cancellationToken)
 		{
+			var query = CreateOrderIdByTrueMarkProductCodeQuery(uow, trueMarkProductCode);
+
+			if(query is null)
+			{
+				return null;
+			}
+
+			return await query.FirstOrDefaultAsync(cancellationToken);
+		}
+
+		public int? GetOrderIdByTrueMarkProductCode(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode)
+		{
+			var query = CreateOrderIdByTrueMarkProductCodeQuery(uow, trueMarkProductCode);
+
+			if(query is null)
+			{
+				return null;
+			}
+
+			return query.FirstOrDefault();
+		}
+
+		private IQueryable<int?> CreateOrderIdByTrueMarkProductCodeQuery(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode)
+		{
 			switch(trueMarkProductCode)
 			{
 				case CarLoadDocumentItemTrueMarkProductCode carLoadDocumentItemTrueMarkProduct:
 					{
-						var query =
-							from carLoadDocumentItem in uow.Session.Query<CarLoadDocumentItemEntity>()
-							where carLoadDocumentItem.Id == carLoadDocumentItemTrueMarkProduct.CarLoadDocumentItem.Id
-							select carLoadDocumentItem.OrderId;
+						var carLoadDocumentItemId = carLoadDocumentItemTrueMarkProduct.CarLoadDocumentItemId;
 
-						return await query.FirstOrDefaultAsync(cancellationToken);
-					}
-				case RouteListItemTrueMarkProductCode routeListItemTrueMarkProductCode:
-					{
-						var query =
-							from routeListItem in uow.Session.Query<RouteListItemEntity>()
-							where routeListItem.Id == routeListItemTrueMarkProductCode.RouteListItem.Id
-							select routeListItem.Order.Id;
-
-						return await query.FirstOrDefaultAsync(cancellationToken);
-					}
-				case SelfDeliveryDocumentItemTrueMarkProductCode selfDeliveryDocumentItemTrueMarkProductCode:
-					{
-						var selfDeliveryDocumentItemId = selfDeliveryDocumentItemTrueMarkProductCode
-							.SelfDeliveryDocumentItem?.Id;
-
-						if(selfDeliveryDocumentItemId is null)
-						{
-							var customerEdoRequestId = trueMarkProductCode.CustomerEdoRequest?.Id;
-
-							if(customerEdoRequestId is null)
-							{
-								return null;
-							}
-
-							var fallbackQuery =
-								from customerEdoRequest in uow.Session.Query<FormalEdoRequest>()
-								where customerEdoRequest.Id == customerEdoRequestId.Value
-								select customerEdoRequest.Order.Id;
-
-							return await fallbackQuery.FirstOrDefaultAsync(cancellationToken);
-						}
-
-						var query =
-							from selfDeliveryDocumentItem in uow.Session.Query<SelfDeliveryDocumentItemEntity>()
-							where selfDeliveryDocumentItem.Id == selfDeliveryDocumentItemId.Value
-							select selfDeliveryDocumentItem.Document.Order.Id;
-
-						return await query.FirstOrDefaultAsync(cancellationToken);
-					}
-				case AutoTrueMarkProductCode autoTrueMarkProductCode:
-					{
-						var customerEdoRequestId = autoTrueMarkProductCode.CustomerEdoRequest?.Id;
-
-						if(customerEdoRequestId is null)
+						if(carLoadDocumentItemId is null)
 						{
 							return null;
 						}
 
-						var query =
-							from orderEdoReques in uow.Session.Query<FormalEdoRequest>()
-							where orderEdoReques.Id == customerEdoRequestId.Value
-							select orderEdoReques.Order.Id;
+						return
+							from carLoadDocumentItem in uow.Session.Query<CarLoadDocumentItemEntity>()
+							where carLoadDocumentItem.Id == carLoadDocumentItemId.Value
+							select carLoadDocumentItem.OrderId;
+					}
+				case RouteListItemTrueMarkProductCode routeListItemTrueMarkProductCode:
+					{
+						var routeListItemId = routeListItemTrueMarkProductCode.RouteListItemId;
 
-						return await query.FirstOrDefaultAsync(cancellationToken);
+						if(routeListItemId is null)
+						{
+							return null;
+						}
+
+						return
+							from routeListItem in uow.Session.Query<RouteListItemEntity>()
+							where routeListItem.Id == routeListItemId.Value
+							select (int?)routeListItem.Order.Id;
+					}
+				case SelfDeliveryDocumentItemTrueMarkProductCode selfDeliveryDocumentItemTrueMarkProductCode:
+					{
+						var selfDeliveryDocumentItemId = selfDeliveryDocumentItemTrueMarkProductCode.SelfDeliveryDocumentItemId;
+
+						if(selfDeliveryDocumentItemId is null)
+						{
+							return CreateOrderIdByCustomerEdoRequestQuery(uow, trueMarkProductCode);
+						}
+
+						return
+							from selfDeliveryDocumentItem in uow.Session.Query<SelfDeliveryDocumentItemEntity>()
+							where selfDeliveryDocumentItem.Id == selfDeliveryDocumentItemId.Value
+							select (int?)selfDeliveryDocumentItem.Document.Order.Id;
+					}
+				case AutoTrueMarkProductCode _:
+				case ResentTrueMarkProductCode _:
+					{
+						return CreateOrderIdByCustomerEdoRequestQuery(uow, trueMarkProductCode);
 					}
 				default:
 					throw new InvalidOperationException("Неизвестный тип кода ЧЗ товара");
 			}
+		}
+
+		private IQueryable<int?> CreateOrderIdByCustomerEdoRequestQuery(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode)
+		{
+			var customerEdoRequestId = trueMarkProductCode.CustomerEdoRequest?.Id;
+
+			if(customerEdoRequestId is null)
+			{
+				return null;
+			}
+
+			return
+				from customerEdoRequest in uow.Session.Query<FormalEdoRequest>()
+				where customerEdoRequest.Id == customerEdoRequestId.Value
+				select (int?)customerEdoRequest.Order.Id;
 		}
 
 		public IList<StagingTrueMarkCode> GetAllStagingCodesByOrderId(IUnitOfWork uow, int orderId)
@@ -757,6 +884,245 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 				select code;
 
 			return codes.ToList();
+		}
+
+		/// <inheritdoc/>
+		public IList<RouteListItemTrueMarkProductCode> GetRouteListItemProductCodes(IUnitOfWork uow, int routeListItemId)
+		{
+			return GetRouteListItemProductCodesQuery(uow, routeListItemId).ToList();
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<RouteListItemTrueMarkProductCode>> GetRouteListItemProductCodesAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			CancellationToken cancellationToken)
+		{
+			return await GetRouteListItemProductCodesQuery(uow, routeListItemId).ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<RouteListItemTrueMarkProductCode>> GetRouteListItemProductCodesByIdsWithSourceOrResultAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			IEnumerable<int> productCodeIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(productCodeIds);
+
+			if(!ids.Any())
+			{
+				return new List<RouteListItemTrueMarkProductCode>();
+			}
+
+			return await uow.Session.Query<RouteListItemTrueMarkProductCode>()
+				.Where(x => x.RouteListItemId == routeListItemId
+					&& ids.Contains(x.Id)
+					&& (x.SourceCode != null || x.ResultCode != null))
+				.OrderBy(x => x.Id)
+				.ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<TrueMarkWaterIdentificationCode>> GetRouteListItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			CancellationToken cancellationToken)
+		{
+			return await uow.Session.Query<RouteListItemTrueMarkProductCode>()
+				.Where(x => x.RouteListItemId == routeListItemId && x.SourceCode != null)
+				.Select(x => x.SourceCode)
+				.ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<bool> IsRouteListItemHasProductCodesAsync(IUnitOfWork uow, int routeListItemId, CancellationToken cancellationToken)
+		{
+			return await uow.Session.Query<RouteListItemTrueMarkProductCode>()
+				.AnyAsync(x => x.RouteListItemId == routeListItemId, cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<CarLoadDocumentItemTrueMarkProductCode>> GetCarLoadDocumentItemsProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(carLoadDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new List<CarLoadDocumentItemTrueMarkProductCode>();
+			}
+
+			return await uow.Session.Query<CarLoadDocumentItemTrueMarkProductCode>()
+				.Where(x => x.CarLoadDocumentItemId != null && ids.Contains(x.CarLoadDocumentItemId.Value))
+				.ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IDictionary<int, int>> GetCarLoadDocumentItemsProductCodesCountAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(carLoadDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new Dictionary<int, int>();
+			}
+
+			var counts = await uow.Session.Query<CarLoadDocumentItemTrueMarkProductCode>()
+				.Where(x => x.CarLoadDocumentItemId != null && ids.Contains(x.CarLoadDocumentItemId.Value))
+				.GroupBy(x => x.CarLoadDocumentItemId)
+				.Select(g => new { ItemId = g.Key, Count = g.Count() })
+				.ToListAsync(cancellationToken);
+
+			return counts.ToDictionary(x => x.ItemId.Value, x => x.Count);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<TrueMarkWaterIdentificationCode>> GetCarLoadDocumentItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int carLoadDocumentItemId,
+			CancellationToken cancellationToken)
+		{
+			return await uow.Session.Query<CarLoadDocumentItemTrueMarkProductCode>()
+				.Where(x => x.CarLoadDocumentItemId == carLoadDocumentItemId && x.SourceCode != null)
+				.Select(x => x.SourceCode)
+				.ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task<bool> IsCarLoadDocumentItemsHaveAddedProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(carLoadDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return false;
+			}
+
+			return await uow.Session.Query<CarLoadDocumentItemTrueMarkProductCode>()
+				.AnyAsync(x => x.CarLoadDocumentItemId != null
+					&& ids.Contains(x.CarLoadDocumentItemId.Value)
+					&& (x.SourceCode != null || x.ResultCode != null), cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public IList<SelfDeliveryDocumentItemTrueMarkProductCode> GetSelfDeliveryDocumentItemsProductCodes(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds)
+		{
+			var ids = GetDistinctPositiveIds(selfDeliveryDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new List<SelfDeliveryDocumentItemTrueMarkProductCode>();
+			}
+
+			return GetSelfDeliveryDocumentItemsProductCodesQuery(uow, ids).ToList();
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<SelfDeliveryDocumentItemTrueMarkProductCode>> GetSelfDeliveryDocumentItemsProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(selfDeliveryDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new List<SelfDeliveryDocumentItemTrueMarkProductCode>();
+			}
+
+			return await GetSelfDeliveryDocumentItemsProductCodesQuery(uow, ids).ToListAsync(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public IDictionary<int, int> GetSelfDeliveryDocumentItemsProductCodesCount(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds)
+		{
+			var ids = GetDistinctPositiveIds(selfDeliveryDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new Dictionary<int, int>();
+			}
+
+			var counts = GetSelfDeliveryDocumentItemsProductCodesCountQuery(uow, ids).ToList();
+
+			return counts.ToDictionary(x => x.ItemId.Value, x => x.Count);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IDictionary<int, int>> GetSelfDeliveryDocumentItemsProductCodesCountAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds,
+			CancellationToken cancellationToken)
+		{
+			var ids = GetDistinctPositiveIds(selfDeliveryDocumentItemIds);
+
+			if(!ids.Any())
+			{
+				return new Dictionary<int, int>();
+			}
+
+			var counts = await GetSelfDeliveryDocumentItemsProductCodesCountQuery(uow, ids).ToListAsync(cancellationToken);
+
+			return counts.ToDictionary(x => x.ItemId.Value, x => x.Count);
+		}
+
+		/// <inheritdoc/>
+		public async Task<IList<TrueMarkWaterIdentificationCode>> GetSelfDeliveryDocumentItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int selfDeliveryDocumentItemId,
+			CancellationToken cancellationToken)
+		{
+			return await uow.Session.Query<SelfDeliveryDocumentItemTrueMarkProductCode>()
+				.Where(x => x.SelfDeliveryDocumentItemId == selfDeliveryDocumentItemId && x.SourceCode != null)
+				.Select(x => x.SourceCode)
+				.ToListAsync(cancellationToken);
+		}
+
+		private static IQueryable<RouteListItemTrueMarkProductCode> GetRouteListItemProductCodesQuery(IUnitOfWork uow, int routeListItemId)
+		{
+			return uow.Session.Query<RouteListItemTrueMarkProductCode>()
+				.Where(x => x.RouteListItemId == routeListItemId);
+		}
+
+		private static IQueryable<SelfDeliveryDocumentItemTrueMarkProductCode> GetSelfDeliveryDocumentItemsProductCodesQuery(
+			IUnitOfWork uow,
+			IList<int> selfDeliveryDocumentItemIds)
+		{
+			return uow.Session.Query<SelfDeliveryDocumentItemTrueMarkProductCode>()
+				.Where(x => x.SelfDeliveryDocumentItemId != null && selfDeliveryDocumentItemIds.Contains(x.SelfDeliveryDocumentItemId.Value));
+		}
+
+		private static IQueryable<ProductCodesCountNode> GetSelfDeliveryDocumentItemsProductCodesCountQuery(
+			IUnitOfWork uow,
+			IList<int> selfDeliveryDocumentItemIds)
+		{
+			return GetSelfDeliveryDocumentItemsProductCodesQuery(uow, selfDeliveryDocumentItemIds)
+				.GroupBy(x => x.SelfDeliveryDocumentItemId)
+				.Select(g => new ProductCodesCountNode { ItemId = g.Key, Count = g.Count() });
+		}
+
+		private static List<int> GetDistinctPositiveIds(IEnumerable<int> ids)
+		{
+			return ids.Where(x => x > 0).Distinct().ToList();
+		}
+
+		private sealed class ProductCodesCountNode
+		{
+			public int? ItemId { get; set; }
+			public int Count { get; set; }
 		}
 	}
 }

@@ -1,4 +1,7 @@
-﻿using Edo.Common;
+﻿using System;
+using MassTransit;
+using Microsoft.Extensions.Configuration;
+using Edo.Common;
 using Edo.Problem.Routine.Options;
 using Edo.Problem.Routine.Services;
 using Edo.Problem.Routine.Services.CodeDuplicatedProblem;
@@ -8,14 +11,20 @@ using Edo.Problem.Routine.Services.NewEdoTasksResend;
 using Edo.Problem.Routine.Services.OrderSelfDeliveryPaidProblem;
 using Edo.Problem.Routine.Services.OrderStatusProblem;
 using Edo.Problem.Routine.Services.ReceiptContactProblem;
+using Edo.Problem.Routine.Services.ReceiptFailedProblem;
 using Edo.Problem.Routine.Services.TaxcomSendProblem;
 using Edo.Problems;
 using Edo.Transport;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ModulKassa;
 using QS.Project.Core;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Infrastructure.Persistance;
+using TrueMark.Codes.Pool;
+using Edo.Receipt.Sender;
+using Vodovoz.Core.Domain.Rules.Edo;
 
 namespace Edo.Problem.Routine
 {
@@ -36,7 +45,6 @@ namespace Edo.Problem.Routine
 				.AddEdoNotifications();
 
 			services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
-			services.AddScoped<MessageService>();
 			services.AddScoped<IOrderEdoTaskCreatedEventPublisher, OrderEdoTaskCreatedEventPublisher>();
 			services.AddScoped<INewEdoTasksResendService, NewEdoTasksResendService>();
  			services.AddScoped<EdoProblemRoutineNotificationFactory>();
@@ -50,6 +58,7 @@ namespace Edo.Problem.Routine
 				.AddCodeDuplicatedProblem()
 				.AddReceiptContactProblem()
 				.AddTaxcomSendProblem()
+				.AddReceiptFailedReprocessingProblem()
 				;
 
 			return services;
@@ -60,10 +69,13 @@ namespace Edo.Problem.Routine
 		/// </summary>
 		/// <param name="services">Коллекция сервисов</param>
 		/// <returns>Коллекция сервисов</returns>
-		public static IServiceCollection AddEdoProblemRoutine(this IServiceCollection services)
+		/// <param name="configureBus">Дополнительная настройка шины в приложении, например outbox</param>
+		public static IServiceCollection AddEdoProblemRoutine(
+			this IServiceCollection services,
+			Action<IBusRegistrationConfigurator> configureBus = null)
 		{
 			services.AddEdoProblemRoutineServices();
-			services.AddEdoMassTransit();
+			services.AddEdoMassTransit(configureBus: configureBus);
 
 			return services;
 		}
@@ -121,7 +133,7 @@ namespace Edo.Problem.Routine
 			services
 				.ConfigureOptions<ConfigureCodePoolMissingProblemWorkerOptions>()
 				.AddScoped<ICodePoolMissingProblemService, CodePoolMissingProblemService>()
-				.AddEdoProblemRegistration();;
+				.AddEdoProblemRegistration();
 
 			return services;
 		}
@@ -131,6 +143,25 @@ namespace Edo.Problem.Routine
 			services
 				.ConfigureOptions<ConfigureTaxcomSendProblemWorkerOptions>()
 				.AddScoped<ITaxcomSendProblemService, TaxcomSendProblemService>();
+
+			return services;
+		}
+
+		public static IServiceCollection AddReceiptFailedReprocessingProblem(this IServiceCollection services)
+		{
+			services.AddModulKassa();
+			services.AddHttpClient();
+			services.TryAddScoped<FiscalDocumentFactory>();
+			services.TryAddScoped<CanProcessOrSendEdoByClosingAccountingDate>();
+			services.TryAddSingleton<IReceiptReprocessingLockCoordinator, ReceiptReprocessingLockCoordinator>();
+
+			services.AddOptions<ReceiptFailedReprocessingOptions>()
+				.Configure<IConfiguration>((options, configuration) =>
+				{
+					configuration.GetSection(ReceiptFailedReprocessingOptions.SectionName).Bind(options);
+				});
+			services.TryAddScoped<IReceiptFailedDocumentReprocessingProcessor, ReceiptFailedDocumentReprocessingProcessor>();
+			services.TryAddScoped<IReceiptFailedReprocessingService, ReceiptFailedReprocessingService>();
 
 			return services;
 		}

@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Data.NHibernate.Extensions;
@@ -24,6 +25,7 @@ using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Core.Domain.Rules.Edo;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Orders;
 
 namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 {
@@ -69,6 +71,37 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 						&& x.StatusChangeTime >= statusChangedNotBefore
 						&& (x.LastQueueNotificationTime == null || x.LastQueueNotificationTime <= notifiedNotAfter)))
 				.Select(x => x.Id)
+				.ListAsync<int>(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public Task<IList<int>> GetFailedFiscalDocumentIdsForReprocessing(
+			IUnitOfWork uow,
+			DateTime startDate,
+			DateTime endDate,
+			CancellationToken cancellationToken)
+		{
+			ReceiptEdoTask taskAlias = null;
+			FormalEdoRequest formalRequestAlias = null;
+			OrderEntity orderAlias = null;
+			EdoFiscalDocument edoFiscalDocument = null;
+
+			return uow.Session.QueryOver(() => edoFiscalDocument)
+				.JoinAlias(x => x.ReceiptEdoTask, () => taskAlias)
+				.Left.JoinAlias(() => taskAlias.FormalEdoRequest, () => formalRequestAlias)
+				.Left.JoinAlias(() => formalRequestAlias.Order, () => orderAlias)
+				.Where(() => edoFiscalDocument.Status == FiscalDocumentStatus.Failed)
+				.And(() => (edoFiscalDocument.StatusChangeTime <= endDate && edoFiscalDocument.StatusChangeTime >= startDate)
+					|| (edoFiscalDocument.StatusChangeTime == null && edoFiscalDocument.CreationTime <= endDate && edoFiscalDocument.CreationTime >= startDate))
+				.And(() => edoFiscalDocument.CheckoutTime >= startDate)
+				.And(() => taskAlias.Status != EdoTaskStatus.Completed)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(Restrictions.Disjunction()
+					.Add(Restrictions.Where(() => orderAlias.DeliveryDate >= startDate.Date))
+					.Add(Restrictions.And(
+						Restrictions.IsNull(Projections.Property(() => orderAlias.DeliveryDate)),
+						Restrictions.Where(() => edoFiscalDocument.CheckoutTime >= startDate.Date))))
+				.Select(Projections.Property(() => edoFiscalDocument.Id))
 				.ListAsync<int>(cancellationToken);
 		}
 
@@ -172,6 +205,23 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 			return edoTasks;
 		}
 
+		public bool HasEdoDocflowDiscrepancyForOrder(IUnitOfWork uow, int orderId)
+		{
+			OrderEdoDocument orderEdoDocumentAlias = null; 
+			FormalEdoRequest edoRequestAlias = null;
+
+			var discrepancies = uow.Session.QueryOver(() => orderEdoDocumentAlias)
+				.JoinEntityAlias(() => edoRequestAlias,
+					() => edoRequestAlias.Task.Id == orderEdoDocumentAlias.DocumentTaskId,
+					JoinType.LeftOuterJoin
+				)
+				.Where(() => edoRequestAlias.Order.Id == orderId)
+				.Select(x => x.DiscrepancyState)
+				.List<EdoDiscrepancyState>();
+
+			return discrepancies.Any(x => x == EdoDiscrepancyState.Active);
+		}
+
 		public IEnumerable<EdoDocflowForOrderNode> GetEdoDocflowsForOrder(IUnitOfWork uow, int orderId)
 		{
 			var sql = @"
@@ -181,13 +231,7 @@ select
 	eod.edo_type as :edo_type,
 	td.id as :taxcom_document_id,
 	td.docflow_id as :taxcom_docflow_id,
-	(
-		SELECT tda.state 
-		FROM taxcom_docflow_actions tda 
-		WHERE tda.taxcom_docflow_id = td.id
-		ORDER BY tda.`time` DESC
-		LIMIT 1
-	) as :last_taxcom_state
+	td.state as :last_taxcom_state
 from taxcom_docflows td
 left join edo_outgoing_documents eod on eod.id = td.edo_document_id
 left join edo_customer_requests ecr on ecr.order_task_id = eod.document_task_id
@@ -199,13 +243,7 @@ select
 	eod.edo_type as :edo_type,
 	td.id as :taxcom_document_id,
 	td.docflow_id as :taxcom_docflow_id,
-	(
-		SELECT tda.state 
-		FROM taxcom_docflow_actions tda 
-		WHERE tda.taxcom_docflow_id = td.id
-		ORDER BY tda.`time` DESC
-		LIMIT 1
-	) as :last_taxcom_state
+	td.state as :last_taxcom_state
 from taxcom_docflows td
 left join edo_outgoing_documents eod on eod.id = td.edo_document_id
 left join edo_transfer_requests etr on etr.transfer_edo_task_id = eod.transfer_task_id
@@ -262,6 +300,38 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.SingleOrDefault();
 
 			return taxcomDocflow;
+		}
+
+		public IList<Guid> GetDocflowIdsStuckInSentOrInProgress(
+			IUnitOfWork uow,
+			string edoAccount,
+			DateTime statusChangedBefore)
+		{
+			var stuckStatuses = new[]
+			{
+				EdoDocFlowStatus.Sent,
+				EdoDocFlowStatus.InProgress
+			};
+
+			var docflowIds =
+				from docflow in uow.Session.Query<TaxcomDocflow>()
+				join orderDocument in uow.Session.Query<OrderEdoDocument>()
+					on docflow.EdoDocumentId equals orderDocument.Id
+				join task in uow.Session.Query<DocumentEdoTask>()
+					on orderDocument.DocumentTaskId equals task.Id
+				join formalRequest in uow.Session.Query<FormalEdoRequest>()
+					on task.FormalEdoRequest.Id equals formalRequest.Id
+				join order in uow.Session.Query<OrderEntity>()
+					on formalRequest.Order.Id equals order.Id
+				join settings in uow.Session.Query<TaxcomEdoSettings>()
+					on order.Contract.Organization.Id equals settings.OrganizationId
+				where stuckStatuses.Contains(docflow.DocFlowState)
+					&& docflow.StateChangeTime <= statusChangedBefore
+					&& docflow.DocflowId != null
+					&& settings.EdoAccount == edoAccount
+				select docflow.DocflowId.Value;
+
+			return docflowIds.Distinct().ToList();
 		}
 
 		public async Task<IList<TimedOutOrderDocumentTaskNode>> GetTimedOutOrderDocumentTasks(
@@ -531,9 +601,9 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.And(() => edoTask.CreationTime >= minCreationTime)
 				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
 				.SelectList(list => list
-					.Select(() => edoTask).WithAlias(() => result.ReceiptTask)
-					.Select(() => edoTaskProblem).WithAlias(() => result.Problem)
-					.Select(() => routineState).WithAlias(() => result.RoutineState)
+					.Select(Projections.Entity(() => edoTask)).WithAlias(() => result.ReceiptTask)
+					.Select(Projections.Entity(() => edoTaskProblem)).WithAlias(() => result.Problem)
+					.Select(Projections.Entity(() => routineState)).WithAlias(() => result.RoutineState)
 					.Select(() => orderAlias.Id).WithAlias(() => result.OrderId)
 					.SelectSubQuery(hasCodesSavedToPoolProjection).WithAlias(() => result.HasCodesSavedToPool)
 				)
@@ -550,54 +620,37 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			int retryIntervalHours,
 			CancellationToken cancellationToken)
 		{
-			ExceptionEdoTaskProblem edoTaskProblem = null;
-			FormalEdoRequest edoRequest = null;
-			OrderEdoTask edoTask = null;
-			OrderEntity orderAlias = null;
-			EdoTaskProblemRoutineState routineState = null;
-			CodePoolMissingProblemNode result = null;
-			
 			var retryIntervalHoursAgo = DateTime.UtcNow.AddHours(-retryIntervalHours);
 
-			var query = uow.Session.QueryOver(() => edoTaskProblem)
-				.JoinAlias(() => edoTaskProblem.EdoTask, () => edoTask)
-				.JoinAlias(() => edoTask.FormalEdoRequest, () => edoRequest)
-				.JoinAlias(() => edoRequest.Order, () => orderAlias)
-				.JoinEntityAlias(() => routineState, () => routineState.Problem.Id == edoTaskProblem.Id, JoinType.LeftOuterJoin)
-				.Where(() => edoTaskProblem.SourceName == problemSourceName)
-				.And(() => edoTaskProblem.State == TaskProblemState.Active)
-				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
-				.And(new Disjunction()
-					.Add(Restrictions.IsNull(Projections.Property(() => routineState.Id)))
-					.Add(Restrictions.IsNull(Projections.Property(() => routineState.LastRetryTime)))
-					.Add(Restrictions.Where(() => routineState.LastRetryTime <= retryIntervalHoursAgo))
-					)
-				.SelectList(list => list
-					.Select(() => edoTaskProblem).WithAlias(() => result.Problem)
-					.Select(() => edoTask).WithAlias(() => result.EdoTask)
-					.Select(() => routineState).WithAlias(() => result.RoutineState)
-				)
-				.TransformUsing(Transformers.AliasToBean<CodePoolMissingProblemNode>())
-				;
-				
+			var query = from problem in uow.Session.Query<ExceptionEdoTaskProblem>()
+						join task in uow.Session.Query<OrderEdoTask>()
+							on problem.EdoTask.Id equals task.Id
+						join request in uow.Session.Query<FormalEdoRequest>()
+							on task.FormalEdoRequest.Id equals request.Id
+						join order in uow.Session.Query<OrderEntity>()
+							on request.Order.Id equals order.Id
+						join rs in uow.Session.Query<EdoTaskProblemRoutineState>()
+							on problem.Id equals rs.Problem.Id into routineStates
+						from rs in routineStates.DefaultIfEmpty()
+						where problem.SourceName == problemSourceName
+							&& problem.State == TaskProblemState.Active
+							&& (rs == null
+								|| rs.LastRetryTime == null
+								|| rs.LastRetryTime <= retryIntervalHoursAgo)
+						orderby (rs == null ? 0 : rs.RetryCount), problem.CreationTime
+						select new CodePoolMissingProblemNode
+						{
+							Problem = problem,
+							EdoTask = task,
+							RoutineState = rs
+						};
+
 			if(batchSize.HasValue)
 			{
-				query.Take(batchSize.Value);
+				query = query.Take(batchSize.Value);
 			}
-				
-			query.OrderBy(
-				Projections.Conditional(
-					Restrictions.IsNull(
-						Projections.Property(() => routineState.Id)),
-					Projections.Constant(0),
-					Projections.ProjectionList()
-						.Create()
-						.Add(Projections.Property(() => routineState.RetryCount))
-						.Add(Projections.Property(() => edoTaskProblem.CreationTime))
-					)
-				);
 
-			return await query.ListAsync<CodePoolMissingProblemNode>(cancellationToken);
+			return await query.ToListAsync(cancellationToken);
 		}
 
 		public async Task<IList<TaxcomSendProblemNode>> GetTaxcomSendProblemNodes(
@@ -605,6 +658,7 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			string problemSourceName,
 			int? batchSize,
 			TimeSpan[] retryDelays,
+			IEnumerable<EdoTaskStatus> excludedTransferTaskStatuses,
 			CancellationToken cancellationToken)
 		{
 			if(retryDelays == null || retryDelays.Length == 0)
@@ -612,27 +666,34 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				throw new ArgumentException("Не заданы задержки между попытками", nameof(retryDelays));
 			}
 
-			var now = DateTime.UtcNow;
+			var now = DateTime.Now;
 			var retryCount = retryDelays.Length;
 
 			var query = from problem in uow.Session.Query<CustomEdoTaskProblem>()
-						join orderTask in uow.Session.Query<OrderEdoTask>()
-							on problem.EdoTask.Id equals orderTask.Id
+						join edoTask in uow.Session.Query<EdoTask>()
+							on problem.EdoTask.Id equals edoTask.Id
 						join orderEdoDocument in uow.Session.Query<OrderEdoDocument>()
-							on orderTask.Id equals orderEdoDocument.DocumentTaskId
+							on edoTask.Id equals orderEdoDocument.DocumentTaskId into orderDocuments
+						from orderEdoDocument in orderDocuments.DefaultIfEmpty()
+						join transferEdoDocument in uow.Session.Query<TransferEdoDocument>()
+							on edoTask.Id equals transferEdoDocument.TransferTaskId into transferDocuments
+						from transferEdoDocument in transferDocuments.DefaultIfEmpty()
 						join routineState in uow.Session.Query<EdoTaskProblemRoutineState>()
 							on problem.Id equals routineState.Problem.Id into routineStates
 						from routineState in routineStates.DefaultIfEmpty()
 						where problem.SourceName == problemSourceName
 							&& problem.State == TaskProblemState.Active
+							&& (orderEdoDocument != null || transferEdoDocument != null)
+							&& (transferEdoDocument == null || !excludedTransferTaskStatuses.Contains(edoTask.Status))
 							&& (routineState == null || routineState.RetryCount < retryCount)
 						orderby routineState == null ? 0 : routineState.RetryCount, problem.CreationTime
 						select new
 						{
 							Problem = problem,
-							OrderTask = orderTask,
+							EdoTask = edoTask,
 							RoutineState = routineState,
-							OrderEdoDocument = orderEdoDocument
+							OrderEdoDocument = orderEdoDocument,
+							TransferEdoDocument = transferEdoDocument
 						};
 
 			if(batchSize.HasValue && batchSize.Value > 0)
@@ -641,49 +702,27 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			}
 
 			var rawResult = await query.ToListAsync(cancellationToken);
-
 			var result = new List<TaxcomSendProblemNode>();
 			foreach(var item in rawResult)
 			{
 				var routineState = item.RoutineState;
-
-				if(routineState == null)
+				if(routineState?.LastRetryTime != null)
 				{
-					result.Add(new TaxcomSendProblemNode
+					var retryIndex = Math.Min(routineState.RetryCount, retryDelays.Length - 1);
+					var nextRetryTime = routineState.LastRetryTime.Value.Add(retryDelays[retryIndex]);
+					if(nextRetryTime > now)
 					{
-						Problem = item.Problem,
-						EdoTask = item.OrderTask,
-						RoutineState = null,
-						OrderEdoDocument = item.OrderEdoDocument
-					});
-					continue;
+						continue;
+					}
 				}
 
-				if(!routineState.LastRetryTime.HasValue)
+				result.Add(new TaxcomSendProblemNode
 				{
-					result.Add(new TaxcomSendProblemNode
-					{
-						Problem = item.Problem,
-						EdoTask = item.OrderTask,
-						RoutineState = routineState,
-						OrderEdoDocument = item.OrderEdoDocument
-					});
-					continue;
-				}
-
-				var retryIndex = Math.Min(routineState.RetryCount, retryDelays.Length - 1);
-				var nextRetryTime = routineState.LastRetryTime.Value.Add(retryDelays[retryIndex]);
-
-				if(nextRetryTime <= now)
-				{
-					result.Add(new TaxcomSendProblemNode
-					{
-						Problem = item.Problem,
-						EdoTask = item.OrderTask,
-						RoutineState = routineState,
-						OrderEdoDocument = item.OrderEdoDocument
-					});
-				}
+					Problem = item.Problem,
+					EdoTask = item.EdoTask,
+					RoutineState = routineState,
+					EdoDocument = (OutgoingEdoDocument)item.OrderEdoDocument ?? item.TransferEdoDocument
+				});
 			}
 
 			if(batchSize.HasValue && batchSize.Value > 0 && result.Count > batchSize.Value)
@@ -787,11 +826,11 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			}
 			
 			query.SelectList(list => list
-					.Select(() => edoTask).WithAlias(() => result.EdoTask)
-					.Select(() => edoTaskProblem).WithAlias(() => result.Problem)
+					.Select(Projections.Entity(() => edoTask)).WithAlias(() => result.EdoTask)
+					.Select(Projections.Entity(() => edoTaskProblem)).WithAlias(() => result.Problem)
 					.Select(() => problemDescription.Description).WithAlias(() => result.ProblemDescription)
 					.Select(() => problemDescription.Recommendation).WithAlias(() => result.Recommendation)
-					.Select(() => routineState).WithAlias(() => result.RoutineState)
+					.Select(Projections.Entity(() => routineState)).WithAlias(() => result.RoutineState)
 					.Select(() => orderAlias.Id).WithAlias(() => result.OrderId)
 					.Select(() => edoTaskProblem.ExceptionMessage).WithAlias(() => result.ExceptionMessage)
 				)
@@ -824,7 +863,9 @@ select
 		left join edo_order_task_items eoti on eoti.product_code_id = tmpc.id
 		where eoti.order_edo_task_id = et.id) as :codes_used_in_task,
 	et.cancellation_reason as :cancellation_reason,
-	eod.status as :edo_document_status
+	eod.id as :edo_document_id,
+	eod.status as :edo_document_status,
+	eod.discrepancy_state as :docflow_discrepancy_state
 from edo_customer_requests ecr
 left join edo_tasks et on et.id = ecr.order_task_id
 left join edo_outgoing_documents eod on eod.document_task_id = et.id
@@ -835,24 +876,30 @@ select
 	eir.`time` as :request_time,
 	eir.id as :request_id,
 	eir.source as :request_source,
-	(select GET_PERSON_NAME_WITH_INITIALS(e.last_name, e.name, e.patronymic) from employees e where e.id = eir.author_id) as :manual_request_author,
+	(select GET_PERSON_NAME_WITH_INITIALS(e.last_name, e.name, e.patronymic) from employees e
+		where e.id = coalesce(eir.author_id, (select o.author_employee_id from orders o
+			where o.id = eir.order_id and eir.source = 'None'
+				and eir.order_document_type in ('Bill', 'SpecialBill')))) as :manual_request_author,
 	eir.order_document_type as :order_document_type,
 	et.id as :task_id,
-	et.`type` as :task_type,
+	coalesce(et.`type`, 'InformalOrderDocument') as :task_type,
 	et.document_type as :formal_document_type,
-	et.status as :task_status,
+	coalesce(et.status, 'Waiting') as :task_status,
 	null as :task_upd_stage,
 	null as :task_receipt_stage,
 	null as :task_tender_stage,
 	null as :codes_count_in_request,
 	null as :codes_used_in_task,
+	et.cancellation_reason as :cancellation_reason,
+	eod.id as :edo_document_id,
 	eod.status as :edo_document_status,
-	et.cancellation_reason as :cancellation_reason
+	eod.discrepancy_state as :docflow_discrepancy_state
 from edo_informal_requests eir
 left join edo_tasks et on et.id = eir.order_document_task_id 
-left join edo_outgoing_documents eod on eod.document_task_id = et.id
+left join edo_outgoing_documents eod on eod.informal_document_task_id = et.id
 where eir.order_id = :order_id
-	and et.`type` in ('Document', 'Receipt', 'Tender', 'InformalOrderDocument', 'SaveCode', 'Withdrawal')
+	and (et.`type` in ('Document', 'Receipt', 'Tender', 'InformalOrderDocument', 'SaveCode', 'Withdrawal')
+		or (et.id is null and eir.order_document_type in ('Bill', 'SpecialBill')))
 ;
 ";
 
@@ -872,8 +919,10 @@ where eir.order_id = :order_id
 				.Map("task_tender_stage", x => x.TaskTenderStage, new EnumStringType<TenderEdoTaskStage>())
 				.Map("codes_count_in_request", x => x.CodesInRequest, NHibernateUtil.Int32)
 				.Map("codes_used_in_task", x => x.CodesUsedInTask, NHibernateUtil.Int32)
-				.Map("edo_document_status", x => x.EdoDocumentStatus, new EnumStringType<EdoDocumentStatus>())
 				.Map("cancellation_reason", x => x.CancellationReason, NHibernateUtil.String)
+				.Map("edo_document_id", x => x.DocumentId, NHibernateUtil.Int32)
+				.Map("edo_document_status", x => x.EdoDocumentStatus, new EnumStringType<EdoDocumentStatus>())
+				.Map("docflow_discrepancy_state", x => x.DocflowDiscrepancyState, new EnumStringType<EdoDiscrepancyState>())
 				.SetResultTransformer();
 
 			query.SetParameter("order_id", orderId);
@@ -893,6 +942,7 @@ where eir.order_id = :order_id
 			var stepStopwatch = Stopwatch.StartNew();
 			OrderEdoTask orderEdoTaskAlias = null;
 			FormalEdoRequest edoRequestAlias = null;
+			InformalEdoRequest informalEdoRequestAlias = null;
 			EdoTaskProblem edoTaskProblemAlias = null;
 			EdoTaskProblemCustomSourceEntity customProblemDescriptionSourceAlias = null;
 			EdoTaskProblemValidatorSourceEntity validatorDescriptionSourceAlias = null;
@@ -905,6 +955,11 @@ where eir.order_id = :order_id
 			var edoTasksProblems = uow.Session.QueryOver(() => edoTaskProblemAlias)
 				.Left.JoinAlias(() => edoTaskProblemAlias.EdoTask, () => orderEdoTaskAlias)
 				.Left.JoinAlias(() => orderEdoTaskAlias.FormalEdoRequest, () => edoRequestAlias)
+				.JoinEntityAlias(
+					() => informalEdoRequestAlias,
+					() => informalEdoRequestAlias.Task.Id == orderEdoTaskAlias.Id,
+					JoinType.LeftOuterJoin
+				)
 				.JoinEntityAlias(
 					() => customProblemDescriptionSourceAlias,
 					() => customProblemDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
@@ -920,7 +975,7 @@ where eir.order_id = :order_id
 					() => exceptionDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
 					JoinType.LeftOuterJoin
 				)
-				.Where(() => edoRequestAlias.Order.Id == orderId)
+				.Where(() => edoRequestAlias.Order.Id == orderId || informalEdoRequestAlias.Order.Id == orderId)
 				.SelectList(list => list
 					.SelectGroup(() => edoTaskProblemAlias.Id).WithAlias(() => resultAlias.TaskProblemId)
 					.Select(() => orderEdoTaskAlias.Id).WithAlias(() => resultAlias.OrderTaskId)
@@ -1302,20 +1357,13 @@ select
 	eod.status as :docflow_status,
 	td.creation_time as :taxcom_docflow_send_time,
 	td.docflow_id as :taxcom_docflow_id,
-	tda.`time` as :last_taxcom_status_update,
-	tda.`state` as :taxcom_status,
-	tda.`true_mark_traceability_status` as :taxcom_true_mark_traceability_status,
-	tda.`error_message` as :taxcom_error_message
+	td.`state_change_time` as :last_taxcom_status_update,
+	td.`state` as :taxcom_status,
+	td.`true_mark_traceability_status` as :taxcom_true_mark_traceability_status,
+	td.`error_message` as :taxcom_error_message
 from edo_outgoing_documents eod
 left join edo_customer_requests ecr on ecr.order_task_id = eod.document_task_id
 left join taxcom_docflows td on td.edo_document_id = eod.id
-left join taxcom_docflow_actions tda ON tda.id = (
-    select id
-    from taxcom_docflow_actions
-    where taxcom_docflow_id = td.id
-    order by time desc
-    limit 1
-)
 where ecr.order_id = :order_id
 union all
 select
@@ -1325,22 +1373,15 @@ select
 	eod.status as :docflow_status,
 	td.creation_time as :taxcom_docflow_send_time,
 	td.docflow_id as :taxcom_docflow_id,
-	tda.`time` as :last_taxcom_status_update,
-	tda.`state` as :taxcom_status,
-	tda.`true_mark_traceability_status` as :taxcom_true_mark_traceability_status,
-	tda.`error_message` as :taxcom_error_message
+	td.`state_change_time` as :last_taxcom_status_update,
+	td.`state` as :taxcom_status,
+	td.`true_mark_traceability_status` as :taxcom_true_mark_traceability_status,
+	td.`error_message` as :taxcom_error_message
 from edo_outgoing_documents eod
 left join edo_transfer_requests etr on etr.transfer_edo_task_id = eod.transfer_task_id 
 left join edo_transfer_request_iterations etri on etri.id = etr.iteration_id 
 left join edo_customer_requests ecr on ecr.order_task_id = etri.order_edo_task_id
 left join taxcom_docflows td on td.edo_document_id = eod.id
-left join taxcom_docflow_actions tda ON tda.id = (
-    select id
-    from taxcom_docflow_actions
-    where taxcom_docflow_id = td.id
-    order by time desc
-    limit 1
-)
 where ecr.order_id = :order_id
 ;
 ";
@@ -1462,9 +1503,14 @@ where ecr.order_id = :order_id
 			CancellationToken cancellationToken)
 			where TTask : OrderEdoTask
 		{
+			var taskIdsWithRetriedDeviations = uow.Session.Query<EdoTaskDeviation>()
+				.Where(x => x.State == TaskProblemState.Active && x.RetryTime != null && x.EdoTask != null)
+				.Select(x => x.EdoTask.Id);
+
 			return uow.Session.Query<TTask>()
 				.Where(x => x.Status == EdoTaskStatus.New && x.CreationTime <= maxCreationTime)
 				.Where(initialStagePredicate)
+				.Where(x => !taskIdsWithRetriedDeviations.Contains(x.Id))
 				.Where(_canProcessOrSendEdo.GetRuleExpression<TTask>())
 				.OrderBy(x => x.CreationTime)
 				.Take(batchSize)
@@ -1478,6 +1524,93 @@ where ecr.order_id = :order_id
 					x.EdoTask.Id == taskId
 					&& x.State == TaskProblemState.Active
 					&& sourceNames.Contains(x.SourceName));
+		}
+
+		public EdoDiscrepancyNode GetEdoDiscrepancy(IUnitOfWork uow, int edoDocumentId)
+		{
+			var sql = $@"
+select
+	o.id as :order_id,
+	o.delivery_date as :delivery_date,
+	o.order_status as :order_status,
+	et.id as :order_task_id,
+	eod.id as :edo_document_id,
+	eod.creation_time as :edo_document_time,
+	eod.status as :document_status,
+	td.docflow_id as :taxcom_docflow_id,
+	td.state as :taxcom_docflow_status,
+	td.state_change_time as :taxcom_status_time,
+	td.cancellation_offer_message as :cancellation_offer_message,
+	td.correction_notice_message  as :correction_notice_message,
+	td.discrepancy_message as :discrepancy_message
+from edo_outgoing_documents eod
+left join edo_tasks et on et.id = eod.document_task_id
+left join edo_customer_requests ecr on ecr.order_task_id = et.id
+left join orders o on o.id = ecr.order_id
+left join taxcom_docflows td ON td.edo_document_id = eod.id
+where eod.discrepancy_state = 'Active'
+and eod.id = :document_id
+";
+
+			var query = uow.Session.CreateSQLQuery(sql)
+				.MapParametersToNode<EdoDiscrepancyNode>()
+				.Map("order_id", x => x.OrderId, NHibernateUtil.Int32)
+				.Map("delivery_date", x => x.DeliveryDate, NHibernateUtil.DateTime)
+				.Map("order_status", x => x.OrderStatus, new EnumStringType<OrderStatus>())
+				.Map("order_task_id", x => x.DocumentEdoTaskId, NHibernateUtil.Int32)
+				.Map("edo_document_id", x => x.ErpDocflowId, NHibernateUtil.Int32)
+				.Map("edo_document_time", x => x.ErpDocflowTime, NHibernateUtil.DateTime)
+				.Map("document_status", x => x.ErpDocflowStatus, new EnumStringType<EdoDocumentStatus>())
+				.Map("taxcom_docflow_id", x => x.TaxcomDocflowId, NHibernateUtil.Guid)
+				.Map("taxcom_docflow_status", x => x.TaxcomDocflowStatus, new EnumStringType<EdoDocFlowStatus>())
+				.Map("taxcom_status_time", x => x.TaxcomStatusTime, NHibernateUtil.DateTime)
+				.Map("cancellation_offer_message", x => x.CancellationOfferMessage, NHibernateUtil.String)
+				.Map("correction_notice_message", x => x.CorrectionNoticeMessage, NHibernateUtil.String)
+				.Map("discrepancy_message", x => x.DiscrepancyMessage, NHibernateUtil.String)
+				.SetResultTransformer();
+
+			query.SetParameter("document_id", edoDocumentId);
+			var result = query.UniqueResult<EdoDiscrepancyNode>();
+			return result;
+		}
+
+		public FormalEdoRequest GetLastActualFormalEdoRequest(IUnitOfWork uow, int orderId)
+		{
+			FormalEdoRequest formalEdoRequestAlias = null;
+			EdoTask edoTaskAlias = null;
+
+			var finishedStatuses = new EdoTaskStatus[]
+			{
+				EdoTaskStatus.Completed,
+				EdoTaskStatus.Cancelled,
+				EdoTaskStatus.InCancellation
+			};
+
+			var request = uow.Session.QueryOver(() => formalEdoRequestAlias)
+				.Left.JoinAlias(() => formalEdoRequestAlias.Task, () => edoTaskAlias)
+				.Where(() => formalEdoRequestAlias.Order.Id == orderId)
+				.WhereRestrictionOn(() => edoTaskAlias.Status).Not.IsIn(finishedStatuses)
+				.OrderBy(() => formalEdoRequestAlias.Time).Desc
+				.Take(1)
+				.SingleOrDefault();
+
+			return request;
+		}
+
+		public IEnumerable<string> GetGtinsInOrder(IUnitOfWork uow, int orderId)
+		{
+			GtinEntity gtinAlias = null;
+			NomenclatureEntity nomenclatureAlias = null;
+			OrderItemEntity orderItemAlias = null;
+
+			var gtins = uow.Session.QueryOver(() => gtinAlias)
+				.JoinAlias(() => gtinAlias.Nomenclature, () => nomenclatureAlias)
+				.JoinEntityAlias(() => orderItemAlias, () => orderItemAlias.Nomenclature == nomenclatureAlias)
+				.Where(() => orderItemAlias.Order.Id == orderId)
+				.Select(x => x.GtinNumber)
+				.List<string>();
+
+			return gtins;
 		}
 	}
 }

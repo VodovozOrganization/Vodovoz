@@ -1,4 +1,4 @@
-﻿using QS.DomainModel.UoW;
+using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +11,13 @@ namespace Vodovoz.EntityRepositories.TrueMark
 {
 	public interface ITrueMarkRepository
 	{
+		/// <summary>Возвращает элементы других задач ЭДО, использующие физические коды.</summary>
+		/// <param name="uow">UOW.</param>
+		/// <param name="taskId">Исключаемая задача.</param>
+		/// <param name="codeIds">Номера физических кодов.</param>
+		/// <returns>Элементы других задач, ссылающиеся на исходные или итоговые коды.</returns>
+		IList<EdoTaskItem> GetItemsUsingCodesInOtherEdoTasks(IUnitOfWork uow, int taskId, IEnumerable<int> codeIds);
+		
 		Task<IEnumerable<TrueMarkWaterIdentificationCode>> LoadWaterCodes(List<int> codeIds, CancellationToken cancellationToken);
 
 		ISet<string> GetAllowedCodeOwnersInn();
@@ -65,26 +72,51 @@ namespace Vodovoz.EntityRepositories.TrueMark
 		/// Возвращает коды маркировки для заказа,
 		/// которые были добавлены складом в документе погрузки автомобиля.
 		/// </summary>
-		IEnumerable<CarLoadDocumentItemTrueMarkProductCode> GetCodesFromWarehouseByOrder(IUnitOfWork uow, int orderId);
+		/// <param name="uow">UOW.</param>
+		/// <param name="orderId">Номер заказа для просмотра без выбранной задачи.</param>
+		/// <param name="edoTaskId">Номер задачи ЭДО; при наличии выбираются только её коды.</param>
+		/// <returns>Коды выбранной задачи или заказа.</returns>
+		IEnumerable<CarLoadDocumentItemTrueMarkProductCode> GetCodesFromWarehouseByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null);
 
 		/// <summary>
 		/// Возвращает коды маркировки для заказа,
 		/// которые были добавлены из маршрутного листа водителем.
 		/// </summary>
-		IEnumerable<RouteListItemTrueMarkProductCode> GetCodesFromDriverByOrder(IUnitOfWork uow, int orderId);
+		/// <param name="uow">UOW.</param>
+		/// <param name="orderId">Номер заказа для просмотра без выбранной задачи.</param>
+		/// <param name="edoTaskId">Номер задачи ЭДО; при наличии выбираются только её коды.</param>
+		/// <returns>Коды выбранной задачи или заказа.</returns>
+		IEnumerable<RouteListItemTrueMarkProductCode> GetCodesFromDriverByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null);
 
 		/// <summary>
 		/// Возвращает коды маркировки для заказа,
 		/// которые были добавлены из самовывоза.
 		/// </summary>
-		IEnumerable<SelfDeliveryDocumentItemTrueMarkProductCode> GetCodesFromSelfdeliveryByOrder(IUnitOfWork uow, int orderId);
+		/// <param name="uow">UOW.</param>
+		/// <param name="orderId">Номер заказа для просмотра без выбранной задачи.</param>
+		/// <param name="edoTaskId">Номер задачи ЭДО; при наличии выбираются только её коды.</param>
+		/// <returns>Коды выбранной задачи или заказа.</returns>
+		IEnumerable<SelfDeliveryDocumentItemTrueMarkProductCode> GetCodesFromSelfdeliveryByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null);
 
 		/// <summary>
 		/// Возвращает коды маркировки для заказа, 
 		/// которые были добавлены из пула в виду отсутствия 
 		/// кодов из других источников (склад, водитель, самовывоз).
 		/// </summary>
-		IEnumerable<AutoTrueMarkProductCode> GetCodesFromPoolByOrder(IUnitOfWork uow, int orderId);
+		/// <param name="uow">UOW.</param>
+		/// <param name="orderId">Номер заказа для просмотра без выбранной задачи.</param>
+		/// <param name="edoTaskId">Номер задачи ЭДО; при наличии выбираются только её коды.</param>
+		/// <returns>Коды выбранной задачи или заказа.</returns>
+		IEnumerable<AutoTrueMarkProductCode> GetCodesFromPoolByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null);
+
+		/// <summary>
+		/// Возвращает переотправленные коды маркировки заказа.
+		/// </summary>
+		/// <param name="uow">Unit of Work</param>
+		/// <param name="orderId">Номер заказа</param>
+		/// <param name="edoTaskId">Номер задачи ЭДО; без него применяется выборка по заказу.</param>
+		/// <returns>Коды выбранной задачи; при выборке по заказу исключаются возвращённые в пул.</returns>
+		IEnumerable<ResentTrueMarkProductCode> GetResentCodesByOrder(IUnitOfWork uow, int orderId, int? edoTaskId = null);
 
 		/// <summary>
 		/// Возвращает отклоненные коды маркировки, принадлежащие заказу по источнику кода.
@@ -95,15 +127,15 @@ namespace Vodovoz.EntityRepositories.TrueMark
 		IList<TrueMarkProductCode> GetRejectedProductCodesByOrder(IUnitOfWork uow, int orderId);
 
 		/// <summary>
-		/// Возвращает автоматические коды ручных ЭДО-заявок указанного заказа по GTIN.
+		/// Возвращает автоматические и переотправленные коды ручных ЭДО-заявок заказа по GTIN.
 		/// </summary>
 		/// <param name="uow">Unit of Work</param>
 		/// <param name="orderId">Номер заказа</param>
 		/// <param name="gtin">GTIN кода</param>
 		/// <param name="sourceCodeStatuses">Статусы исходного кода</param>
 		/// <param name="problem">Проблема кода</param>
-		/// <returns>Список автоматических кодов ручных ЭДО-заявок</returns>
-		IList<AutoTrueMarkProductCode> GetAutoProductCodesByManualEdoRequests(
+		/// <returns>Коды ручных ЭДО-заявок для проверки повторного использования</returns>
+		IList<TrueMarkProductCode> GetReusableProductCodesByManualEdoRequests(
 			IUnitOfWork uow,
 			int orderId,
 			string gtin,
@@ -166,6 +198,14 @@ namespace Vodovoz.EntityRepositories.TrueMark
 		Task<int?> GetOrderIdByTrueMarkProductCode(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode, CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Возвращает номер заказа по коду товара Честного Знака (синхронно, для десктопа)
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="trueMarkProductCode">Код ЧЗ товара</param>
+		/// <returns>Номер заказа</returns>
+		int? GetOrderIdByTrueMarkProductCode(IUnitOfWork uow, TrueMarkProductCode trueMarkProductCode);
+
+		/// <summary>
 		/// Возвращает все коды ЧЗ для промежуточного хранения, добавленные для заказа
 		/// </summary>
 		/// <param name="uow">UnitOfWork</param>
@@ -190,5 +230,169 @@ namespace Vodovoz.EntityRepositories.TrueMark
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns></returns>
 		Task<int?> GetOrderIdByStagingCode(IUnitOfWork uow, StagingTrueMarkCode stagingTrueMarkCode, CancellationToken cancellationToken);
+
+
+		IEnumerable<ManualTrueMarkProductCode> GetManualCodesByOrder(IUnitOfWork uow, int orderId);
+
+		/// <summary>
+		/// Возвращает коды товара адреса маршрутного листа
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="routeListItemId">Номер адреса МЛ</param>
+		/// <returns>Коды товара адреса</returns>
+		IList<RouteListItemTrueMarkProductCode> GetRouteListItemProductCodes(IUnitOfWork uow, int routeListItemId);
+
+		/// <summary>
+		/// Возвращает коды товара адреса маршрутного листа
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="routeListItemId">Номер адреса МЛ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Коды товара адреса</returns>
+		Task<IList<RouteListItemTrueMarkProductCode>> GetRouteListItemProductCodesAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает коды товара адреса маршрутного листа, отобранные по заданным номерам кодов.
+		/// В выборку попадают только коды с заполненным исходным кодом или кодом результата, результат упорядочен по номеру кода.
+		/// Пустой список номеров даёт пустой результат без запроса
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="routeListItemId">Номер адреса МЛ</param>
+		/// <param name="productCodeIds">Номера кодов товара</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Коды товара адреса, упорядоченные по номеру</returns>
+		Task<IList<RouteListItemTrueMarkProductCode>> GetRouteListItemProductCodesByIdsWithSourceOrResultAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			IEnumerable<int> productCodeIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает исходные коды ЧЗ кодов товара адреса маршрутного листа
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="routeListItemId">Номер адреса МЛ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Исходные коды ЧЗ</returns>
+		Task<IList<TrueMarkWaterIdentificationCode>> GetRouteListItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int routeListItemId,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Проверяет, есть ли у адреса маршрутного листа коды товара
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="routeListItemId">Номер адреса МЛ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>true, если у адреса есть хотя бы один код</returns>
+		Task<bool> IsRouteListItemHasProductCodesAsync(IUnitOfWork uow, int routeListItemId, CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает коды товара строк талона погрузки
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="carLoadDocumentItemIds">Номера строк талона</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Коды товара строк</returns>
+		Task<IList<CarLoadDocumentItemTrueMarkProductCode>> GetCarLoadDocumentItemsProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает число кодов товара по строкам талона погрузки
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="carLoadDocumentItemIds">Номера строк талона</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Словарь: номер строки - число кодов. Строк без кодов в словаре нет</returns>
+		Task<IDictionary<int, int>> GetCarLoadDocumentItemsProductCodesCountAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает исходные коды ЧЗ кодов товара строки талона погрузки
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="carLoadDocumentItemId">Номер строки талона</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Исходные коды ЧЗ</returns>
+		Task<IList<TrueMarkWaterIdentificationCode>> GetCarLoadDocumentItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int carLoadDocumentItemId,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Проверяет, добавлены ли коды товара (исходный код или код результата) к строкам талона погрузки
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="carLoadDocumentItemIds">Номера строк талона</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>true, если хотя бы у одной строки есть добавленный код</returns>
+		Task<bool> IsCarLoadDocumentItemsHaveAddedProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> carLoadDocumentItemIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает коды товара строк отпуска самовывоза
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="selfDeliveryDocumentItemIds">Номера строк отпуска самовывоза</param>
+		/// <returns>Коды товара строк</returns>
+		IList<SelfDeliveryDocumentItemTrueMarkProductCode> GetSelfDeliveryDocumentItemsProductCodes(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds);
+
+		/// <summary>
+		/// Возвращает коды товара строк отпуска самовывоза
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="selfDeliveryDocumentItemIds">Номера строк отпуска самовывоза</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Коды товара строк</returns>
+		Task<IList<SelfDeliveryDocumentItemTrueMarkProductCode>> GetSelfDeliveryDocumentItemsProductCodesAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает число кодов товара по строкам отпуска самовывоза
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="selfDeliveryDocumentItemIds">Номера строк отпуска самовывоза</param>
+		/// <returns>Словарь: номер строки - число кодов. Строк без кодов в словаре нет</returns>
+		IDictionary<int, int> GetSelfDeliveryDocumentItemsProductCodesCount(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds);
+
+		/// <summary>
+		/// Возвращает число кодов товара по строкам отпуска самовывоза
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="selfDeliveryDocumentItemIds">Номера строк отпуска самовывоза</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Словарь: номер строки - число кодов. Строк без кодов в словаре нет</returns>
+		Task<IDictionary<int, int>> GetSelfDeliveryDocumentItemsProductCodesCountAsync(
+			IUnitOfWork uow,
+			IEnumerable<int> selfDeliveryDocumentItemIds,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает исходные коды ЧЗ кодов товара строки отпуска самовывоза
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="selfDeliveryDocumentItemId">Номер строки отпуска самовывоза</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Исходные коды ЧЗ</returns>
+		Task<IList<TrueMarkWaterIdentificationCode>> GetSelfDeliveryDocumentItemProductCodesSourceCodesAsync(
+			IUnitOfWork uow,
+			int selfDeliveryDocumentItemId,
+			CancellationToken cancellationToken);
 	}
 }

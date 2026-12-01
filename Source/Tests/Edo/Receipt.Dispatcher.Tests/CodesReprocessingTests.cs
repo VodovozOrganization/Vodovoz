@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -9,6 +9,8 @@ using Edo.Common;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
+using EdoNotifications.Contracts;
+using Notifications.Infrastructure;
 using Edo.Problems.Custom;
 using Edo.Problems.Custom.Sources;
 using Edo.Problems.Exception;
@@ -26,7 +28,6 @@ using QS.Extensions.Observable.Collections.List;
 using TrueMark.Codes.Pool;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Responses;
-using TrueMark.Library;
 using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Data.Repositories.Goods;
@@ -64,6 +65,7 @@ namespace Receipt.Dispatcher.Tests
 			ConfigurePreload<EdoTaskItem>();
 			var repository = Substitute.For<IEdoRepository>();
 			var nomenclatures = Substitute.For<INomenclatureRepository>();
+			var edoSettings = Substitute.For<IEdoSettings>();
 			repository.GetEdoOrganizationsAsync(Arg.Any<CancellationToken>())
 				.Returns(new[] { new OrganizationEntity { INN = Inn } });
 			nomenclatures.GetGtinsAsync(Arg.Any<CancellationToken>())
@@ -76,29 +78,26 @@ namespace Receipt.Dispatcher.Tests
 			};
 			_api.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
 				.Returns(new ProductInstancesInfoResponse { InstanceStatuses = new[] { _codeStatus } });
-			_validator = new TrueMarkTaskCodesValidator(repository, nomenclatures, _api);
+			_validator = new TrueMarkTaskCodesValidator(repository, nomenclatures, edoSettings, _api);
 			var factory = Substitute.For<IUnitOfWorkFactory>();
 			var registrar = new EdoProblemRegistrar(_uow, factory,
-				new EdoTaskCustomSourcesPersister(factory, new EdoTaskProblemCustomSource[]
-				{
-					new IndustryRequisiteMissingOrganizationToken(), new IndustryRequisiteRegualtoryDocumentIsMissing(),
-					new IndustryRequisiteCheckApiError()
-				}),
-				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()));
+				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
+				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
+				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
 			var taskValidator = new EdoTaskValidator(Substitute.For<ILogger<EdoTaskValidator>>(),
 				new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(factory, Array.Empty<IEdoTaskValidator>())),
 				Substitute.For<IServiceProvider>(), registrar);
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
 			var waterCodeService = Substitute.For<ITrueMarkWaterCodeService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
-				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, waterCodeService, _bus);
+				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, waterCodeService, CreateOutbox(_bus));
 			var receiptSettings = Substitute.For<IEdoReceiptSettings>();
 			receiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			_receiptHandler = new ForOwnNeedsReceiptEdoTaskHandler(
 				Substitute.For<ILogger<ForOwnNeedsReceiptEdoTaskHandler>>(), _uow, taskValidator, registrar,
 				providerFactory, new TransferRequestCreator(repository), repository, receiptSettings, _validator,
 				new ReceiptTrueMarkCodesPool(_uow), Substitute.For<ITrueMarkCodesPoolCodeProvider>(),
-				new Tag1260Checker(Substitute.For<IHttpClientFactory>()), Substitute.For<ITrueMarkCodeRepository>(),
+				Substitute.For<ITrueMarkCodeRepository>(),
 				Substitute.For<IGenericRepository<TrueMarkProductCode>>(), Substitute.For<IEdoOrderContactProvider>(),
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, waterCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
@@ -115,17 +114,18 @@ namespace Receipt.Dispatcher.Tests
 			var request = task.FormalEdoRequest;
 			var document = (task as ReceiptEdoTask)?.FiscalDocuments.Single();
 			var committed = false;
-			var publishedAfterCommit = false;
+			var publishedBeforeCommit = false;
 			_uow.CommitAsync(Arg.Any<CancellationToken>()).Returns(_ => { committed = true; return Task.CompletedTask; });
+			// Перезапуск пишется в outbox транзакции задачи, то есть до её коммита
 			_bus.Publish(Arg.Any<ReceiptTaskCreatedEvent>(), Arg.Any<CancellationToken>())
-				.Returns(_ => { publishedAfterCommit = committed; return Task.CompletedTask; });
+				.Returns(_ => { publishedBeforeCommit = !committed; return Task.CompletedTask; });
 			_bus.Publish(Arg.Any<TenderTaskCreatedEvent>(), Arg.Any<CancellationToken>())
-				.Returns(_ => { publishedAfterCommit = committed; return Task.CompletedTask; });
+				.Returns(_ => { publishedBeforeCommit = !committed; return Task.CompletedTask; });
 
 			await HandleTransfer(task);
 
 			AssertNew(task);
-			Assert.True(publishedAfterCommit);
+			Assert.True(publishedBeforeCommit);
 			Assert.Same(request, task.FormalEdoRequest);
 			Assert.Same(_code, task.Items.Single().ProductCode.ResultCode);
 			Assert.Empty(task.Problems);
@@ -146,28 +146,27 @@ namespace Receipt.Dispatcher.Tests
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
-		public async Task PublishFailure_LeavesNewTaskForResendWorker(bool tender)
+		public async Task OutboxFailure_DoesNotCommit(bool tender)
 		{
 			var task = CreateTask(tender);
 			_bus.Publish(Arg.Any<ReceiptTaskCreatedEvent>(), Arg.Any<CancellationToken>())
-				.Returns(Task.FromException(new InvalidOperationException("broker")));
+				.Returns(Task.FromException(new InvalidOperationException("outbox")));
 			_bus.Publish(Arg.Any<TenderTaskCreatedEvent>(), Arg.Any<CancellationToken>())
-				.Returns(Task.FromException(new InvalidOperationException("broker")));
-			await HandleTransfer(task);
-			AssertNew(task);
-			Assert.Empty(task.Problems);
-			await _uow.Received(1).CommitAsync(default);
+				.Returns(Task.FromException(new InvalidOperationException("outbox")));
+			// Ошибка записи в outbox — ошибка транзакции: задача не коммитится, сообщение будет обработано повторно
+			await Assert.ThrowsAsync<InvalidOperationException>(() => HandleTransfer(task));
+			await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
 		}
 
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
-		public async Task CommitFailure_DoesNotPublishRestart(bool tender)
+		public async Task CommitFailure_Throws(bool tender)
 		{
 			var task = CreateTask(tender);
 			_uow.CommitAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new InvalidOperationException("commit")));
+			// Перезапуск записан в outbox той же транзакции и откатывается вместе с ней
 			await Assert.ThrowsAsync<InvalidOperationException>(() => HandleTransfer(task));
-			Assert.Empty(_bus.ReceivedCalls());
 		}
 
 		[Theory]
@@ -298,6 +297,13 @@ namespace Receipt.Dispatcher.Tests
 			await Validate(task);
 			Assert.Equal(EdoReceiptStatus.Transfering, task.ReceiptStatus);
 			Assert.Equal(EdoTaskStatus.InProgress, task.Status);
+		}
+
+		private static TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus> CreateOutbox(IPublishEndpoint publishEndpoint)
+		{
+			var outbox = Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>();
+			outbox.GetPublishEndpoint(Arg.Any<IUnitOfWork>()).Returns(publishEndpoint);
+			return outbox;
 		}
 
 		private OrderEdoTask CreateTask(bool tender)

@@ -1,4 +1,4 @@
-using ClosedXML.Excel;
+﻿using ClosedXML.Excel;
 using Core.Infrastructure;
 using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
@@ -67,7 +67,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.TrueMark
 					from subdivision in subdivisions.DefaultIfEmpty()
 					join gg in unitOfWork.Session.Query<GeoGroup>() on subdivision.GeographicGroup.Id equals gg.Id into geoGroups
 					from geoGroup in geoGroups.DefaultIfEmpty()
-					join sc in unitOfWork.Session.Query<RouteListItemTrueMarkProductCode>() on routeListItem.Id equals sc.RouteListItem.Id into scannedCodes
+					join sc in unitOfWork.Session.Query<RouteListItemTrueMarkProductCode>() on (int?)routeListItem.Id equals sc.RouteListItemId into scannedCodes
 					from scannedCode in scannedCodes.DefaultIfEmpty()
 					join ic in unitOfWork.Session.Query<TrueMarkWaterIdentificationCode>() on scannedCode.SourceCode.Id equals ic.Id into identificationCodes
 					from identificationCode in identificationCodes.DefaultIfEmpty()
@@ -90,7 +90,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.TrueMark
 							.Sum() ?? 0
 
 					where
-						routeList.Date >= createDateFrom && routeList.Date < createDateTo.AddDays(1)
+						routeList.Date >= createDateFrom && routeList.Date <= createDateTo
 						&& routeListItem.Status == RouteListItemStatus.Completed
 						&& !(order.PaymentType == Domain.Client.PaymentType.Cashless
 							&& (edoAccountByOrder.ConsentForEdoStatus == ConsentForEdoStatus.Agree

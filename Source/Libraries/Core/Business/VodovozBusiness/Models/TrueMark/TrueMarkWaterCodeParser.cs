@@ -46,7 +46,7 @@ namespace Vodovoz.Models.TrueMark
 		/// <inheritdoc cref="TrueMarkWaterCodeParser"/>
 		public TrueMarkWaterCode Parse(string rawCode)
 		{
-			var pattern = $"^(?<{_specialCodeName}>(\\\\u00e8)|(\\\\u001d)|([\\u00e8,\\u001d]{{1}}))(?<IdentificationCode>01(?<{_gtinGroupName}>[^{_restrictedChar}]{{14}})21(?<{_serialGroupName}>[^{_restrictedChar}]{{13}}))((\\\\u001d)|([\\u001d]{{1}}))93(?<{_checkGroupName}>[^{_restrictedChar}]{{4}})$";
+			var pattern = $"^(?<{_specialCodeName}>(\\\\u00e8)|(\\\\u001d)|([\\u00e8,\\u001d]{{1}}))?(?<IdentificationCode>01(?<{_gtinGroupName}>[^{_restrictedChar}]{{14}})21(?<{_serialGroupName}>[^{_restrictedChar}]{{13}}))((\\\\u001d)|([\\u001d]{{1}}))?93(?<{_checkGroupName}>[^{_restrictedChar}]{{4}})$";
 			var regex = new Regex(pattern);
 			var match = regex.Match(rawCode);
 			
@@ -214,12 +214,6 @@ namespace Vodovoz.Models.TrueMark
 			return $"01{trueMarkWaterCode.Gtin}21{trueMarkWaterCode.SerialNumber}\u001d93{trueMarkWaterCode.CheckCode}";
 		}
 
-		[Obsolete("Используйте свойство Tag1260Code в коде")]
-		public string GetProductCodeForTag1260(ITrueMarkWaterCode trueMarkWaterCode)
-		{			
-			return $"01{trueMarkWaterCode.Gtin}21{trueMarkWaterCode.SerialNumber}\u001d93{trueMarkWaterCode.CheckCode}";
-		}
-
 		public TrueMarkWaterCode ParseCodeFrom1c(string code)
 		{
 			var cleanCode = code
@@ -260,7 +254,7 @@ namespace Vodovoz.Models.TrueMark
 			return result;
 		}
 		
-		public TrueMarkWaterCode ParseCodeFromSelfDelivery(string code)
+		public TrueMarkWaterCode ParseCodeFromManual(string code)
 		{
 			var pattern = $@"(?<IdentificationCode>01(?<{_gtinGroupName}>.{{14}})21(?<{_serialGroupName}>.{{13}}))93(?<{_checkGroupName}>.{{4}})";
 			var regex = new Regex(pattern);

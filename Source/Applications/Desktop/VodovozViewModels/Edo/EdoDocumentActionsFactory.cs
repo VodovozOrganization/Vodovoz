@@ -1,6 +1,8 @@
-using EdoService.Library;
+﻿using EdoService.Library;
 using Gamma.Binding.Core;
 using QS.Dialog;
+using QS.DomainModel.UoW;
+using QS.Navigation;
 using QS.Services;
 using System;
 using System.Collections.Generic;
@@ -9,6 +11,8 @@ using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Permissions;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Rules.Edo;
+using Vodovoz.Settings;
 
 namespace Vodovoz.ViewModels.Edo
 {
@@ -17,15 +21,25 @@ namespace Vodovoz.ViewModels.Edo
 		private readonly IInteractiveService _interactiveService;
 		private readonly IEdoService _edoService;
 		private readonly ICurrentPermissionService _currentPermissionService;
+		private readonly CanProcessOrSendEdoByClosingAccountingDate _canProcessOrSendEdo;
+		private readonly IUnitOfWorkFactory _uowFactory;
+		private readonly INavigationManager _navigationManager;
 
 		public EdoDocumentActionsFactory(
 			IInteractiveService interactiveService,
 			IEdoService edoService,
-			ICurrentPermissionService currentPermissionService)
+			ICurrentPermissionService currentPermissionService,
+			CanProcessOrSendEdoByClosingAccountingDate canProcessOrSendEdo,
+			IUnitOfWorkFactory uowFactory,
+			INavigationManager navigationManager
+			)
 		{
 			_interactiveService = interactiveService ?? throw new ArgumentNullException(nameof(interactiveService));
 			_edoService = edoService ?? throw new ArgumentNullException(nameof(edoService));
 			_currentPermissionService = currentPermissionService ?? throw new ArgumentNullException(nameof(currentPermissionService));
+			_canProcessOrSendEdo = canProcessOrSendEdo ?? throw new ArgumentNullException(nameof(canProcessOrSendEdo));
+			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
+			_navigationManager = navigationManager ?? throw new ArgumentNullException(nameof(navigationManager));
 		}
 
 		public IEnumerable<BusyCommand> CreateActions(
@@ -40,7 +54,7 @@ namespace Vodovoz.ViewModels.Edo
 			var actions = new List<BusyCommand>();
 			var documentNode = document.Document;
 
-			if(documentNode.TaskStatus == EdoTaskStatus.New)
+			if(documentNode.TaskStatus == EdoTaskStatus.New && document.DocumentType != EdoInOrderDocumentType.Bill)
 			{
 				if(CanResendNewTask(documentNode))
 				{
@@ -61,12 +75,39 @@ namespace Vodovoz.ViewModels.Edo
 				case EdoInOrderDocumentType.SaveCode:
 					CreateSaveCodeActions(actions, document.Document);
 					break;
+				case EdoInOrderDocumentType.Bill:
+					CreateBillActions(actions, documentNode, onActionCompleted);
+					break;
 				case EdoInOrderDocumentType.Tender:
 				default:
 					break;
 			}
 
 			return actions;
+		}
+
+		private void CreateBillActions(List<BusyCommand> actions, EdoInOrderDocumentNode document, Action onActionCompleted)
+		{
+			if(document.TaskId <= 0 || !_currentPermissionService.ValidatePresetPermission("can_resend_edo_documents")
+				|| !_edoService.CanResendBillEdoDocument(document.TaskStatus, document.EdoDocumentStatus))
+			{
+				return;
+			}
+
+			actions.Add(new BusyCommand("Переотправить", () =>
+			{
+				if(IsResendBlockedByClosedPeriod(document.TaskId))
+				{
+					return;
+				}
+
+				var result = _edoService.ResendBillEdoDocument(document.TaskId);
+				ShowResult(result);
+				if(result.IsSuccess)
+				{
+					onActionCompleted?.Invoke();
+				}
+			}));
 		}
 
 		private static bool CanResendNewTask(EdoInOrderDocumentNode document) =>
@@ -84,6 +125,11 @@ namespace Vodovoz.ViewModels.Edo
 				"Переотправить",
 				() =>
 				{
+					if(IsResendBlockedByClosedPeriod(document.TaskId))
+					{
+						return;
+					}
+
 					var result = _edoService.ResendNewEdoTask(document.TaskId);
 					ShowResult(result);
 
@@ -99,7 +145,9 @@ namespace Vodovoz.ViewModels.Edo
 			EdoInOrderDocumentNode document,
 			Action onActionCompleted)
 		{
-			if(document.EdoDocumentStatus != EdoDocumentStatus.Succeed)
+			var hasActiveDiscrepancy = document.DocflowDiscrepancyState == EdoDiscrepancyState.Active;
+
+			if(document.EdoDocumentStatus != EdoDocumentStatus.Succeed && !hasActiveDiscrepancy)
 			{
 				actions.Add(new BusyCommand(
 					"Переотправить",
@@ -107,18 +155,22 @@ namespace Vodovoz.ViewModels.Edo
 				));
 			}
 
-			if(IsDocumentCompletedWithClarification(document)
-				&& _currentPermissionService.ValidatePresetPermission(EdoPermissions.CanResendEdoDocumentWithCodesFromPool))
+			if(hasActiveDiscrepancy)
 			{
 				actions.Add(new BusyCommand(
-					"Переотправить с кодами из пула",
-					() => ResendUpdWithCodesFromPool(document, onActionCompleted)
+					"Открыть расхождение",
+					() => _navigationManager.OpenViewModel<EdoDiscrepancyViewModel, int>(null, document.DocumentId, OpenPageOptions.IgnoreHash)
 				));
 			}
 		}
 
 		private void ResendUpd(EdoInOrderDocumentNode document, Action onActionCompleted)
 		{
+			if(IsResendBlockedByClosedPeriod(document.TaskId))
+			{
+				return;
+			}
+
 			if(IsCanResendViaOrderDocumentSendEvent(document))
 			{
 				ResendViaOrderDocumentSendEvent(document, onActionCompleted);
@@ -128,13 +180,6 @@ namespace Vodovoz.ViewModels.Edo
 			if(IsDocumentInProgressOrSent(document))
 			{
 				ResendUpdWithCancellation(document, onActionCompleted);
-				return;
-			}
-
-			if(IsDocumentCompletedWithClarification(document))
-			{
-				ShowResult(_edoService.ResendEdoDocumentWithOriginalCodes(document.TaskId));
-				onActionCompleted?.Invoke();
 				return;
 			}
 
@@ -195,6 +240,11 @@ namespace Vodovoz.ViewModels.Edo
 
 		private void ResendUpdWithCancellation(EdoInOrderDocumentNode document, Action onActionCompleted)
 		{
+			if(IsResendBlockedByClosedPeriod(document.TaskId))
+			{
+				return;
+			}
+
 			if(!_currentPermissionService.ValidatePresetPermission(EdoPermissions.CanResendEdoDocumentWithCancellation))
 			{
 				_interactiveService.ShowMessage(
@@ -220,23 +270,6 @@ namespace Vodovoz.ViewModels.Edo
 			}
 		}
 
-		private void ResendUpdWithCodesFromPool(EdoInOrderDocumentNode document, Action onActionCompleted)
-		{
-			if(!_interactiveService.Question(
-				"Документ будет переотправлен с подбором новых кодов ЧЗ из пула. Продолжить?"))
-			{
-				return;
-			}
-
-			ShowResult(_edoService.ResendEdoDocumentForOrderWithCodesFromPool(document.TaskId));
-			onActionCompleted?.Invoke();
-		}
-
-		private bool IsDocumentCompletedWithClarification(EdoInOrderDocumentNode document)
-		{
-			return document.EdoDocumentStatus == EdoDocumentStatus.Warning
-				|| document.EdoDocumentStatus == EdoDocumentStatus.CompletedWithDivergences;
-		}
 
 		private static bool IsDocumentInProgressOrSent(EdoInOrderDocumentNode document)
 		{
@@ -257,6 +290,11 @@ namespace Vodovoz.ViewModels.Edo
 					"Переобработать проблему",
 					() =>
 					{
+						if(IsResendBlockedByClosedPeriod(document.TaskId))
+						{
+							return;
+						}
+
 						var result = _edoService.RehandleNewReceiptDocumentWithProblem(document.TaskId);
 						if(result.IsSuccess)
 						{
@@ -284,7 +322,15 @@ namespace Vodovoz.ViewModels.Edo
 			{
 				actions.Add(new BusyCommand(
 					"Переотправить",
-					() => ShowResult(_edoService.TryResendUpdDocument(document.TaskId))
+					() =>
+					{
+						if(IsResendBlockedByClosedPeriod(document.TaskId))
+						{
+							return;
+						}
+
+						ShowResult(_edoService.TryResendUpdDocument(document.TaskId));
+					}
 				));
 			}
 		}
@@ -298,13 +344,77 @@ namespace Vodovoz.ViewModels.Edo
 			{
 				actions.Add(new BusyCommand(
 					"Переотправить",
-					() => ShowResult(_edoService.TryResendReceiptDocument(document.TaskId))
+					() =>
+					{
+						if(IsResendBlockedByClosedPeriod(document.TaskId))
+						{
+							return;
+						}
+
+						ShowResult(_edoService.TryResendReceiptDocument(document.TaskId));
+					}
 				));
 			}
 		}
 
-		private void ShowErrorMessage(IEnumerable<Error> errors)
+		private bool IsResendBlockedByClosedPeriod(int taskId)
 		{
+			var accountingDate = GetAccountingDate(taskId);
+
+			try
+			{
+				if(_canProcessOrSendEdo.Check(accountingDate))
+				{
+					return false;
+				}
+			}
+			catch(System.Exception ex) when (ex is InvalidOperationException || ex is SettingException)
+			{
+				return false;
+			}
+
+			if(_currentPermissionService.ValidatePresetPermission(
+				BookkeeppingPermissions.CanSendEdoDocumentsForPreviousPeriods))
+			{
+				_edoService.AllowResendInClosedAccountingPeriod(taskId);
+				return false;
+			}
+
+			_interactiveService.ShowMessage(ImportanceLevel.Error,
+				"Не удалось переотправить документ.\nПричина:\nДокумент в закрытом бухгалтерском периоде. "
+				+ "Для переотправки обратитесь в бухгалтерию");
+			return true;
+		}
+
+		private DateTime? GetAccountingDate(int taskId)
+		{
+			using(var uow = _uowFactory.CreateWithoutRoot())
+			{
+				var task = uow.GetById<EdoTask>(taskId);
+
+				switch (task)
+				{
+					case OrderDocumentEdoTask _:
+					{
+						var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId);
+						if(request?.Order != null)
+						{
+							return request.Order.DeliveryDate;
+						}
+
+						break;
+					}
+					case OrderEdoTask orderTask when orderTask.FormalEdoRequest?.Order?.DeliveryDate != null:
+						return orderTask.FormalEdoRequest.Order.DeliveryDate;
+					case ReceiptEdoTask receiptTask when receiptTask.FiscalDocuments.Any():
+						return receiptTask.FiscalDocuments.Max(x => x.FiscalTime ?? x.CheckoutTime);
+				}
+
+				return task?.CreationTime;
+			}
+		}
+
+		private void ShowErrorMessage(IEnumerable<Error> errors)		{
 			_interactiveService.ShowMessage(
 				ImportanceLevel.Error,
 				"Не удалось переотправить документ.\nПричины:\n - " +

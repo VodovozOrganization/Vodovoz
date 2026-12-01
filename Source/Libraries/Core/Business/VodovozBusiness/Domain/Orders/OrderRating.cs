@@ -6,6 +6,7 @@ using QS.DomainModel.Entity;
 using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Domain.Employees;
+using VodovozBusiness.Domain.Orders;
 
 namespace Vodovoz.Domain.Orders
 {
@@ -18,6 +19,8 @@ namespace Vodovoz.Domain.Orders
 	[HistoryTrace]
 	public class OrderRating : PropertyChangedBase, IDomainObject
 	{
+		public const int CommentMaxLength = 1000;
+
 		private OnlineOrder _onlineOrder;
 		private Order _order;
 		private DateTime _created;
@@ -133,7 +136,7 @@ namespace Vodovoz.Domain.Orders
 
 			if(onlineOrderId.HasValue)
 			{
-				orderRating.OnlineOrder = new OnlineOrder
+				orderRating.OnlineOrder = new OnlineOrderV2
 				{
 					Id = onlineOrderId.Value
 				};
