@@ -151,7 +151,8 @@ namespace DriverAPI.Library.V6.Services
 				routeListItem,
 				_aPISmsPaymentModel.GetOrderSmsPaymentStatus(orderId),
 				_fastPaymentModel.GetOrderFastPaymentStatus(orderId, vodovozOrder.OnlinePaymentNumber),
-				cancellationToken);
+				cancellationToken,
+				useRoomTypeDisplayName: true);
 
 			var additionalInfo = GetAdditionalInfo(vodovozOrder);
 
@@ -188,7 +189,8 @@ namespace DriverAPI.Library.V6.Services
 					routeListItem,
 					smsPaymentStatus,
 					qrPaymentStatus,
-					cancellationToken);
+					cancellationToken,
+					useRoomTypeDisplayName: true);
 				order.OrderAdditionalInfo = GetAdditionalInfo(vodovozOrder).Value;
 				result.Add(order);
 			}
