@@ -788,7 +788,7 @@ namespace Vodovoz
 
 			DeleteConfig.AddHibernateDeleteInfo<ServiceClaimHistory>();
 
-			DeleteConfig.AddHibernateDeleteInfo<DiscountReason>()
+			DeleteConfig.AddHibernateDeleteInfo<DiscountReasonBase>()
 				.AddRemoveFromDependence<OrderItem>(x => x.DiscountReasons);
 
 			DeleteConfig.AddHibernateDeleteInfo<NonReturnReason>();
@@ -942,8 +942,7 @@ namespace Vodovoz
 				.AddDeleteDependence<SelfDeliveryDocumentReturned>(x => x.Document);
 
 			DeleteConfig.AddHibernateDeleteInfo<SelfDeliveryDocumentItem>()
-				.AddDeleteCascadeDependence(x => x.GoodsAccountingOperation)
-				.AddClearDependence<SelfDeliveryDocumentItemTrueMarkProductCode>(x => x.SelfDeliveryDocumentItem);
+				.AddDeleteCascadeDependence(x => x.GoodsAccountingOperation);
 
 			DeleteConfig.AddHibernateDeleteInfo<SelfDeliveryDocumentReturned>()
 				.AddDeleteCascadeDependence(x => x.GoodsAccountingOperation);

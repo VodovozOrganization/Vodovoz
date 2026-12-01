@@ -31,7 +31,7 @@ namespace Edo.Documents
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
 		private readonly EdoCancellationService _edoCancellationService;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
-		private readonly IBus _messageBus;
+		private readonly IPublishEndpoint _publishEndpoint;
 
 		public DocumentEdoTaskHandler(
 			ILogger<DocumentEdoTaskHandler> logger,
@@ -43,7 +43,7 @@ namespace Edo.Documents
 			EdoProblemRegistrar edoProblemRegistrar,
 			EdoCancellationService edoCancellationService,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
-			IBus messageBus
+			IPublishEndpoint publishEndpoint
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -55,7 +55,7 @@ namespace Edo.Documents
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
-			_messageBus = messageBus ?? throw new ArgumentNullException(nameof(messageBus));
+			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 		}
 
 		// handle new
@@ -93,18 +93,14 @@ namespace Edo.Documents
 			// предзагрузка для ускорения
 			var productCodes = await _uow.Session.QueryOver<TrueMarkProductCode>()
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoRequest.Id == edoTask.FormalEdoRequest.Id)
 				.ListAsync(cancellationToken);
 
 			var taskCodes = await _uow.Session.QueryOver<EdoTaskItem>()
 				.Fetch(SelectMode.Fetch, x => x.ProductCode)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoTask.Id == edoTask.Id)
 				.ListAsync(cancellationToken);
 
@@ -221,10 +217,10 @@ namespace Edo.Documents
 			edoTask.Status = EdoTaskStatus.InProgress;
 
 			await _uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
-			await _uow.CommitAsync(cancellationToken);
 
 			var message = new OrderDocumentSendEvent { OrderDocumentId = customerDocument.Id };
-			await _messageBus.Publish(message, cancellationToken);
+			await _publishEndpoint.Publish(message, cancellationToken);
+			await _uow.CommitAsync(cancellationToken);
 		}
 
 		private bool IsFormalDocument(DocumentEdoTask edoTask)
@@ -306,9 +302,7 @@ namespace Edo.Documents
 
 			var productCodes = await _uow.Session.QueryOver<TrueMarkProductCode>()
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoRequest.Id == edoTask.FormalEdoRequest.Id)
 				.ListAsync();
 
@@ -390,6 +384,14 @@ namespace Edo.Documents
 			}
 			
 			var edoTask = await _uow.Session.GetAsync<DocumentEdoTask>(document.DocumentTaskId, cancellationToken);
+
+			// Повторное или запоздавшее событие отправки не должно откатить уже принятый документ
+			if(edoTask.Stage == DocumentEdoTaskStage.Completed)
+			{
+				_logger.LogWarning("Задача ЭДО {EdoTaskId} уже завершена, {SentEvent} по документу {EdoDocumentId} пропущено",
+					edoTask.Id, sentEvent, edoDocumentId);
+				return;
+			}
 
 			if(_edoCancellationService.IsEdoTaskMustBeCancelled(edoTask))
 			{

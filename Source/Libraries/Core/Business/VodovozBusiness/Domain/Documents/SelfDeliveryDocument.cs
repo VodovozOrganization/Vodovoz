@@ -24,8 +24,10 @@ using Vodovoz.EntityRepositories.Logistic;
 using Vodovoz.EntityRepositories.Operations;
 using Vodovoz.EntityRepositories.Stock;
 using Vodovoz.EntityRepositories.Store;
+using Vodovoz.EntityRepositories.TrueMark;
 using Vodovoz.Settings.Nomenclature;
 using Vodovoz.Tools.CallTasks;
+using VodovozBusiness.Controllers;
 
 namespace Vodovoz.Domain.Documents
 {
@@ -158,6 +160,15 @@ namespace Vodovoz.Domain.Documents
 				throw new ArgumentNullException(nameof(orderEdoRequestRepository));
 			}
 
+			if(!(validationContext.GetService(typeof(ITrueMarkRepository)) is ITrueMarkRepository trueMarkRepository))
+			{
+				throw new ArgumentNullException(nameof(trueMarkRepository));
+			}
+
+			// Коды загружаются один раз на документ и только если проверка кодов нужна
+			var addedCodesCountByItemId = new Lazy<IDictionary<int, int>>(() =>
+				trueMarkRepository.GetSelfDeliveryDocumentItemsProductCodesCount(unitOfWork, Items.Select(x => x.Id)));
+
 			foreach(var item in Items)
 			{
 				if(item.Amount > item.AmountInStock)
@@ -187,7 +198,7 @@ namespace Vodovoz.Domain.Documents
 					   Vodovoz.Core.Domain.Permissions.LogisticPermissions.RouteListItem.CanSetCompletedStatusWhenNotAllTrueMarkCodesAdded)
 				   && Order.Client.ReasonForLeaving == ReasonForLeaving.Resale
 				   && item.Nomenclature.IsAccountableInTrueMark
-				   && item.Amount > item.TrueMarkProductCodes.Count
+				   && item.Amount > (addedCodesCountByItemId.Value.TryGetValue(item.Id, out var addedCodesCount) ? addedCodesCount : 0)
 				   && Order.Client.IsNewEdoProcessing)
 				{
 					yield return new ValidationResult(
@@ -585,6 +596,7 @@ namespace Vodovoz.Domain.Documents
 		/// <param name="selfDeliveryRepository"></param>
 		/// <param name="cashRepository"></param>
 		/// <param name="callTaskWorker"></param>
+		/// <param name="saleHandler"></param>
 		/// <returns></returns>
 		public virtual bool FullyShiped(
 			IUnitOfWork uow,
@@ -592,11 +604,13 @@ namespace Vodovoz.Domain.Documents
 			IRouteListItemRepository routeListItemRepository,
 			ISelfDeliveryRepository selfDeliveryRepository,
 			ICashRepository cashRepository,
-			ICallTaskWorker callTaskWorker)
+			ICallTaskWorker callTaskWorker,
+			IOrderSaleHandler saleHandler)
 		{
 			//Проверка текущего документа
 			return Order.TryCloseSelfDeliveryOrderWithCallTask(
 				uow,
+				saleHandler,
 				nomenclatureSettings,
 				routeListItemRepository,
 				selfDeliveryRepository,

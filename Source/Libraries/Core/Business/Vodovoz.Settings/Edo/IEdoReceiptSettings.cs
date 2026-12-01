@@ -9,14 +9,6 @@ namespace Vodovoz.Settings.Edo
 		/// </summary>
 		string EdoReceiptApiUrl { get; }
 
-
-		/// <summary>
-		/// Id текущего регламентирующего документа для отраслевых реквизитов
-		/// Необходим для разрешительного режима в чеках
-		/// </summary>
-		int IndustryRequisiteRegulatoryDocumentId { get; }
-
-
 		/// <summary>
 		/// Максимальное количество кодов ЧЗ в одном чеке
 		/// </summary>
@@ -36,6 +28,12 @@ namespace Vodovoz.Settings.Edo
 		/// Интервал проверки чеков, зависших в очереди.
 		/// </summary>
 		TimeSpan ReceiptQueueNotificationWorkerInterval { get; }
+
+		/// <summary>
+		/// Минимальное время нахождения чека в очереди, после которого он попадает
+		/// в проверку статуса и уведомления о зависших чеках.
+		/// </summary>
+		TimeSpan ReceiptQueueNotificationMinQueueAge { get; }
 
 		/// <summary>
 		/// Интервал повторных уведомлений о чеке, зависшем в очереди.

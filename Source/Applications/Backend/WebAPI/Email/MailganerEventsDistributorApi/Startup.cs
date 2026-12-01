@@ -1,4 +1,4 @@
-﻿using MailganerEventsDistributorApi.DataAccess;
+using MailganerEventsDistributorApi.DataAccess;
 using MailganerEventsDistributorApi.HealthChecks;
 using MailganerEventsDistributorApi.Middleware;
 using MassTransit;
@@ -59,7 +59,7 @@ namespace MailganerEventsDistributorApi
 				{
 					var transportSettings = new ConfigTransportSettings();
 					Configuration.Bind("RabbitMQEmailProdHost", transportSettings);
-					
+
 					busConf.ConfigureRabbitMq(
 						(rabbitMq, context) => rabbitMq.AddUpdateEmailStatusTopology(context),
 						transportSettings);

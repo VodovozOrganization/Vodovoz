@@ -1,4 +1,5 @@
-﻿using Edo.Common;
+﻿using System;
+using Edo.Common;
 using Edo.Problems;
 using Edo.Transport;
 using MassTransit;
@@ -9,7 +10,6 @@ using System.Reflection;
 using Edo.Admin;
 using Edo.Transport.Factories;
 using TrueMark.Codes.Pool;
-using TrueMark.Library;
 
 namespace Edo.Receipt.Dispatcher
 {
@@ -24,7 +24,6 @@ namespace Edo.Receipt.Dispatcher
 			services.TryAddScoped<ReceiptEdoTaskHandler>();
 			services.TryAddScoped<ResaleReceiptEdoTaskHandler>();
 			services.TryAddScoped<ForOwnNeedsReceiptEdoTaskHandler>();
-			services.TryAddScoped<Tag1260Checker>();
 			services.TryAddScoped<ISaveCodesService, SaveCodesService>();
 
 			services
@@ -37,14 +36,17 @@ namespace Edo.Receipt.Dispatcher
 
 			return services;
 		}
-
-		public static IServiceCollection AddEdoReceiptDispatcher(this IServiceCollection services)
+		public static IServiceCollection AddEdoReceiptDispatcher(
+			this IServiceCollection services,
+			Action<IBusRegistrationConfigurator> configureBus = null)
 		{
 			services.AddEdoReceiptDispatcherServices();
 
 			services.AddEdoMassTransit(configureBus: cfg =>
 			{
 				cfg.AddConsumers(Assembly.GetExecutingAssembly());
+
+				configureBus?.Invoke(cfg);
 			});
 
 			return services;

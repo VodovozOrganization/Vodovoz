@@ -32,6 +32,21 @@ namespace Vodovoz.Core.Data.Repositories
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Получает список идентификаторов фискальных документов со статусом ошибки (Failed),
+		/// подлежащих повторной обработке за указанный период времени
+		/// </summary>
+		/// <param name="uow">Сессия базы данных (Unit of Work)</param>
+		/// <param name="startDate">Начальная дата периода выборки (нижняя граница: за последние N дней с учетом закрытого бухгалтерского периода)</param>
+		/// <param name="endDate">Конечная дата периода выборки (верхняя граница: чеки с ошибкой старше X часов для исключения свежих документов)</param>
+		/// <param name="cancellationToken">Токен отмены операции</param>
+		/// <returns>Список идентификаторов фискальных документов</returns>
+		Task<IList<int>> GetFailedFiscalDocumentIdsForReprocessing(
+			IUnitOfWork uow,
+			DateTime startDate,
+			DateTime endDate,
+			CancellationToken cancellationToken);
+
+		/// <summary>
 		/// Получить список организаций
 		/// </summary>
 		/// <param name="cancellationToken">Токен отмены</param>
@@ -292,6 +307,7 @@ namespace Vodovoz.Core.Data.Repositories
 		/// <param name="problemSourceName">Имя источника проблемы</param>
 		/// <param name="batchSize">Размер партии</param>
 		/// <param name="retryDelays">Массив задержек между попытками</param>
+		/// <param name="excludedTransferTaskStatuses">Статусы трансферов, исключаемые из обработки</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Список узлов проблем с отправкой в Такском</returns>
 		Task<IList<TaxcomSendProblemNode>> GetTaxcomSendProblemNodes(
@@ -299,6 +315,7 @@ namespace Vodovoz.Core.Data.Repositories
 			string problemSourceName,
 			int? batchSize,
 			TimeSpan[] retryDelays,
+			IEnumerable<EdoTaskStatus> excludedTransferTaskStatuses,
 			CancellationToken cancellationToken);
 
 		/// <summary>
@@ -330,6 +347,14 @@ namespace Vodovoz.Core.Data.Repositories
 		TaxcomDocflow GetTaxcomDocflowByDocflowId(IUnitOfWork uow, Guid docflowId);
 
 		/// <summary>
+		/// Идентификаторы документооборотов кабинета, которые дольше порога остаются в статусах «Получено оператором» или «В процессе».
+		/// </summary>
+		IList<Guid> GetDocflowIdsStuckInSentOrInProgress(
+			IUnitOfWork uow,
+			string edoAccount,
+			DateTime statusChangedBefore);
+
+		/// <summary>
 		/// Проверяет наличие активной проблемы с указанными источниками для задачи ЭДО
 		/// </summary>
 		/// <param name="uow">IUnitOfWork</param>
@@ -337,5 +362,24 @@ namespace Vodovoz.Core.Data.Repositories
 		/// <param name="problemSourceNames">Массив имен источников проблем</param>
 		/// <returns></returns>
 		bool HasActiveProblemWithSource(IUnitOfWork uow, int taskId, IEnumerable<string> problemSourceNames);
+
+		/// <summary>
+		/// Предоставляет данные о расхождении в документообороте ЭДО
+		/// </summary>
+		/// <param name="uow">IUnitOfWork</param>
+		/// <param name="edoDocumentId">Id документа</param>
+		/// <returns></returns>
+		EdoDiscrepancyNode GetEdoDiscrepancy(IUnitOfWork uow, int edoDocumentId);
+
+		/// <summary>
+		/// Предоставляет последнюю1 актуальную ЭДО заявку для заказа
+		/// </summary>
+		/// <param name="uow">IUnitOfWork</param>
+		/// <param name="orderId">Id заказа</param>
+		/// <returns></returns>
+		FormalEdoRequest GetLastActualFormalEdoRequest(IUnitOfWork uow, int orderId);
+		bool HasEdoDocflowDiscrepancyForOrder(IUnitOfWork uow, int orderId);
+
+		IEnumerable<string> GetGtinsInOrder(IUnitOfWork uow, int orderId);
 	}
 }
