@@ -1,5 +1,6 @@
 ﻿using Core.Infrastructure;
 using Gamma.Utilities;
+using NLog;
 using QS.Commands;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -8,7 +9,6 @@ using QS.Project.Domain;
 using QS.ViewModels.Dialog;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -31,6 +31,8 @@ namespace Vodovoz.ViewModels.TrueMark
 	/// </summary>
 	public class TrueMarkCodeHistoryViewModel : DialogViewModelBase
 	{
+		private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+
 		private static readonly Regex _markingCodeRegex = new Regex(
 			@"^(?:\u001d|\u00e8)?(?:01)?\d{14}21[^\u001d]{13}(?:(?:\u001d|\\u001d)?93[^\u001d]{4})?$",
 			RegexOptions.Compiled);
@@ -38,7 +40,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly ITrueMarkCodeInfoService _trueMarkCodeInfoService;
 		private readonly TrueMarkWaterCodeParser _trueMarkWaterCodeParser;
-		private readonly ITrueMarkCodeHistoryRepository _trueMarkCodeHistoryRepository;
+		private readonly ITrueMarkCodeHistoryService _trueMarkCodeHistoryService;
 		private readonly IGuiDispatcher _guiDispatcher;
 		private readonly IInteractiveService _interactiveService;
 		private readonly IGtkTabsOpener _gtkTabsOpener;
@@ -64,7 +66,7 @@ namespace Vodovoz.ViewModels.TrueMark
 			IUnitOfWorkFactory uowFactory,
 			ITrueMarkCodeInfoService trueMarkCodeInfoService,
 			TrueMarkWaterCodeParser trueMarkWaterCodeParser,
-			ITrueMarkCodeHistoryRepository trueMarkCodeHistoryRepository,
+			ITrueMarkCodeHistoryService trueMarkCodeHistoryService,
 			IGuiDispatcher guiDispatcher,
 			IInteractiveService interactiveService,
 			IGtkTabsOpener gtkTabsOpener,
@@ -74,8 +76,8 @@ namespace Vodovoz.ViewModels.TrueMark
 			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
 			_trueMarkCodeInfoService = trueMarkCodeInfoService ?? throw new ArgumentNullException(nameof(trueMarkCodeInfoService));
 			_trueMarkWaterCodeParser = trueMarkWaterCodeParser ?? throw new ArgumentNullException(nameof(trueMarkWaterCodeParser));
-			_trueMarkCodeHistoryRepository = trueMarkCodeHistoryRepository
-				?? throw new ArgumentNullException(nameof(trueMarkCodeHistoryRepository));
+			_trueMarkCodeHistoryService = trueMarkCodeHistoryService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHistoryService));
 			_guiDispatcher = guiDispatcher ?? throw new ArgumentNullException(nameof(guiDispatcher));
 			_interactiveService = interactiveService ?? throw new ArgumentNullException(nameof(interactiveService));
 			_gtkTabsOpener = gtkTabsOpener ?? throw new ArgumentNullException(nameof(gtkTabsOpener));
@@ -360,7 +362,7 @@ namespace Vodovoz.ViewModels.TrueMark
 
 				using(var uow = _uowFactory.CreateWithoutRoot("История кода маркировки"))
 				{
-					historyData = _trueMarkCodeHistoryRepository.GetCodeHistory(
+					historyData = _trueMarkCodeHistoryService.GetCodeHistory(
 						uow,
 						code?.Gtin,
 						code?.SerialNumber,
@@ -400,25 +402,13 @@ namespace Vodovoz.ViewModels.TrueMark
 
 		private void HandleException(Exception exception, string context)
 		{
-			var errorText = $"{context}:{Environment.NewLine}{exception}";
-
-			try
-			{
-				var logPath = Path.Combine(Path.GetTempPath(), "TrueMarkCodeHistory_error.txt");
-				File.AppendAllText(
-					logPath,
-					$"{DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}{errorText}{Environment.NewLine}{Environment.NewLine}");
-			}
-			catch
-			{
-				// Логирование не должно скрывать исходную ошибку.
-			}
+			Logger.Error(exception, context);
 
 			StatusMessage = $"Ошибка: {exception.Message}";
 			IsLoading = false;
 			_interactiveService.ShowMessage(
 				ImportanceLevel.Error,
-				errorText,
+				$"Не удалось выполнить действие: {context}{Environment.NewLine}{exception.Message}",
 				"Ошибка истории кода маркировки");
 		}
 
@@ -1345,19 +1335,24 @@ namespace Vodovoz.ViewModels.TrueMark
 				return;
 			}
 
-			switch(node.SourceDocumentType)
+			try
 			{
-				case TrueMarkCodeHistoryProductCodeDocumentType.RouteList:
-					NavigationManager.OpenViewModel<RouteListKeepingViewModel, IEntityUoWBuilder>(
-						this,
-						EntityUoWBuilder.ForOpen(documentId));
-					break;
-				case TrueMarkCodeHistoryProductCodeDocumentType.CarLoadDocument:
-					_gtkTabsOpener.OpenCarLoadDocumentDlg(documentId);
-					break;
-				case TrueMarkCodeHistoryProductCodeDocumentType.SelfDeliveryDocument:
-					_gtkTabsOpener.OpenSelfDeliveryDocumentDlg(documentId);
-					break;
+				switch(node.SourceDocumentType)
+				{
+					case TrueMarkCodeHistoryProductCodeDocumentType.RouteList:
+						_gtkTabsOpener.OpenRouteListClosingDlgFromViewModelByNavigator(this, documentId);
+						break;
+					case TrueMarkCodeHistoryProductCodeDocumentType.CarLoadDocument:
+						_gtkTabsOpener.OpenCarLoadDocumentDlg(documentId);
+						break;
+					case TrueMarkCodeHistoryProductCodeDocumentType.SelfDeliveryDocument:
+						_gtkTabsOpener.OpenSelfDeliveryDocumentDlg(documentId);
+						break;
+				}
+			}
+			catch(Exception exception)
+			{
+				HandleException(exception, "Открытие документа");
 			}
 		}
 
