@@ -10,8 +10,10 @@ using MassTransit;
 using Microsoft.Extensions.Logging;
 using NHibernate;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Data.NHibernate.Extensions;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.TrueMark;
 
@@ -23,27 +25,30 @@ namespace Edo.Transfer.Sender
 		private readonly IUnitOfWork _uow;
 		private readonly ITransferTaskRepository _transferTaskRepository;
 		private readonly ITransferOrderHeaderPreparer _transferOrderHeaderPreparer;
+		private readonly TransferUpdDocumentBuilder _updDocumentBuilder;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
-		private readonly IBus _messageBus;
+		private readonly IPublishEndpoint _publishEndpoint;
 
 		public TransferSendPreparer(
 			ILogger<TransferSendPreparer> logger,
 			IUnitOfWork uow,
 			ITransferTaskRepository transferTaskRepository,
 			ITransferOrderHeaderPreparer transferOrderHeaderPreparer,
+			TransferUpdDocumentBuilder updDocumentBuilder,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			EdoProblemRegistrar edoProblemRegistrar,
-			IBus messageBus
+			IPublishEndpoint publishEndpoint
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
 			_transferTaskRepository = transferTaskRepository ?? throw new ArgumentNullException(nameof(transferTaskRepository));
 			_transferOrderHeaderPreparer = transferOrderHeaderPreparer ?? throw new ArgumentNullException(nameof(transferOrderHeaderPreparer));
+			_updDocumentBuilder = updDocumentBuilder ?? throw new ArgumentNullException(nameof(updDocumentBuilder));
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
-			_messageBus = messageBus ?? throw new ArgumentNullException(nameof(messageBus));
+			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 		}
 
 		public async Task PrepareSendAsync(
@@ -70,6 +75,13 @@ namespace Edo.Transfer.Sender
 				return;
 			}
 
+			if(transferEdoTask.Upd == null && transferEdoTask.TransferOrderId.HasValue)
+			{
+				_logger.LogWarning("В ранее подготовленной задаче на трансфер Id {TransferTaskId} отсутствует сохранённый УПД",
+					transferEdoTask.Id);
+				return;
+			}
+
 			if(transferEdoTask.TransferStatus > EdoTransferTaskStage.PreparingToSend)
 			{
 				_logger.LogWarning("Задача на трансфер Id {TransferEdoTaskId} уже была подготовлена к отправке",
@@ -79,7 +91,14 @@ namespace Edo.Transfer.Sender
 
 			try
 			{
-				await CreateTransferOrder(transferEdoTask, cancellationToken);
+				var isCreated = await CreateTransferOrder(transferEdoTask, cancellationToken);
+
+				if(!isCreated)
+				{
+					// Проблема зарегистрирована, а UoW задачи уже закрыт регистратором
+					return;
+				}
+
 				transferEdoTask.TransferStatus = EdoTransferTaskStage.ReadyToSend;
 			}
 			catch(EdoProblemException ex)
@@ -89,6 +108,8 @@ namespace Edo.Transfer.Sender
 				{
 					throw;
 				}
+
+				return;
 			}
 			catch(Exception ex)
 			{
@@ -97,21 +118,32 @@ namespace Edo.Transfer.Sender
 				{
 					throw;
 				}
+
+				return;
 			}
 
 			await _uow.SaveAsync(transferEdoTask, cancellationToken: cancellationToken);
-			await _uow.CommitAsync(cancellationToken);
 
 			var message = new TransferTaskReadyToSendEvent
 			{
 				TransferTaskId = transferEdoTask.Id
 			};
 
-			await _messageBus.Publish(message, cancellationToken);
+			await _publishEndpoint.Publish(message, cancellationToken);
+			await _uow.CommitAsync(cancellationToken);
 		}
 
-		private async Task CreateTransferOrder(TransferEdoTask transferEdoTask, CancellationToken cancellationToken)
+		/// <summary>
+		/// Создает заказ по перемещению с кодами
+		/// </summary>
+		/// <returns>false, если зарегистрирована проблема: UoW задачи при этом уже закрыт и работать с ним нельзя</returns>
+		private async Task<bool> CreateTransferOrder(TransferEdoTask transferEdoTask, CancellationToken cancellationToken)
 		{
+			if(transferEdoTask.Upd != null)
+			{
+				return true;
+			}
+
 			var transferedCodes = await _transferTaskRepository.GetAllCodesForTransferTaskAsync(_uow, transferEdoTask, cancellationToken);
 			var groupGtins = await _uow.Session.QueryOver<GroupGtinEntity>()
 				.ListAsync(cancellationToken);
@@ -127,7 +159,7 @@ namespace Edo.Transfer.Sender
 					   cancellationToken,
 					   Vodovoz.Core.Domain.Errors.Edo.TransferOrder.TransferOrderCreateDateMissing.Message);
 
-				return;
+				return false;
 			}
 
 			var transferOrderResult = await _transferOrderHeaderPreparer.PrepareAsync(transferEdoTask, cancellationToken);
@@ -138,7 +170,7 @@ namespace Edo.Transfer.Sender
 					transferEdoTask,
 					cancellationToken,
 					string.Join(", ", transferOrderResult.Errors.Select(e => e.Message)));
-				return;
+				return false;
 			}
 
 			var transferOrder = transferOrderResult.Value;
@@ -158,10 +190,8 @@ namespace Edo.Transfer.Sender
 			var taskItems = await _uow.Session.QueryOver<EdoTaskItem>()
 				.Fetch(SelectMode.Fetch, x => x.ProductCode)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode.Tag1260CodeCheckResult)
 				.WhereRestrictionOn(x => x.CustomerEdoTask.Id).IsIn(orderTaskIds.ToArray())
 				.ListAsync();
 
@@ -176,6 +206,9 @@ namespace Edo.Transfer.Sender
 			await _trueMarkCodeRepository.PreloadCodes(codesToPreload, cancellationToken);
 			
 			await _uow.SaveAsync(transferOrder, cancellationToken: cancellationToken);
+
+			var newItems = new List<TransferOrderTrueMarkCode>();
+			var addedGroupCodeIds = new HashSet<int>();
 
 			foreach(var transferEdoRequest in transferEdoTask.TransferEdoRequests)
 			{
@@ -219,23 +252,45 @@ namespace Edo.Transfer.Sender
 								$"{transferEdoRequest.Iteration.OrderEdoTask.TaskType} не поддерживается.");
 					}
 					var isGroupCodeItem = transferOrderTrueMarkCode.GroupCode != null;
-					if(isGroupCodeItem)
+					if(isGroupCodeItem && !addedGroupCodeIds.Add(transferOrderTrueMarkCode.GroupCode.Id))
 					{
-						var groupCodeItems = transferOrder.Items
-							.Where(x => x.GroupCode != null);
-						if(groupCodeItems.Any(x => x.GroupCode.Id == transferOrderTrueMarkCode.GroupCode.Id))
-						{
-							continue;
-						}
+						continue;
 					}
 
 					transferOrderTrueMarkCode.TransferOrder = transferOrder;
-					transferOrder.Items.Add(transferOrderTrueMarkCode);
-					await _uow.SaveAsync(transferOrderTrueMarkCode, cancellationToken: cancellationToken);
+					newItems.Add(transferOrderTrueMarkCode);
 				}
 			}
 
+			await transferOrder.Items.BulkSqlInsertAsync(_uow, newItems, cancellationToken: cancellationToken);
+
 			transferEdoTask.TransferOrderId = transferOrder.Id;
+			transferEdoTask.Upd = await _updDocumentBuilder.BuildAsync(transferOrder, cancellationToken);
+			await SaveUpdWithCodes(transferEdoTask.Upd, cancellationToken);
+			return true;
+		}
+
+		/// <summary>
+		/// Сохраняет УПД и его позиции, а коды позиций вставляет массово: кодов в трансфере много,
+		/// а каскадное сохранение дает отдельные INSERT и UPDATE внешнего ключа на каждый код
+		/// </summary>
+		private async Task SaveUpdWithCodes(EdoUpdDocument upd, CancellationToken cancellationToken)
+		{
+			var positionsCodes = upd.InventPositions
+				.Select(position => (Position: position, Codes: position.Codes))
+				.ToList();
+
+			foreach(var positionCodes in positionsCodes)
+			{
+				positionCodes.Position.Codes = new List<UpdProductCode>();
+			}
+
+			await _uow.SaveAsync(upd, cancellationToken: cancellationToken);
+
+			foreach(var positionCodes in positionsCodes)
+			{
+				await positionCodes.Position.Codes.BulkSqlInsertAsync(_uow, positionCodes.Codes, cancellationToken: cancellationToken);
+			}
 		}
 		
 

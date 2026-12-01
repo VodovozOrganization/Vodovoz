@@ -1,4 +1,4 @@
-﻿using QS.Banks.Domain;
+using QS.Banks.Domain;
 using QS.DomainModel.Entity;
 using QS.DomainModel.Entity.EntityPermissions;
 using QS.Extensions.Observable.Collections.List;
@@ -24,8 +24,17 @@ namespace Vodovoz.Core.Domain.Organizations
 		Nominative = "организация")]
 	[EntityPermission]
 	[HistoryTrace]
-	public class OrganizationEntity : AccountOwnerBase, INamedDomainObject, IValidatableObject
+	public class OrganizationEntity : AccountOwnerBase, INamedDomainObject, IValidatableObject, IUsnModeOrganization
 	{
+		public static readonly string[] AllowedMailDomains =
+		{
+			"vodovoz-spb.ru",
+			"kuler-service.ru"
+		};
+
+		public static readonly string EmailRegexPattern =
+			$@"^[a-zA-Z0-9.!#$%&'*+/=?^_`{{|}}~-]+@({string.Join("|", AllowedMailDomains.Select(Regex.Escape))})\z";
+
 		private int _id;
 		private string _name;
 		private string _fullName;
@@ -40,6 +49,7 @@ namespace Vodovoz.Core.Domain.Organizations
 		private string _closingDeliveriesNotificationEmailFrom;
 		private string _emailForInformationLetters;
 		private string _emailForClaimLetters;
+		private string _emailForChainStoreNotifications;
 		private bool _disableClosingDeliveriesMailing;
 		private int? _cashBoxId;
 		private bool _withoutVAT;
@@ -211,6 +221,16 @@ namespace Vodovoz.Core.Domain.Organizations
 		{
 			get => _emailForClaimLetters;
 			set => SetField(ref _emailForClaimLetters, value);
+		}
+
+		/// <summary>
+		/// E-mail организации, с которого отправляются уведомления сетям и тендерным клиентам о подходящем сроке оплаты
+		/// </summary>
+		[Display(Name = "E-mail для отправки уведомлений сетям/тендерам")]
+		public virtual string EmailForChainStoreNotifications
+		{
+			get => _emailForChainStoreNotifications;
+			set => SetField(ref _emailForChainStoreNotifications, value);
 		}
 
 		/// <summary>
@@ -512,19 +532,27 @@ namespace Vodovoz.Core.Domain.Organizations
 			}
 
 			if(!string.IsNullOrWhiteSpace(EmailForMailing) 
-				&& !Regex.IsMatch(EmailForMailing, @"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@vodovoz-spb\.ru\z"))
+				&& !Regex.IsMatch(EmailForMailing, EmailRegexPattern))
 			{
 				yield return new ValidationResult(
-					"E-mail для рассылки должен быть в домене @vodovoz-spb.ru.",
+					$"E-mail для рассылки должен быть в домене {string.Join(" или ", AllowedMailDomains.Select(d => $"@{d}"))}.",
 					new[] { nameof(EmailForMailing) });
 			}
 
 			if(!string.IsNullOrWhiteSpace(ClosingDeliveriesNotificationEmailFrom)
-					&& !Regex.IsMatch(ClosingDeliveriesNotificationEmailFrom, @"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@vodovoz-spb\.ru\z"))
+					&& !Regex.IsMatch(ClosingDeliveriesNotificationEmailFrom, EmailRegexPattern))
 			{
 				yield return new ValidationResult(
-					"E-mail организации, с которого будет приходить письмо с уведомлением о закрытии поставок, быть в домене @vodovoz-spb.ru.",
+					$"E-mail организации, с которого будет приходить письмо с уведомлением о закрытии поставок, должен быть в домене {string.Join(" или ", AllowedMailDomains.Select(d => $"@{d}"))}.",
 					new[] { nameof(ClosingDeliveriesNotificationEmailFrom) });
+			}
+
+			if(!string.IsNullOrWhiteSpace(EmailForChainStoreNotifications)
+				&& !Regex.IsMatch(EmailForChainStoreNotifications, EmailRegexPattern))
+			{
+				yield return new ValidationResult(
+					$"E-mail для отправки уведомлений сетям/тендерам должен быть в домене {string.Join(" или ", AllowedMailDomains.Select(d => $"@{d}"))}.",
+					new[] { nameof(EmailForChainStoreNotifications) });
 			}
 
 			if(IsUsnMode == IsOsnoMode)

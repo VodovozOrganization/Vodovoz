@@ -1,4 +1,6 @@
-﻿using Edo.CodesSaver;
+﻿using Core.Infrastructure;
+using Edo.Admin;
+using Edo.CodesSaver;
 using Edo.Contracts.Messages.Events;
 using Edo.Docflow;
 using Edo.Documents;
@@ -10,20 +12,25 @@ using Edo.Tender;
 using Edo.Transfer.Dispatcher;
 using Edo.Transfer.Sender;
 using Edo.Withdrawal;
+using EdoService.Library.Services;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MoreLinq.Extensions;
 using QS.DomainModel.UoW;
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Taxcom.Docflow.Utility;
 using TaxcomEdo.Client;
+using TaxcomEdo.Contracts.Documents;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Documents;
+using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Organizations;
-using Core.Infrastructure;
 
 namespace CustomTaskDebugExecutor
 {
@@ -130,15 +137,23 @@ namespace CustomTaskDebugExecutor
 			Console.WriteLine("    Событие создания задачи на отправку ЭДО неформализованного документа клиенту");
 			Console.WriteLine();
 			
-			Console.WriteLine("23. Обновить статус ДО");
+			Console.WriteLine("23. SendInformalOrderDocument (отправка неформализованного документа заказа)");
+			Console.WriteLine("    Событие отправки ЭДО неформализованного документа клиенту. Функционал работает пока только для счетов!!!");
+			Console.WriteLine();
+			
+			Console.WriteLine("24. Обновить статус ДО");
 			Console.WriteLine();
 
-			Console.WriteLine("24. OrderDocflowCompletedEvent (отправка события о том, что документооборот УПД по заказу успешно завершён) - [Edo.Documents]");
+			Console.WriteLine("25. OrderDocflowCompletedEvent (отправка события о том, что документооборот УПД по заказу успешно завершён) - [Edo.Documents]");
 			Console.WriteLine("    Событие для создания заявки на вывод из оборота кодов в ЧЗ");
 			Console.WriteLine();
 
-			Console.WriteLine("25. WithdrawalEdoRequestCreatedEvent (отправка события о том, что создана заявка на вывод кодов из оборота) - [Edo.Scheduler]");
+			Console.WriteLine("26. WithdrawalEdoRequestCreatedEvent (отправка события о том, что создана заявка на вывод кодов из оборота) - [Edo.Scheduler]");
 			Console.WriteLine("    Событие для создания задачи на вывод из оборота кодов в ЧЗ");
+			Console.WriteLine();
+
+			Console.WriteLine("27. OrderDocumentCancelledEvent (отправка события отмены клиентского документа ЭДО)");
+			Console.WriteLine("    Событие для отмены таски по клиентскому документу ЭДО и отвязки кодов");
 			Console.WriteLine();
 
 			Console.Write("Выберите действие: ");
@@ -213,13 +228,19 @@ namespace CustomTaskDebugExecutor
 					await ReceiveInformalDocumentTaskCreatedEvent(cancellationToken);
 					break;
 				case 23:
-					await UpdateDocflowStatus();
+					await SendInformalOrderDocument(cancellationToken);
 					break;
 				case 24:
-					await ReceiveOrderDocflowCompletedEvent(cancellationToken);
+					await UpdateDocflowStatus();
 					break;
 				case 25:
+					await ReceiveOrderDocflowCompletedEvent(cancellationToken);
+					break;
+				case 26:
 					await ReceiveWithdrawalEdoRequestCreatedEvent(cancellationToken);
+					break;
+				case 27:
+					await ReceiveOrderDocumentCancelledEvent(cancellationToken);
 					break;
 				default:
 					break;
@@ -477,8 +498,8 @@ namespace CustomTaskDebugExecutor
 				return;
 			}
 
-			var service = _serviceProvider.GetRequiredService<DocflowHandler>();
-			await service.HandleTransferDocument(id, cancellationToken);
+			var service = _serviceProvider.GetRequiredService<DocflowSendHandler>();
+			await service.SendTransferDocument(id, cancellationToken);
 		}
 
 		private async Task ReceiveOrderDocumentSendEvent(CancellationToken cancellationToken)
@@ -495,8 +516,8 @@ namespace CustomTaskDebugExecutor
 				return;
 			}
 
-			var service = _serviceProvider.GetRequiredService<DocflowHandler>();
-			await service.HandleOrderDocument(id, cancellationToken);
+			var service = _serviceProvider.GetRequiredService<DocflowSendHandler>();
+			await service.SendOrderDocument(id, cancellationToken);
 		}
 
 		private async Task ReceiveTransferRequestCreatedEvent(CancellationToken cancellationToken)
@@ -571,6 +592,102 @@ namespace CustomTaskDebugExecutor
 			await service.MoveToPrepareToSend(id, cancellationToken);
 		}
 		
+		private static async Task<IEnumerable<string>> WithNotAcceptedBuyerTitle(
+			ITaxcomApiClient taxcomApiClient,
+			Guid docflowId,
+			IEnumerable<string> transactionCodes)
+		{
+			var codes = transactionCodes ?? Enumerable.Empty<string>();
+			if(!TaxcomDocflowStateByTransactions.ContainsBuyerTitle(codes))
+			{
+				return codes;
+			}
+
+			try
+			{
+				var raw = await taxcomApiClient.GetDocFlowRawData(docflowId.ToString());
+				if(raw.IsFailure || raw.Value == null)
+				{
+					return codes;
+				}
+
+				return TaxcomDocflowStateByTransactions.WithBuyerTitleResult(
+					codes,
+					BuyerTitleAcceptance.ReadResultCode(raw.Value));
+			}
+			catch(Exception)
+			{
+				return codes;
+			}
+		}
+		
+		private async Task SendInformalOrderDocument(CancellationToken cancellationToken)
+		{
+			Console.WriteLine();
+			Console.WriteLine("Необходимо ввести Id задачи не формализованного документа (edo_tasks)");
+			Console.Write("Введите Id (0 - выход): ");
+
+			var taskId = int.Parse(Console.ReadLine());
+
+			if(taskId <= 0)
+			{
+				Console.WriteLine("Выход");
+				return;
+			}
+			
+			using var uow = _serviceProvider.GetRequiredService<IUnitOfWorkFactory>().CreateWithoutRoot();
+			
+			var task = await uow.Session.GetAsync<EdoTask>(taskId, cancellationToken);
+
+			if(task is null)
+			{
+				throw new InvalidOperationException($"Не найдена задача №{taskId}");
+			}
+			
+			var informalEdoRequest = uow
+				.GetAll<InformalEdoRequest>()
+				.FirstOrDefault(x => x.Task.Id == task.Id);
+
+			if(informalEdoRequest is null)
+			{
+				throw new InvalidOperationException($"Не найдена заявка под номер задачи {taskId}");
+			}
+			
+			if(informalEdoRequest.IsBill)
+			{
+				var snapshot = JsonSerializer.Deserialize<InfoForCreatingEdoInformalOrderDocument>(
+					informalEdoRequest.DocumentSnapshot);
+				if(snapshot?.IsBill != true || snapshot.FileData == null)
+				{
+					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
+				}
+
+				var billFileStorageService = _serviceProvider.GetRequiredService<IBillEdoDocumentFileStorageService>();
+				var docflowSendHandler = _serviceProvider.GetRequiredService<DocflowSendHandler>();
+
+				if(snapshot.FileData.Image == null)
+				{
+					snapshot.FileData.Image = await billFileStorageService.GetAsync(snapshot.MainDocumentId, cancellationToken);
+				}
+				
+				if(snapshot.FileData.Image.Length == 0)
+				{
+					throw new InvalidOperationException($"PDF счета заявки №{informalEdoRequest.Id} пустой");
+				}
+				
+				var document = uow
+					.GetAll<OutgoingInformalEdoDocument>()
+					.FirstOrDefault(x => x.InformalDocumentTaskId == task.Id);
+				
+				if(document is null)
+				{
+					throw new InvalidOperationException($"Не найден документ привязанный к таске {taskId}");
+				}
+				
+				await docflowSendHandler.SendInformalOrderDocument(document.Id, snapshot.FileData, cancellationToken);
+			}
+		}
+
 		private async Task UpdateDocflowStatus()
 		{
 			Console.WriteLine();
@@ -609,20 +726,33 @@ namespace CustomTaskDebugExecutor
 				var mainDocument = description.DocFlow.Documents.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Definition.Identifiers.ExternalIdentifier)) 
 					?? throw new InvalidOperationException("Не найден главный документ");
 
+				EdoDocFlowStatus? reportedStatus = null;
+				if(Enum.TryParse(description.DocFlow.Status, true, out EdoDocFlowStatus parsedStatus))
+				{
+					reportedStatus = parsedStatus;
+				}
+
+				var transactionCodes = await WithNotAcceptedBuyerTitle(
+					taxcomApiClient,
+					description.DocFlow.Id,
+					description.DocFlow.Documents?.Select(document => document.TransactionCode));
+
+				var state = TaxcomDocflowStateByTransactions.Resolve(
+					reportedStatus,
+					transactionCodes);
 				var docflowUpdatedEvent = new OutgoingTaxcomDocflowUpdatedEvent
 				{
 					DocFlowId = description.DocFlow.Id,
 					EdoAccount = edoAccount,
 					MainDocumentId = mainDocument.Definition.Identifiers.ExternalIdentifier,
-					Status = description.DocFlow.Status,
+					Status = state.Status?.ToString() ?? description.DocFlow.Status,
 					StatusChangeDateTime = description.DocFlow.StatusChangeDateTime,
+					IsReceived = state.IsReceived
 				};
-
-				var recievedStatuses = _edoRepository.GetRecievedEdoDocFlowStatuses();
-				docflowUpdatedEvent.IsReceived = recievedStatuses.Contains(docflowUpdatedEvent.Status.TryParseAsEnum<EdoDocFlowStatus>().Value);
 				
-				var publishEndpoint = _serviceProvider.GetRequiredService<IPublishEndpoint>();
-				await publishEndpoint.Publish(docflowUpdatedEvent);
+				// Ручная отправка события без транзакции: напрямую в шину, мимо outbox
+				var bus = _serviceProvider.GetRequiredService<IBus>();
+				await bus.Publish(docflowUpdatedEvent);
 			}
 			catch(Exception ex)
 			{
@@ -759,6 +889,24 @@ namespace CustomTaskDebugExecutor
 			{
 				throw;
 			}
+		}
+
+		private async Task ReceiveOrderDocumentCancelledEvent(CancellationToken cancellationToken)
+		{
+			Console.WriteLine();
+			Console.WriteLine("Необходимо ввести Id ЭДО документа с типом Order (edo_outgoing_documents)");
+			Console.Write("Введите Id (0 - выход): ");
+
+			var id = int.Parse(Console.ReadLine());
+
+			if(id <= 0)
+			{
+				Console.WriteLine("Выход");
+				return;
+			}
+
+			var service = _serviceProvider.GetRequiredService<EdoCancellationService>();
+			await service.AcceptOrderTaskCancellation(id, cancellationToken);
 		}
 	}
 }
