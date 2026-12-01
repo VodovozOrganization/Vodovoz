@@ -208,6 +208,7 @@ namespace Receipt.Dispatcher.Tests
 					Task.Items.Add(new EdoTaskItem { Id = id, CustomerEdoTask = Task, ProductCode = new AutoTrueMarkProductCode { Id = id, SourceCode = Bottles[id - 1] } });
 				var common = new TrueMarkWaterCodeService(Substitute.For<ILogger<TrueMarkWaterCodeService>>(),
 					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
+					new GenericRepositoryFixture<UpdProductCode>(),
 					new GenericRepositoryFixture<FiscalInventPosition>(), new GenericRepositoryFixture<TransferOrderTrueMarkCode>());
 				Service = new UpdTransportCodeService(uow, common);
 				var repository = Substitute.For<ITrueMarkCodeRepository>();
