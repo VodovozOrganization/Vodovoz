@@ -38,6 +38,11 @@ namespace CustomerOnlineOrdersRegistrar
 				var options = _templateOptionsMonitor.CurrentValue;
 				await Task.Delay(TimeSpan.FromSeconds(options.DelayInSeconds), stoppingToken);
 				
+				if(DateTime.Now.Hour < 12)
+				{
+					return;
+				}
+				
 				_logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
 				await TryCreateOnlineOrdersFromTemplates(scope, stoppingToken);
 			}

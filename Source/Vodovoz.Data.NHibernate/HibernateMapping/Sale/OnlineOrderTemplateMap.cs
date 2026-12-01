@@ -8,6 +8,10 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 		public OnlineOrderTemplateMap()
 		{
 			Table("online_orders_templates");
+			OptimisticLock.Version();
+			
+			Version(x => x.Version)
+				.Column("version");
 			
 			Id(x => x.Id).Column("id").GeneratedBy.Native();
 
@@ -15,8 +19,6 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			Map(x => x.CounterpartyId).Column("counterparty_id");
 			Map(x => x.DeliveryPointId).Column("delivery_point_id");
 			Map(x => x.AuthorId).Column("author_id");
-			Map(x => x.IsActive).Column("is_active");
-			Map(x => x.IsArchive).Column("is_archive");
 			Map(x => x.BottlesReturn).Column("bottles_return");
 			Map(x => x.CallBeforeArrivalMinutes).Column("call_before_arrival_minutes");
 			Map(x => x.DontArriveBeforeInterval).Column("dont_arrive_before_interval");

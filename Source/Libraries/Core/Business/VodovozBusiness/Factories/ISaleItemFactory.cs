@@ -13,6 +13,6 @@ namespace VodovozBusiness.Factories
 		/// <param name="source">Источник продажи(заказ, шаблон)</param>
 		/// <param name="newSaleItem">Данные</param>
 		/// <returns>Позиция на продажу <see cref="ISaleItem"/></returns>
-		ISaleItem Create(object source, NewOrderSaleItem newSaleItem);
+		ISaleItem Create(object source, NewSaleItem newSaleItem);
 	}
 }

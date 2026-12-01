@@ -31,11 +31,6 @@ namespace VodovozBusiness.Services.Orders
 		/// </summary>
 		[Obsolete("Метод использовался в RobotMiaApi, должен быть удален")]
 		(decimal OrderPrice, decimal DeliveryPrice, decimal ForfeitPrice) GetOrderAndDeliveryPrices(CreateOrderRequest createOrderRequest);
-		
-		/// <summary>
-		/// Получение логистических требований для заказа
-		/// </summary>
-		LogisticsRequirements GetLogisticsRequirements(Order order);
 
 		/// <summary>
 		/// Создает и подтверждает заказ
@@ -51,7 +46,7 @@ namespace VodovozBusiness.Services.Orders
 		/// </summary>
 		[Obsolete("Метод использовался в RobotMiaApi, должен быть удален")]
 		Task<Result<(int OrderId, int AuthorId, OrderStatus OrderStatus)>> CreateIncompleteOrderAsync(CreateOrderRequest createOrderRequest);
-		void AddLogisticsRequirements(Order order);
+		
 		void UpdatePaymentStatus(IUnitOfWork uow, Order order);
 		Task<int> TryCreateOrderFromOnlineOrderAndAcceptAsync(
 			IUnitOfWork uow,

@@ -11,7 +11,10 @@ using QS.DomainModel.UoW;
 using Vodovoz.Core.Data.NHibernate.NhibernateExtensions.HqlGenerators;
 using Vodovoz.Core.Domain.Extensions;
 using Vodovoz.Core.Domain.Sale;
+using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Goods;
+using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
 using VodovozBusiness.EntityRepositories.Orders;
@@ -27,7 +30,11 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 		private const string _promoSetsBatchKey = "promoSetsKey";
 		private const string _rentPackagesBatchKey = "rentPackagesKey";
 		private const string _deliveryPointFixedPricesBatchKey = "deliveryPointFixedPricesKey";
+		private const string _deliveryPointBatchKey = "deliveryPoinKey";
 		private const string _counterpartyFixedPricesBatchKey = "counterpartyFixedPricesKey";
+		private const string _counterpartyBatchKey = "counterpartyKey";
+		private const string _authorBatchKey = "authorKey";
+		private const string _deliveryScheduleBatch = "deliveryScheduleKey";
 
 		private readonly IOnlineOrderTemplateQueryOverRepository _templateQueryOverRepository;
 
@@ -84,7 +91,7 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 			var templateIds = uow.Session.Query<OnlineOrderTemplate>()
 				.Where(t => !uow.Session.Query<OnlineOrder>()
 					.Any(o => o.Template.Id == t.Id && o.DeliveryDate == dateTime))
-				.Where(t => t.IsActive)
+				.Where(t => t.Status == OnlineOrderTemplateStatus.Active)
 				.Where(t =>
 					// Недельный шаблон
 					(t.Schedule.ScheduleType == TemplateDeliveryScheduleType.Weekly
@@ -159,6 +166,77 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 				saleItemsLookup,
 				promoSetsLookup,
 				rentPackagesLookup);
+		}
+		
+		/// <inheritdoc/>
+		public async Task<SavedOnlineOrderTemplateData> GetSavedOnlineOrderTemplateDataAsync(IUnitOfWork uow, int templateId)
+		{
+			var templatesIds = new[] { templateId };
+			var batch = uow.Session.CreateQueryBatch();
+
+			var templatesBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplates(templatesIds);
+			var authorBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateAuthorDataByTemplateId(templateId);
+			var deliveryScheduleBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateDeliveryScheduleDataByTemplateId(templateId);
+			var deliveryPointBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateDeliveryPointDataByTemplateId(templateId);
+			var counterpartyBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateCounterpartyDataByTemplateId(templateId);
+			var templatesSaleItemsBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateSaleItems(templatesIds);
+			var templatesPromoSetsBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplatePromoSets(templatesIds);
+			var templatesRentPackagesBatch = _templateQueryOverRepository.GetQueryOverOnlineOrderTemplateFreeRentPackages(templatesIds);
+
+			batch
+				.Add<OnlineOrderTemplate>(_templatesBatchKey, templatesBatch)
+				.Add<Employee>(_authorBatchKey, authorBatch)
+				.Add<DeliverySchedule>(_deliveryScheduleBatch, deliveryScheduleBatch)
+				.Add<DeliveryPoint>(_deliveryPointBatchKey, deliveryPointBatch)
+				.Add<Counterparty>(_counterpartyBatchKey, counterpartyBatch)
+				.Add<OnlineOrderTemplateSaleItem>(_saleItemsBatchKey, templatesSaleItemsBatch)
+				.Add<OnlineOrderTemplatePromoSet>(_promoSetsBatchKey, templatesPromoSetsBatch)
+				.Add<OnlineOrderTemplateFreeRentPackage>(_rentPackagesBatchKey, templatesRentPackagesBatch)
+				;
+
+			await batch.ExecuteAsync();
+
+			var template = (await batch
+					.GetResultAsync<OnlineOrderTemplate>(_templatesBatchKey))
+				.FirstOrDefault();
+
+			var author = (await batch
+					.GetResultAsync<Employee>(_authorBatchKey))
+				.FirstOrDefault();
+			
+			var deliverySchedule = (await batch
+					.GetResultAsync<DeliverySchedule>(_deliveryScheduleBatch))
+				.FirstOrDefault();
+			
+			var deliveryPoint = (await batch
+					.GetResultAsync<DeliveryPoint>(_deliveryPointBatchKey))
+				.FirstOrDefault();
+
+			var counterparty = (await batch
+					.GetResultAsync<Counterparty>(_counterpartyBatchKey))
+				.FirstOrDefault();
+			
+			var saleItemsLookup = (await batch
+					.GetResultAsync<OnlineOrderTemplateSaleItem>(_saleItemsBatchKey))
+				.ToLookup(x => x.TemplateId);
+
+			var promoSetsLookup = (await batch
+					.GetResultAsync<OnlineOrderTemplatePromoSet>(_promoSetsBatchKey))
+				.ToLookup(x => x.TemplateId);
+
+			var rentPackagesLookup = (await batch
+					.GetResultAsync<OnlineOrderTemplateFreeRentPackage>(_rentPackagesBatchKey))
+				.ToLookup(x => x.TemplateId);
+
+			return SavedOnlineOrderTemplateData.Create(
+				template,
+				author,
+				deliverySchedule,
+				counterparty,
+				deliveryPoint,
+				saleItemsLookup[templateId],
+				promoSetsLookup[templateId],
+				rentPackagesLookup[templateId]);
 		}
 	}
 }

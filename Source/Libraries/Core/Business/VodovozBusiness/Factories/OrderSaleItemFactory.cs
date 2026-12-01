@@ -62,9 +62,9 @@ namespace VodovozBusiness.Factories
 			return order;
 		}
 
-		ISaleItem ISaleItemFactory.Create(object source, NewOrderSaleItem newSaleItem)
+		ISaleItem ISaleItemFactory.Create(object source, NewSaleItem newSaleItem)
 		{
-			return Create(source, newSaleItem);
+			return Create(source, newSaleItem as NewOrderSaleItem);
 		}
 	}
 }

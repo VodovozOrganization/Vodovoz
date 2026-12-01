@@ -35,6 +35,7 @@ namespace Vodovoz.Tools.Orders
 
 			foreach(var item in water)
 			{
+				//TODO переделать расчет, ведь если несколько промонаборов, то будет другое значение
 				if(item.PromoSet.BottlesCountForCalculatingDeliveryPrice.HasValue)
 				{
 					NotDisposableWater19LCount = item.PromoSet.BottlesCountForCalculatingDeliveryPrice.Value;

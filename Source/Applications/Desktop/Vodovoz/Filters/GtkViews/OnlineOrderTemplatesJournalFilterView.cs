@@ -28,10 +28,7 @@ namespace Vodovoz.Filters.GtkViews
 				.AddBinding(ViewModel, vm => vm.TemplateId, w => w.Text, new NullableIntToStringConverter())
 				.InitializeFromSource();
 
-			idArchiveChkBtn.RenderMode = RenderMode.Icon;
-			idArchiveChkBtn.Binding
-				.AddBinding(ViewModel, vm => vm.Archive, w => w.Active)
-				.InitializeFromSource();
+			idArchiveChkBtn.Visible = false;
 			
 			entryCounterparty.ViewModel = new LegacyEEVMBuilderFactory<OnlineOrderTemplatesJournalFilterViewModel>(
 					ViewModel.Journal, ViewModel, ViewModel.UoW, ViewModel.NavigationManager, ViewModel.LifetimeScope)

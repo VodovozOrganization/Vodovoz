@@ -8,7 +8,6 @@ using CustomerOrdersApi.Library.V8.Dto.Orders.RequestsForCall;
 using CustomerOrdersApi.Library.V8.Factories.DeliveryConditions;
 using CustomerOrdersApi.Library.V8.Factories.DeliverySchedules;
 using CustomerOrdersApi.Library.V8.Repositories;
-using CustomerOrdersApi.Library.V8.Services.Converters;
 using CustomerOrdersApi.Library.V8.Services.Validators;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +15,7 @@ using RabbitMQ.Client;
 using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
 using VodovozBusiness.Domain.Orders;
@@ -49,7 +49,6 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 				.AddScoped<IAdditionalConditionsFactory, AdditionalConditionsFactory>()
 				.AddScoped<IOnlineOrderTemplateConditionsCreator, OnlineOrderTemplateConditionsCreator>()
 				.AddScoped<ICanCreateTemplateFromOnlineOrderValidator, CanCreateTemplateFromOnlineOrderValidator>()
-				.AddScoped<IRepeatEveryWeeksConverter, RepeatEveryWeeksConverter>()
 				.AddScoped<ITemplateDeliveryScheduleDescriptionFactory, TemplateDeliveryScheduleDescriptionFactory>()
 				.AddScoped<ITemplateControllerRequestValidator, TemplateControllerRequestValidator>()
 				.AddScoped<IRepeatTemplateEveryWeeksFactory, RepeatTemplateEveryWeeksFactory>()

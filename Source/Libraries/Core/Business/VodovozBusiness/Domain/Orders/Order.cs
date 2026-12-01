@@ -82,7 +82,13 @@ namespace Vodovoz.Domain.Orders
 	)]
 	[HistoryTrace]
 	[EntityPermission]
-	public class Order : OrderEntity, IValidatableObject, ISaleSource, ISecondOrderDiscount, IOrderFreeDeliveryPrice
+	public class Order :
+		OrderEntity,
+		IValidatableObject,
+		ISaleSource,
+		ISecondOrderDiscount,
+		IOrderFreeDeliveryPrice,
+		ILogisticsRequirementsSource
 	{
 		public const string DontArriveBeforeIntervalString = "Не приезжать раньше интервала!";
 		private static Logger logger = LogManager.GetCurrentClassLogger();

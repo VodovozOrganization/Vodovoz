@@ -1,9 +1,12 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
+using Vodovoz.Core.Domain.Interfaces;
+using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
 
@@ -16,7 +19,7 @@ namespace VodovozBusiness.Domain.Sale
 		PrepositionalPlural = "Промонаборах шаблонов автозаказов"
 	)]
 	[HistoryTrace]
-	public class OnlineOrderTemplatePromoSet : PropertyChangedBase, IDomainObject, ICalculatingTotalMoneyDiscount
+	public class OnlineOrderTemplatePromoSet : OnlineOrderTemplateItemBase, IDomainObject, IApplyDiscountReasonItem
 	{
 		private decimal _count;
 		private decimal _price;
@@ -78,7 +81,7 @@ namespace VodovozBusiness.Domain.Sale
 			get => _discountReasons;
 			set => SetField(ref _discountReasons, value);
 		}
-		
+
 		/// <summary>
 		/// Персональная скидка
 		/// </summary>
@@ -88,17 +91,44 @@ namespace VodovozBusiness.Domain.Sale
 			get => _personalDiscount;
 			set => SetField(ref _personalDiscount, value);
 		}
-		
+
 		/// <summary>
 		/// Название промонабора
 		/// </summary>
 		public virtual string PromoSetName => PromoSet?.Name;
+		
+		/// <summary>
+		/// Сумма по сохраненным параметрам
+		/// </summary>
+		[PropertyChangedAlso(nameof(Price))]
+		[PropertyChangedAlso(nameof(Count))]
+		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
 
 		/// <inheritdoc/>
 		public virtual decimal CurrentRawPrice => PromoSet?.SumWithoutDiscount() ?? 0m;
 
 		/// <inheritdoc/>
 		IEnumerable<DiscountReasonBase> IDiscountReasons.DiscountReasons => DiscountReasons;
+
+		#region IApplyDiscountReasonItem implementation
+
+		public virtual bool IsFixedPrice => false;
+		public virtual Nomenclature Nomenclature => null;
+
+		public virtual decimal CurrentCount => Count;
+
+		public virtual IDiscountValue DiscountData => DiscountValue.Create(IsDiscountInMoney, PercentDiscount, MoneyDiscount);
+
+		IList<DiscountReasonBase> IApplyDiscountReasonItem.DiscountReasons => DiscountReasons;
+
+		public virtual void SetDiscount(IDiscountValue discountValue)
+		{
+			IsDiscountInMoney = discountValue.IsDiscountMoney;
+			MoneyDiscount = discountValue.DiscountMoney;
+			PercentDiscount = discountValue.Discount;
+		}
+
+		#endregion
 
 		public static OnlineOrderTemplatePromoSet Create(
 			int templateId,
@@ -130,5 +160,10 @@ namespace VodovozBusiness.Domain.Sale
 
 			return onlinePromoSet;
 		}
+		
+		/// <inheritdoc/>
+		public override decimal CalculatedSum => Math.Round(CalculatedPrice * Count - MoneyDiscount, 2);
+
+		public override bool CanEditPrice { get; set; }
 	}
 }

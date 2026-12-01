@@ -10,7 +10,7 @@
 		/// </summary>
 		object Data { get; }
 	}
-	
+
 	/// <summary>
 	/// Интерфейс для передачи в различные методы
 	/// </summary>

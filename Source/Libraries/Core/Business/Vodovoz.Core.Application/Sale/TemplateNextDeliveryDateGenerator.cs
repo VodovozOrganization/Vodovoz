@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CustomerOrders.Contracts.V8.Sale.Templates;
 using DateTimeHelpers;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Settings.Sale;
 using VodovozBusiness.Errors.Sale;
 using VodovozBusiness.Services.Sale;
@@ -14,11 +14,11 @@ namespace Vodovoz.Core.Application.Sale
 	public class TemplateNextDeliveryDateGenerator : ITemplateNextDeliveryDateGenerator
 	{
 		private readonly IOnlineOrderTemplateSettings _templateSettings;
-		private readonly DeliveryScheduleChecker _deliveryScheduleChecker;
+		private readonly IDeliveryScheduleChecker _deliveryScheduleChecker;
 
 		public TemplateNextDeliveryDateGenerator(
 			IOnlineOrderTemplateSettings templateSettings,
-			DeliveryScheduleChecker deliveryScheduleChecker
+			IDeliveryScheduleChecker deliveryScheduleChecker
 			)
 		{
 			_templateSettings = templateSettings ?? throw new ArgumentNullException(nameof(templateSettings));
@@ -26,13 +26,13 @@ namespace Vodovoz.Core.Application.Sale
 		}
 
 		public DateTime GetNextDeliveryDate(
-			CustomerTemplateDeliveryScheduleType scheduleType,
+			TemplateDeliveryScheduleType scheduleType,
 			DateTime? firstDateTime,
 			int? repeatEveryWeeks,
 			int? dayOfMonth
 		)
 		{
-			if(scheduleType == CustomerTemplateDeliveryScheduleType.Monthly)
+			if(scheduleType == TemplateDeliveryScheduleType.Monthly)
 			{
 				var nextDate = GetNearestDeliveryDate(dayOfMonth.Value);
 				return nextDate;

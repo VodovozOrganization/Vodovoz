@@ -1,0 +1,139 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using QS.DomainModel.Entity;
+using QS.Extensions.Observable.Collections.List;
+using Vodovoz.Core.Domain.Interfaces;
+using Vodovoz.Domain.Orders;
+using VodovozBusiness.Domain.Orders;
+
+namespace VodovozBusiness.Domain.Sale
+{
+	public abstract class OnlineOrderTemplateItemBase : PropertyChangedBase
+	{
+		private bool _isDiscountInMoney;
+		private decimal _percentDiscount;
+		private decimal _moneyDiscount;
+		private bool _calculatedIsDiscountInMoney;
+		private decimal _calculatedPercentDiscount;
+		private decimal _calculatedMoneyDiscount;
+		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
+
+		/// <summary>
+		/// Статус
+		/// </summary>
+		public virtual string Status { get; set; }
+		
+		/// <summary>
+		/// Рассчитанная цена
+		/// </summary>
+		[Display(Name = "Рассчитанная цена")]
+		public virtual decimal CalculatedPrice { get; set; }
+		
+		/// <summary>
+		/// Сумма по рассчитанным параметрам
+		/// </summary>
+		public abstract decimal CalculatedSum { get; }
+		
+		/// <summary>
+		/// Можно менять цену
+		/// </summary>
+		public abstract bool CanEditPrice { get; set; }
+		
+		/// <summary>
+		/// Скидка в деньгах
+		/// </summary>
+		[Display(Name = "Скидка в деньгах")]
+		public virtual bool IsDiscountInMoney
+		{
+			get => _isDiscountInMoney;
+			set => SetField(ref _isDiscountInMoney, value);
+		}
+
+		/// <summary>
+		/// Скидка в процентах
+		/// </summary>
+		[Display(Name = "Скидка в процентах")]
+		public virtual decimal PercentDiscount
+		{
+			get => _percentDiscount;
+			set => SetField(ref _percentDiscount, value);
+		}
+		
+		/// <summary>
+		/// Скидка в деньгах
+		/// </summary>
+		[Display(Name = "Скидка в деньгах")]
+		public virtual decimal MoneyDiscount
+		{
+			get => _moneyDiscount;
+			set => SetField(ref _moneyDiscount, value);
+		}
+		
+		/// <summary>
+		/// Рассчитанный тип скидки
+		/// </summary>
+		[Display(Name = "Рассчитанный тип скидки")]
+		public virtual bool CalculatedIsDiscountInMoney
+		{
+			get => _calculatedIsDiscountInMoney;
+			set => SetField(ref _calculatedIsDiscountInMoney, value);
+		}
+
+		/// <summary>
+		/// Рассчитанная скидка в процентах
+		/// </summary>
+		[Display(Name = "Рассчитанная скидка в процентах")]
+		public virtual decimal CalculatedPercentDiscount
+		{
+			get => _calculatedPercentDiscount;
+			set => SetField(ref _calculatedPercentDiscount, value);
+		}
+		
+		/// <summary>
+		/// Рассчитанная скидка в деньгах
+		/// </summary>
+		[Display(Name = "Рассчитанная скидка в деньгах")]
+		public virtual decimal CalculatedMoneyDiscount
+		{
+			get => _calculatedMoneyDiscount;
+			set => SetField(ref _calculatedMoneyDiscount, value);
+		}
+		
+		/// <summary>
+		/// Список оснований скидок
+		/// </summary>
+		[Display(Name = "Список оснований скидок")]
+		public virtual IObservableList<DiscountReasonBase> DiscountReasons
+		{
+			get => _discountReasons;
+			set => SetField(ref _discountReasons, value);
+		}
+		
+		/// <summary>
+		/// Получение сохраненного значения скидки
+		/// </summary>
+		public virtual decimal GetSavedDiscount =>
+			IsDiscountInMoney
+				? MoneyDiscount
+				: PercentDiscount;
+
+		/// <summary>
+		/// Рассчитанная скидка
+		/// </summary>
+		public virtual IDiscountValue CalculatedDiscountValue { get; set; } = new DiscountValue();
+		
+		/// <summary>
+		/// Получение сохраненного значения скидки
+		/// </summary>
+		public virtual decimal GetCalculatedDiscount =>
+			CalculatedIsDiscountInMoney
+				? CalculatedMoneyDiscount
+				: CalculatedPercentDiscount;
+		
+		/// <summary>
+		/// Наименования оснований скидки через запятую
+		/// </summary>
+		public virtual string DiscountReasonsNames =>
+			string.Join(", ", DiscountReasons.Select(x => x.Name));
+	}
+}

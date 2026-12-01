@@ -52,6 +52,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using Vodovoz.Controllers;
+using Vodovoz.Core.Application.Logistics;
 using Vodovoz.Core.Application.Orders;
 using Vodovoz.Core.Application.Orders.Services;
 using Vodovoz.Core.Application.Orders.Services.OrderCancellation;
@@ -174,6 +175,7 @@ using VodovozBusiness.Models.Orders;
 using VodovozBusiness.Nodes;
 using VodovozBusiness.NotificationSenders;
 using VodovozBusiness.Services;
+using VodovozBusiness.Services.Logistics;
 using VodovozBusiness.Services.Orders;
 using VodovozInfrastructure.Utils;
 using DocumentContainerType = Vodovoz.Core.Domain.Documents.DocumentContainerType;
@@ -337,6 +339,7 @@ namespace Vodovoz
 		private IOrderSaleHandler _saleHandler;
 		private IGoodsPriceCalculator _goodsPriceCalculator;
 		private IOrderSaleItemFactory _orderSaleItemFactory;
+		private IOrderLogisticsRequirementsHandler _logisticsRequirementsHandler;
 		private IUnitOfWorkGeneric<Order> _slaveUnitOfWork = null;
 		private OrderDlg _slaveOrderDlg = null;
 		private bool _canEditOrderExtraCash;
@@ -737,6 +740,7 @@ namespace Vodovoz
 			_emailService = _lifetimeScope.Resolve<IEmailService>();
 			NavigationManager = Startup.MainWin.NavigationManager;
 			_selectPaymentTypeViewModel = new SelectPaymentTypeViewModel(NavigationManager);
+			_selectPaymentTypeViewModel.SetEnumPaymentType(typeof(PaymentType));
 			_lastDeliveryPointComment = DeliveryPoint?.Comment.Trim('\n').Trim(' ') ?? string.Empty;
 			_counterpartyService = _lifetimeScope.Resolve<ICounterpartyService>();
 			_orderFromOnlineOrderCreator = _lifetimeScope.Resolve<IOrderFromOnlineOrderCreator>();
@@ -760,6 +764,7 @@ namespace Vodovoz
 			_saleHandler.SetSource(Entity);
 			_goodsPriceCalculator = _lifetimeScope.Resolve<IGoodsPriceCalculator>();
 			_orderSaleItemFactory = _lifetimeScope.Resolve<IOrderSaleItemFactory>();
+			_logisticsRequirementsHandler = _lifetimeScope.Resolve<IOrderLogisticsRequirementsHandler>();
 		}
 
 		private void ConfigureDlg()
@@ -863,7 +868,7 @@ namespace Vodovoz
 			speciallistcomboboxCallBeforeArrivalMinutes.ShowSpecialStateNot = true;
 			speciallistcomboboxCallBeforeArrivalMinutes.NameForSpecialStateNot = "Не нужен";
 
-			speciallistcomboboxCallBeforeArrivalMinutes.ItemsList = new int?[] { null, 15, 30, 60 };
+			speciallistcomboboxCallBeforeArrivalMinutes.ItemsList = CallBeforeArrivalMinutesGenerator.Default();
 
 			speciallistcomboboxCallBeforeArrivalMinutes.Binding
 				.AddBinding(Entity, e => e.CallBeforeArrivalMinutes, w => w.SelectedItem)
@@ -1284,7 +1289,8 @@ namespace Vodovoz
 			btnCopyEntityId.Sensitive = Entity.Id > 0;
 			btnCopySummaryInfo.Clicked += OnBtnCopySummaryInfoClicked;
 
-			logisticsRequirementsView.ViewModel = new LogisticsRequirementsViewModel(Entity.LogisticsRequirements ?? _orderService.GetLogisticsRequirements(Entity), ServicesConfig.CommonServices);
+			var logisticRequirements = Entity.LogisticsRequirements ?? _logisticsRequirementsHandler.GetLogisticsRequirements(Entity);
+			logisticsRequirementsView.ViewModel = new LogisticsRequirementsViewModel(logisticRequirements, ServicesConfig.CommonServices);
 			UpdateEntityLogisticsRequirements();
 			logisticsRequirementsView.ViewModel.Entity.PropertyChanged += OnLogisticsRequirementsSelectionChanged;
 
@@ -1461,7 +1467,7 @@ namespace Vodovoz
 
 		private void OnPaymentTypeSelected(object sender, SelectPaymentTypeViewModel.PaymentTypeSelectedEventArgs e)
 		{
-			Entity.UpdatePaymentType(e.PaymentType, _orderContractUpdater);
+			Entity.UpdatePaymentType((PaymentType)e.PaymentType, _orderContractUpdater);
 
 			OnEnumPaymentTypeChangedByUser(this, EventArgs.Empty);
 			_selectPaymentTypeViewModel.PaymentTypeSelected -= OnPaymentTypeSelected;
@@ -1978,7 +1984,7 @@ namespace Vodovoz
 				var requirements =
 					clearCheckedCheckboxes
 					? new LogisticsRequirements()
-					: _orderService.GetLogisticsRequirements(Entity);
+					: _logisticsRequirementsHandler.GetLogisticsRequirements(Entity);
 
 				logisticsRequirementsView.ViewModel.Entity.CopyRequirementPropertiesValues(requirements);
 				UpdateEntityLogisticsRequirements();

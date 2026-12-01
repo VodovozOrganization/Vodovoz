@@ -41,8 +41,14 @@ namespace Vodovoz.Domain.Orders
 		private IObservableList<PromotionalSet> _promoSets = new ObservableList<PromotionalSet>();
 		private IObservableList<DiscountApplicability> _discountApplicabilities = new ObservableList<DiscountApplicability>();
 
+		/// <summary>
+		/// Идентификатор основания скидки
+		/// </summary>
 		public virtual int Id { get; set; }
 
+		/// <summary>
+		/// Название основания скидки
+		/// </summary>
 		[Display(Name = "Название")]
 		public virtual string Name
 		{
@@ -50,6 +56,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _name, value);
 		}
 
+		/// <summary>
+		/// Признак того, что основание скидки находится в архиве
+		/// </summary>
 		[Display(Name = "В архиве")]
 		public virtual bool IsArchive
 		{
@@ -57,6 +66,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isArchive, value);
 		}
 
+		/// <summary>
+		/// Тип значения скидки (в деньгах или в процентах)
+		/// </summary>
 		[Display(Name = "Тип значения скидки")]
 		public virtual DiscountUnits ValueType
 		{
@@ -64,6 +76,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _valueType, value);
 		}
 
+		/// <summary>
+		/// Значение скидки
+		/// </summary>
 		[Display(Name = "Значение скидки")]
 		public virtual decimal Value
 		{
@@ -71,6 +86,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref this._value, value);
 		}
 		
+		/// <summary>
+		/// Признак того, что скидка является премиальной
+		/// </summary>
 		[Display(Name = "Премиальная скидка?")]
 		public virtual bool IsPremiumDiscount
 		{
@@ -78,6 +96,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isPremiumDiscount, value);
 		}
 
+		/// <summary>
+		/// Признак того, что скидка является подарком
+		/// </summary>
 		[Display(Name = "Подарок?")]
 		public virtual bool IsPresent
 		{
@@ -85,36 +106,54 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isPresent, value);
 		}
 
+		/// <summary>
+		/// Категории номенклатуры, для которых применимо основание скидки
+		/// </summary>
 		public virtual IObservableList<DiscountReasonNomenclatureCategory> NomenclatureCategories
 		{
 			get => _nomenclatureCategories;
 			set => SetField(ref _nomenclatureCategories, value);
 		}
 
+		/// <summary>
+		/// Номенклатуры, для которых применимо основание скидки
+		/// </summary>
 		public virtual IObservableList<Nomenclature> Nomenclatures
 		{
 			get => _nomenclatures;
 			set => SetField(ref _nomenclatures, value);
 		}
 
+		/// <summary>
+		/// Группы товаров, для которых применимо основание скидки
+		/// </summary>
 		public virtual IObservableList<ProductGroup> ProductGroups
 		{
 			get => _productGroups;
 			set => SetField(ref _productGroups, value);
 		}
 
+		/// <summary>
+		/// Применимости скидки по типам
+		/// </summary>
 		public virtual IObservableList<DiscountApplicability> DiscountApplicabilities
 		{
 			get => _discountApplicabilities;
 			set => SetField(ref _discountApplicabilities, value);
 		}
 
+		/// <summary>
+		/// Промо-наборы, для которых применимо основание скидки
+		/// </summary>
 		public virtual IObservableList<PromotionalSet> PromoSets
 		{
 			get => _promoSets;
 			set => SetField(ref _promoSets, value);
 		}
 
+		/// <summary>
+		/// Тип основания скидки
+		/// </summary>
 		public abstract DiscountReasonType DiscountReasonType { get; }
 		
 		public virtual void AddProductGroups(IEnumerable<INamedDomainObject> productGroups)

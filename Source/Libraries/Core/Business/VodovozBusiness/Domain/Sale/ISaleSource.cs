@@ -1,13 +1,11 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
+using QS.DomainModel.Entity;
 using Vodovoz.Domain.Client;
-using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Orders.Delivery;
 
 namespace VodovozBusiness.Domain.Sale
 {
-	public interface ISaleSource : IFreeDeliveryPrice
+	public interface ISaleSource : IFreeDeliveryPrice, IDomainObject
 	{
 		/// <summary>
 		/// Идентификатор

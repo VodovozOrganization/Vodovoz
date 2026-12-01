@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using QS.Project.Journal;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Sale;
@@ -8,98 +7,141 @@ namespace Vodovoz.ViewModels.Journals.JournalNodes.Sales
 {
 	public class OnlineOrderTemplatesJournalNode : JournalEntityNodeBase
 	{
-		private string _weekdays;
-		private string _weekdaysFromDb;
+		private string _deliveryDayOrDayOfMonth;
+		private string _frequency;
 
 		/// <summary>
 		/// Заголовок(для EntityEntry, EntityViewModelEntry)
 		/// </summary>
 		public override string Title => $"{OnlineOrderTemplate.TemplateTitle} №{Id}";
+
 		/// <summary>
 		/// Клиент
 		/// </summary>
 		public string CounterpartyName { get; set; }
+
 		/// <summary>
 		/// Адрес доставки
 		/// </summary>
 		public string CompiledAddress { get; set; }
+
 		/// <summary>
 		/// Телефон для связи
 		/// </summary>
 		public string ContactPhone { get; set; }
+
 		/// <summary>
 		/// Самовывоз
 		/// </summary>
 		public bool IsSelfDelivery { get; set; }
-		/// <summary>
-		/// Активен
-		/// </summary>
-		public bool IsActive { get; set; }
+
 		/// <summary>
 		/// В архиве
 		/// </summary>
 		public bool IsArchive { get; set; }
+
 		/// <summary>
 		/// Форма оплаты
 		/// </summary>
 		public OnlineOrderPaymentType PaymentType { get; set; }
-		/// <summary>
-		/// Периодичность доставки
-		/// </summary>
-		public OnlineOrderDeliveryFrequency DeliveryFrequency { get; set; }
+
 		/// <summary>
 		/// Время доставки
 		/// </summary>
 		public string DeliveryTime { get; set; }
 
 		/// <summary>
-		/// Дни недели из базы данных
+		/// Статус шаблона
 		/// </summary>
-		public string WeekdaysFromDB
-		{
-			get => _weekdaysFromDb;
-			set
-			{
-				_weekdaysFromDb = value;
-				UpdateWeekdays(_weekdaysFromDb);
-			}
-		}
+		public OnlineOrderTemplateStatus Status { get; set; }
+
+		/// <summary>
+		/// День недели. При недельном интервале повторений
+		/// </summary>
+		public WeekDayName? Weekday { get; set; }
+
+		/// <summary>
+		/// Недельная периодичность.
+		/// 1 - раз в неделю
+		/// 2 - раз в две недели
+		/// 3 - раз в три недели и т.д.
+		/// </summary>
+		public int? RepeatEveryWeeks { get; set; }
 
 		/// <summary>
 		/// Номер последнего заказа из шаблона
 		/// </summary>
 		public int? LastOnlineOrderIdFromTemplate { get; set; }
+
 		/// <summary>
-		/// Дни недели по-русски
+		/// Число месяца. При месячном интервале повторений
 		/// </summary>
-		public string Weekdays { get; private set; }
-		
-		private void UpdateWeekdays(string weekdays)
+		public int? DayOfMonth { get; set; }
+
+		/// <summary>
+		/// Автор
+		/// </summary>
+		public string Author { get; set; }
+
+		/// <summary>
+		/// День/число
+		/// </summary>
+		public string DeliveryDayOrDayOfMonth
 		{
-			if(string.IsNullOrWhiteSpace(weekdays))
+			get
 			{
-				Weekdays = "Незаполненные дни недели";
-				return;
-			}
-			
-			var sb = new StringBuilder();
-			var parsedWeekdays = WeekdaysFromDB.Split('\n');
-
-			for(var i = 0; i < parsedWeekdays.Length; i++)
-			{
-				var weekday = parsedWeekdays[i];
-				var weekdayEnum = weekday.TryParseAsEnum<WeekDayName>();
-
-				if(i == parsedWeekdays.Length - 1)
+				if(_deliveryDayOrDayOfMonth is null)
 				{
-					sb.Append(weekdayEnum is null ? weekday : weekdayEnum.Value.GetEnumDisplayName());
-					continue;
+					if(Weekday.HasValue)
+					{
+						_deliveryDayOrDayOfMonth = Weekday.Value.GetEnumDisplayName(true);
+					}
+					else if(DayOfMonth.HasValue)
+					{
+						_deliveryDayOrDayOfMonth = DayOfMonth.ToString();
+					}
+					else
+					{
+						_deliveryDayOrDayOfMonth = "Неизвестный день/число";
+					}
 				}
-					
-				sb.AppendLine(weekdayEnum is null ? weekday : weekdayEnum.Value.GetEnumDisplayName());
+
+				return _deliveryDayOrDayOfMonth;
 			}
-				
-			Weekdays = sb.ToString();
 		}
+
+		/// <summary>
+		/// Периодичность поставки
+		/// </summary>
+		public string Frequency
+		{
+			get
+			{
+				if(RepeatEveryWeeks.HasValue)
+				{
+					_frequency = RepeatEveryWeeks.ToString();
+				}
+				else if(DayOfMonth.HasValue)
+				{
+					_frequency = DayOfMonth.ToString();
+				}
+				else
+				{
+					_frequency = "Неизвестная периодичность";
+				}
+
+				return _frequency;
+			}
+		}
+
+		/// <summary>
+		/// Ближайшая дата доставки
+		/// </summary>
+		public string NearestDeliveryDate { get; set; }
+
+		/// <summary>
+		/// Последние изменения
+		/// </summary>
+		public string LastChangesDate { get; set; }
 	}
 }

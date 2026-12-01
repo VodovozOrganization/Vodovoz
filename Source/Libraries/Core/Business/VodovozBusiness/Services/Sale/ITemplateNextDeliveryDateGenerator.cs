@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using CustomerOrders.Contracts.V8.Sale.Templates;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Sale;
 
 namespace VodovozBusiness.Services.Sale
 {
@@ -17,7 +17,7 @@ namespace VodovozBusiness.Services.Sale
 		/// <param name="dayOfMonth">Число месяца</param>
 		/// <returns></returns>
 		DateTime GetNextDeliveryDate(
-			CustomerTemplateDeliveryScheduleType scheduleType,
+			TemplateDeliveryScheduleType scheduleType,
 			DateTime? firstDateTime,
 			int? repeatEveryWeeks,
 			int? dayOfMonth

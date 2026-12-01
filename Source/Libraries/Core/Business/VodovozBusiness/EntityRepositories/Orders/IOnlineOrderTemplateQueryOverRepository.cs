@@ -14,6 +14,21 @@ namespace VodovozBusiness.EntityRepositories.Orders
 		IQueryOver GetQueryOverOnlineOrderTemplates(IEnumerable<int> templatesIds);
 		IQueryOver GetQueryOverOnlineOrderTemplateCounterpartyDataByTemplateId(int templateId);
 		IQueryOver GetQueryOverOnlineOrderTemplateDeliveryPointDataByTemplateId(int templateId);
+
+		/// <summary>
+		/// Получение запроса для выгрузки автора шаблона
+		/// </summary>
+		/// <param name="templateId">Идентификатор шаблона</param>
+		/// <returns></returns>
+		IQueryOver GetQueryOverOnlineOrderTemplateAuthorDataByTemplateId(int templateId);
+		
+		/// <summary>
+		/// Получение запроса для выгрузки интервала доставки шаблона
+		/// </summary>
+		/// <param name="templateId">Идентификатор шаблона</param>
+		/// <returns></returns>
+		IQueryOver GetQueryOverOnlineOrderTemplateDeliveryScheduleDataByTemplateId(int templateId);
+		
 		IQueryOver GetQueryOverOnlineOrderTemplateWeekdaysByTemplateId(int templateId);
 		IQueryOver GetQueryOverOnlineOrderTemplateWeekdays(IEnumerable<int> templatesIds);
 		IQueryOver GetQueryOverOnlineOrderTemplateSaleItemsByTemplateId(int templateId);

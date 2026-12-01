@@ -7,6 +7,7 @@ using NHibernate.Transform;
 using QS.Project.DB;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Logistic;
 using VodovozBusiness.Domain.Sale;
@@ -96,6 +97,17 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 				.Select(Projections.RootEntity());
 		}
 		
+		public IQueryOver GetQueryOverOnlineOrderTemplateAuthorDataByTemplateId(int templateId)
+		{
+			OnlineOrderTemplate templateAlias = null;
+			Employee authorAlias = null;
+			
+			return QueryOver.Of(() => authorAlias)
+				.JoinEntityAlias(() => templateAlias, () => authorAlias.Id == templateAlias.AuthorId)
+				.Where(c => templateAlias.Id == templateId)
+				.Select(Projections.RootEntity());
+		}
+
 		public IQueryOver GetQueryOverOnlineOrderTemplateDeliveryPointDataByTemplateId(int templateId)
 		{
 			OnlineOrderTemplate templateAlias = null;
@@ -106,7 +118,18 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 				.Where(c => templateAlias.Id == templateId)
 				.Select(Projections.RootEntity());
 		}
-		
+
+		public IQueryOver GetQueryOverOnlineOrderTemplateDeliveryScheduleDataByTemplateId(int templateId)
+		{
+			OnlineOrderTemplate templateAlias = null;
+			DeliverySchedule deliveryScheduleAlias = null;
+			
+			return QueryOver.Of(() => deliveryScheduleAlias)
+				.JoinEntityAlias(() => templateAlias, () => deliveryScheduleAlias.Id == templateAlias.Schedule.DeliveryScheduleId)
+				.Where(c => templateAlias.Id == templateId)
+				.Select(Projections.RootEntity());
+		}
+
 		public IQueryOver GetQueryOverOnlineOrderTemplateWeekdaysByTemplateId(int templateId)
 		{
 			OnlineOrderTemplate templateAlias = null;

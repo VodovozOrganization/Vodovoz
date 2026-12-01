@@ -133,7 +133,7 @@ namespace Vodovoz.Core.Application.Sale
 					Source.HasPermissionsForAlternativePrice);
 
 			var discountItem = saleItem.ToApplyDiscountReasonItem();
-			UpdatePriceType(saleItem, priceData, priceByTotalCount, SaleItemSpecification.Create(priceByTotalCount));
+			UpdatePriceType(saleItem, priceData, SaleItemSpecification.Create(priceByTotalCount));
 
 			SaleItemHandler.SetPrice(
 				CommonRecalculateDiscount.CreateDataContext(discountItem),
@@ -154,7 +154,7 @@ namespace Vodovoz.Core.Application.Sale
 					Source.HasPermissionsForAlternativePrice);
 			
 			var discountItem = newItem.ToApplyDiscountReasonItem();
-			UpdatePriceType(newItem, priceData, priceByTotalCount, SaleItemSpecification.Create(priceByTotalCount));
+			UpdatePriceType(newItem, priceData, SaleItemSpecification.Create(priceByTotalCount));
 			
 			SaleItemHandler.SetPriceForNewSaleItem(
 				CommonRecalculateDiscount.CreateDataContext(discountItem),
@@ -202,7 +202,6 @@ namespace Vodovoz.Core.Application.Sale
 		protected virtual void UpdatePriceType(
 			ISaleItem saleItem,
 			(SaleItemPriceType PriceType, decimal Price) receivedPriceData,
-			(SaleItemPriceType PriceType, decimal Price) calculatedPriceData,
 			ISpecificationTwoArgs specification)
 		{
 			switch(receivedPriceData.PriceType)
@@ -225,6 +224,33 @@ namespace Vodovoz.Core.Application.Sale
 					break;
 			}
 		}
+		
+		protected virtual void UpdatePriceType(
+			ISaleItem saleItem,
+			(SaleItemPriceType PriceType, decimal Price) receivedPriceData,
+			(SaleItemPriceType PriceType, decimal Price) calculatedPriceData,
+			ISpecificationTwoArgs specification)
+		{
+			switch(receivedPriceData.PriceType)
+			{
+				case SaleItemPriceType.Fixed:
+					saleItem.IsFixedPrice = true;
+					saleItem.IsUserPrice = false;
+					saleItem.IsAlternativePrice = false;
+					break;
+				case SaleItemPriceType.User:
+					CheckUserPrice(saleItem, receivedPriceData, calculatedPriceData, specification);
+					break;
+				case SaleItemPriceType.Alternative:
+					saleItem.IsAlternativePrice = true;
+					saleItem.IsUserPrice = false;
+					saleItem.IsFixedPrice = false;
+					break;
+				default:
+					CheckUserPrice(saleItem, receivedPriceData, calculatedPriceData, specification);
+					break;
+			}
+		}
 
 		private static void CheckUserPrice(
 			ISaleItem saleItem,
@@ -236,6 +262,35 @@ namespace Vodovoz.Core.Application.Sale
 			{
 				saleItem.IsUserPrice = true;
 				saleItem.IsFixedPrice = false;
+				saleItem.IsAlternativePrice = false;
+			}
+			else
+			{
+				saleItem.IsUserPrice = false;
+				saleItem.IsFixedPrice = false;
+				saleItem.IsAlternativePrice = false;
+			}
+		}
+		
+		private static void CheckUserPrice(
+			ISaleItem saleItem,
+			(SaleItemPriceType PriceType, decimal Price) receivedPriceData,
+			(SaleItemPriceType PriceType, decimal Price) calculatedPriceData,
+			ISpecificationTwoArgs specification
+		)
+		{
+			if(specification.IsSatisfiedBy(saleItem, receivedPriceData))
+			{
+				saleItem.IsUserPrice = true;
+				saleItem.IsFixedPrice = false;
+				saleItem.IsAlternativePrice = false;
+			}
+			else if(receivedPriceData.Price != 0
+				&& receivedPriceData.Price == calculatedPriceData.Price
+				&& calculatedPriceData.PriceType == SaleItemPriceType.Fixed)
+			{
+				saleItem.IsUserPrice = false;
+				saleItem.IsFixedPrice = true;
 				saleItem.IsAlternativePrice = false;
 			}
 			else

@@ -175,5 +175,6 @@
   <ItemGroup>
     <Folder Include="Domain\Security\" />
     <Folder Include="Domain\StoredResources\" />
+    <Folder Include="Tools\Sale\" />
   </ItemGroup>
 </Project>

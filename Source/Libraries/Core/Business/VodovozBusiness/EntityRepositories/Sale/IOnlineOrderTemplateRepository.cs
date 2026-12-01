@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
-using Vodovoz.Core.Domain.Sale;
 using VodovozBusiness.Nodes;
 
 namespace VodovozBusiness.EntityRepositories.Sale
@@ -49,5 +48,13 @@ namespace VodovozBusiness.EntityRepositories.Sale
 		Task<OnlineOrdersTemplatesData> GetOnlineOrdersTemplatesDataAsync(
 			IUnitOfWork uow,
 			IEnumerable<int> templatesIds);
+
+		/// <summary>
+		/// Получение данных сохраненного шаблона автозаказа
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="templateId">Идентификатор шаблона</param>
+		/// <returns></returns>
+		Task<SavedOnlineOrderTemplateData> GetSavedOnlineOrderTemplateDataAsync(IUnitOfWork uow, int templateId);
 	}
 }

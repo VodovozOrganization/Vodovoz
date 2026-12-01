@@ -2,6 +2,7 @@
 using System.Linq;
 using Autofac;
 using NHibernate;
+using NHibernate.Criterion;
 using NHibernate.Transform;
 using QS.DomainModel.UoW;
 using QS.Navigation;
@@ -9,7 +10,9 @@ using QS.Project.Domain;
 using QS.Project.Journal;
 using QS.Project.Journal.DataLoader;
 using QS.Services;
+using Vodovoz.Domain.Goods.PromotionalSetsOnlineParameters;
 using Vodovoz.Domain.Orders;
+using Vodovoz.ViewModels.Journals.FilterViewModels.Goods;
 using Vodovoz.ViewModels.Journals.JournalNodes.Goods;
 using Vodovoz.ViewModels.ViewModels.Goods;
 using VodovozInfrastructure.StringHandlers;
@@ -18,18 +21,30 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Goods
 {
 	public class PromotionalSetsJournalViewModel : SingleEntityJournalViewModelBase<PromotionalSet, PromotionalSetViewModel, PromotionalSetJournalNode>
 	{
+		private readonly PromotionalSetsJournalFilterViewModel _filterViewModel;
 		private readonly ILifetimeScope _lifetimeScope;
 		
 		public PromotionalSetsJournalViewModel(
+			PromotionalSetsJournalFilterViewModel filterViewModel,
 			IUnitOfWorkFactory unitOfWorkFactory, 
 			ICommonServices commonServices,
 			ILifetimeScope lifetimeScope,
 			INavigationManager navigationManager,
+			Action<PromotionalSetsJournalFilterViewModel> filterParams,
 			bool hideJournalForOpenDialog = false,
 			bool hideJournalForCreateDialog = false)
 			: base(unitOfWorkFactory, commonServices, hideJournalForOpenDialog, hideJournalForCreateDialog, navigationManager)
 		{
+			_filterViewModel = filterViewModel ?? throw new ArgumentNullException(nameof(filterViewModel));
 			_lifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
+			
+			if(filterParams != null)
+			{
+				_filterViewModel.ConfigureWithoutFiltering(filterParams);
+			}
+			
+			_filterViewModel.OnFiltered += OnFilterViewModelFiltered;
+			//JournalFilter = _filterViewModel;
 			
 			TabName = "Промонаборы";
 			UseSlider = false;
@@ -43,22 +58,39 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Goods
 
 		protected override Func<IUnitOfWork, IQueryOver<PromotionalSet>> ItemsSourceQueryFunction => (uow) => {
 			PromotionalSetJournalNode resultAlias = null;
+			PromotionalSet promoSetAlias = null;
 			DiscountReasonBase reasonAlias = null;
 
-			var query = uow.Session.QueryOver<PromotionalSet>();
+			var query = uow.Session.QueryOver(() => promoSetAlias);
 			query.Where(
 				GetSearchCriterion<PromotionalSet>(
 					x => x.Id
 				)
 			);
 
+			var sentPromoSets = QueryOver.Of<PromotionalSetOnlineParameters>()
+				.Where(pp => pp.PromotionalSet.Id == promoSetAlias.Id)
+				.And(pp => pp.PromotionalSetOnlineAvailability != null)
+				.Select(pp => pp.Id)
+				.Take(1);
+
+			if(!_filterViewModel.ShowArchive)
+			{
+				query.And(p => !p.IsArchive);
+			}
+			
+			if(_filterViewModel.OnlySentToExternalSource)
+			{
+				query.WithSubquery.WhereExists(sentPromoSets);
+			}
+
 			var result = query.SelectList(list => list
-				.Select(x => x.Id).WithAlias(() => resultAlias.Id)
-				.Select(x => x.IsArchive).WithAlias(() => resultAlias.IsArchive)
-				.Select(x => x.Name).WithAlias(() => resultAlias.Name)
+				.Select(p => p.Id).WithAlias(() => resultAlias.Id)
+				.Select(p => p.IsArchive).WithAlias(() => resultAlias.IsArchive)
+				.Select(p => p.Name).WithAlias(() => resultAlias.Name)
 				)
 				.TransformUsing(Transformers.AliasToBean<PromotionalSetJournalNode>())
-				.OrderBy(x => x.Name).Asc;
+				.OrderBy(p => p.Name).Asc;
 			return result;
 		};
 
@@ -146,6 +178,11 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Goods
 			}
 
 			NodeActionsList.Add(editAction);
+		}
+		
+		private void OnFilterViewModelFiltered(object sender, EventArgs e)
+		{
+			Refresh();
 		}
 	}
 }

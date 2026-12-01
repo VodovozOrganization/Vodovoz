@@ -21,7 +21,6 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 		private readonly ViewModelEEVMBuilder<DeliveryPoint> _deliveryPointViewModelBuilder;
 		private readonly DeliveryPointJournalFilterViewModel _deliveryPointJournalFilterViewModel;
 		private int? _templateId;
-		private bool? _archive;
 		private string _contactPhone;
 		private Counterparty _counterparty;
 		private DeliveryPoint _deliveryPoint;
@@ -46,14 +45,10 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 
 		private void Initialize()
 		{
-			//PaymentTypes = (OnlineOrderPaymentType[])Enum.GetValues(typeof(OnlineOrderPaymentType));
-			//Statuses = (OnlineOrderTemplateStatus[])Enum.GetValues(typeof(OnlineOrderTemplateStatus));
 		}
 
 		public JournalViewModelBase Journal { get; private set; }
 		public ILifetimeScope LifetimeScope { get; private set; }
-		//public IEnumerable<OnlineOrderPaymentType> PaymentTypes { get; private set; }
-		//public IEnumerable<OnlineOrderTemplateStatus> Statuses { get; private set; }
 		public INavigationManager NavigationManager { get; }
 
 		/// <summary>
@@ -129,15 +124,6 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 		{
 			get => _templateStatus;
 			set => UpdateFilterField(ref _templateStatus, value);
-		}
-		
-		/// <summary>
-		/// Архивные
-		/// </summary>
-		public bool? Archive
-		{
-			get => _archive;
-			set => UpdateFilterField(ref _archive, value);
 		}
 		
 		/// <summary>

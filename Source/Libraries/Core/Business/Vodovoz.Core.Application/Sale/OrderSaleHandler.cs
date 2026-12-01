@@ -311,7 +311,7 @@ namespace Vodovoz.Core.Application.Sale
 					saleItem,
 					Source.HasPermissionsForAlternativePrice);
 
-			UpdatePriceType(saleItem, priceData, priceByTotalCount, OrderSaleItemSpecification.Create(priceByTotalCount));
+			UpdatePriceType(saleItem, priceData, OrderSaleItemSpecification.Create(priceByTotalCount));
 		}
 
 		#region Работа с товарами/услугами

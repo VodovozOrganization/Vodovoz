@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Vodovoz.Controllers;
+using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Sale;
 using Vodovoz.Presentation.ViewModels.PaymentTypes;
@@ -45,7 +46,8 @@ namespace Vodovoz.ViewModels.Logistic
 		{
 			_interactiveService = interactiveService ?? throw new ArgumentNullException(nameof(interactiveService));
 			_currentPermissionService = currentPermissionService ?? throw new ArgumentNullException(nameof(currentPermissionService));
-			_selectPaymentTypeViewModel = selectPaymentTypeViewModel ?? throw new ArgumentNullException(nameof(selectPaymentTypeViewModel));;
+			_selectPaymentTypeViewModel = selectPaymentTypeViewModel ?? throw new ArgumentNullException(nameof(selectPaymentTypeViewModel));
+			_selectPaymentTypeViewModel.SetEnumPaymentType(typeof(PaymentType));
 			_orderContractUpdater = orderContractUpdater ?? throw new ArgumentNullException(nameof(orderContractUpdater));
 			OrderItemDiscountReasonsViewModel = orderItemDiscountReasonsViewModel ?? throw new ArgumentNullException(nameof(orderItemDiscountReasonsViewModel));
 			LifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
@@ -120,8 +122,7 @@ namespace Vodovoz.ViewModels.Logistic
 
 		private void OnPaymentTypeSelected(object sender, SelectPaymentTypeViewModel.PaymentTypeSelectedEventArgs e)
 		{
-			Entity.UpdatePaymentType(e.PaymentType, _orderContractUpdater);
-
+			Entity.UpdatePaymentType((PaymentType)e.PaymentType, _orderContractUpdater);
 			_selectPaymentTypeViewModel.PaymentTypeSelected -= OnPaymentTypeSelected;
 		} 
 

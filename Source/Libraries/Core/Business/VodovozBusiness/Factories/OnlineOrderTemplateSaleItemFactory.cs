@@ -1,5 +1,4 @@
 ﻿using System;
-using Vodovoz.Core.Domain.Sale;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
 
@@ -9,17 +8,17 @@ namespace VodovozBusiness.Factories
 	public class OnlineOrderTemplateSaleItemFactory : IOnlineOrderTemplateSaleItemFactory
 	{
 		/// <inheritdoc/>
-		public OnlineOrderTemplateSaleItem Create(object source, NewOrderSaleItem newSaleItem)
+		public OnlineOrderTemplateSaleItem Create(object source, NewSaleItem newSaleItem)
 		{
-			if(!(source is OnlineOrderTemplate template))
+			if(!(source is ITemplateSaleSource template))
 			{
-				throw new InvalidOperationException("Online order template must be of type OnlineOrderTemplate");
+				throw new InvalidOperationException($"Источник добавления позиции на продажу должен реализовывать {nameof(ITemplateSaleSource)}");
 			}
 
 			return OnlineOrderTemplateSaleItem.Create(template.Id, newSaleItem);
 		}
 
-		ISaleItem ISaleItemFactory.Create(object source, NewOrderSaleItem newSaleItem)
+		ISaleItem ISaleItemFactory.Create(object source, NewSaleItem newSaleItem)
 		{
 			return Create(source, newSaleItem);
 		}

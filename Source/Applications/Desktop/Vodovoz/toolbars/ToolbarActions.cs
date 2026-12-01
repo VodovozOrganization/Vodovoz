@@ -59,6 +59,7 @@ using Vodovoz.ViewModels.Journals.JournalViewModels.Logistic;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Orders;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Payments;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Roboats;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Sale;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Store;
 using Vodovoz.ViewModels.Logistic;
 using Vodovoz.ViewModels.Logistic.DriversStopLists;
@@ -83,6 +84,11 @@ public partial class MainWindow : Window
 	Action ActionCashReceiptsJournal;
 	Action ActionOrdersWithReceiptJournal;
 	Action OnlineOrdersJournalAction;
+	
+	/// <summary>
+	/// Экшен открытия журнала шаблонов автозаказов
+	/// </summary>
+	private Action OnlineOrdersTemplatesJournalAction;
 
 	Action ActionServiceClaims;
 	Action ActionServiceDeliveryRules;
@@ -208,6 +214,12 @@ public partial class MainWindow : Window
 		ActionCashReceiptsJournal = new Action(nameof(ActionCashReceiptsJournal), "Журнал чеков", null, "table");
 		ActionOrdersWithReceiptJournal = new Action(nameof(ActionOrdersWithReceiptJournal), "Журнал заказов с чеками", null, "table");
 		OnlineOrdersJournalAction = new Action(nameof(OnlineOrdersJournalAction), "Журнал онлайн заказов", null, null);
+		OnlineOrdersTemplatesJournalAction = new Action(
+			nameof(OnlineOrdersTemplatesJournalAction),
+			"Управление автозаказами клиентов",
+			null,
+			null
+			);
 
 		//Работа с клиентами
 		ActionCallTasks = new Action("ActionCallTasks", "Журнал задач", null, "table");
@@ -332,6 +344,7 @@ public partial class MainWindow : Window
 		w1.Add(ActionCashReceiptsJournal, null);
 		w1.Add(ActionOrdersWithReceiptJournal, null);
 		w1.Add(OnlineOrdersJournalAction, null);
+		w1.Add(OnlineOrdersTemplatesJournalAction, null);
 		
 		//Сервис
 		w1.Add(ActionServiceClaims, null);
@@ -460,6 +473,7 @@ public partial class MainWindow : Window
 		ActionCashReceiptsJournal.Activated += ActionCashReceiptsJournalActivated;
 		ActionOrdersWithReceiptJournal.Activated += ActionOrdersWithReceiptJournalActivated;
 		OnlineOrdersJournalAction.Activated += OnOnlineOrdersJournalActionActivated;
+		OnlineOrdersTemplatesJournalAction.Activated += OnlineOrdersTemplatesJournalActionActivated;
 
 		//Сервис
 		ActionServiceClaims.Activated += ActionServiceClaimsActivated;
@@ -572,6 +586,16 @@ public partial class MainWindow : Window
 		#endregion
 	}
 
+	/// <summary>
+	/// Открытие журнала шаблонов автозаказов
+	/// </summary>
+	/// <param name="sender">Вызывающий элемент</param>
+	/// <param name="e">Аргументы события</param>
+	private void OnlineOrdersTemplatesJournalActionActivated(object sender, EventArgs e)
+	{
+		NavigationManager.OpenViewModel<OnlineOrderTemplatesJournalViewModel>(null);
+	}
+
 	private void OnActionDriversStopListsActivated(object sender, EventArgs e)
 	{
 		NavigationManager.OpenViewModel<DriversStopListsViewModel>(null);
@@ -611,6 +635,7 @@ public partial class MainWindow : Window
 	{
 		NavigationManager.OpenViewModel<DriverTareMessagesJournalViewModel>(null);
 	}
+
 	private void ActionSalariesJournal_Activated(object sender, EventArgs e)
 	{
 		var subdivisionRepository = _autofacScope.Resolve<ISubdivisionRepository>();

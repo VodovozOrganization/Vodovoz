@@ -20,14 +20,15 @@ namespace VodovozBusiness.Domain.Sale
 		PrepositionalPlural = "Продаваемых позициях автозаказов с ИПЗ"
 	)]
 	[HistoryTrace]
-	public class OnlineOrderTemplateSaleItem : PropertyChangedBase, IDomainObject, ISaleItem, IApplyDiscountReasonItem
+	public class OnlineOrderTemplateSaleItem : OnlineOrderTemplateItemBase, IDomainObject, ISaleItem, IApplyDiscountReasonItem
 	{
 		private decimal _price;
 		private int _templateId;
 		private decimal _count;
 		private Nomenclature _nomenclature;
 		private PersonalDiscount _personalDiscount;
-		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
+		private bool _isUserPrice;
+		private bool _isFixedPrice;
 
 		protected OnlineOrderTemplateSaleItem()
 		{
@@ -74,16 +75,6 @@ namespace VodovozBusiness.Domain.Sale
 			get => _nomenclature;
 			protected set => SetField(ref _nomenclature, value);
 		}
-
-		/// <summary>
-		/// Список оснований скидок
-		/// </summary>
-		[Display(Name = "Список оснований скидок")]
-		public virtual IObservableList<DiscountReasonBase> DiscountReasons
-		{
-			get => _discountReasons;
-			set => SetField(ref _discountReasons, value);
-		}
 		
 		/// <summary>
 		/// Персональная скидка
@@ -99,15 +90,46 @@ namespace VodovozBusiness.Domain.Sale
 		
 		public virtual void SetDiscount(IDiscountValue discountValue)
 		{
-			throw new NotImplementedException();
+			IsDiscountInMoney = discountValue.IsDiscountMoney;
+			MoneyDiscount = discountValue.DiscountMoney;
+			PercentDiscount = discountValue.Discount;
 		}
 
 		public virtual decimal CurrentCount => Count;
-		public virtual IDiscountValue DiscountData { get; }
+		public virtual IDiscountValue DiscountData => DiscountValue.Create(IsDiscountInMoney, PercentDiscount, MoneyDiscount);
 
-		public virtual bool IsUserPrice { get; set; }
-		
-		public virtual bool IsFixedPrice { get; set; }
+		/// <summary>
+		/// Пользовательская цена
+		/// </summary>
+		[Display(Name = "Пользовательская цена")]
+		public virtual bool IsUserPrice
+		{
+			get => _isUserPrice;
+			set => SetField(ref _isUserPrice, value);
+		}
+
+		/// <summary>
+		/// Фикса
+		/// </summary>
+		[Display(Name = "Фикса")]
+		public virtual bool IsFixedPrice
+		{
+			get => _isFixedPrice;
+			set => SetField(ref _isFixedPrice, value);
+		}
+
+		/// <summary>
+		/// Альтернативная цена
+		/// </summary>
+		[Display(Name = "Альтернативная цена")]
+		public virtual bool IsAlternativePrice { get; set; }
+
+		/// <summary>
+		/// Сумма по сохраненным параметрам
+		/// </summary>
+		[PropertyChangedAlso(nameof(Price))]
+		[PropertyChangedAlso(nameof(Count))]
+		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
 
 		public virtual PromotionalSet PromoSet => null;
 
@@ -139,7 +161,6 @@ namespace VodovozBusiness.Domain.Sale
 			return templateSaleItem;
 		}
 
-		public virtual bool IsAlternativePrice { get; set; }
 		public virtual bool IsMasterNomenclature => Nomenclature != null && Nomenclature.Category == NomenclatureCategory.master;
 
 		decimal ISetCount.Count
@@ -149,5 +170,19 @@ namespace VodovozBusiness.Domain.Sale
 		}
 
 		IEnumerable<DiscountReasonBase> IDiscountReasons.DiscountReasons => DiscountReasons;
+		
+		/// <inheritdoc/>
+		[PropertyChangedAlso(nameof(CalculatedPrice))]
+		[PropertyChangedAlso(nameof(Count))]
+		public override decimal CalculatedSum => Math.Round(CalculatedPrice * Count - MoneyDiscount, 2);
+		
+		/// <summary>
+		/// Можно менять цену
+		/// </summary>
+		public override bool CanEditPrice { get; set; }
+
+		public virtual string NomenclatureString => Nomenclature != null
+			? Nomenclature.Name
+			: "не выбрано";
 	}
 }

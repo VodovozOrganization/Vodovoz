@@ -1,9 +1,12 @@
 using System.Text;
+using Vodovoz.Core.Domain.Sale.Converters;
 
-namespace CustomerOrdersApi.Library.V8.Services.Converters
+namespace Vodovoz.Core.Application.Converters
 {
+	/// <inheritdoc/>
 	public class RepeatEveryWeeksConverter : IRepeatEveryWeeksConverter
 	{
+		/// <inheritdoc/>
 		public string Convert(int repeatEveryWeeks)
 		{
 			var sb = new StringBuilder();
@@ -32,10 +35,10 @@ namespace CustomerOrdersApi.Library.V8.Services.Converters
 		private string DeclensionWeekWord(string repeatEveryWeeks)
 		{
 			//Символ, отвечающий за десятки. Если строка представляет число меньше десяти - просто первый символ
-			var dozensChar = repeatEveryWeeks.Length == 1 ? '0' : repeatEveryWeeks[^2];
-			var lastChar = repeatEveryWeeks[^1];
-			var dozensInt =  System.Convert.ToInt32(dozensChar);
-			var lastInt =  System.Convert.ToInt32(lastChar);
+			var dozensChar = repeatEveryWeeks.Length == 1 ? '0' : repeatEveryWeeks[repeatEveryWeeks.Length - 2];
+			var lastChar = repeatEveryWeeks[repeatEveryWeeks.Length - 1];
+			var dozensInt = (int)char.GetNumericValue(dozensChar);
+			var lastInt = (int)char.GetNumericValue(lastChar);
 
 			if(lastInt is >= 2 and <= 4 && dozensInt != 1)
 			{

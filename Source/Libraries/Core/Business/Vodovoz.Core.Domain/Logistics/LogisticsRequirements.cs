@@ -123,5 +123,21 @@ namespace Vodovoz.Core.Domain.Logistics
 
 			return summary.ToString();
 		}
+		
+		public static LogisticsRequirements Create(
+		bool forwarderRequired,
+		bool documentsRequired,
+		bool russianDriverRequired,
+		bool passRequired,
+		bool largusRequired
+		) =>
+			new LogisticsRequirements
+			{
+				ForwarderRequired = forwarderRequired,
+				DocumentsRequired = documentsRequired,
+				RussianDriverRequired = russianDriverRequired,
+				PassRequired = passRequired,
+				LargusRequired = largusRequired
+			};
 	}
 }

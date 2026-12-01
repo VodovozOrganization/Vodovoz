@@ -22,9 +22,9 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yHBox hboxTabBtns;
 
-		private global::Gtk.RadioButton radioInformation;
+		private global::Gamma.GtkWidgets.yRadioButton radioInformation;
 
-		private global::Gtk.RadioButton radioGoods;
+		private global::Gamma.GtkWidgets.yRadioButton radioGoods;
 
 		private global::Gamma.GtkWidgets.yNotebook ynotebook1;
 
@@ -298,7 +298,7 @@ namespace Vodovoz.Views.Orders
 			this.hboxTabBtns.Name = "hboxTabBtns";
 			this.hboxTabBtns.Spacing = 6;
 			// Container child hboxTabBtns.Gtk.Box+BoxChild
-			this.radioInformation = new global::Gtk.RadioButton(global::Mono.Unix.Catalog.GetString("Информация"));
+			this.radioInformation = new global::Gamma.GtkWidgets.yRadioButton(global::Mono.Unix.Catalog.GetString("Информация"));
 			this.radioInformation.CanFocus = true;
 			this.radioInformation.Name = "radioInformation";
 			this.radioInformation.DrawIndicator = false;
@@ -309,7 +309,7 @@ namespace Vodovoz.Views.Orders
 			w8.Position = 0;
 			w8.Expand = false;
 			// Container child hboxTabBtns.Gtk.Box+BoxChild
-			this.radioGoods = new global::Gtk.RadioButton(global::Mono.Unix.Catalog.GetString("Товары"));
+			this.radioGoods = new global::Gamma.GtkWidgets.yRadioButton(global::Mono.Unix.Catalog.GetString("Товары"));
 			this.radioGoods.CanFocus = true;
 			this.radioGoods.Name = "radioGoods";
 			this.radioGoods.DrawIndicator = false;

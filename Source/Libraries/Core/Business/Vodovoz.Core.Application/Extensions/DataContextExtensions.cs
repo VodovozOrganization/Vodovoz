@@ -15,5 +15,15 @@ namespace Vodovoz.Core.Application.Extensions
 
 			return data;
 		}
+		
+		public static TemplateSetPriceContext ToTemplateSaleItemSetPriceContext(this IDataContext context)
+		{
+			if(context.Data is not TemplateSetPriceContext data)
+			{
+				throw new InvalidOperationException($"Передаваемый контекст должен быть {nameof(TemplateSetPriceContext)}");
+			}
+
+			return data;
+		}
 	}
 }

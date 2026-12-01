@@ -7,6 +7,7 @@ using QS.Project.Journal;
 using QS.Project.Services;
 using QS.Services;
 using System;
+using NHibernate.Criterion;
 using Vodovoz.Core.Domain.BasicHandbooks;
 using Vodovoz.Domain.Goods.Rent;
 using Vodovoz.Journals.Nodes.Rent;
@@ -34,12 +35,12 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Rent
 
 			JournalFilter = _filterViewModel;
 
-			_filterViewModel.OnFiltered += OnFilterViewModelFiltered;
-
 			if(filterConfig != null)
 			{
-				_filterViewModel.SetAndRefilterAtOnce(filterConfig);
+				_filterViewModel.ConfigureWithoutFiltering(filterConfig);
 			}
+
+			_filterViewModel.OnFiltered += OnFilterViewModelFiltered;
 		}
 
 		private void OnFilterViewModelFiltered(object sender, EventArgs e)
@@ -51,22 +52,34 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Rent
 		{
 			FreeRentPackagesJournalNode resultAlias = null;
 			EquipmentKind equipmentKindAlias = null;
+			FreeRentPackage freePackageAlias = null;
 
-			var query = unitOfWork.Session.QueryOver<FreeRentPackage>()
-				.Left.JoinAlias(x => x.EquipmentKind, () => equipmentKindAlias)
-				.Where(GetSearchCriterion<FreeRentPackage>(x => x.Name));
+			var query = unitOfWork.Session.QueryOver(() => freePackageAlias)
+				.Left.JoinAlias(fp => fp.EquipmentKind, () => equipmentKindAlias)
+				.Where(GetSearchCriterion<FreeRentPackage>(fp => fp.Name));
+			
+			var sentFreePackages = QueryOver.Of<FreeRentPackageOnlineParameters>()
+				.Where(fpp => fpp.FreeRentPackage.Id == freePackageAlias.Id)
+				.And(fpp => fpp.PackageOnlineAvailability != null)
+				.Select(fpp => fpp.Id)
+				.Take(1);
 
 			if(!_filterViewModel.ShowArchieved)
 			{
 				query.Where(x => !x.IsArchive);
 			}
+			
+			if(_filterViewModel.OnlySentToExternalSource)
+			{
+				query.WithSubquery.WhereExists(sentFreePackages);
+			}
 
 			return query.SelectList(list => list
-					.Select(x => x.Id).WithAlias(() => resultAlias.Id)
-					.Select(x => x.Name).WithAlias(() => resultAlias.Name)
+					.Select(fp => fp.Id).WithAlias(() => resultAlias.Id)
+					.Select(fp => fp.Name).WithAlias(() => resultAlias.Name)
 					.Select(() => equipmentKindAlias.Name).WithAlias(() => resultAlias.EquipmentKindName)
-					.Select(x => x.IsArchive).WithAlias(() => resultAlias.IsArchive))
-				.OrderBy(x => x.Name).Asc
+					.Select(fp => fp.IsArchive).WithAlias(() => resultAlias.IsArchive))
+				.OrderBy(fp => fp.Name).Asc
 				.TransformUsing(Transformers.AliasToBean<FreeRentPackagesJournalNode>());
 		}
 	}

@@ -1,6 +1,5 @@
 ﻿using System;
 using QS.Services;
-using Vodovoz.Core.Application.Orders.Validators;
 using Vodovoz.Core.Application.Validators.Rules;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Validation;

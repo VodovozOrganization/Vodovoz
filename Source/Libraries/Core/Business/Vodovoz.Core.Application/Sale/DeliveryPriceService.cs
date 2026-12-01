@@ -3,6 +3,7 @@ using QS.DomainModel.UoW;
 using Vodovoz.Core.Application.Orders.Delivery;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders.Delivery;
 using VodovozBusiness.Domain.Service;
@@ -13,15 +14,18 @@ namespace Vodovoz.Core.Application.Sale
 	{
 		private readonly IDeliveryPriceGetter<OnlineOrderDeliveryPriceContext> _onlineOrderDeliveryPriceGetter;
 		private readonly IDeliveryPriceGetter<OrderDeliveryPriceContext> _orderDeliveryPriceGetter;
+		private readonly IDeliveryPriceGetter<OnlineOrderTemplateDeliveryPriceContext> _templateDeliveryPriceGetter;
 
 		public DeliveryPriceService(
 			IDeliveryPriceGetter<OnlineOrderDeliveryPriceContext> onlineOrderDeliveryPriceGetter,
-			IDeliveryPriceGetter<OrderDeliveryPriceContext> orderDeliveryPriceGetter
+			IDeliveryPriceGetter<OrderDeliveryPriceContext> orderDeliveryPriceGetter,
+			IDeliveryPriceGetter<OnlineOrderTemplateDeliveryPriceContext> templateDeliveryPriceGetter
 			)
 		{
 			_onlineOrderDeliveryPriceGetter =
 				onlineOrderDeliveryPriceGetter ?? throw new ArgumentNullException(nameof(onlineOrderDeliveryPriceGetter));
 			_orderDeliveryPriceGetter = orderDeliveryPriceGetter ?? throw new ArgumentNullException(nameof(orderDeliveryPriceGetter));
+			_templateDeliveryPriceGetter = templateDeliveryPriceGetter ?? throw new ArgumentNullException(nameof(templateDeliveryPriceGetter));
 		}
 		
 		public Result<decimal> GetDeliveryPrice(IUnitOfWork uow, IFreeDeliveryPrice saleSource)
@@ -42,6 +46,13 @@ namespace Vodovoz.Core.Application.Sale
 							);
 					
 					return _orderDeliveryPriceGetter.GetDeliveryPrice(orderContext);
+				case OnlineOrderTemplateSaleSource templateSaleSource:
+					var templateContext = DeliveryPriceGetterContext<OnlineOrderTemplateDeliveryPriceContext>
+						.Create(
+							OnlineOrderTemplateDeliveryPriceContext.Create(uow, templateSaleSource)
+						);
+					
+					return _templateDeliveryPriceGetter.GetDeliveryPrice(templateContext);
 			}
 			
 			throw new ArgumentOutOfRangeException(

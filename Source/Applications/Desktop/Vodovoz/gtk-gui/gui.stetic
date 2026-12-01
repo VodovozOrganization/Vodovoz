@@ -204686,7 +204686,7 @@ not tooltip</property>
             <property name="MemberName" />
             <property name="Spacing">6</property>
             <child>
-              <widget class="Gtk.RadioButton" id="radioInformation">
+              <widget class="Gamma.GtkWidgets.yRadioButton" id="radioInformation">
                 <property name="MemberName" />
                 <property name="CanFocus">True</property>
                 <property name="Label" translatable="yes">Информация</property>
@@ -204703,7 +204703,7 @@ not tooltip</property>
               </packing>
             </child>
             <child>
-              <widget class="Gtk.RadioButton" id="radioGoods">
+              <widget class="Gamma.GtkWidgets.yRadioButton" id="radioGoods">
                 <property name="MemberName" />
                 <property name="CanFocus">True</property>
                 <property name="Label" translatable="yes">Товары</property>

@@ -2,9 +2,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using QS.DomainModel.Entity;
+using QS.DomainModel.Entity.EntityPermissions;
 using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
 
@@ -17,15 +19,15 @@ namespace Vodovoz.Core.Domain.Sale
 		PrepositionalPlural = "Шаблонах автозаказов с ИПЗ"
 	)]
 	[HistoryTrace]
+	[EntityPermission]
 	public class OnlineOrderTemplate : PropertyChangedBase, IDomainObject
 	{
 		public const string TemplateTitle = "Шаблон автозаказа с ИПЗ";
-		
+
+		private DateTime _version;
 		private DateTime _createdAt;
 		private Source _source;
 		private Guid? _externalCounterpartyId;
-		private bool _isActive;
-		private bool _isArchive;
 		private bool _isSelfDelivery;
 		private bool _isFastDelivery;
 		private string _contactPhone;
@@ -38,7 +40,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private int? _selfDeliveryGeoGroupId;
 		private int? _callBeforeArrivalMinutes;
 		private int? _bottlesReturn;
-		private int? _trifle;
+		private decimal? _trifle;
 		private string _comment;
 		private IObservableList<int> _saleItems = new ObservableList<int>();
 		private IObservableList<int> _promoSets = new ObservableList<int>();
@@ -46,6 +48,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private TemplateDeliveryScheduleData _schedule;
 		private OnlineOrderTemplateStatus _status;
 		private OnlineRecurrentPayment _recurrentPayment;
+		private LogisticsRequirements _logisticsRequirements;
 
 		public OnlineOrderTemplate() { }
 		
@@ -72,8 +75,6 @@ namespace Vodovoz.Core.Domain.Sale
 			AuthorId = authorId;
 			ExternalCounterpartyId = externalCounterpartyId;
 			CreatedAt = DateTime.Now;
-			IsActive = true;
-			IsArchive = false;
 			IsSelfDelivery = isSelfDelivery;
 			SelfDeliveryGeoGroupId = selfDeliveryGeoGroupId;
 			IsFastDelivery = isFastDelivery;
@@ -96,6 +97,16 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Идентификатор
 		/// </summary>
 		public virtual int Id { get; set; }
+		
+		/// <summary>
+		/// Версия (время последнего изменения)
+		/// </summary>
+		[Display(Name = "Версия")]
+		public virtual DateTime Version
+		{
+			get => _version;
+			set => SetField(ref _version, value);
+		}
 
 		/// <summary>
 		/// Дата и время создания
@@ -125,26 +136,6 @@ namespace Vodovoz.Core.Domain.Sale
 		{
 			get => _externalCounterpartyId;
 			set => SetField(ref _externalCounterpartyId, value);
-		}
-
-		/// <summary>
-		/// Действующий ли шаблон
-		/// </summary>
-		[Display(Name = "Действующий шаблон")]
-		public virtual bool IsActive
-		{
-			get => _isActive;
-			set => SetField(ref _isActive, value);
-		}
-		
-		/// <summary>
-		/// Архивный
-		/// </summary>
-		[Display(Name = "Архивный")]
-		public virtual bool IsArchive
-		{
-			get => _isArchive;
-			protected set => SetField(ref _isArchive, value);
 		}
 		
 		/// <summary>
@@ -291,7 +282,7 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Сдача с
 		/// </summary>
 		[Display(Name = "Сдача с")]
-		public virtual int? Trifle
+		public virtual decimal? Trifle
 		{
 			get => _trifle;
 			set => SetField(ref _trifle, value);
@@ -335,6 +326,16 @@ namespace Vodovoz.Core.Domain.Sale
 		{
 			get => _recurrentPayment;
 			set => SetField(ref _recurrentPayment, value);
+		}
+		
+		/// <summary>
+		/// Требования к логистике
+		/// </summary>
+		[Display(Name = "Требования к логистике")]
+		public virtual LogisticsRequirements LogisticsRequirements
+		{
+			get => _logisticsRequirements;
+			set => SetField(ref _logisticsRequirements, value);
 		}
 
 		/// <summary>
@@ -452,154 +453,5 @@ namespace Vodovoz.Core.Domain.Sale
 			Guid? externalCounterpartyId,
 			TemplateRecurrentPaymentData recurrentData)
 			=> OnlineRecurrentPayment.Create(source, templateId, externalCounterpartyId, recurrentData);
-	}
-
-	public enum TemplateDeliveryScheduleType
-	{
-		Weekly,
-		Monthly
-	}
-
-	public class TemplateDeliveryScheduleData : PropertyChangedBase
-	{
-		private TemplateDeliveryScheduleType _deliveryScheduleType;
-		private WeekDayName? _weekday;
-		private int? _repeatEveryWeeks;
-		private DateTime? _firstDeliveryDate;
-		private DateTime _nearestDeliveryDate;
-		private int? _dayOfMonth;
-		private int _deliveryScheduleId;
-
-		protected TemplateDeliveryScheduleData() { }
-
-		protected TemplateDeliveryScheduleData(
-			TemplateDeliveryScheduleType scheduleType,
-			int deliveryScheduleId,
-			WeekDayName? weekday,
-			int? repeatEveryWeeks,
-			DateTime? firstDeliveryDate,
-			int? dayOfMonth
-			)
-		{
-			ScheduleType = scheduleType;
-			DeliveryScheduleId = deliveryScheduleId;
-			Weekday = weekday;
-			RepeatEveryWeeks = repeatEveryWeeks;
-			FirstDeliveryDate = firstDeliveryDate;
-			DayOfMonth = dayOfMonth;
-			
-			CheckInitializedProperties();
-		}
-
-		private void CheckInitializedProperties()
-		{
-			if(ScheduleType == TemplateDeliveryScheduleType.Weekly)
-			{
-				if(!_weekday.HasValue)
-				{
-					throw new ArgumentNullException(
-						nameof(Weekday),
-						"Для недельной периодичности обязательно должен быть заполнен день недели!");
-				}
-				
-				if(!_repeatEveryWeeks.HasValue)
-				{
-					throw new ArgumentNullException(
-						nameof(RepeatEveryWeeks),
-						"Для недельной периодичности обязательно должна быть заполнена периодичность!");
-				}
-				
-				if(!_firstDeliveryDate.HasValue)
-				{
-					throw new ArgumentNullException(
-						nameof(FirstDeliveryDate),
-						"Для недельной периодичности обязательно должна быть заполнена дата первой поставки!");
-				}
-			}
-			else
-			{
-				if(!_dayOfMonth.HasValue)
-				{
-					throw new ArgumentNullException(
-						nameof(DayOfMonth),
-						"Для месячной периодичности обязательно должно быть заполнено число месяца!");
-				}
-			}
-		}
-
-		public virtual TemplateDeliveryScheduleType ScheduleType
-		{
-			get => _deliveryScheduleType;
-			protected set => SetField(ref _deliveryScheduleType, value);
-		}
-		
-		/// <summary>
-		/// День недели
-		/// </summary>
-		[Display(Name = "День недели")]
-		public virtual WeekDayName? Weekday
-		{
-			get => _weekday;
-			protected set => SetField(ref _weekday, value);
-		}
-
-		/// <summary>
-		/// Повторы через определенное количество недель
-		/// Доступно только при недельном типе доставки <see cref="TemplateDeliveryScheduleType.Weekly"/> 
-		/// 1 - каждую неделю
-		/// 2 - раз в две недели
-		/// 3 - раз в три недели и т.д.
-		/// </summary>
-		public virtual int? RepeatEveryWeeks
-		{
-			get => _repeatEveryWeeks;
-			protected set => SetField(ref _repeatEveryWeeks, value);
-		}
-
-		/// <summary>
-		/// Дата первой доставки по автозаказу
-		/// </summary>
-		public virtual DateTime? FirstDeliveryDate
-		{
-			get => _firstDeliveryDate;
-			set => SetField(ref _firstDeliveryDate, value);
-		}
-
-		/// <summary>
-		/// Ближайшая дата доставки
-		/// </summary>
-		public DateTime NearestDeliveryDate
-		{
-			get => _nearestDeliveryDate;
-			set => SetField(ref _nearestDeliveryDate, value);
-		}
-
-		/// <summary>
-		/// Число месяца
-		/// Доступно только при месячном типе доставки <see cref="TemplateDeliveryScheduleType.Monthly"/>
-		/// </summary>
-		public virtual int? DayOfMonth
-		{
-			get => _dayOfMonth;
-			protected set => SetField(ref _dayOfMonth, value);
-		}
-
-		/// <summary>
-		/// Идентификатор интервала доставки
-		/// </summary>
-		public virtual int DeliveryScheduleId
-		{
-			get => _deliveryScheduleId;
-			set => SetField(ref _deliveryScheduleId, value);
-		}
-
-		public static TemplateDeliveryScheduleData Create(
-			TemplateDeliveryScheduleType scheduleType,
-			int deliveryScheduleId,
-			WeekDayName? weekday,
-			int? repeatEveryWeeks,
-			DateTime? firstDeliveryDate,
-			int? dayOfMonth) =>
-			new TemplateDeliveryScheduleData(scheduleType, deliveryScheduleId, weekday, repeatEveryWeeks, firstDeliveryDate, dayOfMonth);
 	}
 }

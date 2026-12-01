@@ -2,6 +2,7 @@
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
+using VodovozBusiness.Domain.Sale;
 
 namespace VodovozBusiness.Factories
 {
@@ -19,11 +20,12 @@ namespace VodovozBusiness.Factories
 			_orderSaleItemFactory = orderSaleItemFactory ?? throw new ArgumentNullException(nameof(orderSaleItemFactory));
 		}
 		
-		public ISaleItem Create(object source, NewOrderSaleItem newSaleItem)
+		public ISaleItem Create(object source, NewSaleItem newSaleItem)
 		{
 			switch(source)
 			{
 				case OnlineOrderTemplate template:
+				case ITemplateSaleSource templateSaleSource:
 					return _templateSaleItemFactory.Create(source, newSaleItem);
 				case Order order:
 					return _orderSaleItemFactory.Create(source, newSaleItem);

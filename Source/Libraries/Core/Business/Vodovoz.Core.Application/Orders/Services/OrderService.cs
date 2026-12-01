@@ -10,11 +10,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Controllers;
 using Vodovoz.Core.Application.Errors;
+using Vodovoz.Core.Application.Logistics;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Goods.NomenclaturesOnlineParameters;
-using Vodovoz.Core.Domain.Interfaces.Orders;
-using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
@@ -33,7 +32,6 @@ using Vodovoz.EntityRepositories.Payments;
 using Vodovoz.EntityRepositories.Subdivisions;
 using Vodovoz.EntityRepositories.Undeliveries;
 using Vodovoz.Services.Logistics;
-using Vodovoz.Settings.Employee;
 using Vodovoz.Settings.Nomenclature;
 using Vodovoz.Settings.Orders;
 using VodovozBusiness.Controllers;
@@ -43,6 +41,7 @@ using VodovozBusiness.Domain.Goods.NomenclaturesOnlineParameters.Specifications;
 using VodovozBusiness.Domain.Goods.Specifications;
 using VodovozBusiness.Domain.Logistic.Specifications;
 using VodovozBusiness.Domain.Orders;
+using VodovozBusiness.Services.Logistics;
 using VodovozBusiness.Services.Orders;
 using Order = Vodovoz.Domain.Orders.Order;
 
@@ -80,6 +79,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IFastDeliveryHandler _fastDeliveryHandler;
 		private readonly IOrderSaleHandler _saleHandler;
 		private readonly IGoodsPriceCalculator _goodsPriceCalculator;
+		private readonly IOrderLogisticsRequirementsHandler _logisticsRequirementsHandler;
 
 		public OrderService(
 			ILogger<OrderService> logger,
@@ -107,7 +107,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> customerNotificationPublisher,
 			IFastDeliveryHandler fastDeliveryHandler,
 			IOrderSaleHandler saleHandler,
-			IGoodsPriceCalculator goodsPriceCalculator
+			IGoodsPriceCalculator goodsPriceCalculator,
+			IOrderLogisticsRequirementsHandler logisticsRequirementsHandler
 			)
 		{
 			if(nomenclatureSettings is null)
@@ -140,6 +141,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			_fastDeliveryHandler = fastDeliveryHandler ?? throw new ArgumentNullException(nameof(fastDeliveryHandler));
 			_saleHandler = saleHandler ?? throw new ArgumentNullException(nameof(saleHandler));
 			_goodsPriceCalculator = goodsPriceCalculator ?? throw new ArgumentNullException(nameof(goodsPriceCalculator));
+			_logisticsRequirementsHandler = logisticsRequirementsHandler ?? throw new ArgumentNullException(nameof(logisticsRequirementsHandler));
 			PaidDeliveryNomenclatureId = nomenclatureSettings.PaidDeliveryNomenclatureId;
 			ForfeitNomenclatureId = nomenclatureSettings.ForfeitId;
 		}
@@ -459,7 +461,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				throw new InvalidOperationException(deliveryCostResult.Errors.First().Message);
 			}
 			
-			AddLogisticsRequirements(order);
+			_logisticsRequirementsHandler.AddLogisticsRequirements(order);
 			order.AddDeliveryPointCommentToOrder();
 
 			if(!order.SelfDelivery)
@@ -610,7 +612,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				throw new InvalidOperationException(deliveryCostResult.Errors.First().Message);
 			}
 
-			AddLogisticsRequirements(order);
+			_logisticsRequirementsHandler.AddLogisticsRequirements(order);
 			order.AddDeliveryPointCommentToOrder();
 
 			if(!order.SelfDelivery)
@@ -627,11 +629,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 			}
 
 			return order;
-		}
-
-		public void AddLogisticsRequirements(Order order)
-		{
-			order.LogisticsRequirements = GetLogisticsRequirements(order);
 		}
 
 		public async Task<int> TryCreateOrderFromOnlineOrderAndAcceptAsync(
@@ -660,7 +657,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			}
 
 			// Необходимо сделать асинхронным
-			AddLogisticsRequirements(order);
+			_logisticsRequirementsHandler.AddLogisticsRequirements(order);
 
 			order.AddDeliveryPointCommentToOrder();
 
@@ -836,58 +833,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 				newUndeliveredOrder.AddAutoCommentToOkkDiscussion(uow, GuiltyTypes.AutoСancelAutoTransfer.GetEnumTitle());
 			}
-		}
-
-		public LogisticsRequirements GetLogisticsRequirements(Order order)
-		{
-			if(order.LogisticsRequirements != null && order.IsCopiedFromUndelivery)
-			{
-				return order.LogisticsRequirements;
-			}
-
-			if(order.Client == null || !order.SelfDelivery && order.DeliveryPoint == null)
-			{
-				return new LogisticsRequirements();
-			}
-
-			var counterpartyLogisticsRequirements = new LogisticsRequirements();
-			var deliveryPointLogisticsRequirements = new LogisticsRequirements();
-
-			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot())
-			{
-				if(order.Client?.LogisticsRequirements?.Id > 0)
-				{
-					counterpartyLogisticsRequirements = unitOfWork.GetById<LogisticsRequirements>(order.Client.LogisticsRequirements.Id) ?? new LogisticsRequirements();
-				}
-
-				if(order.DeliveryPoint?.LogisticsRequirements?.Id > 0)
-				{
-					deliveryPointLogisticsRequirements = unitOfWork.GetById<LogisticsRequirements>(order.DeliveryPoint.LogisticsRequirements.Id) ?? new LogisticsRequirements();
-				}
-			}
-
-			var logisticsRequirementsFromCounterpartyAndDeliveryPoint = new LogisticsRequirements
-			{
-				ForwarderRequired = counterpartyLogisticsRequirements.ForwarderRequired || deliveryPointLogisticsRequirements.ForwarderRequired,
-				DocumentsRequired = counterpartyLogisticsRequirements.DocumentsRequired || deliveryPointLogisticsRequirements.DocumentsRequired,
-				RussianDriverRequired = counterpartyLogisticsRequirements.RussianDriverRequired || deliveryPointLogisticsRequirements.RussianDriverRequired,
-				PassRequired = counterpartyLogisticsRequirements.PassRequired || deliveryPointLogisticsRequirements.PassRequired,
-				LargusRequired = counterpartyLogisticsRequirements.LargusRequired || deliveryPointLogisticsRequirements.LargusRequired
-			};
-
-			if(order.LogisticsRequirements != null)
-			{
-				return new LogisticsRequirements
-				{
-					ForwarderRequired = logisticsRequirementsFromCounterpartyAndDeliveryPoint.ForwarderRequired || order.LogisticsRequirements.ForwarderRequired,
-					DocumentsRequired = logisticsRequirementsFromCounterpartyAndDeliveryPoint.DocumentsRequired || order.LogisticsRequirements.DocumentsRequired,
-					RussianDriverRequired = logisticsRequirementsFromCounterpartyAndDeliveryPoint.RussianDriverRequired || order.LogisticsRequirements.RussianDriverRequired,
-					PassRequired = logisticsRequirementsFromCounterpartyAndDeliveryPoint.PassRequired || order.LogisticsRequirements.PassRequired,
-					LargusRequired = logisticsRequirementsFromCounterpartyAndDeliveryPoint.LargusRequired || order.LogisticsRequirements.LargusRequired
-				};
-			}
-
-			return logisticsRequirementsFromCounterpartyAndDeliveryPoint;
 		}
 
 		public void UpdatePaymentStatus(IUnitOfWork uow, Order order)

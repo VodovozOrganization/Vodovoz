@@ -1,11 +1,11 @@
 ﻿using System;
 using CustomerOrders.Contracts.V8.Sale.Templates;
 using CustomerOrdersApi.Library.V8.Extensions;
-using CustomerOrdersApi.Library.V8.Services.Converters;
 using Gamma.Utilities;
 using QS.DomainModel.Entity;
 using Vodovoz.Core.Domain.Extensions;
 using Vodovoz.Core.Domain.Sale;
+using Vodovoz.Core.Domain.Sale.Converters;
 
 namespace CustomerOrdersApi.Library.V8.Factories.DeliverySchedules
 {

@@ -4,26 +4,40 @@ using QS.ViewModels.Dialog;
 using System;
 using System.Data.Bindings.Collections.Generic;
 using System.Linq;
-using ClientPaymentType = Vodovoz.Domain.Client.PaymentType;
 
 namespace Vodovoz.Presentation.ViewModels.PaymentTypes
 {
 	public partial class SelectPaymentTypeViewModel : WindowDialogViewModelBase
 	{
 		public event EventHandler<PaymentTypeSelectedEventArgs> PaymentTypeSelected;
+		public event Action UpdateWidgetsAction;
+		public event Action ConfigureWidgetsAction;
 
 		public SelectPaymentTypeViewModel(INavigationManager navigation) : base(navigation)
 		{
 			Title = "Укажите форму оплаты";
-
 			WindowPosition = QS.Dialog.WindowGravity.None;
-
-			SelectPaymentTypeCommand = new DelegateCommand<ClientPaymentType>(SelectPaymentType);
+			SelectPaymentTypeCommand = new DelegateCommand<object>(SelectPaymentType);
 		}
 
-		public GenericObservableList<ClientPaymentType> ExcludedPaymentTypes { get; } = new GenericObservableList<ClientPaymentType>();
+		public Type? EnumPaymentType { get; private set; }
 
-		public void AddExcludedPaymentTypes(params ClientPaymentType[] paymentTypes)
+		public void SetEnumPaymentType(Type type, params object[] excludedPaymentTypes)
+		{
+			EnumPaymentType = type;
+			ExcludedPaymentTypes.Clear();
+			
+			foreach(var excludedPaymentType in excludedPaymentTypes)
+			{
+				ExcludedPaymentTypes.Add(excludedPaymentType);
+			}
+
+			ConfigureWidgetsAction?.Invoke();
+		}
+		
+		public GenericObservableList<object> ExcludedPaymentTypes { get; } = new GenericObservableList<object>();
+
+		public void AddExcludedPaymentTypes(params object[] paymentTypes)
 		{
 			var paymentTypesToAdd = paymentTypes.Where(x => !ExcludedPaymentTypes.Contains(x)).ToArray();
 
@@ -31,9 +45,11 @@ namespace Vodovoz.Presentation.ViewModels.PaymentTypes
 			{
 				ExcludedPaymentTypes.Add(paymentTypeToAdd);
 			}
+			
+			UpdateWidgetsAction?.Invoke();
 		}
 
-		public void RemoveExcludedPaymentTypes(params ClientPaymentType[] paymentTypes)
+		public void RemoveExcludedPaymentTypes(params object[] paymentTypes)
 		{
 			var paymentTypesToRemove = paymentTypes.Where(x => ExcludedPaymentTypes.Contains(x)).ToArray();
 
@@ -41,23 +57,16 @@ namespace Vodovoz.Presentation.ViewModels.PaymentTypes
 			{
 				ExcludedPaymentTypes.Remove(paymentTypeToAdd);
 			}
+			
+			UpdateWidgetsAction?.Invoke();
 		}
 
-		public DelegateCommand<ClientPaymentType> SelectPaymentTypeCommand { get; }
+		public DelegateCommand<object> SelectPaymentTypeCommand { get; }
 
-		private void SelectPaymentType(ClientPaymentType type)
+		private void SelectPaymentType(object paymentType)
 		{
-			PaymentTypeSelected?.Invoke(this, new PaymentTypeSelectedEventArgs(type));
+			PaymentTypeSelected?.Invoke(this, new PaymentTypeSelectedEventArgs(paymentType));
 			Close(false, CloseSource.Self);
 		}
-
-		public bool IsPaymentTypeCashVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.Cash);
-		public bool IsPaymentTypeTerminalVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.Terminal);
-		public bool IsPaymentTypeDriverApplicationVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.DriverApplicationQR);
-		public bool IsPaymentTypeSmsQrVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.SmsQR);
-		public bool IsPaymentTypePaidOnlineVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.PaidOnline);
-		public bool IsPaymentTypeBarterVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.Barter);
-		public bool IsPaymentTypeContractDocumentationVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.ContractDocumentation);
-		public bool IsPaymentTypeCashlessVisible => !ExcludedPaymentTypes.Contains(ClientPaymentType.Cashless);
 	}
 }

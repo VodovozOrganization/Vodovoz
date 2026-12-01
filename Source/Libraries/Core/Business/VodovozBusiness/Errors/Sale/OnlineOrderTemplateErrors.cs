@@ -81,5 +81,11 @@ namespace VodovozBusiness.Errors.Sale
 				typeof(OnlineOrderTemplateErrors),
 				nameof(IsEmptyWeekdays),
 				"Нельзя подключить автозаказ без данных по дням заказа");
+		
+		public static Error CantAddPromoSetTwice =>
+			new Error(
+				typeof(OnlineOrderTemplateErrors),
+				nameof(CantAddPromoSetTwice),
+				"Нельзя добавить один и тот же промонабор дважды");
 	}
 }

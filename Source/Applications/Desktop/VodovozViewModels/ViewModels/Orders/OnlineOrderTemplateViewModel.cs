@@ -1,65 +1,80 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using Autofac;
-using Gamma.Widgets;
+using Core.Infrastructure;
 using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.Dialog;
-using QS.DomainModel.UoW;
+using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
-using QS.Project.Domain;
 using QS.Project.Journal;
-using QS.Project.Services;
 using QS.Services;
 using QS.ViewModels;
 using QS.ViewModels.Control.EEVM;
-using QS.ViewModels.Dialog;
-using RestSharp.Validation;
-using Vodovoz.Core.Application.Orders.Validators;
+using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Domain.Goods;
+using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
-using Vodovoz.Core.Domain.Orders.OnlineOrders;
-using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
+using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Goods;
+using Vodovoz.Domain.Goods.Rent;
 using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Sale;
 using Vodovoz.Domain.Service;
 using Vodovoz.Filters.ViewModels;
+using Vodovoz.Journals.Nodes.Rent;
 using Vodovoz.Presentation.ViewModels.PaymentTypes;
 using Vodovoz.Services;
+using Vodovoz.Settings.Nomenclature;
+using Vodovoz.Settings.Sale;
 using Vodovoz.ViewModels.Dialogs.Counterparties;
+using Vodovoz.ViewModels.Dialogs.Logistic;
 using Vodovoz.ViewModels.Journals.FilterViewModels.Goods;
 using Vodovoz.ViewModels.Journals.JournalNodes.Goods;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Client;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Goods;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Logistic;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Nomenclatures;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Rent;
+using Vodovoz.ViewModels.ViewModels.Logistic;
+using Vodovoz.ViewModels.Widgets.Orders;
 using VodovozBusiness.Controllers;
+using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
+using VodovozBusiness.EntityRepositories.Sale;
+using VodovozBusiness.Factories;
+using VodovozBusiness.Nodes;
+using VodovozBusiness.Services.Logistics;
+using VodovozBusiness.Services.Sale;
 using VodovozBusiness.Validation;
 
 namespace Vodovoz.ViewModels.ViewModels.Orders
 {
 	public class OnlineOrderTemplateViewModel : DialogTabViewModelBase
 	{
-		private readonly IEntityUoWBuilder _entityUoWBuilder;
 		private readonly ICommonServices _commonServices;
-		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IGoodsPriceCalculator _goodsPriceCalculator;
-		private readonly ISaleWithTaxHandler _saleHandler;
-		private readonly IAddNomenclatureToSaleValidator _addNomenclatureToSaleValidator;
+		private readonly IAddNomenclatureToSaleValidatorFactory _addNomenclatureToSaleValidatorFactory;
+		private readonly IOnlineOrderTemplateSettings _templateSettings;
+		private readonly IRepeatEveryWeeksConverter _repeatEveryWeeksConverter;
+		private readonly ITemplateLogisticsRequirementsHandler _logisticsRequirementsHandler;
+		private readonly IOnlineOrderTemplateRepository _templateRepository;
+		private readonly ITemplateNextDeliveryDateGenerator _templateDeliveryDateGenerator;
 		private readonly ViewModelEEVMBuilder<DeliveryPoint> _deliveryPointViewModelBuilder;
+		private readonly ViewModelEEVMBuilder<DeliverySchedule> _deliveryScheduleViewModelBuilder;
 		private readonly DeliveryPointJournalFilterViewModel _deliveryPointJournalFilterViewModel;
-		private readonly SelectPaymentTypeViewModel _selectPaymentTypeViewModel;
 		private readonly Employee _currentEmployee;
-		private DateTime _createdAt;
-		private bool _isArchive;
+		private DateTime? _createdAt;
 		private bool _isSelfDelivery;
 		private bool _dontArriveBeforeInterval;
 		private int? _callBeforeArrivalMinutes;
@@ -67,51 +82,77 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private string _comment;
 		private int? _bottlesReturn;
 		private string _contactPhone;
-		private decimal _trifle;
+		private decimal? _trifle;
 		private OnlineOrderTemplateStatus _status;
 		private bool _canSelectPaymentType;
 		private OnlineOrderPaymentType _paymentType;
-		private OnlineOrderDeliveryFrequency _deliveryFrequency;
 		private Domain.Client.Counterparty _counterparty;
 		private DeliveryPoint _deliveryPoint;
 		private DeliverySchedule _deliverySchedule;
+		private GeoGroup _selfDeliveryGeoGroup;
 		private Employee _author;
+		private bool _isInformationTabActivated;
+		private bool _isGoodsTabActivated;
+		private int _currentPage;
+		private WeekDayName? _selectedWeekday;
+		private bool _isWeeklySchedule;
+		private bool _isMonthlySchedule;
+		private TemplateDeliveryScheduleType _deliveryScheduleType;
+		private DateTime? _firstDeliveryDate;
+		private int _selectedDayOfMonth;
+		private SavedOnlineOrderTemplateData _templateData;
+		private OnlineOrderTemplateSaleItem _selectedSaleItem;
+		private OnlineOrderTemplatePromoSet _selectedPromoSet;
+		private OnlineOrderTemplateFreeRentPackage _selectedFreeRentPackage;
 
 		public OnlineOrderTemplateViewModel(
 			ILogger<OnlineOrderTemplateViewModel> logger,
-			IEntityUoWBuilder entityUoWBuilder,
+			IEntityViewModelContext viewModelContext,
 			INavigationManager navigationManager,
 			ILifetimeScope lifetimeScope,
 			ICommonServices commonServices,
-			IUnitOfWorkFactory unitOfWorkFactory,
 			IEmployeeService employeeService,
 			IGoodsPriceCalculator goodsPriceCalculator,
-			ISaleWithTaxHandler saleHandler,
-			IAddNomenclatureToSaleValidator addNomenclatureToSaleValidator,
+			ITemplateSaleHandler saleHandler,
+			IAddNomenclatureToSaleValidatorFactory addNomenclatureToSaleValidatorFactory,
+			ISaleDiscountController discountsController,
+			INomenclatureSettings nomenclatureSettings,
+			IOnlineOrderTemplateSettings templateSettings,
+			IRepeatEveryWeeksConverter repeatEveryWeeksConverter,
+			ITemplateLogisticsRequirementsHandler logisticsRequirementsHandler,
+			IOnlineOrderTemplateRepository templateRepository,
+			ITemplateNextDeliveryDateGenerator templateDeliveryDateGenerator,
 			ViewModelEEVMBuilder<DeliveryPoint> deliveryPointViewModelBuilder,
+			ViewModelEEVMBuilder<DeliverySchedule> deliveryScheduleViewModelBuilder,
 			DeliveryPointJournalFilterViewModel deliveryPointJournalFilterViewModel,
 			SelectPaymentTypeViewModel selectPaymentTypeViewModel
-			) : base(unitOfWorkFactory, commonServices?.InteractiveService, navigationManager)
+			) : base(viewModelContext.UowFactory, commonServices?.InteractiveService, navigationManager)
 		{
-			_entityUoWBuilder = entityUoWBuilder ?? throw new ArgumentNullException(nameof(entityUoWBuilder));
+			if(nomenclatureSettings == null)
+			{
+				throw new ArgumentNullException(nameof(nomenclatureSettings));
+			}
+
 			_commonServices = commonServices ?? throw new ArgumentNullException(nameof(commonServices));
-			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_goodsPriceCalculator = goodsPriceCalculator ?? throw new ArgumentNullException(nameof(goodsPriceCalculator));
-			_saleHandler = saleHandler ?? throw new ArgumentNullException(nameof(saleHandler));
-			_addNomenclatureToSaleValidator =
-				addNomenclatureToSaleValidator ?? throw new ArgumentNullException(nameof(addNomenclatureToSaleValidator));
+			SaleHandler = saleHandler ?? throw new ArgumentNullException(nameof(saleHandler));
+			_addNomenclatureToSaleValidatorFactory =
+				addNomenclatureToSaleValidatorFactory ?? throw new ArgumentNullException(nameof(addNomenclatureToSaleValidatorFactory));
+			_templateSettings = templateSettings ?? throw new ArgumentNullException(nameof(templateSettings));
+			_repeatEveryWeeksConverter = repeatEveryWeeksConverter ?? throw new ArgumentNullException(nameof(repeatEveryWeeksConverter));
+			_logisticsRequirementsHandler = logisticsRequirementsHandler ?? throw new ArgumentNullException(nameof(logisticsRequirementsHandler));
+			_templateRepository = templateRepository ?? throw new ArgumentNullException(nameof(templateRepository));
+			_templateDeliveryDateGenerator = templateDeliveryDateGenerator ?? throw new ArgumentNullException(nameof(templateDeliveryDateGenerator));
+			DiscountsController = discountsController ?? throw new ArgumentNullException(nameof(discountsController));
 			_deliveryPointViewModelBuilder = deliveryPointViewModelBuilder ?? throw new ArgumentNullException(nameof(deliveryPointViewModelBuilder));
+			_deliveryScheduleViewModelBuilder =
+				deliveryScheduleViewModelBuilder ?? throw new ArgumentNullException(nameof(deliveryScheduleViewModelBuilder));
 			_deliveryPointJournalFilterViewModel =
 				deliveryPointJournalFilterViewModel ?? throw new ArgumentNullException(nameof(deliveryPointJournalFilterViewModel));
-			_selectPaymentTypeViewModel = selectPaymentTypeViewModel ?? throw new ArgumentNullException(nameof(selectPaymentTypeViewModel));
+			SelectPaymentTypeViewModel = selectPaymentTypeViewModel ?? throw new ArgumentNullException(nameof(selectPaymentTypeViewModel));
 			LifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
-			var uowGeneric = _entityUoWBuilder.CreateUoW<OnlineOrderTemplate>(_unitOfWorkFactory);
-			UoW = uowGeneric;
-			
-			
-			//TODO надо переделать инициализацию
-			Entity = new OnlineOrderTemplateProxy();
-			
+			InitializeEntity(viewModelContext);
+
 			_currentEmployee =
 				(employeeService ?? throw new ArgumentNullException(nameof(employeeService)))
 				.GetEmployeeForUser(UoW, _commonServices.UserService.CurrentUserId);
@@ -122,53 +163,150 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				throw new AbortCreatingPageException("Ваш пользователь не привязан к сотруднику. Дальнейшая работа не возможна", "Ошибка");
 			}
 
-			//Title = Entity.ToString();
-
-			SetPermissions();
-			CreateCommands();
-			//CreatePropertyChangeRelations();
-			ConfigureEntryViewModels();
-			ConfigureSelectPaymentTypeViewModel();
+			Initialize(nomenclatureSettings);
 		}
 
-		private void ConfigureSelectPaymentTypeViewModel()
+		private void InitializeEntity(IEntityViewModelContext viewModelContext)
 		{
-			_selectPaymentTypeViewModel.AddExcludedPaymentTypes(
-				Domain.Client.PaymentType.Barter,
-				Domain.Client.PaymentType.Cashless,
-				Domain.Client.PaymentType.ContractDocumentation,
-				Domain.Client.PaymentType.SmsQR
-				);
+			if(viewModelContext is null)
+			{
+				throw new ArgumentNullException(nameof(viewModelContext));
+			}
+			
+			if(!viewModelContext.EntityId.HasValue)
+			{
+				Entity = new OnlineOrderTemplate();
+			}
+			else
+			{
+				Entity = (OnlineOrderTemplate)UoW.GetById(viewModelContext.EntityType, viewModelContext.EntityId.Value);
+				_templateData = Task.Run(() => _templateRepository.GetSavedOnlineOrderTemplateDataAsync(UoW, Entity.Id))
+					.Result;
+			}
+			
+			Title = Entity.ToString();
 		}
 
 		public ILifetimeScope LifetimeScope { get; }
-		public IUnitOfWork UoW { get; }
-		public OnlineOrderTemplateProxy Entity { get; }
+		public OnlineOrderTemplate Entity { get; set; }
+		public ITemplateSaleHandler SaleHandler { get; }
+		public ISaleDiscountController DiscountsController { get; }
 		
-		public bool CanEdit => true;
+		public bool IsNewEntity => Entity.Id == 0;
+		public bool CanEdit => IsNewEntity;
 		public bool HasPermissionsForAlternativePrice { get; private set; }
 		
-		public ICommand AddForSaleCommand { get; private set; }
-		public ICommand SelectPaymentTypeCommand { get; private set; }
-		
-		public IEntityEntryViewModel DeliveryPointViewModel { get; private set; }
+		public IEntityEntryViewModel DeliveryPointEntryViewModel { get; private set; }
+		public IEntityEntryViewModel DeliveryScheduleEntryViewModel { get; private set; }
+		public LogisticsRequirementsViewModel LogisticsRequirementsViewModel { get; private set; }
+		public OrderItemDiscountReasonsViewModel DiscountReasonsViewModel { get; private set; }
+		public SelectPaymentTypeViewModel SelectPaymentTypeViewModel { get; private set; }
 
-		public DateTime CreatedAt
+		/// <summary>
+		/// Идентификатор номенклатуры быстрой доставки
+		/// </summary>
+		public int FastDeliveryNomenclatureId { get; private set; }
+		
+		/// <summary>
+		/// Идентификатор номенклатуры платной доставки
+		/// </summary>
+		public int PaidDeliveryNomenclatureId { get; private set; }
+
+		public int CurrentPage
+		{
+			get => _currentPage;
+			set => SetField(ref _currentPage, value);
+		}
+
+		public bool IsInformationTabActivated
+		{
+			get => _isInformationTabActivated;
+			set
+			{
+				if(SetField(ref _isInformationTabActivated, value) && value)
+				{
+					CurrentPage = 0;
+				}
+			}
+		}
+		
+		public bool IsGoodsTabActivated
+		{
+			get => _isGoodsTabActivated;
+			set
+			{
+				if(SetField(ref _isGoodsTabActivated, value) && value)
+				{
+					CurrentPage = 1;
+				}
+			}
+		}
+
+		public DateTime? CreatedAt
 		{
 			get => _createdAt;
 			set => SetField(ref _createdAt, value);
 		}
+
+		public string CreatedText => CreatedAt.HasValue
+			? CreatedAt.Value.ToShortDateString()
+			: "создается";
 		
-		public bool IsArchive
+		public bool CanShowCreatedField => Entity.Id > 0;
+
+		public GeoGroup SelfDeliveryGeoGroup
 		{
-			get => _isArchive;
-			set => SetField(ref _isArchive, value);
+			get => _selfDeliveryGeoGroup;
+			set => SetField(ref _selfDeliveryGeoGroup, value);
 		}
 		
 		public bool IsSelfDelivery
 		{
 			get => _isSelfDelivery;
 			set => SetField(ref _isSelfDelivery, value);
+		}
+
+		public TemplateDeliveryScheduleType DeliveryScheduleType
+		{
+			get => _deliveryScheduleType;
+			set
+			{
+				SetField(ref _deliveryScheduleType, value);
+				UpdateScheduleFields();
+			}
+		}
+
+		public WeekDayName? SelectedWeekday
+		{
+			get => _selectedWeekday;
+			set => SetField(ref _selectedWeekday, value);
+		}
+		
+		public (int RepeatEveryWeeks, string RepeatEveryWeeksText)? SelectedRepeatEveryWeeks { get; set; }
+		public IEnumerable<(int RepeatEveryWeeks, string RepeatEveryWeeksText)> RepeatEveryWeeksList { get; private set; }
+		
+		public DateTime? FirstDeliveryDate
+		{
+			get => _firstDeliveryDate;
+			set => SetField(ref _firstDeliveryDate, value);
+		}
+
+		public bool IsWeeklySchedule
+		{
+			get => _isWeeklySchedule;
+			set => SetField(ref _isWeeklySchedule, value);
+		}
+		
+		public int SelectedDayOfMonth
+		{
+			get => _selectedDayOfMonth;
+			set => SetField(ref _selectedDayOfMonth, value);
+		}
+		
+		public bool IsMonthlySchedule
+		{
+			get => _isMonthlySchedule;
+			set => SetField(ref _isMonthlySchedule, value);
 		}
 		
 		public bool DontArriveBeforeInterval
@@ -201,7 +339,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _contactPhone, value);
 		}
 		
-		public decimal Trifle
+		public decimal? Trifle
 		{
 			get => _trifle;
 			set => SetField(ref _trifle, value);
@@ -213,25 +351,25 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _status, value);
 		}
 
+		[PropertyChangedAlso(nameof(Status))]
+		public string StatusText => Status.GetEnumDisplayName();
+
 		public bool CanSelectPaymentType
 		{
 			get => _canSelectPaymentType;
 			set => SetField(ref _canSelectPaymentType, value);
 		}
 		
+		[PropertyChangedAlso(nameof(PaymentTypeString))]
 		public OnlineOrderPaymentType PaymentType
 		{
 			get => _paymentType;
 			set => SetField(ref _paymentType, value);
 		}
+
+		public string PaymentTypeString => PaymentType.GetEnumDisplayName();
 		
 		public IList<OnlineOrderPaymentType> AvailablePaymentTypes { get; private set; }
-		
-		public OnlineOrderDeliveryFrequency DeliveryFrequency
-		{
-			get => _deliveryFrequency;
-			set => SetField(ref _deliveryFrequency, value);
-		}
 
 		public Domain.Client.Counterparty Counterparty
 		{
@@ -256,6 +394,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			get => _author;
 			set => SetField(ref _author, value);
 		}
+
+		public string AuthorName => Author?.GetPersonNameWithInitials();
 		
 		public int? LastOnlineOrderIdFromThisTemplate
 		{
@@ -263,16 +403,248 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _lastOnlineOrderIdFromThisTemplate, value);
 		}
 
-		public IObservableList<OnlineOrderTemplateWeekday> Weekdays { get; }
-		public IObservableList<OnlineOrderTemplateSaleItem> SaleItems { get; }
+		public OnlineOrderTemplateSaleItem SelectedSaleItem
+		{
+			get => _selectedSaleItem;
+			set
+			{
+				if(SetField(ref _selectedSaleItem, value))
+				{
+					UpdateItemDiscountReasonsViewModel(value);
+				}
+			}
+		}
+
+		public OnlineOrderTemplatePromoSet SelectedPromoSet
+		{
+			get => _selectedPromoSet;
+			set
+			{
+				if(SetField(ref _selectedPromoSet, value))
+				{
+					UpdateItemDiscountReasonsViewModel(value);
+				}
+			}
+		}
+
+		public OnlineOrderTemplateFreeRentPackage SelectedFreeRentPackage
+		{
+			get => _selectedFreeRentPackage;
+			set
+			{
+				if(SetField(ref _selectedFreeRentPackage, value))
+				{
+					UpdateItemDiscountReasonsViewModel(value);
+				}
+			}
+		}
+
+		public bool CanExpandSaleItems { get; set; }
+		public IObservableList<OnlineOrderTemplateSaleItem> SaleItems { get; private set; }
+		public bool CanExpandPromoSets { get; set; }
+		public IObservableList<OnlineOrderTemplatePromoSet> PromoSets { get; private set; }
+		public bool CanExpandFreeRentPackages { get; set; }
+		public IObservableList<OnlineOrderTemplateFreeRentPackage> FreeRentPackages { get; private set; }
+		public IEnumerable GeoGroups { get; set; }
+
+		public ICommand SelectPaymentTypeCommand { get; private set; }
+		public ICommand SaveCommand { get; private set; }
+		public ICommand CancelCommand { get; private set; }
 		
-		private void Initialize()
+		public ICommand AddForSaleCommand { get; private set; }
+		public ICommand RemoveSaleItemCommand { get; private set; }
+
+
+		public ICommand AddPromoSetCommand { get; private set; }
+		public ICommand RemovePromoSetCommand { get; private set; }
+		
+		public ICommand AddFreeRentPackageCommand { get; private set; }
+		public ICommand RemoveFreeRentPackageCommand { get; private set; }
+
+		public void UpdateItemDiscountReasonsViewModel(IApplyDiscountReasonItem discountItem)
+		{
+			if(DiscountReasonsViewModel is null)
+			{
+				throw new InvalidOperationException("Виджет выбора основания скидки не инициализирован");
+			}
+
+			if(discountItem != null)
+			{
+				DiscountReasonsViewModel.SetSaleItem(discountItem);
+			}
+			else
+			{
+				DiscountReasonsViewModel.ResetSaleItem();
+			}
+		}
+
+		private void Initialize(INomenclatureSettings nomenclatureSettings)
 		{
 			AvailablePaymentTypes = Enum.GetValues(typeof(OnlineOrderPaymentType))
 				.Cast<OnlineOrderPaymentType>()
 				.ToList();
+			
+			GeoGroups = UoW.GetAll<GeoGroup>()
+				.Where(g => !g.IsArchived)
+				.ToList();
+
+			RepeatEveryWeeksList = GenerateRepeatEveryWeeksList();
+			
+			PaidDeliveryNomenclatureId = nomenclatureSettings.PaidDeliveryNomenclatureId;
+			FastDeliveryNomenclatureId = nomenclatureSettings.FastDeliveryNomenclatureId;
+			
+			InitializeProperties();
+			SetPermissions();
+			CreateCommands();
+			//CreatePropertyChangeRelations();
+			ConfigureEntryViewModels();
+			ConfigureSelectPaymentTypeViewModel();
+			ConfigureLogisticsRequirementsViewModel();
+			ConfigureDiscountReasonsViewModel();
+		}
+
+		private void ConfigureDiscountReasonsViewModel()
+		{
+			DiscountReasonsViewModel = LifetimeScope.Resolve<OrderItemDiscountReasonsViewModel>();
+			DiscountReasonsViewModel.Initialize(UoW, DiscountsController);
+			UpdateDiscountReasonSensitive();
 		}
 		
+		//TODO-5698 может стоит перенести инициализацию, т.к. мы здесь также получаем шаблон. Получается двойное обращение
+		private void InitializeProperties()
+		{
+			if(Entity.Id == 0)
+			{
+				SaleItems = new ObservableList<OnlineOrderTemplateSaleItem>();
+				PromoSets = new ObservableList<OnlineOrderTemplatePromoSet>();
+				FreeRentPackages = new ObservableList<OnlineOrderTemplateFreeRentPackage>();
+				CanExpandSaleItems = true;
+				CanExpandPromoSets = true;
+				CanExpandFreeRentPackages = true;
+				PaymentType = OnlineOrderPaymentType.Cash;
+			}
+			else if(_templateData != null)
+			{
+				InitializeBySavedEntity();
+				CheckTemplate();
+			}
+			else
+			{
+				throw new InvalidOperationException("Что-то пошло не так, возможно передан не существующий идентификатор шаблона!");
+			}
+		}
+
+		private void CheckTemplate()
+		{
+			foreach(var templateSaleItem in SaleItems)
+			{
+				templateSaleItem.CalculatedPrice = _goodsPriceCalculator.CalculateItemPrice(
+					SaleItems,
+					DeliveryPoint,
+					Counterparty,
+					templateSaleItem,
+					false
+				)
+				.Price;
+
+				if(templateSaleItem.CalculatedPrice != templateSaleItem.Price)
+				{
+					
+				}
+			}
+
+			foreach(var templatePromoSet in PromoSets)
+			{
+				templatePromoSet.CalculatedPrice = templatePromoSet.PromoSet.Sum();
+
+				if(templatePromoSet.CalculatedPrice != templatePromoSet.Price)
+				{
+					
+				}
+			}
+
+			foreach(var templateFreeRentPackage in FreeRentPackages)
+			{
+				templateFreeRentPackage.CalculatedPrice = templateFreeRentPackage.FreeRentPackage.Deposit;
+
+				if(templateFreeRentPackage.CalculatedPrice != templateFreeRentPackage.Price)
+				{
+					
+				}
+			}
+		}
+
+		private void InitializeBySavedEntity()
+		{
+			if(_templateData.Template is null)
+			{
+				throw new InvalidOperationException("Что-то пошло не так, возможно передан не существующий идентификатор шаблона!");
+			}
+			
+			SaleItems = new ObservableList<OnlineOrderTemplateSaleItem>(_templateData.SaleItems);
+			PromoSets = new ObservableList<OnlineOrderTemplatePromoSet>(_templateData.PromoSets);
+			FreeRentPackages = new ObservableList<OnlineOrderTemplateFreeRentPackage>(_templateData.FreeRentPackages);
+
+			Counterparty = _templateData.Counterparty;
+			DeliveryPoint = _templateData.DeliveryPoint;
+			PaymentType = Entity.PaymentType;
+			Author = _templateData.Author;
+			CreatedAt = Entity.CreatedAt;
+			Status = Entity.Status;
+
+			DeliveryScheduleType = Entity.Schedule.ScheduleType;
+			SelectedRepeatEveryWeeks = Entity.Schedule.RepeatEveryWeeks != null
+				? RepeatEveryWeeksList.FirstOrDefault(x => x.RepeatEveryWeeks == Entity.Schedule.RepeatEveryWeeks)
+				: ((int RepeatEveryWeeks, string RepeatEveryWeeksText)?)null;
+			SelectedWeekday = Entity.Schedule.Weekday;
+			FirstDeliveryDate = Entity.Schedule.FirstDeliveryDate;
+
+			SelectedDayOfMonth = Entity.Schedule.DayOfMonth ?? 0;
+			DeliverySchedule = _templateData.DeliverySchedule;
+			
+			CallBeforeArrivalMinutes = Entity.CallBeforeArrivalMinutes;
+			DontArriveBeforeInterval = Entity.DontArriveBeforeInterval;
+			
+			Comment = Entity.Comment;
+			
+			BottlesReturn = Entity.BottlesReturn;
+			Trifle = Entity.Trifle;
+
+			if(SaleItems.Any())
+			{
+				CanExpandSaleItems = true;
+			}
+
+			if(PromoSets.Any())
+			{
+				CanExpandPromoSets = true;
+			}
+
+			if(FreeRentPackages.Any())
+			{
+				CanExpandFreeRentPackages = true;
+			}
+		}
+
+		private IEnumerable<(int RepeatEveryWeeks, string RepeatEveryWeeksText)> GenerateRepeatEveryWeeksList()
+		{
+			var repeatEveryWeeksList = new List<(int RepeatEveryWeeks, string RepeatEveryWeeksText)>();
+			
+			//теоретически, нижнюю границу могут поменять со временем, поэтому хардкодим на единице для уже созданных
+			var min = Entity.Id > 0
+				? 1
+				: _templateSettings.RepeatEveryWeeksMin;
+			
+			var max = _templateSettings.RepeatEveryWeeksMax;
+
+			for(var i = min; i <= max; i++)
+			{
+				repeatEveryWeeksList.Add((i, _repeatEveryWeeksConverter.Convert(i)));
+			}
+			
+			return repeatEveryWeeksList;
+		}
+
 		private void SetPermissions()
 		{
 			HasPermissionsForAlternativePrice = false;
@@ -280,10 +652,75 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		
 		private void CreateCommands()
 		{
+			SaveCommand = new DelegateCommand(() => Save(false));
+			CancelCommand = new DelegateCommand(() => Close(false, CloseSource.Cancel));
 			AddForSaleCommand = new DelegateCommand(AddForSale);
+			RemoveSaleItemCommand = new DelegateCommand<IEnumerable<ISaleItem>>(RemoveSaleItem);
 			SelectPaymentTypeCommand = new DelegateCommand(SelectPaymentType);
+			AddPromoSetCommand = new DelegateCommand(AddPromoSet);
+			RemovePromoSetCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplatePromoSet>>(RemovePromoSet);
+			AddFreeRentPackageCommand = new DelegateCommand(AddFreeRentPackage);
+			RemoveFreeRentPackageCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplateFreeRentPackage>>(RemoveFreeRentPackage);
+		}
+
+		private void RemovePromoSet(IEnumerable<OnlineOrderTemplatePromoSet> templatePromoSets)
+		{
+			SaleHandler.TryRemovePromoSets(UoW, GetSaleSource(), templatePromoSets);
 		}
 		
+		private void AddFreeRentPackage()
+		{
+			NavigationManager.OpenViewModel<FreeRentPackagesJournalViewModel, Action<FreeRentPackagesFilterViewModel>>(
+				this,
+				f =>
+				{
+					f.RestrictArchieved = false;
+					f.OnlySentToExternalSource = true;
+					f.CanChangeOnlySentToExternalSource = false;
+				},
+				OpenPageOptions.AsSlave,
+				conf =>
+				{
+					conf.SelectionMode = JournalSelectionMode.Multiple;
+					conf.OnSelectResult += OnFreeRentPackageSelect;
+				});
+		}
+
+		private void OnFreeRentPackageSelect(object sender, JournalSelectedEventArgs e)
+		{
+			(sender as FreeRentPackagesJournalViewModel).OnSelectResult -= OnFreeRentPackageSelect;
+			var selectedNodes = e.GetSelectedObjects<FreeRentPackagesJournalNode>();
+
+			if(!selectedNodes.Any())
+			{
+				return;
+			}
+			
+			var saleSource = GetSaleSource();
+
+			if(selectedNodes.Length == 1)
+			{
+				SaleHandler.TryAddFreeRentPackage(saleSource, UoW.GetById<FreeRentPackage>(selectedNodes[0].Id));
+			}
+			else
+			{
+				var rentPackageIds = selectedNodes
+					.Select(x => x.Id)
+					.ToList();
+				
+				var rentPackages = UoW.GetAll<FreeRentPackage>()
+					.Where(x => rentPackageIds.Contains(x.Id))
+					.ToList();
+				
+				SaleHandler.TryAddFreeRentPackages(saleSource, rentPackages);
+			}
+		}
+
+		private void RemoveFreeRentPackage(IEnumerable<OnlineOrderTemplateFreeRentPackage> rentPackages)
+		{
+			SaleHandler.TryRemoveFreeRentPackages(GetSaleSource(), rentPackages);
+		}
+
 		private void ConfigureEntryViewModels()
 		{
 			if(Counterparty != null)
@@ -301,13 +738,68 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				.Finish();
 
 			deliveryPointViewModel.CanViewEntity = false;
-			DeliveryPointViewModel = deliveryPointViewModel;
+			deliveryPointViewModel.IsEditable = CanEdit;
+			DeliveryPointEntryViewModel = deliveryPointViewModel;
+
+			var deliveryScheduleViewModel =  _deliveryScheduleViewModelBuilder
+				.SetUnitOfWork(UoW)
+				.SetViewModel(this)
+				.ForProperty(this, x => x.DeliverySchedule)
+				.UseViewModelJournalAndAutocompleter<DeliveryScheduleJournalViewModel>()
+				.UseViewModelDialog<DeliveryScheduleViewModel>()
+				.Finish();
+
+			deliveryScheduleViewModel.CanViewEntity = false;
+			deliveryScheduleViewModel.IsEditable = CanEdit;
+			DeliveryScheduleEntryViewModel = deliveryScheduleViewModel;
+		}
+		
+		private void ConfigureSelectPaymentTypeViewModel()
+		{
+			/*SelectPaymentTypeViewModel.AddExcludedPaymentTypes(
+				Domain.Client.PaymentType.Barter,
+				Domain.Client.PaymentType.Cashless,
+				Domain.Client.PaymentType.ContractDocumentation,
+				Domain.Client.PaymentType.SmsQR
+			);*/
+			SelectPaymentTypeViewModel.PaymentTypeSelected += OnPaymentTypeSelected;
+			SelectPaymentTypeViewModel.SetEnumPaymentType(typeof(OnlineOrderPaymentType));
+		}
+
+		private void OnPaymentTypeSelected(object sender, SelectPaymentTypeViewModel.PaymentTypeSelectedEventArgs e)
+		{
+			PaymentType = (OnlineOrderPaymentType)e.PaymentType;
+		}
+
+		//TODO-5696 добавить сохранение логистических требований при создании шаблона
+		private void ConfigureLogisticsRequirementsViewModel()
+		{
+			LogisticsRequirementsViewModel = new LogisticsRequirementsViewModel(
+				Entity.LogisticsRequirements
+				?? _logisticsRequirementsHandler.GetLogisticsRequirements(
+					LogisticsRequirementsSource.Create(Counterparty, DeliveryPoint, Entity.LogisticsRequirements, Entity.IsSelfDelivery)),
+				_commonServices);
+		}
+		
+		private void UpdateScheduleFields()
+		{
+			if(_deliveryScheduleType == TemplateDeliveryScheduleType.Weekly)
+			{
+				IsMonthlySchedule = false;
+				IsWeeklySchedule = true;
+			}
+			else
+			{
+				IsMonthlySchedule = true;
+				IsWeeklySchedule = false;
+			}
 		}
 
 		private void AddForSale()
 		{
-			var canAddNomenclatureResult = _addNomenclatureToSaleValidator
-				.CanAddNomenclature(Entity);
+			var canAddNomenclatureResult = _addNomenclatureToSaleValidatorFactory
+				.Create()
+				.CanAddNomenclature(GetSaleSource());
 			
 			if(canAddNomenclatureResult.IsFailure)
 			{
@@ -360,7 +852,11 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 
 			foreach(var node in selectedNodes)
 			{
-				var addingResult = _saleHandler.TryAddNomenclature(UoW, UoW.Session.Get<Nomenclature>(node.Id));
+				var addingResult = SaleHandler.TryAddNomenclature(
+					UoW,
+					GetSaleSource(),
+					UoW.Session.Get<Nomenclature>(node.Id)
+					);
 
 				if(addingResult.IsFailure)
 				{
@@ -373,30 +869,132 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				ShowWarningMessage(sb.ToString(), "Нет возможности добавить все выбранные позиции");
 			}
 		}
+		
+		private void AddPromoSet()
+		{
+			NavigationManager.OpenViewModel<PromotionalSetsJournalViewModel, Action<PromotionalSetsJournalFilterViewModel>>(
+				this,
+				f =>
+				{
+					f.ShowArchive = false;
+					f.CanChangeShowArchive = false;
+					f.OnlySentToExternalSource = true;
+					f.CanChangeOnlySentToExternalSource = false;
+				},
+				OpenPageOptions.AsSlave,
+				conf =>
+				{
+					conf.SelectionMode = JournalSelectionMode.Single;
+					conf.OnSelectResult += OnPromoSetSelect;
+				});
+		}
+
+		private void OnPromoSetSelect(object sender, JournalSelectedEventArgs e)
+		{
+			(sender as PromotionalSetsJournalViewModel).OnSelectResult -= OnPromoSetSelect;
+			var selectedNodes = e.GetSelectedObjects<PromotionalSetJournalNode>();
+
+			if(!selectedNodes.Any())
+			{
+				return;
+			}
+
+			foreach(var selectedNode in selectedNodes)
+			{
+				var promoSet = UoW.GetById<PromotionalSet>(selectedNode.Id);
+				var addPromoResult = SaleHandler.TryAddPromoSet(UoW, GetSaleSource(), _commonServices.InteractiveService, promoSet);
+
+				if(addPromoResult.IsFailure)
+				{
+					_commonServices.InteractiveService.ShowMessage(ImportanceLevel.Warning, addPromoResult.GetErrorsString());
+				}
+			}
+		}
+		
+		private void RemoveSaleItem(IEnumerable<ISaleItem> selectedItems)
+		{
+			foreach(var saleItem in selectedItems)
+			{
+				SaleHandler.TryRemoveSaleItem(UoW, GetSaleSource(), saleItem);
+			}
+		}
 
 		private void SelectPaymentType()
 		{
 			
 		}
-		
-		private void YCmbPromoSets_ItemSelected(object sender, ItemSelectedEventArgs e)
+
+		public void SetPrice(
+			OnlineOrderTemplateSaleItem saleItem,
+			decimal newPrice
+			)
 		{
-			if(!(e.SelectedItem is PromotionalSet proSet))
+			SaleHandler.SetPrice(GetSaleSource(), saleItem, (SaleItemPriceType.User, newPrice));
+		}
+
+		public void UpdateDeliveryCost()
+		{
+			SaleHandler.UpdateDeliveryCost(UoW, GetSaleSource());
+		}
+
+		public void SetCount(
+			OnlineOrderTemplateSaleItem saleItem,
+			decimal newCount
+			)
+		{
+			SaleHandler.SetCount(GetSaleSource(), saleItem, newCount);
+		}
+		
+		public void SetCount(
+			OnlineOrderTemplatePromoSet templatePromoSet,
+			decimal newCount
+		)
+		{
+			//SaleHandler.SetCount(GetSaleSource(), templatePromoSet, newCount);
+		}
+		
+		public void SetCount(
+			OnlineOrderTemplateFreeRentPackage templateRentPackage,
+			decimal newCount
+		)
+		{
+			//SaleHandler.SetCount(GetSaleSource(), templateRentPackage, newCount);
+		}
+
+		public void SetCustomDiscount(
+			IApplyDiscountReasonItem discountItem,
+			IDiscountValue discountValue
+		)
+		{
+			DiscountsController.SetCustomDiscount(UoW, discountItem, discountValue);
+		}
+
+		private OnlineOrderTemplateSaleSource GetSaleSource() =>
+			OnlineOrderTemplateSaleSource.Create(
+				Entity,
+				_templateDeliveryDateGenerator.GetNextDeliveryDate(
+					Entity.Schedule.ScheduleType,
+					Entity.Schedule.FirstDeliveryDate,
+					Entity.Schedule.RepeatEveryWeeks,
+					Entity.Schedule.DayOfMonth),
+				Author,
+				Counterparty,
+				DeliveryPoint,
+				SaleItems,
+				PromoSets,
+				FreeRentPackages,
+				false);
+		
+		private void UpdateDiscountReasonSensitive()
+		{
+			var sensitive = true;
+				//(Entity.CanEditByStatus && CanEditByPermission)
+				//|| (IsStatusForEditGoodsInRouteList && _canEditGoodsInRouteList);
+
+			if(DiscountReasonsViewModel != null)
 			{
-				return;
+				DiscountReasonsViewModel.IsEditEnabled = sensitive;
 			}
-
-			var addPromoSetResult = _saleHandler.TryAddPromoSet(UoW, _commonServices.InteractiveService, proSet);
-
-			if(addPromoSetResult.IsFailure)
-			{
-				_commonServices.InteractiveService.ShowMessage(ImportanceLevel.Warning, addPromoSetResult.GetErrorsString());
-			}
-
-			/*if(!yCmbPromoSets.IsSelectedNot)
-			{
-				yCmbPromoSets.SelectedItem = SpecialComboState.Not;
-			}*/
 		}
 	}
 }

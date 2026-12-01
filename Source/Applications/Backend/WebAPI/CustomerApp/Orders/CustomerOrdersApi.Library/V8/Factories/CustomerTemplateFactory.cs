@@ -230,7 +230,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				);
 
 			response.NextDeliveryDate = _deliveryDateGenerator.GetNextDeliveryDate(
-				request.Schedule.Type,
+				request.Schedule.Type.ToTemplateScheduleType(),
 				request.Schedule.FirstDeliveryDate,
 				request.Schedule.RepeatEveryWeeks,
 				request.Schedule.DayOfMonth

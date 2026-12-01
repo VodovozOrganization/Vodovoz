@@ -11,6 +11,7 @@ using Vodovoz.Core.Application.Clients;
 using Vodovoz.Core.Application.Clients.Services;
 using Vodovoz.Core.Application.Complaints;
 using Vodovoz.Core.Application.Contacts;
+using Vodovoz.Core.Application.Converters;
 using Vodovoz.Core.Application.Employees;
 using Vodovoz.Core.Application.FastPayment;
 using Vodovoz.Core.Application.FileStorage;
@@ -32,6 +33,7 @@ using Vodovoz.Core.Application.Warehouses;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Interfaces.Sale;
 using Vodovoz.Core.Domain.Sale;
+using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Core.Domain.Users;
 using Vodovoz.Core.Domain.Warehouses;
 using Vodovoz.Domain.Service;
@@ -50,6 +52,7 @@ using VodovozBusiness.Models.TrueMark;
 using VodovozBusiness.Services;
 using VodovozBusiness.Services.Clients;
 using VodovozBusiness.Services.Clients.DeliveryPoints;
+using VodovozBusiness.Services.Logistics;
 using VodovozBusiness.Services.Orders;
 using VodovozBusiness.Services.Receipts;
 using VodovozBusiness.Services.Sale;
@@ -123,9 +126,7 @@ namespace Vodovoz.Core.Application
 		private static IServiceCollection AddCoreOrderServicesDependencies(this IServiceCollection services)
 		{
 			services
-				.AddScoped<IDeliveryPriceGetter<OnlineOrderDeliveryPriceContext>, OnlineOrderDeliveryPriceGetter>()
-				.AddScoped<IDeliveryPriceGetter<OrderDeliveryPriceContext>, OrderDeliveryPriceGetter>()
-				.AddScoped<IDeliveryPriceService, DeliveryPriceService>()
+				.AddDeliveryPriceServices()
 				.AddScoped<IOrderFromOnlineOrderCreator, OrderFromOnlineOrderCreator>()
 				.AddScoped<IOnlineOrderValidatorCreator, OnlineOrderValidatorCreator>()
 				.AddScoped<INewOrderSaleItemsFromPromoSetCreator, NewOrderSaleItemsFromPromoSetCreator>()
@@ -161,6 +162,10 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOnlineOrderStateHandler, OnlineOrderStateHandler>()
 				.AddScoped<IOnlineOrdersFromTemplatesCreator, OnlineOrdersFromTemplatesCreator>()
 				.AddScoped<IOnlineOrderFactory, OnlineOrderFactory>()
+				.AddScoped<IRepeatEveryWeeksConverter, RepeatEveryWeeksConverter>()
+				.AddScoped<IOrderLogisticsRequirementsHandler, OrderLogisticsRequirementsHandler>()
+				.AddScoped<ITemplateLogisticsRequirementsHandler, TemplateLogisticsRequirementsHandler>()
+				.AddScoped<OnlineOrderTemplateStateKey>()
 				.TryAddScoped(sp => PermissionsSettings.CurrentPermissionService)
 				;
 
@@ -176,12 +181,26 @@ namespace Vodovoz.Core.Application
 			return services;
 		}
 		
+		private static IServiceCollection AddDeliveryPriceServices(this IServiceCollection services)
+		{
+			services
+				.AddScoped<IDeliveryPriceGetter<OnlineOrderDeliveryPriceContext>, OnlineOrderDeliveryPriceGetter>()
+				.AddScoped<IDeliveryPriceGetter<OrderDeliveryPriceContext>, OrderDeliveryPriceGetter>()
+				.AddScoped<IDeliveryPriceGetter<OnlineOrderTemplateDeliveryPriceContext>, OnlineOrderTemplateDeliveryPriceGetter>()
+				.AddScoped<IDeliveryPriceService, DeliveryPriceService>()
+				;
+			
+			return services;
+		}
+		
 		private static IServiceCollection AddSaleHandlers(this IServiceCollection services)
 		{
 			services.TryAddScoped<ISaleHandler, SaleWithTaxHandler>();
 			services.TryAddScoped<IOrderSaleHandler, OrderSaleHandler>();
 			services.TryAddScoped<OrderSaleItemHandler>();
 			services.TryAddScoped<SaleItemWithTaxHandler>();
+			services.TryAddScoped<TemplateSaleItemHandler>();
+			services.TryAddScoped<ITemplateSaleHandler, TemplateSaleHandler>();
 			services.TryAddScoped<ISaleItemTaxHandler, SaleItemTaxHandler>();
 			services.TryAddScoped<IVatRateProvider, VatRateFromDbProvider>();
 			
