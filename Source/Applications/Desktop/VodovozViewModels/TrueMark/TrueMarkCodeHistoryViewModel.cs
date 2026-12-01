@@ -15,7 +15,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TrueMark.Contracts;
-using TrueMark.Contracts.Responses;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Interfaces.TrueMark;
 using Vodovoz.Models.TrueMark;
@@ -28,7 +27,7 @@ using VodovozBusiness.Services.TrueMark;
 namespace Vodovoz.ViewModels.TrueMark
 {
 	/// <summary>
-	/// Диалог поиска и просмотра истории кода маркировки.
+	/// Диалог поиска и просмотра истории кода маркировки
 	/// </summary>
 	public class TrueMarkCodeHistoryViewModel : DialogViewModelBase
 	{
@@ -57,6 +56,9 @@ namespace Vodovoz.ViewModels.TrueMark
 		private TrueMarkCodeHistoryNode _selectedHistoryNode;
 		private TrueMarkCodeInfoNode _selectedTrueMarkInfoNode;
 
+		/// <summary>
+		/// Создаёт диалог истории кода маркировки
+		/// </summary>
 		public TrueMarkCodeHistoryViewModel(
 			INavigationManager navigation,
 			IUnitOfWorkFactory uowFactory,
@@ -87,22 +89,57 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Команда поиска кода маркировки.
+		/// Команда поиска кода маркировки
 		/// </summary>
 		public AsyncCommand SearchCommand { get; }
 
+		/// <summary>
+		/// Команда открытия заказа
+		/// </summary>
 		public ICommand OpenOrderCommand { get; private set; }
+
+		/// <summary>
+		/// Команда открытия кодов заказа
+		/// </summary>
 		public ICommand OpenOrderCodesCommand { get; private set; }
+
+		/// <summary>
+		/// Команда открытия диалога ЭДО
+		/// </summary>
 		public ICommand OpenEdoDialogCommand { get; private set; }
+
+		/// <summary>
+		/// Команда открытия документооборота в журнале
+		/// </summary>
 		public ICommand OpenEdoProcessCommand { get; private set; }
+
+		/// <summary>
+		/// Команда открытия документа
+		/// </summary>
 		public ICommand OpenSourceDocumentCommand { get; private set; }
+
+		/// <summary>
+		/// Команда копирования выбранного кода
+		/// </summary>
 		public ICommand CopyCodeCommand { get; private set; }
+
+		/// <summary>
+		/// Команда копирования кода из дерева ЧЗ
+		/// </summary>
 		public ICommand CopyTrueMarkInfoCodeCommand { get; private set; }
+
+		/// <summary>
+		/// Команда копирования дочерних кодов из дерева ЧЗ
+		/// </summary>
 		public ICommand CopyTrueMarkInfoChildCodesCommand { get; private set; }
+
+		/// <summary>
+		/// Команда копирования дочерних кодов из истории
+		/// </summary>
 		public ICommand CopyHistoryChildCodesCommand { get; private set; }
 
 		/// <summary>
-		/// Текст поиска кода маркировки.
+		/// Текст поиска кода маркировки
 		/// </summary>
 		public virtual string SearchText
 		{
@@ -117,7 +154,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Результат валидации введённого кода: null - код не введён, true - код корректен, false - код некорректен.
+		/// Результат валидации введённого кода: null - код не введён, true - код корректен, false - код некорректен
 		/// </summary>
 		public virtual bool? IsValidSearchCodeText
 		{
@@ -126,7 +163,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Серийный номер кода для подсветки поиска.
+		/// Серийный номер кода для подсветки поиска
 		/// </summary>
 		public virtual string ParsedSearchCodeSerialNumber
 		{
@@ -135,7 +172,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Текущая информация из ЧЗ.
+		/// Текущая информация из ЧЗ
 		/// </summary>
 		public virtual IEnumerable<TrueMarkCodeInfoNode> TrueMarkInfoNodes
 		{
@@ -144,7 +181,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// История кода в ДВ.
+		/// История кода в ДВ
 		/// </summary>
 		public virtual IEnumerable<TrueMarkCodeHistoryNode> HistoryNodes
 		{
@@ -153,7 +190,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Выбранный узел истории.
+		/// Выбранный узел истории
 		/// </summary>
 		public virtual TrueMarkCodeHistoryNode SelectedHistoryNode
 		{
@@ -162,7 +199,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Выбранный узел текущей информации из ЧЗ.
+		/// Выбранный узел текущей информации из ЧЗ
 		/// </summary>
 		public virtual TrueMarkCodeInfoNode SelectedTrueMarkInfoNode
 		{
@@ -171,7 +208,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Сообщение о состоянии поиска.
+		/// Сообщение о состоянии поиска
 		/// </summary>
 		public virtual string StatusMessage
 		{
@@ -180,7 +217,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		/// <summary>
-		/// Выполняется загрузка данных.
+		/// Выполняется загрузка данных
 		/// </summary>
 		public virtual bool IsLoading
 		{
@@ -1437,12 +1474,6 @@ namespace Vodovoz.ViewModels.TrueMark
 					yield return code;
 				}
 			}
-		}
-
-		private sealed class TrueMarkApiInfoResult
-		{
-			public ProductInstancesInfoResponse Response { get; set; }
-			public string ErrorMessage { get; set; }
 		}
 	}
 }

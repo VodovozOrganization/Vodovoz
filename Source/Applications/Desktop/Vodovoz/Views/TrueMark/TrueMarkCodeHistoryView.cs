@@ -1,4 +1,4 @@
-﻿using Gamma.ColumnConfig;
+using Gamma.ColumnConfig;
 using Gamma.GtkWidgets;
 using Gtk;
 using QS.Journal.GtkUI;
@@ -11,7 +11,7 @@ using Vodovoz.ViewModels.TrueMark;
 namespace Vodovoz.Views.TrueMark
 {
 	/// <summary>
-	/// Представление диалога поиска и истории кода маркировки.
+	/// Представление диалога поиска и истории кода маркировки
 	/// </summary>
 	[ToolboxItem(true)]
 	public partial class TrueMarkCodeHistoryView : DialogViewBase<TrueMarkCodeHistoryViewModel>
@@ -30,6 +30,10 @@ namespace Vodovoz.Views.TrueMark
 		private bool _isDestroyed;
 		private bool _layoutRefreshScheduled;
 
+		/// <summary>
+		/// Создаёт представление диалога истории кода маркировки
+		/// </summary>
+		/// <param name="viewModel">Модель представления</param>
 		public TrueMarkCodeHistoryView(TrueMarkCodeHistoryViewModel viewModel)
 			: base(viewModel)
 		{

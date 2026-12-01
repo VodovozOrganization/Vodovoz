@@ -1,4 +1,4 @@
-﻿using NHibernate.Criterion;
+using NHibernate.Criterion;
 using NHibernate.SqlCommand;
 using QS.DomainModel.UoW;
 using System;
@@ -15,13 +15,21 @@ using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 namespace Vodovoz.Core.Data.NHibernate.Repositories
 {
 	/// <summary>
-	/// Репозиторий истории кода маркировки в ДВ.
+	/// Репозиторий истории кода маркировки в ДВ
 	/// </summary>
 	internal sealed class TrueMarkCodeHistoryRepository : ITrueMarkCodeHistoryRepository
 	{
 		private const string TransportCodeType = "Транспортный код";
 		private const string GroupCodeType = "Групповой код";
 
+		/// <summary>
+		/// Собирает историю по коду маркировки
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="gtin">GTIN кода</param>
+		/// <param name="serialNumber">Серийный номер кода</param>
+		/// <param name="rawCode">Транспортный код маркировки</param>
+		/// <returns>Данные истории кода маркировки</returns>
 		public TrueMarkCodeHistoryData GetCodeHistory(
 			IUnitOfWork uow,
 			string gtin,

@@ -592,8 +592,11 @@
     <Compile Include="Transport\Reports\IncorrectFuel\IncorrectFuelReportViewModel.cs" />
     <Compile Include="TrueMark\OrderCodeItemViewModel.cs" />
     <Compile Include="TrueMark\OrderCodesViewModel.cs" />
+    <Compile Include="TrueMark\TrueMarkApiInfoResult.cs" />
     <Compile Include="TrueMark\TrueMarkCodeHistoryNode.cs" />
+    <Compile Include="TrueMark\TrueMarkCodeHistoryNodeType.cs" />
     <Compile Include="TrueMark\TrueMarkCodeHistoryViewModel.cs" />
+    <Compile Include="TrueMark\TrueMarkCodeInfoNode.cs" />
     <Compile Include="ViewModels\Cash\CashRequestItemViewModel.CashRequestSumItemAcceptedEventArgs.cs" />
     <Compile Include="Logistic\RouteListAnalysisViewModel.cs" />
     <Compile Include="ViewModels\Cash\RepeatIntervalTypes.cs" />
