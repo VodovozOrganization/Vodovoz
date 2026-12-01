@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -68,7 +68,7 @@ namespace Mindbox.Library.Services
 					Quantity = item.Count,
 					BasePricePerItem = item.Count == 0
 						? 0
-						: Math.Round((item.CurrentSum + item.BonusesWrittenOff) / item.Count, 2),
+						: Math.Round(item.CurrentSum / item.Count, 2),
 					BonusesWrittenOff = item.BonusesWrittenOff,
 					Status = status
 				});

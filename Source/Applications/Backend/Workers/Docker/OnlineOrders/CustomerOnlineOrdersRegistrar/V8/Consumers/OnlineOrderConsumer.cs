@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using CustomerOrdersApi.Library.V8.Dto.Orders;
 using Gamma.Utilities;
@@ -312,7 +312,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					QuantityType = "int",
 					BasePricePerItem = item.Count == 0
 						? 0
-						: Math.Round((item.CurrentSum + item.BonusesWrittenOff) / item.Count, 2),
+						: Math.Round(item.CurrentSum / item.Count, 2),
 					Status = new MindboxLoyaltyOrderLineStatus
 					{
 						Ids = new MindboxLoyaltyOrderLineStatusIds
