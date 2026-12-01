@@ -1,4 +1,6 @@
-﻿using Edo.CodesSaver;
+﻿using Core.Infrastructure;
+using Edo.Admin;
+using Edo.CodesSaver;
 using Edo.Contracts.Messages.Events;
 using Edo.Docflow;
 using Edo.Documents;
@@ -10,9 +12,11 @@ using Edo.Tender;
 using Edo.Transfer.Dispatcher;
 using Edo.Transfer.Sender;
 using Edo.Withdrawal;
+using EdoService.Library.Services;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MoreLinq.Extensions;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -22,14 +26,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Taxcom.Docflow.Utility;
 using TaxcomEdo.Client;
+using TaxcomEdo.Contracts.Documents;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Documents;
-using Vodovoz.Core.Domain.Organizations;
-using Core.Infrastructure;
-using EdoService.Library.Services;
-using MoreLinq.Extensions;
-using TaxcomEdo.Contracts.Documents;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Organizations;
 
 namespace CustomTaskDebugExecutor
 {
@@ -151,6 +152,10 @@ namespace CustomTaskDebugExecutor
 			Console.WriteLine("    Событие для создания задачи на вывод из оборота кодов в ЧЗ");
 			Console.WriteLine();
 
+			Console.WriteLine("27. OrderDocumentCancelledEvent (отправка события отмены клиентского документа ЭДО)");
+			Console.WriteLine("    Событие для отмены таски по клиентскому документу ЭДО и отвязки кодов");
+			Console.WriteLine();
+
 			Console.Write("Выберите действие: ");
 			var messageNumber = int.Parse(Console.ReadLine());
 
@@ -233,6 +238,9 @@ namespace CustomTaskDebugExecutor
 					break;
 				case 26:
 					await ReceiveWithdrawalEdoRequestCreatedEvent(cancellationToken);
+					break;
+				case 27:
+					await ReceiveOrderDocumentCancelledEvent(cancellationToken);
 					break;
 				default:
 					break;
@@ -881,6 +889,24 @@ namespace CustomTaskDebugExecutor
 			{
 				throw;
 			}
+		}
+
+		private async Task ReceiveOrderDocumentCancelledEvent(CancellationToken cancellationToken)
+		{
+			Console.WriteLine();
+			Console.WriteLine("Необходимо ввести Id ЭДО документа с типом Order (edo_outgoing_documents)");
+			Console.Write("Введите Id (0 - выход): ");
+
+			var id = int.Parse(Console.ReadLine());
+
+			if(id <= 0)
+			{
+				Console.WriteLine("Выход");
+				return;
+			}
+
+			var service = _serviceProvider.GetRequiredService<EdoCancellationService>();
+			await service.AcceptOrderTaskCancellation(id, cancellationToken);
 		}
 	}
 }
