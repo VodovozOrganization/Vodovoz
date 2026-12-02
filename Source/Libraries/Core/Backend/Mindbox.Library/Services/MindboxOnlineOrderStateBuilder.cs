@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -172,7 +172,7 @@ namespace Mindbox.Library.Services
 				{
 					Ids = MindboxIdentifierBuilder.BuildOrderIds(_settings, onlineOrder.Id),
 					DeliveryCost = state.DeliveryCost,
-					TotalPrice = state.TotalPrice,
+					TotalPrice = state.TotalPrice - state.BonusesWrittenOff,
 					BonusPoints = new List<MindboxAuthorizedCartBonusPoint>
 					{
 						new MindboxAuthorizedCartBonusPoint

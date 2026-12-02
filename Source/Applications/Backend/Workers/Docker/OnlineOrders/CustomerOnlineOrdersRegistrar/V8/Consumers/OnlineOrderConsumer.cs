@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using CustomerOrdersApi.Library.V8.Dto.Orders;
 using Gamma.Utilities;
@@ -349,7 +349,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				{
 					Ids = MindboxIdentifierBuilder.BuildOrderIds(_mindboxSettings, onlineOrder.Id),
 					DeliveryCost = deliveryCost,
-					TotalPrice = onlineOrder.OnlineOrderSum,
+					TotalPrice = onlineOrder.OnlineOrderSum - (message.BonusesToWriteOff ?? 0),
 					BonusPoints = new List<MindboxAuthorizedCartBonusPoint>
 					{
 						new()
