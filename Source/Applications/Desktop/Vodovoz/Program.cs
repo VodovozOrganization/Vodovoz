@@ -284,6 +284,10 @@ namespace Vodovoz
 						.As<ICancelledOrderTrueMarkCodesReuseService>()
 						.InstancePerLifetimeScope();
 
+					builder.RegisterType<TrueMarkCodeHistoryService>()
+						.As<ITrueMarkCodeHistoryService>()
+						.InstancePerLifetimeScope();
+
 					#endregion TrueMark
 					
 					builder.RegisterType<ReceiptManualController>()
