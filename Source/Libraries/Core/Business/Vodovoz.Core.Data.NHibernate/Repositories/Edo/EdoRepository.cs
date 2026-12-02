@@ -1605,7 +1605,7 @@ and eod.id = :document_id
 
 			var gtins = uow.Session.QueryOver(() => gtinAlias)
 				.JoinAlias(() => gtinAlias.Nomenclature, () => nomenclatureAlias)
-				.JoinEntityAlias(() => orderItemAlias, () => orderItemAlias.Nomenclature == nomenclatureAlias)
+				.JoinEntityAlias(() => orderItemAlias, () => orderItemAlias.Nomenclature.Id == nomenclatureAlias.Id)
 				.Where(() => orderItemAlias.Order.Id == orderId)
 				.Select(x => x.GtinNumber)
 				.List<string>();
