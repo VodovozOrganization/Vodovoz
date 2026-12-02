@@ -1,4 +1,4 @@
-﻿using QS.DomainModel.UoW;
+using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
@@ -22,16 +22,6 @@ namespace Vodovoz.Core.Data.Repositories
 			IUnitOfWork uow,
 			string gtin,
 			string serialNumber);
-
-		/// <summary>
-		/// Возвращает экземплярные коды по необработанному коду
-		/// </summary>
-		/// <param name="uow">Единица работы</param>
-		/// <param name="rawCode">Необработанный код маркировки</param>
-		/// <returns>Список найденных экземплярных кодов</returns>
-		IList<TrueMarkWaterIdentificationCode> GetWaterCodesByRawCode(
-			IUnitOfWork uow,
-			string rawCode);
 
 		/// <summary>
 		/// Возвращает групповые коды по GTIN и серийному номеру

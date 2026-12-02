@@ -1,4 +1,4 @@
-﻿using NHibernate.Criterion;
+using NHibernate.Criterion;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -52,18 +52,6 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			return candidates.Any()
 				? candidates
 				: rawCodeCandidates;
-		}
-
-		/// <inheritdoc/>
-		public IList<TrueMarkWaterIdentificationCode> GetWaterCodesByRawCode(
-			IUnitOfWork uow,
-			string rawCode)
-		{
-			var variants = GetRawCodeVariants(rawCode);
-
-			return uow.Session.Query<TrueMarkWaterIdentificationCode>()
-				.Where(x => variants.Contains(x.RawCode))
-				.ToList();
 		}
 
 		/// <inheritdoc/>
