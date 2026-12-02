@@ -54,7 +54,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		private string _parsedSearchCodeSerialNumber;
 		private string _statusMessage;
 		private bool _isLoading;
-		private ITrueMarkWaterCode _currentCode;
+		private ITrueMarkCode _currentCode;
 		private string _currentRawCode;
 		private IEnumerable<TrueMarkCodeInfoNode> _trueMarkInfoNodes = Enumerable.Empty<TrueMarkCodeInfoNode>();
 		private IEnumerable<TrueMarkCodeHistoryNode> _historyNodes = Enumerable.Empty<TrueMarkCodeHistoryNode>();
@@ -62,6 +62,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		private TrueMarkCodeInfoNode _selectedTrueMarkInfoNode;
 		private CancellationTokenSource _searchCancellationTokenSource;
 		private bool _isClosed;
+		private int _searchVersion;
 
 		/// <summary>
 		/// Создаёт диалог истории кода маркировки
@@ -364,6 +365,7 @@ namespace Vodovoz.ViewModels.TrueMark
 			_searchCancellationTokenSource?.Dispose();
 			_searchCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 			var token = _searchCancellationTokenSource.Token;
+			var searchVersion = ++_searchVersion;
 
 			var code = _currentCode;
 			var rawCode = _currentRawCode;
@@ -376,7 +378,7 @@ namespace Vodovoz.ViewModels.TrueMark
 
 			_guiDispatcher.RunInGuiTread(() =>
 			{
-				if(token.IsCancellationRequested)
+				if(searchVersion != _searchVersion || _isClosed)
 				{
 					return;
 				}
@@ -410,7 +412,7 @@ namespace Vodovoz.ViewModels.TrueMark
 
 				_guiDispatcher.RunInGuiTread(() =>
 				{
-					if(token.IsCancellationRequested || _isClosed)
+					if(searchVersion != _searchVersion || _isClosed)
 					{
 						return;
 					}
@@ -430,14 +432,14 @@ namespace Vodovoz.ViewModels.TrueMark
 			}
 			catch(Exception ex)
 			{
-				if(token.IsCancellationRequested || _isClosed || ex is OperationCanceledException)
+				if(searchVersion != _searchVersion || _isClosed || ex is OperationCanceledException)
 				{
 					return;
 				}
 
 				_guiDispatcher.RunInGuiTread(() =>
 				{
-					if(token.IsCancellationRequested || _isClosed)
+					if(searchVersion != _searchVersion || _isClosed)
 					{
 						return;
 					}
@@ -527,7 +529,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		}
 
 		private async Task<TrueMarkApiInfoResult> GetTrueMarkInfoAsync(
-			ITrueMarkWaterCode code,
+			ITrueMarkCode code,
 			CancellationToken cancellationToken)
 		{
 			if(string.IsNullOrWhiteSpace(code.Gtin))
@@ -968,8 +970,8 @@ namespace Vodovoz.ViewModels.TrueMark
 					NodeType = TrueMarkCodeHistoryNodeType.Code
 				};
 
-				var parentKey = code.ParentWaterGroupCodeId.HasValue
-					? GetAggregationKey("Групповой код", code.ParentWaterGroupCodeId.Value)
+				var parentKey = code.ParentGroupCodeId.HasValue
+					? GetAggregationKey("Групповой код", code.ParentGroupCodeId.Value)
 					: code.ParentTransportCodeId.HasValue
 						? GetAggregationKey("Транспортный код", code.ParentTransportCodeId.Value)
 						: null;

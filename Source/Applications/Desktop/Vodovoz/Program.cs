@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using CashReceiptApi.Client.Framework;
 using Edo.Common;
@@ -282,6 +282,10 @@ namespace Vodovoz
 					
 					builder.RegisterType<CancelledOrderTrueMarkCodesReuseService>()
 						.As<ICancelledOrderTrueMarkCodesReuseService>()
+						.InstancePerLifetimeScope();
+
+					builder.RegisterType<TrueMarkCodeHistoryService>()
+						.As<ITrueMarkCodeHistoryService>()
 						.InstancePerLifetimeScope();
 
 					#endregion TrueMark
