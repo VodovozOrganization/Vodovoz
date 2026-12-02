@@ -1,9 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using Edo.Common;
+﻿using Edo.Common;
 using Edo.Common.Services;
 using Edo.Documents.Services;
 using Edo.Problems.Validation.Sources;
@@ -13,6 +8,11 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using QS.DomainModel.UoW;
 using Receipt.Dispatcher.Tests.Fixtures;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using TrueMark.Codes.Pool;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Cash;
@@ -20,7 +20,6 @@ using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Goods;
-using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.TrueMark;
@@ -206,9 +205,18 @@ namespace Receipt.Dispatcher.Tests
 				for(var i = 0; i < directCount; i++) Transport.AddInnerWaterCode(NewBottle(hasCheckCode));
 				foreach(var id in ids)
 					Task.Items.Add(new EdoTaskItem { Id = id, CustomerEdoTask = Task, ProductCode = new AutoTrueMarkProductCode { Id = id, SourceCode = Bottles[id - 1] } });
-				var common = new TrueMarkWaterCodeService(Substitute.For<ILogger<TrueMarkWaterCodeService>>(),
-					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
-					new GenericRepositoryFixture<FiscalInventPosition>(), new GenericRepositoryFixture<TransferOrderTrueMarkCode>());
+				
+				var common = new TrueMarkWaterCodeService(
+					Substitute.For<ILogger<TrueMarkWaterCodeService>>(),
+					uow,
+					groupRepo,
+					transportRepo,
+					new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
+					new GenericRepositoryFixture<UpdProductCode>(),
+					new GenericRepositoryFixture<FiscalInventPosition>(),
+					new GenericRepositoryFixture<TransferOrderTrueMarkCode>()
+					);
+
 				Service = new UpdTransportCodeService(uow, common);
 				var repository = Substitute.For<ITrueMarkCodeRepository>();
 				repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
