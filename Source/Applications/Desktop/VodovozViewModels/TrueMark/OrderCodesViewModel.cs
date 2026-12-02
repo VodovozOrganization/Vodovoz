@@ -1097,7 +1097,10 @@ namespace Vodovoz.ViewModels.TrueMark
 
 			_scannedByDriverCodesOrigin = instanceCodes.Select(x =>
 			{
-				var routeList = routeLists[x.RouteListItemId.Value];
+				var routeList = x.RouteListItemId.HasValue
+					&& routeLists.TryGetValue(x.RouteListItemId.Value, out var routeListByItem)
+						? routeListByItem
+						: null;
 
 				var vm = new OrderCodeItemViewModel
 				{
@@ -1107,9 +1110,9 @@ namespace Vodovoz.ViewModels.TrueMark
 					Status = x.SourceCodeStatus,
 					ReplacedFromPool = x.SourceCodeStatus == SourceProductCodeStatus.Changed,
 					Problem = x.Problem,
-					SourceDocumentId = routeList.Id,
-					CodeAuthorId = routeList.Driver.Id,
-					CodeAuthor = routeList.Driver.FullName
+					SourceDocumentId = routeList?.Id,
+					CodeAuthorId = routeList?.Driver?.Id,
+					CodeAuthor = routeList?.Driver?.FullName
 				};
 
 				if(x.SourceCode != null && x.SourceCode.ParentTransportCodeId.HasValue)
@@ -1182,7 +1185,10 @@ namespace Vodovoz.ViewModels.TrueMark
 			_totalScannedByWarehouse = instanceCodes.Count();
 			_scannedByWarehouseCodesOrigin = instanceCodes.Select(x =>
 			{
-				var carLoadDocumentId = carLoadDocumentIdsByItemId[x.CarLoadDocumentItemId.Value];
+				var carLoadDocumentId = x.CarLoadDocumentItemId.HasValue
+					&& carLoadDocumentIdsByItemId.TryGetValue(x.CarLoadDocumentItemId.Value, out var carLoadDocumentIdByItem)
+						? carLoadDocumentIdByItem
+						: (int?)null;
 
 				var vm = new OrderCodeItemViewModel
 				{
@@ -1284,7 +1290,10 @@ namespace Vodovoz.ViewModels.TrueMark
 					Status = x.SourceCodeStatus,
 					ReplacedFromPool = x.SourceCodeStatus == SourceProductCodeStatus.Changed,
 					Problem = x.Problem,
-					SourceDocumentId = selfDeliveryDocumentsByItemId[x.SelfDeliveryDocumentItemId.Value].Id,
+					SourceDocumentId = x.SelfDeliveryDocumentItemId.HasValue
+						&& selfDeliveryDocumentsByItemId.TryGetValue(x.SelfDeliveryDocumentItemId.Value, out var selfDeliveryDocument)
+							? selfDeliveryDocument.Id
+							: (int?)null,
 					CodeAuthorId = authorId,
 					CodeAuthor = author?.FullName
 				};
