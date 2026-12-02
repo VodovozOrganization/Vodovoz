@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using System;
 using QS.DomainModel.Entity;
 using System.Collections.Generic;
@@ -31,7 +31,10 @@ namespace Vodovoz.Core.Domain.Edo
 		private bool _isInvalid;
 		private string _gtin;
 		private string _serialNumber;
-		private string _checkCode;
+		private string _checkCodeKey;
+		private string _checkCodeValue;
+		private string _cryptoTailKey;
+		private string _cryptoTailValue;
 		private TrueMarkProductGroup _productGroup;
 
 		[Display(Name = "Код")]
@@ -83,11 +86,32 @@ namespace Vodovoz.Core.Domain.Edo
 			set => SetField(ref _serialNumber, value);
 		}
 
-		[Display(Name = "Код проверки")]
-		public virtual string CheckCode
+		[Display(Name = "Ключ кода проверки")]
+		public virtual string CheckCodeKey
 		{
-			get => _checkCode;
-			set => SetField(ref _checkCode, value);
+			get => _checkCodeKey;
+			set => SetField(ref _checkCodeKey, value);
+		}
+
+		[Display(Name = "Код проверки")]
+		public virtual string CheckCodeValue
+		{
+			get => _checkCodeValue;
+			set => SetField(ref _checkCodeValue, value);
+		}
+
+		[Display(Name = "Ключ криптографической части")]
+		public virtual string CryptoTailKey
+		{
+			get => _cryptoTailKey;
+			set => SetField(ref _cryptoTailKey, value);
+		}
+
+		[Display(Name = "Криптографическая часть")]
+		public virtual string CryptoTailValue
+		{
+			get => _cryptoTailValue;
+			set => SetField(ref _cryptoTailValue, value);
 		}
 
 		/// <summary>
@@ -113,7 +137,7 @@ namespace Vodovoz.Core.Domain.Edo
 		/// <returns>КИ</returns>
 		public virtual string ConvertToGroupPackagingIdentificationCode() => GetIdentificationCodeForEdoDocument();
 
-		public virtual string CashReceiptCode => TrueMarkCodeHelper.FormatCashReceiptCode(ProductGroup, IdentificationCode, CheckCode);
+		public virtual string CashReceiptCode => TrueMarkCodeHelper.FormatCashReceiptCode(IdentificationCode, CheckCodeKey, CheckCodeValue, CryptoTailKey, CryptoTailValue);
 
 
 		public override bool Equals(object obj)

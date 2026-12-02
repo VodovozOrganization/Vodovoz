@@ -1,4 +1,4 @@
-using FluentNHibernate.Mapping;
+﻿using FluentNHibernate.Mapping;
 using Vodovoz.Core.Domain.TrueMark;
 
 namespace Vodovoz.Core.Data.NHibernate.Mapping.TrueMark
@@ -18,7 +18,10 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.TrueMark
 			Map(x => x.IsInvalid).Column("is_invalid");
 			Map(x => x.GTIN).Column("gtin");
             Map(x => x.SerialNumber).Column("serial_number");
-            Map(x => x.CheckCode).Column("check_code");
+            Map(x => x.CheckCodeKey).Column("check_code_key");
+            Map(x => x.CheckCodeValue).Column("check_code_value");
+            Map(x => x.CryptoTailKey).Column("crypto_tail_key");
+            Map(x => x.CryptoTailValue).Column("crypto_tail_value");
             Map(x => x.ProductGroup).Column("product_group");
 
             HasMany(x => x.InnerGroupCodes)

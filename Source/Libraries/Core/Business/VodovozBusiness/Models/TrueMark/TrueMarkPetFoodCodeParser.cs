@@ -181,15 +181,22 @@ namespace Vodovoz.Models.TrueMark
 			{
 				var gtin = match.Groups[_gtinGroupName].Value;
 				var serialNumber = match.Groups[_serialGroupName].Value;
-				string checkCode = null;
+				string checkCodeKey = null;
+				string checkCodeValue = null;
+				string cryptoTailKey = null;
+				string cryptoTailValue = null;
 
 				if(match.Groups[_keyCheckIdGroupName].Success && match.Groups[_checkValueGroupName].Success)
 				{
-					checkCode = $"91{match.Groups[_keyCheckIdGroupName].Value}\u001d92{match.Groups[_checkValueGroupName].Value}";
+					checkCodeKey = "91";
+					checkCodeValue = match.Groups[_keyCheckIdGroupName].Value;
+					cryptoTailKey = "92";
+					cryptoTailValue = match.Groups[_checkValueGroupName].Value;
 				}
 				else if(match.Groups[_checkCodeGroupName].Success)
 				{
-					checkCode = $"93{match.Groups[_checkCodeGroupName].Value}";
+					checkCodeKey = "93";
+					checkCodeValue = match.Groups[_checkCodeGroupName].Value;
 				}
 
 				result = new TrueMarkCode
@@ -197,7 +204,10 @@ namespace Vodovoz.Models.TrueMark
 					SourceCode = trimmed,
 					Gtin = gtin,
 					SerialNumber = serialNumber,
-					CheckCode = checkCode,
+					CheckCodeKey = checkCodeKey,
+					CheckCodeValue = checkCodeValue,
+					CryptoTailKey = cryptoTailKey,
+					CryptoTailValue = cryptoTailValue,
 					ProductGroup = TrueMarkProductGroup.petfood
 				};
 				return true;
@@ -222,7 +232,10 @@ namespace Vodovoz.Models.TrueMark
 			var gtin = match.Groups[_gtinGroupName].Value;
 			var serialNumber = match.Groups[_serialGroupName].Value;
 
-			string checkCode;
+			string checkCodeKey = null;
+			string checkCodeValue = null;
+			string cryptoTailKey = null;
+			string cryptoTailValue = null;
 			string sourceCode;
 
 			if(isLongStructure)
@@ -230,9 +243,10 @@ namespace Vodovoz.Models.TrueMark
 				var keyCheckId = match.Groups[_keyCheckIdGroupName].Value;
 				var checkValue = match.Groups[_checkValueGroupName].Value;
 
-				// Разделитель FNC1 между 91 и 92 в checkCode хранится реальным управляющим символом \u001d,
-				// так как он подставляется в CashReceiptCode для кассового чека (ФФД 1.2).
-				checkCode = $"91{keyCheckId}\u001d92{checkValue}";
+				checkCodeKey = "91";
+				checkCodeValue = keyCheckId;
+				cryptoTailKey = "92";
+				cryptoTailValue = checkValue;
 
 				// В SourceCode все разделители хранятся в каноническом строковом виде "\\u001d" единообразно
 				sourceCode = $"{TrueMarkCodeText.GroupSeparatorEscaped}01{gtin}21{serialNumber}"
@@ -242,7 +256,8 @@ namespace Vodovoz.Models.TrueMark
 			else
 			{
 				var shortCheck = match.Groups[_checkCodeGroupName].Value;
-				checkCode = $"93{shortCheck}";
+				checkCodeKey = "93";
+				checkCodeValue = shortCheck;
 				sourceCode = $"{TrueMarkCodeText.GroupSeparatorEscaped}01{gtin}21{serialNumber}"
 					+ $"{TrueMarkCodeText.GroupSeparatorEscaped}93{shortCheck}";
 			}
@@ -252,7 +267,10 @@ namespace Vodovoz.Models.TrueMark
 				SourceCode = sourceCode,
 				Gtin = gtin,
 				SerialNumber = serialNumber,
-				CheckCode = checkCode,
+				CheckCodeKey = checkCodeKey,
+				CheckCodeValue = checkCodeValue,
+				CryptoTailKey = cryptoTailKey,
+				CryptoTailValue = cryptoTailValue,
 				ProductGroup = TrueMarkProductGroup.petfood
 			};
 		}

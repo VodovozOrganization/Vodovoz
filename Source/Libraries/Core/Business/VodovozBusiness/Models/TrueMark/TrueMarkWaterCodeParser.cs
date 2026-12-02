@@ -172,7 +172,8 @@ namespace Vodovoz.Models.TrueMark
 			{
 				Gtin = match.Groups[_gtinGroupName].Success ? match.Groups[_gtinGroupName].Value : null,
 				SerialNumber = serialGroup.Value,
-				CheckCode = match.Groups[_checkGroupName].Success ? match.Groups[_checkGroupName].Value : null,
+				CheckCodeKey = "93",
+				CheckCodeValue = match.Groups[_checkGroupName].Success ? match.Groups[_checkGroupName].Value : null,
 				ProductGroup = TrueMarkProductGroup.water
 			};
 
@@ -260,7 +261,8 @@ namespace Vodovoz.Models.TrueMark
 				SourceCode = $"{leadingSymbol}01{gtin}21{serialNumber}{TrueMarkCodeText.GroupSeparatorEscaped}93{checkCode}",
 				Gtin = gtin,
 				SerialNumber = serialNumber,
-				CheckCode = checkCode,
+				CheckCodeKey = "93",
+				CheckCodeValue = checkCode,
 				ProductGroup = TrueMarkProductGroup.water
 			};
 

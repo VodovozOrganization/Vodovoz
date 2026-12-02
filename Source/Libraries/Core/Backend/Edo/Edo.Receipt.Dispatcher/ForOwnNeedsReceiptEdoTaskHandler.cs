@@ -1,4 +1,4 @@
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using Edo.Admin;
 using Edo.Common;
 using Edo.Common.Services;
@@ -1031,7 +1031,7 @@ namespace Edo.Receipt.Dispatcher
 			var resultCodes = unprocessedCodes
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1053,7 +1053,7 @@ namespace Edo.Receipt.Dispatcher
 					&& x.ProductCode.SourceCode.IsInvalid == false
 					&& x.ProductCode.ResultCode == null
 					&& x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool
-					&& !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode));
+					&& !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue));
 			
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1083,7 +1083,7 @@ namespace Edo.Receipt.Dispatcher
 						&& (x.ProductCode.Problem.IsIn(ProductCodeProblem.Defect, ProductCodeProblem.Duplicate)
 							|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.SavedToPool)
 						|| x.ProductCode.SourceCode.ParentGroupCodeId != null
-							&& string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode)
+							&& string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue)
 							&& (x.ProductCode.ResultCode == null || x.ProductCode.ResultCode.Id == x.ProductCode.SourceCode.Id)));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)

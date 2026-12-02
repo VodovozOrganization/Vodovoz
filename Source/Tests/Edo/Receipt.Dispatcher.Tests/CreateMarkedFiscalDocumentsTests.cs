@@ -622,13 +622,13 @@ namespace Receipt.Dispatcher.Tests
 			foreach(var item in receipt.Items)
 			{
 				item.CustomerEdoTask = task;
-				item.ProductCode.SourceCode.CheckCode = hasCheckCode ? "check" : null;
+				item.ProductCode.SourceCode.CheckCodeValue = hasCheckCode ? "check" : null;
 				item.ProductCode.ResultCode = item.ProductCode.SourceCode;
 				task.Items.Add(item);
 			}
 			var originalItems = task.Items.ToArray();
 			var source = originalItems[0].ProductCode.SourceCode;
-			var replacement = new TrueMarkIdentificationCode { Id = 99, RawCode = "replacement", Gtin = source.Gtin, CheckCode = "check" };
+			var replacement = new TrueMarkIdentificationCode { Id = 99, RawCode = "replacement", Gtin = source.Gtin, CheckCodeValue = "check" };
 			if(alreadyReplaced)
 			{
 				originalItems[0].ProductCode.ResultCode = replacement;
@@ -711,9 +711,9 @@ namespace Receipt.Dispatcher.Tests
 			task.Items.RemoveAt(0);
 			var remainingItem = task.Items.Single();
 			var source = remainingItem.ProductCode.SourceCode;
-			source.CheckCode = checkCode;
+			source.CheckCodeValue = checkCode;
 			remainingItem.ProductCode.ResultCode = resultIsSource ? source : null;
-			var replacement = new TrueMarkIdentificationCode { Id = 99, RawCode = "replacement", Gtin = source.Gtin, CheckCode = "check" };
+			var replacement = new TrueMarkIdentificationCode { Id = 99, RawCode = "replacement", Gtin = source.Gtin, CheckCodeValue = "check" };
 			_codesPoolProvider.TakeValidCodeAsync(Arg.Any<ITrueMarkCodesPool>(), Arg.Any<GtinEntity>(),
 				Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(replacement);
 			var document = new EdoFiscalDocument { Index = 0 };
@@ -761,10 +761,10 @@ namespace Receipt.Dispatcher.Tests
 			{
 				receipt.Items.RemoveAt(0);
 				var source = receipt.Items.Single().ProductCode.SourceCode;
-				source.CheckCode = checkCode;
+				source.CheckCodeValue = checkCode;
 				receipt.Items.Add(new EdoTaskItem { ProductCode = new AutoTrueMarkProductCode
 				{
-					SourceCode = new TrueMarkIdentificationCode { Id = 99, Gtin = source.Gtin, CheckCode = "check" }
+					SourceCode = new TrueMarkIdentificationCode { Id = 99, Gtin = source.Gtin, CheckCodeValue = "check" }
 				} });
 			}
 			var task = new DocumentEdoTask { DocumentType = EdoDocumentType.UPD, FormalEdoRequest = receipt.FormalEdoRequest };
@@ -1001,7 +1001,7 @@ namespace Receipt.Dispatcher.Tests
 				Id = id,
 				Gtin = gtin,
 				SerialNumber = CreateNewGtinSerial(id),
-				CheckCode = CreateNewGtinCheckCode(id),
+				CheckCodeValue = CreateNewGtinCheckCode(id),
 				IsInvalid = isInvalid
 			};
 		}

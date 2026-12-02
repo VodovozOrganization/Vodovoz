@@ -1,4 +1,4 @@
-using Edo.Common;
+﻿using Edo.Common;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
@@ -788,7 +788,7 @@ namespace Edo.Receipt.Dispatcher
 			var resultCodes = unprocessedCodes
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -810,7 +810,7 @@ namespace Edo.Receipt.Dispatcher
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
 				.Where(x => x.ProductCode.ResultCode == null)
 				.Where(x => x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{

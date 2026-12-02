@@ -180,7 +180,7 @@ namespace VodovozBusiness.Models.TrueMark
 			
 			var taskCode = taskCodes
 				.FirstOrDefault(x => x.SourceCode != null
-					&& !string.IsNullOrWhiteSpace(x.SourceCode.CheckCode)
+					&& !string.IsNullOrWhiteSpace(x.SourceCode.CheckCodeValue)
 					&& orderItem.Nomenclature.Gtins.Any(y => y.GtinNumber == x.SourceCode.Gtin));
 			
 			if(taskCode != null)

@@ -40,6 +40,36 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		}
 
 		[Fact]
+		public void CheckCodeParts_MappedToSeparateColumns_InsteadOfCheckCode()
+		{
+			var configuration = Fluently.Configure()
+				.Database(SQLiteConfiguration.Standard.InMemory())
+				.Mappings(m =>
+				{
+					m.FluentMappings.Add<TrueMarkIdentificationCodeMap>();
+					m.FluentMappings.Add<TrueMarkGroupCodeMap>();
+					m.FluentMappings.Add<StagingTrueMarkCodeMap>();
+				})
+				.BuildConfiguration();
+
+			AssertCheckCodeColumns(configuration, typeof(TrueMarkIdentificationCode));
+			AssertCheckCodeColumns(configuration, typeof(TrueMarkGroupCode));
+			AssertCheckCodeColumns(configuration, typeof(StagingTrueMarkCode));
+
+			var identificationMapping = configuration.GetClassMapping(typeof(TrueMarkIdentificationCode));
+			Assert.DoesNotContain(identificationMapping.PropertyClosureIterator.Select(p => p.Name), n => n == "CheckCode");
+		}
+
+		private static void AssertCheckCodeColumns(global::NHibernate.Cfg.Configuration configuration, Type entityType)
+		{
+			var mapping = configuration.GetClassMapping(entityType);
+
+			Assert.Equal("check_code_key", mapping.GetProperty("CheckCodeKey").ColumnIterator.Single().Text);
+			Assert.Equal("check_code_value", mapping.GetProperty("CheckCodeValue").ColumnIterator.Single().Text);
+			Assert.Equal("crypto_tail_key", mapping.GetProperty("CryptoTailKey").ColumnIterator.Single().Text);
+			Assert.Equal("crypto_tail_value", mapping.GetProperty("CryptoTailValue").ColumnIterator.Single().Text);
+		}
+		[Fact]
 		public void ProductGroup_InTrueMarkCodes_MappingType_ShouldBeStringGenericEnumMapper()
 		{
 			var configuration = Fluently.Configure()

@@ -1,4 +1,4 @@
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using DriverApi.Contracts.V5;
 using DriverApi.Contracts.V5.Responses;
 using DriverAPI.Library.Helpers;
@@ -671,7 +671,10 @@ namespace DriverAPI.Library.V5.Services
 						RawCode = parsedCode.SourceCode.Substring(0, Math.Min(255, parsedCode.SourceCode.Length)),
 						Gtin = parsedCode.Gtin,
 						SerialNumber = parsedCode.SerialNumber,
-						CheckCode = parsedCode.CheckCode,
+						CheckCodeKey = parsedCode.CheckCodeKey,
+						CheckCodeValue = parsedCode.CheckCodeValue,
+						CryptoTailKey = parsedCode.CryptoTailKey,
+						CryptoTailValue = parsedCode.CryptoTailValue,
 						ProductGroup = parsedCode.ProductGroup
 					};
 

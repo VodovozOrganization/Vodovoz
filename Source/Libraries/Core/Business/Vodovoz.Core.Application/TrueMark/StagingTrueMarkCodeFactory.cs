@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using TrueMark.Contracts;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Interfaces.TrueMark;
@@ -92,7 +92,10 @@ namespace Vodovoz.Core.Application.TrueMark
 				RawCode = parsedCode.SourceCode.Substring(0, Math.Min(255, parsedCode.SourceCode.Length)),
 				Gtin = parsedCode.Gtin,
 				SerialNumber = parsedCode.SerialNumber,
-				CheckCode = parsedCode.CheckCode,
+				CheckCodeKey = parsedCode.CheckCodeKey,
+				CheckCodeValue = parsedCode.CheckCodeValue,
+				CryptoTailKey = parsedCode.CryptoTailKey,
+				CryptoTailValue = parsedCode.CryptoTailValue,
 				ProductGroup = parsedCode.ProductGroup,
 				CodeType = codeType,
 				RelatedDocumentType = relatedDocumentType,

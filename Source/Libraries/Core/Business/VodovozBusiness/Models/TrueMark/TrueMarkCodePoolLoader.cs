@@ -1,4 +1,4 @@
-using ClosedXML.Excel;
+﻿using ClosedXML.Excel;
 using MoreLinq;
 using QS.DomainModel.UoW;
 using System;
@@ -134,7 +134,10 @@ namespace Vodovoz.Models.TrueMark
 				RawCode = code.SourceCode.Substring(0, Math.Min(255, code.SourceCode.Length)),
 				Gtin = code.Gtin,
 				SerialNumber = code.SerialNumber,
-				CheckCode = code.CheckCode,
+				CheckCodeKey = code.CheckCodeKey,
+				CheckCodeValue = code.CheckCodeValue,
+				CryptoTailKey = code.CryptoTailKey,
+				CryptoTailValue = code.CryptoTailValue,
 				ProductGroup = code.ProductGroup
 			};
 			

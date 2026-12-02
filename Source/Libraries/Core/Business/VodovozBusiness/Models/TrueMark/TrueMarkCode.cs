@@ -1,4 +1,4 @@
-using TrueMark.Contracts;
+﻿using TrueMark.Contracts;
 using Vodovoz.Core.Domain.Interfaces.TrueMark;
 using Vodovoz.Core.Domain.TrueMark;
 
@@ -25,9 +25,27 @@ namespace Vodovoz.Models.TrueMark
 		public string SerialNumber { get; set; }
 
 		/// <summary>
-		/// Код проверки (формат зависит от товарной группы)
+		/// Ключ кода проверки — идентификатор применения первой группы кода проверки:
+		/// <c>91</c> (идентификатор ключа проверки, корма, п. 49 ПП № 674)
+		/// либо <c>93</c> (код проверки, вода и короткая структура кормов, п. 50).
 		/// </summary>
-		public string CheckCode { get; set; }
+		public string CheckCodeKey { get; set; }
+
+		/// <summary>
+		/// Значение кода проверки — данные после <see cref="CheckCodeKey"/> (4 символа).
+		/// </summary>
+		public string CheckCodeValue { get; set; }
+
+		/// <summary>
+		/// Ключ криптографической части кода проверки: <c>92</c> (значение кода проверки)
+		/// для 4-групповой структуры кормов; <c>null</c>, если криптографической части нет.
+		/// </summary>
+		public string CryptoTailKey { get; set; }
+
+		/// <summary>
+		/// Значение криптографической части кода проверки (44 символа) — данные после <see cref="CryptoTailKey"/>.
+		/// </summary>
+		public string CryptoTailValue { get; set; }
 
 		/// <summary>
 		/// Товарная группа маркировки

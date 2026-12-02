@@ -366,14 +366,14 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 					continue;
 				}
 
-				var savedCheckCode = savedCode.Match(transportCode => null, groupCode => groupCode.CheckCode, identificationCode => identificationCode.CheckCode);
+				var savedCheckCode = savedCode.Match(transportCode => null, groupCode => groupCode.CheckCodeValue, identificationCode => identificationCode.CheckCodeValue);
 
 				if(!string.IsNullOrWhiteSpace(savedCheckCode))
 				{
 					continue;
 				}
 
-				var newCheckCode = trueMarkAnyCode.Match(transportCode => null, groupCode => groupCode.CheckCode, identificationCode => identificationCode.CheckCode);
+				var newCheckCode = trueMarkAnyCode.Match(transportCode => null, groupCode => groupCode.CheckCodeValue, identificationCode => identificationCode.CheckCodeValue);
 
 				if(string.IsNullOrWhiteSpace(newCheckCode))
 				{
@@ -386,13 +386,27 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 					transportCode => Task.CompletedTask,
 					groupCode =>
 					{
-						groupCode.CheckCode = newCheckCode;
+						var sourceGroupCode = trueMarkAnyCode.Match(transportCode => null, innerGroupCode => innerGroupCode, identificationCode => null);
+						if(sourceGroupCode != null)
+						{
+							groupCode.CheckCodeKey = sourceGroupCode.CheckCodeKey;
+							groupCode.CheckCodeValue = sourceGroupCode.CheckCodeValue;
+							groupCode.CryptoTailKey = sourceGroupCode.CryptoTailKey;
+							groupCode.CryptoTailValue = sourceGroupCode.CryptoTailValue;
+						}
 						groupCode.RawCode = newRawCode;
 						return unitOfWork.SaveAsync(groupCode, cancellationToken: cancellationToken);
 					},
 					identificationCode =>
 					{
-						identificationCode.CheckCode = newCheckCode;
+						var sourceIdentificationCode = trueMarkAnyCode.Match(transportCode => null, groupCode => null, innerIdentificationCode => innerIdentificationCode);
+						if(sourceIdentificationCode != null)
+						{
+							identificationCode.CheckCodeKey = sourceIdentificationCode.CheckCodeKey;
+							identificationCode.CheckCodeValue = sourceIdentificationCode.CheckCodeValue;
+							identificationCode.CryptoTailKey = sourceIdentificationCode.CryptoTailKey;
+							identificationCode.CryptoTailValue = sourceIdentificationCode.CryptoTailValue;
+						}
 						identificationCode.RawCode = newRawCode;
 						return unitOfWork.SaveAsync(identificationCode, cancellationToken: cancellationToken);
 					}

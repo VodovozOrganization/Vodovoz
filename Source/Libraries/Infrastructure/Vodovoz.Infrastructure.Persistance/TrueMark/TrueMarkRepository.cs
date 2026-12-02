@@ -86,10 +86,10 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			IUnitOfWork uow,
 			string gtin,
 			string serialNumber,
-			string checkCode)
+			string checkCodeValue)
 		{
 			var query = uow.Session.Query<TrueMarkIdentificationCode>()
-				.Where(x => x.Gtin == gtin && x.SerialNumber == serialNumber && x.CheckCode == checkCode);
+				.Where(x => x.Gtin == gtin && x.SerialNumber == serialNumber && x.CheckCodeValue == checkCodeValue);
 
 			return query.ToList();
 		}

@@ -291,7 +291,7 @@ namespace Edo.Documents
 						{
 							var availableCode = unprocessedCodes.FirstOrDefault(x => x.ProductCode.SourceCode.Gtin == availableGtin
 								&& (x.ProductCode.SourceCode.ParentGroupCodeId == null
-									|| !string.IsNullOrEmpty((x.ProductCode.ResultCode ?? x.ProductCode.SourceCode).CheckCode)));
+									|| !string.IsNullOrEmpty((x.ProductCode.ResultCode ?? x.ProductCode.SourceCode).CheckCodeValue)));
 							if(availableCode == null)
 							{
 								continue;

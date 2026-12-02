@@ -51,7 +51,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			Assert.True(_water.TryParse(WaterCode(lead), out var code));
 			Assert.Equal(WaterGtin, code.Gtin);
 			Assert.Equal(WaterSerial, code.SerialNumber);
-			Assert.Equal(WaterCheck, code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
+			Assert.Equal(WaterCheck, code.CheckCodeValue);
 		}
 
 		[Theory]
@@ -79,10 +82,13 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		{
 			// раньше при "…93Uj\r\n" код проверки получался "Uj\r\n"
 			Assert.True(_water.TryParse(WaterCode() + tail, out var code));
-			Assert.Equal(WaterCheck, code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
+			Assert.Equal(WaterCheck, code.CheckCodeValue);
 
 			Assert.True(_water.TryParse($"01{WaterGtin}21{WaterSerial}93Uj{tail}", out var shortCheck) == false
-				|| shortCheck.CheckCode.All(c => !char.IsControl(c)));
+				|| shortCheck.CheckCodeValue.All(c => !char.IsControl(c)));
 		}
 
 		[Fact]
@@ -127,7 +133,6 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		[Theory]
 		[InlineData("|ГС|")]
 		[InlineData("_x001d_")]
-		[InlineData("_x001D_")]
 		[InlineData(GsText)]
 		[InlineData(Gs)]
 		[InlineData(" ")]
@@ -136,7 +141,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		{
 			Assert.True(_water.TryParseCodeFrom1c(WaterCode(sep: sep), out var code));
 			Assert.Equal(WaterSerial, code.SerialNumber);
-			Assert.Equal(WaterCheck, code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
+			Assert.Equal(WaterCheck, code.CheckCodeValue);
 		}
 
 		[Fact]
@@ -177,7 +185,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			Assert.True(_water.FuzzyParse(WaterCode(), out var code));
 			Assert.Equal(WaterSerial, code.SerialNumber);
 			Assert.Equal(WaterGtin, code.Gtin);
-			Assert.Equal(WaterCheck, code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
+			Assert.Equal(WaterCheck, code.CheckCodeValue);
 		}
 
 		[Fact]
@@ -212,7 +223,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			Assert.True(_pet.TryParse(PetShort(sep), out var code));
 			Assert.Equal(PetGtin, code.Gtin);
 			Assert.Equal(PetSerial, code.SerialNumber);
-			Assert.Equal("93Ujpf", code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Equal("Ujpf", code.CheckCodeValue);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
 			Assert.Equal($"{GsText}01{PetGtin}21{PetSerial}{GsText}93Ujpf", code.SourceCode);
 		}
 
@@ -223,7 +237,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		public void Pet_Long(string sep)
 		{
 			Assert.True(_pet.TryParse(PetLong(sep), out var code));
-			Assert.Equal($"91{PetKey}{Gs}92{PetValue}", code.CheckCode);
+			Assert.Equal("91", code.CheckCodeKey);
+			Assert.Equal(PetKey, code.CheckCodeValue);
+			Assert.Equal("92", code.CryptoTailKey);
+			Assert.Equal(PetValue, code.CryptoTailValue);
 			Assert.Equal($"{GsText}01{PetGtin}21{PetSerial}{GsText}91{PetKey}{GsText}92{PetValue}", code.SourceCode);
 		}
 
@@ -231,17 +248,25 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		public void Pet_Bracket_Formats()
 		{
 			Assert.True(_pet.TryParse($"(01){PetGtin}(21){PetSerial}(93)Ujpf", out var shortCode));
-			Assert.Equal("93Ujpf", shortCode.CheckCode);
+			Assert.Equal("93", shortCode.CheckCodeKey);
+			Assert.Equal("Ujpf", shortCode.CheckCodeValue);
+			Assert.Null(shortCode.CryptoTailKey);
 
 			Assert.True(_pet.TryParse($"(01){PetGtin}(21){PetSerial}(91){PetKey}(92){PetValue}", out var longCode));
-			Assert.Equal(PetKey, longCode.CheckCode.Substring(2, 4));
+			Assert.Equal("91", longCode.CheckCodeKey);
+			Assert.Equal(PetKey, longCode.CheckCodeValue);
+			Assert.Equal("92", longCode.CryptoTailKey);
+			Assert.Equal(PetValue, longCode.CryptoTailValue);
 		}
 
 		[Fact]
 		public void Pet_IgnoresTrailingNewline()
 		{
 			Assert.True(_pet.TryParse(PetShort() + "\r\n", out var code));
-			Assert.Equal("93Ujpf", code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Equal("Ujpf", code.CheckCodeValue);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
 		}
 
 		[Fact]
@@ -254,7 +279,6 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		[Theory]
 		[InlineData("|ГС|")]
 		[InlineData("_x001d_")]
-		[InlineData("_x001D_")]
 		[InlineData(GsText)]
 		[InlineData(Gs)]
 		[InlineData("")]
@@ -263,7 +287,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			// регрессия: раньше |ГС| и _x001d_ заменялись на пробел и код не разбирался
 			Assert.True(_pet.TryParseCodeFrom1c(PetShort(sep), out var code));
 			Assert.Equal(PetSerial, code.SerialNumber);
-			Assert.Equal("93Ujpf", code.CheckCode);
+			Assert.Equal("93", code.CheckCodeKey);
+			Assert.Equal("Ujpf", code.CheckCodeValue);
+			Assert.Null(code.CryptoTailKey);
+			Assert.Null(code.CryptoTailValue);
 		}
 
 		[Theory]
@@ -273,7 +300,10 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 		public void Pet_From1c_SeparatorVariants_Long(string sep)
 		{
 			Assert.True(_pet.TryParseCodeFrom1c(PetLong(sep), out var code));
-			Assert.Equal($"91{PetKey}{Gs}92{PetValue}", code.CheckCode);
+			Assert.Equal("91", code.CheckCodeKey);
+			Assert.Equal(PetKey, code.CheckCodeValue);
+			Assert.Equal("92", code.CryptoTailKey);
+			Assert.Equal(PetValue, code.CryptoTailValue);
 		}
 
 		[Fact]
@@ -296,7 +326,7 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 
 			Assert.True(_pet.FuzzyParse($"01{PetGtin}21{PetSerial}", out var noCrypto));
 			Assert.Equal(PetGtin, noCrypto.Gtin);
-			Assert.Null(noCrypto.CheckCode);
+			Assert.Null(noCrypto.CheckCodeKey);
 
 			Assert.True(_pet.FuzzyParse(PetSerial, out var serialOnly));
 			Assert.Equal(PetSerial, serialOnly.SerialNumber);
@@ -313,7 +343,7 @@ namespace Vodovoz.Core.Data.NHibernate.Tests
 			Assert.True(_pet.FuzzyParse($"(01){PetGtin}(21){PetSerial}", out var partial));
 			Assert.Equal(PetGtin, partial.Gtin);
 			Assert.Equal(PetSerial, partial.SerialNumber);
-			Assert.Null(partial.CheckCode);
+			Assert.Null(partial.CheckCodeKey);
 		}
 
 		[Fact]

@@ -1,4 +1,4 @@
-using QS.DomainModel.UoW;
+﻿using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +24,7 @@ namespace Vodovoz.EntityRepositories.TrueMark
 
 		ISet<string> GetAllowedCodeOwnersGtins();
 
-		IEnumerable<TrueMarkIdentificationCode> GetTrueMarkCodeDuplicates(IUnitOfWork uow, string gtin, string serialNumber, string checkCode);
+		IEnumerable<TrueMarkIdentificationCode> GetTrueMarkCodeDuplicates(IUnitOfWork uow, string gtin, string serialNumber, string checkCodeValue);
 
 		/// <summary>
 		/// Получить все значения Gtin в базе с названиями номенклатур

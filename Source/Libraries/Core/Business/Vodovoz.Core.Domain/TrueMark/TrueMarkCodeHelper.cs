@@ -46,31 +46,29 @@ namespace Vodovoz.Core.Domain.TrueMark
 
 		/// <summary>
 		/// Формирует код маркировки для фискального чека (CashReceiptCode, тег 1162 / 1260 ФФД 1.2).
+		/// Код проверки собирается из идентификатора применения и значения, а при наличии —
+		/// и криптографической части (AI 92). Товарная группа на формат не влияет.
 		/// </summary>
-		public static string FormatCashReceiptCode(TrueMarkProductGroup productGroup, string identificationCode, string checkCode)
+		public static string FormatCashReceiptCode(
+			string identificationCode,
+			string checkCodeKey,
+			string checkCodeValue,
+			string cryptoTailKey,
+			string cryptoTailValue)
 		{
-			if(string.IsNullOrEmpty(checkCode))
+			if(string.IsNullOrEmpty(checkCodeKey) || string.IsNullOrEmpty(checkCodeValue))
 			{
 				return identificationCode;
 			}
 
-			// Для каждой товарной группы нужен явный случай: у воды CheckCode хранится в БД без префикса AI 93
-			// (добавляем его при форматировании), у кормов — уже с AI (93... или 91...92...).
-			// Явный default заставляет добавить case для новой группы, а не молча «угадывать» формат.
-			string prefix;
-			switch(productGroup)
+			var code = $"{identificationCode}\u001d{checkCodeKey}{checkCodeValue}";
+
+			if(!string.IsNullOrEmpty(cryptoTailKey) && !string.IsNullOrEmpty(cryptoTailValue))
 			{
-				case TrueMarkProductGroup.water:
-					prefix = "93";
-					break;
-				case TrueMarkProductGroup.petfood:
-					prefix = string.Empty;
-					break;
-				default:
-					throw new ArgumentOutOfRangeException(nameof(productGroup), productGroup, "Неизвестная товарная группа маркировки");
+				code += $"\u001d{cryptoTailKey}{cryptoTailValue}";
 			}
 
-			return $"{identificationCode}\u001d{prefix}{checkCode}";
+			return code;
 		}
 	}
 }

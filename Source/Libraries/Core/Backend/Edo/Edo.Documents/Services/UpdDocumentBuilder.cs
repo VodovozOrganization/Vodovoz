@@ -442,7 +442,7 @@ namespace Edo.Documents.Services
 
 				// Бутылка из разобранной группы без CheckCode не может быть передана отдельно, заменяем ее кодом из пула
 				var sourceCode = availableCode.ProductCode.SourceCode;
-				if(sourceCode.ParentGroupCodeId != null && string.IsNullOrEmpty(sourceCode.CheckCode)
+				if(sourceCode.ParentGroupCodeId != null && string.IsNullOrEmpty(sourceCode.CheckCodeValue)
 					&& (availableCode.ProductCode.ResultCode == null || availableCode.ProductCode.ResultCode.Id == sourceCode.Id))
 				{
 					AddCodeRequirement(context, availableGtin, orderItem, codeItemsToAssign, edoTaskItemForChange: availableCode);

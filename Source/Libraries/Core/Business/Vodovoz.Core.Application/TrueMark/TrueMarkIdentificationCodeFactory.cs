@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using TrueMark.Contracts;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Interfaces.TrueMark;
@@ -17,7 +17,10 @@ namespace Vodovoz.Core.Application.TrueMark
 				RawCode = parsedCode.SourceCode.Substring(0, Math.Min(255, parsedCode.SourceCode.Length)),
 				Gtin = parsedCode.Gtin,
 				SerialNumber = parsedCode.SerialNumber,
-				CheckCode = parsedCode.CheckCode,
+				CheckCodeKey = parsedCode.CheckCodeKey,
+				CheckCodeValue = parsedCode.CheckCodeValue,
+				CryptoTailKey = parsedCode.CryptoTailKey,
+				CryptoTailValue = parsedCode.CryptoTailValue,
 				ProductGroup = parsedCode.ProductGroup
 			};
 		}
@@ -62,7 +65,10 @@ namespace Vodovoz.Core.Application.TrueMark
 				RawCode = stagingCode.RawCode,
 				Gtin = stagingCode.Gtin,
 				SerialNumber = stagingCode.SerialNumber,
-				CheckCode = stagingCode.CheckCode,
+				CheckCodeKey = stagingCode.CheckCodeKey,
+				CheckCodeValue = stagingCode.CheckCodeValue,
+				CryptoTailKey = stagingCode.CryptoTailKey,
+				CryptoTailValue = stagingCode.CryptoTailValue,
 				ProductGroup = stagingCode.ProductGroup
 					?? throw new InvalidOperationException(
 						$"У кода {stagingCode.IdentificationCode} не указана товарная группа.")

@@ -233,7 +233,7 @@ namespace Receipt.Dispatcher.Tests
 
 			private TrueMarkIdentificationCode NewBottle(bool hasCheckCode)
 			{
-				var bottle = new TrueMarkIdentificationCode { Id = Bottles.Count + 1, Gtin = "unit-gtin", RawCode = "bottle-" + Bottles.Count, CheckCode = hasCheckCode ? "check" : null };
+				var bottle = new TrueMarkIdentificationCode { Id = Bottles.Count + 1, Gtin = "unit-gtin", RawCode = "bottle-" + Bottles.Count, CheckCodeValue = hasCheckCode ? "check" : null };
 				Bottles.Add(bottle);
 				return bottle;
 			}
