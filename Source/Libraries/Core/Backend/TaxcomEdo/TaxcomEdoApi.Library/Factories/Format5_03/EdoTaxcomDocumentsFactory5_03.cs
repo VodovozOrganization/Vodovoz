@@ -277,12 +277,13 @@ namespace TaxcomEdoApi.Library.Factories.Format5_03
 
 			var hasMarkGoods = updInfo.Products.Any(x => x.TrueMarkCodes.Any());
 
+			var now = DateTime.Now;
 			var updNameBuilder =
 				EdoSellerUpdNameBuilder5_03
 					.Create()
 					.ReceiverId(upd.SvUchDokObor.IdPol)
 					.SenderId(upd.SvUchDokObor.IdOtpr)
-					.Date(updInfo.Date);
+					.Date(now);
 
 			if(hasMarkGoods)
 			{
@@ -297,8 +298,8 @@ namespace TaxcomEdoApi.Library.Factories.Format5_03
 				PoFaktHZh = "Документ об отгрузке товаров (выполнении работ), передаче имущественных прав (документ об оказании услуг)",
 				NaimDokOpr = _upd,
 				KND = FajlDokumentKND.Item1115131,
-				DataInfPr = DateTime.Now.ToShortDateString(),
-				VremInfPr = $"{DateTime.Now:HH.mm.ss}",
+				DataInfPr = now.ToShortDateString(),
+				VremInfPr = $"{now:HH.mm.ss}",
 				NaimJekonSubSost = $"{org.Name}, ИНН/КПП {org.Inn}/{org.Kpp}",
 				SvSchFakt = new FajlDokumentSvSchFakt
 				{

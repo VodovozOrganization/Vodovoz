@@ -264,6 +264,16 @@ namespace Vodovoz
 
 					builder.RegisterType<TrueMarkWaterCodeParser>()
 						.AsSelf()
+						.As<ITrueMarkProductCodeParser>()
+						.InstancePerLifetimeScope();
+
+					builder.RegisterType<TrueMarkPetFoodCodeParser>()
+						.AsSelf()
+						.As<ITrueMarkProductCodeParser>()
+						.InstancePerLifetimeScope();
+
+					builder.RegisterType<TrueMarkCodeParser>()
+						.AsSelf()
 						.InstancePerLifetimeScope();
 
 					builder.RegisterType<ExcessTrueMarkCodesDeletionService>()
@@ -272,6 +282,10 @@ namespace Vodovoz
 					
 					builder.RegisterType<CancelledOrderTrueMarkCodesReuseService>()
 						.As<ICancelledOrderTrueMarkCodesReuseService>()
+						.InstancePerLifetimeScope();
+
+					builder.RegisterType<TrueMarkCodeHistoryService>()
+						.As<ITrueMarkCodeHistoryService>()
 						.InstancePerLifetimeScope();
 
 					#endregion TrueMark

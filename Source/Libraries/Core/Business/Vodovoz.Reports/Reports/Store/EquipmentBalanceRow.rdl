@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
   <Description>
   </Description>
@@ -578,84 +578,86 @@
     <DataSet Name="Nomenclatures">
       <Query>
         <DataSourceName>DS1</DataSourceName>
-        <CommandText>SELECT
-	q.nomenclature_id,
-	q.type, 
-	q.nom_name,
-    
-    CASE q.nom_category
-		WHEN 'rent' THEN 'Аренда кулеров'
-		WHEN 'water' THEN 'Вода в многооборотной таре'
-		WHEN 'deposit' THEN 'Залог'
-		WHEN 'spare_parts' THEN 'Запчасти сервисного центра'
-		WHEN 'equipment' THEN 'Оборудование'
-		WHEN 'additional' THEN 'Товары'
-		WHEN 'service' THEN 'Услуга'
-		WHEN 'bottle' THEN 'Тара'
-		WHEN 'material' THEN 'Сырьё'
-		WHEN 'disposableBottleWater' THEN 'Вода в одноразовой таре'
-		WHEN 'master' THEN 'Сервисное обслуживание'
-		ELSE ''
-	END as category_name, 
-    
-	SUM(q.quantity) AS quantity,
-    q.min_stock_count as min_stock_count,
-    ROUND(SUM(q.quantity) - q.min_stock_count, 2) as diff_count,
-	GROUP_CONCAT(
-		CONCAT_WS(': ',
-			w.name,
-			CONCAT(FORMAT(q.quantity, 0), ' ', mu.name)
-		)
-		SEPARATOR '\n'
-	) AS place,    
-	CASE q.subtype_of_equipment
-		WHEN 'forSale' THEN 'Для продажи'
-		WHEN 'notForSale' THEN 'Не для продажи'
-		ELSE ''
-	END AS subtype_of_equipment
-FROM
-	(
-		SELECT 
-			TableAmount.nom_id AS nomenclature_id,
-            nom.category as nom_category,
-            CASE nom.category
-				WHEN 'equipment' THEN eqt.name
-				WHEN 'additional' THEN nomenclature_groups.name
-				ELSE ''
-			END AS type,
-            nom.manufacturer_id AS manufacturer,
-			nom.name AS nom_name,
-			TableAmount.wh AS incoming_wh,
-			SUM(TableAmount.quantity) AS quantity,
-            nom.min_stock_count as min_stock_count,
-			nom.unit_id AS unit_id,
-			nom.subtype_of_equipment 
-		FROM
-			(
-				SELECT
-					nomenclature_id AS nom_id,
-					warehouse_id AS wh,
-					SUM(amount) AS quantity
-				FROM goods_accounting_operations
-				GROUP BY nomenclature_id, wh
-			) AS TableAmount
-		LEFT JOIN nomenclature nom ON nom.id = TableAmount.nom_id
-        LEFT JOIN nomenclature_groups ON nom.group_id = nomenclature_groups.id
-		LEFT JOIN equipment_kind eqt ON nom.kind_id = eqt.id
-		WHERE 
-			(nom.category = @category AND nom.category NOT IN ('equipment'/*РАСКОМЕНТИРОВАТЬ ПРИ ПЕРЕХОДЕ НА ОБЯЗАТЕЛЬНОЕ УКАЗАНИЕ ГРУППЫ У ТОВАРОВ , 'additional'*/))
-            OR
-			(
-				(nom.category = @category AND @category = 'equipment' AND '0' NOT IN (@equipments) AND nom.subtype_of_equipment IN (@equipments))
-				/*РАСКОМЕНТИРОВАТЬ ПРИ ПЕРЕХОДЕ НА ОБЯЗАТЕЛЬНОЕ УКАЗАНИЕ ГРУППЫ У ТОВАРОВ OR
-				(nom.category = @category AND @category = 'additional' AND '0' NOT IN (@additional) AND nom.group_id IN (@additional))*/
+        <CommandText>
+            SELECT
+            q.nomenclature_id,
+            q.type,
+            q.nom_name,
+
+            CASE q.nom_category
+            WHEN 'rent' THEN 'Аренда кулеров'
+            WHEN 'water' THEN 'Вода в многооборотной таре'
+            WHEN 'deposit' THEN 'Залог'
+            WHEN 'spare_parts' THEN 'Запчасти сервисного центра'
+            WHEN 'equipment' THEN 'Оборудование'
+            WHEN 'additional' THEN IF(q.nom_marked, 'Маркированная продукция', 'Товары')
+            WHEN 'service' THEN 'Услуга'
+            WHEN 'bottle' THEN 'Тара'
+            WHEN 'material' THEN 'Сырьё'
+            WHEN 'disposableBottleWater' THEN 'Вода в одноразовой таре'
+            WHEN 'master' THEN 'Сервисное обслуживание'
+            ELSE ''
+            END as category_name,
+
+            SUM(q.quantity) AS quantity,
+            q.min_stock_count as min_stock_count,
+            ROUND(SUM(q.quantity) - q.min_stock_count, 2) as diff_count,
+            GROUP_CONCAT(
+            CONCAT_WS(': ',
+            w.name,
+            CONCAT(FORMAT(q.quantity, 0), ' ', mu.name)
             )
-		GROUP BY TableAmount.nom_id, TableAmount.wh 
-	) AS q
-LEFT JOIN measurement_units mu ON mu.id = q.unit_id
-LEFT JOIN warehouses w ON w.id = q.incoming_wh
-GROUP BY q.nomenclature_id
-ORDER BY q.type, q.manufacturer</CommandText>
+            SEPARATOR '\n'
+            ) AS place,
+            CASE q.subtype_of_equipment
+            WHEN 'forSale' THEN 'Для продажи'
+            WHEN 'notForSale' THEN 'Не для продажи'
+            ELSE ''
+            END AS subtype_of_equipment
+            FROM
+            (
+            SELECT
+            TableAmount.nom_id AS nomenclature_id,
+            nom.category as nom_category,
+            nom.is_accountable_in_chestniy_znak as nom_marked,
+            CASE nom.category
+            WHEN 'equipment' THEN eqt.name
+            WHEN 'additional' THEN nomenclature_groups.name
+            ELSE ''
+            END AS type,
+            nom.manufacturer_id AS manufacturer,
+            nom.name AS nom_name,
+            TableAmount.wh AS incoming_wh,
+            SUM(TableAmount.quantity) AS quantity,
+            nom.min_stock_count as min_stock_count,
+            nom.unit_id AS unit_id,
+            nom.subtype_of_equipment
+            FROM
+            (
+            SELECT
+            nomenclature_id AS nom_id,
+            warehouse_id AS wh,
+            SUM(amount) AS quantity
+            FROM goods_accounting_operations
+            GROUP BY nomenclature_id, wh
+            ) AS TableAmount
+            LEFT JOIN nomenclature nom ON nom.id = TableAmount.nom_id
+            LEFT JOIN nomenclature_groups ON nom.group_id = nomenclature_groups.id
+            LEFT JOIN equipment_kind eqt ON nom.kind_id = eqt.id
+            WHERE
+            (nom.category = @category AND nom.category NOT IN ('equipment'/*РАСКОМЕНТИРОВАТЬ ПРИ ПЕРЕХОДЕ НА ОБЯЗАТЕЛЬНОЕ УКАЗАНИЕ ГРУППЫ У ТОВАРОВ , 'additional'*/))
+            OR
+            (
+            (nom.category = @category AND @category = 'equipment' AND '0' NOT IN (@equipments) AND nom.subtype_of_equipment IN (@equipments))
+            /*РАСКОМЕНТИРОВАТЬ ПРИ ПЕРЕХОДЕ НА ОБЯЗАТЕЛЬНОЕ УКАЗАНИЕ ГРУППЫ У ТОВАРОВ OR
+            (nom.category = @category AND @category = 'additional' AND '0' NOT IN (@additional) AND nom.group_id IN (@additional))*/
+            )
+            GROUP BY TableAmount.nom_id, TableAmount.wh
+            ) AS q
+            LEFT JOIN measurement_units mu ON mu.id = q.unit_id
+            LEFT JOIN warehouses w ON w.id = q.incoming_wh
+            GROUP BY q.nomenclature_id
+            ORDER BY q.type, q.manufacturer</CommandText>
         <QueryParameters>
           <QueryParameter Name="category">
             <Value>={?category}</Value>
