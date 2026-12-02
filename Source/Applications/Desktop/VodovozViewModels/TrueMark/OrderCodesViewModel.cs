@@ -595,6 +595,7 @@ namespace Vodovoz.ViewModels.TrueMark
 							};
 
 							uow.Save(productCode);
+							AddCodeToEdoTask(uow, lastRequest, productCode);
 
 							return true;
 						}
@@ -604,6 +605,39 @@ namespace Vodovoz.ViewModels.TrueMark
 				uow.Commit();
 				Reload();
 			}
+		}
+
+		/// <summary>
+		/// Добавляет только что сохраненный вручную код в состав актуальной задачи ЭДО.
+		/// </summary>
+		private static void AddCodeToEdoTask(IUnitOfWork uow, FormalEdoRequest request, TrueMarkProductCode productCode)
+		{
+			var task = request.Task;
+
+			if(task is null)
+			{
+				return;
+			}
+
+			var sourceCodeId = productCode.SourceCode?.Id;
+
+			var alreadyInTask = task.Items.Any(x => x.ProductCode != null
+				&& x.ProductCode.SourceCode != null
+				&& x.ProductCode.SourceCode.Id == sourceCodeId);
+
+			if(alreadyInTask)
+			{
+				return;
+			}
+
+			var taskItem = new EdoTaskItem
+			{
+				CustomerEdoTask = task,
+				ProductCode = productCode
+			};
+
+			task.Items.Add(taskItem);
+			uow.Save(taskItem);
 		}
 
 		/// <summary>
