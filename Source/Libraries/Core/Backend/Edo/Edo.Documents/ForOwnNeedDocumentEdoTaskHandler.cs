@@ -103,7 +103,6 @@ namespace Edo.Documents
 
 				if(!isAllValid)
 				{
-					var hasGroupInvalidCodes = false;
 					foreach(var codeResult in taskValidationResult.CodeResults)
 					{
 						if(codeResult.IsValid)
@@ -111,7 +110,7 @@ namespace Edo.Documents
 							continue;
 						}
 
-						var isGroupCode = codeResult.EdoTaskItem.ProductCode.ResultCode?.ParentWaterGroupCodeId != null;
+						var isGroupCode = codeResult.EdoTaskItem.ProductCode.ResultCode?.ParentGroupCodeId != null;
 
 						if(isGroupCode)
 						{
@@ -119,7 +118,6 @@ namespace Edo.Documents
 							codeResult.EdoTaskItem.ProductCode.ResultCode = null;
 							codeResult.EdoTaskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.New;
 							codeResult.EdoTaskItem.ProductCode.Problem = ProductCodeProblem.Unscanned;
-							hasGroupInvalidCodes = true;
 						}
 						else
 						{
@@ -141,10 +139,8 @@ namespace Edo.Documents
 						}
 					}
 
-					if(hasGroupInvalidCodes)
-					{
-						documentEdoTask.Upd = null;
-					}
+					//т.к. это невалидное состояние, то удаляем прошлый документ, чтобы он переформировался по-новой
+					documentEdoTask.Upd = null;
 				}
 			} while(!isAllValid && attempts > 0);
 
@@ -231,7 +227,7 @@ namespace Edo.Documents
 			await _uow.CommitAsync(cancellationToken);
 		}
 
-		private async Task<TrueMarkWaterIdentificationCode> LoadCodeFromPool(
+		private async Task<TrueMarkIdentificationCode> LoadCodeFromPool(
 			GtinEntity gtin,
 			string organizationInn,
 			CancellationToken cancellationToken)
