@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Gamma.Utilities;
 using NLog;
 using QS.Commands;
@@ -34,7 +34,11 @@ namespace Vodovoz.ViewModels.TrueMark
 		private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
 		private static readonly Regex _markingCodeRegex = new Regex(
-			@"^(?:\u001d|\u00e8)?(?:01)?\d{14}21[^\u001d]{13}(?:(?:\u001d|\\u001d)?93[^\u001d]{4})?$",
+			@"^(?:\u001d|\u00e8)?01[0-9]{14}21[^\u001d\r\n]{13}(?:(?:\u001d|\\u001d)?93[^\u001d\r\n]{4})?$",
+			RegexOptions.Compiled);
+
+		private static readonly Regex _transportCodeRegex = new Regex(
+			@"^(?:00)?[0-9]{26}$",
 			RegexOptions.Compiled);
 
 		private readonly IUnitOfWorkFactory _uowFactory;
@@ -310,7 +314,7 @@ namespace Vodovoz.ViewModels.TrueMark
 				return;
 			}
 
-			if(_trueMarkWaterCodeParser.IsTransportCode(normalizedCode))
+			if(_transportCodeRegex.IsMatch(normalizedCode))
 			{
 				_currentCode = null;
 				_currentRawCode = normalizedCode;
