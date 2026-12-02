@@ -324,6 +324,7 @@ namespace Vodovoz.Views.TrueMark
 		protected override void OnDestroyed()
 		{
 			_isDestroyed = true;
+			ViewModel?.CancelSearch();
 			ViewModel.PropertyChanged -= ViewModelPropertyChanged;
 
 			_historyPopup?.Destroy();

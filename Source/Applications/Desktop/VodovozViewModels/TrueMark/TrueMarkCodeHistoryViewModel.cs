@@ -1,6 +1,6 @@
 using Core.Infrastructure;
 using Gamma.Utilities;
-using NLog;
+using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -31,8 +31,6 @@ namespace Vodovoz.ViewModels.TrueMark
 	/// </summary>
 	public class TrueMarkCodeHistoryViewModel : DialogViewModelBase
 	{
-		private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-
 		private static readonly Regex _markingCodeRegex = new Regex(
 			@"^(?:\u001d|\u00e8)?01[0-9]{14}21[^\u001d\r\n]{13}(?:(?:\u001d|\\u001d)?93[^\u001d\r\n]{4})?$",
 			RegexOptions.Compiled);
@@ -49,6 +47,7 @@ namespace Vodovoz.ViewModels.TrueMark
 		private readonly IInteractiveService _interactiveService;
 		private readonly IGtkTabsOpener _gtkTabsOpener;
 		private readonly IClipboard _clipboard;
+		private readonly ILogger<TrueMarkCodeHistoryViewModel> _logger;
 
 		private string _searchText;
 		private bool? _isValidSearchCodeText;
@@ -61,6 +60,8 @@ namespace Vodovoz.ViewModels.TrueMark
 		private IEnumerable<TrueMarkCodeHistoryNode> _historyNodes = Enumerable.Empty<TrueMarkCodeHistoryNode>();
 		private TrueMarkCodeHistoryNode _selectedHistoryNode;
 		private TrueMarkCodeInfoNode _selectedTrueMarkInfoNode;
+		private CancellationTokenSource _searchCancellationTokenSource;
+		private bool _isClosed;
 
 		/// <summary>
 		/// Создаёт диалог истории кода маркировки
@@ -74,7 +75,8 @@ namespace Vodovoz.ViewModels.TrueMark
 			IGuiDispatcher guiDispatcher,
 			IInteractiveService interactiveService,
 			IGtkTabsOpener gtkTabsOpener,
-			IClipboard clipboard)
+			IClipboard clipboard,
+			ILogger<TrueMarkCodeHistoryViewModel> logger)
 			: base(navigation)
 		{
 			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
@@ -86,12 +88,24 @@ namespace Vodovoz.ViewModels.TrueMark
 			_interactiveService = interactiveService ?? throw new ArgumentNullException(nameof(interactiveService));
 			_gtkTabsOpener = gtkTabsOpener ?? throw new ArgumentNullException(nameof(gtkTabsOpener));
 			_clipboard = clipboard ?? throw new ArgumentNullException(nameof(clipboard));
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
 			Title = "Поиск и история кода маркировки";
 			StatusMessage = "Введите код маркировки для поиска";
 
 			SearchCommand = new AsyncCommand(_guiDispatcher, SearchAsync);
 			CreateNavigationCommands();
+		}
+
+		/// <summary>
+		/// Отменяет текущий поиск и запрещает обновлять UI после закрытия диалога
+		/// </summary>
+		public void CancelSearch()
+		{
+			_isClosed = true;
+			_searchCancellationTokenSource?.Cancel();
+			_searchCancellationTokenSource?.Dispose();
+			_searchCancellationTokenSource = null;
 		}
 
 		/// <summary>
@@ -341,6 +355,16 @@ namespace Vodovoz.ViewModels.TrueMark
 
 		private async Task SearchAsync(CancellationToken cancellationToken)
 		{
+			if(_isClosed)
+			{
+				return;
+			}
+
+			_searchCancellationTokenSource?.Cancel();
+			_searchCancellationTokenSource?.Dispose();
+			_searchCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			var token = _searchCancellationTokenSource.Token;
+
 			var code = _currentCode;
 			var rawCode = _currentRawCode;
 
@@ -352,6 +376,11 @@ namespace Vodovoz.ViewModels.TrueMark
 
 			_guiDispatcher.RunInGuiTread(() =>
 			{
+				if(token.IsCancellationRequested)
+				{
+					return;
+				}
+
 				IsLoading = true;
 				StatusMessage = "Загрузка данных...";
 			});
@@ -359,8 +388,8 @@ namespace Vodovoz.ViewModels.TrueMark
 			try
 			{
 				var trueMarkInfoTask = code is null
-					? GetTrueMarkInfoByRawCodeAsync(rawCode, cancellationToken)
-					: GetTrueMarkInfoAsync(code, cancellationToken);
+					? GetTrueMarkInfoByRawCodeAsync(rawCode, token)
+					: GetTrueMarkInfoAsync(code, token);
 
 				TrueMarkCodeHistoryData historyData;
 
@@ -373,10 +402,19 @@ namespace Vodovoz.ViewModels.TrueMark
 						rawCode);
 				}
 
+				token.ThrowIfCancellationRequested();
+
 				var trueMarkInfoResult = await trueMarkInfoTask;
+
+				token.ThrowIfCancellationRequested();
 
 				_guiDispatcher.RunInGuiTread(() =>
 				{
+					if(token.IsCancellationRequested || _isClosed)
+					{
+						return;
+					}
+
 					try
 					{
 						TrueMarkInfoNodes = BuildTrueMarkInfoNodes(trueMarkInfoResult);
@@ -392,8 +430,18 @@ namespace Vodovoz.ViewModels.TrueMark
 			}
 			catch(Exception ex)
 			{
+				if(token.IsCancellationRequested || _isClosed || ex is OperationCanceledException)
+				{
+					return;
+				}
+
 				_guiDispatcher.RunInGuiTread(() =>
 				{
+					if(token.IsCancellationRequested || _isClosed)
+					{
+						return;
+					}
+
 					TrueMarkInfoNodes = new[]
 					{
 						new TrueMarkCodeInfoNode { Name = "Ошибка", Value = ex.Message }
@@ -406,7 +454,12 @@ namespace Vodovoz.ViewModels.TrueMark
 
 		private void HandleException(Exception exception, string context)
 		{
-			Logger.Error(exception, context);
+			if(_isClosed)
+			{
+				return;
+			}
+
+			_logger.LogError(exception, context);
 
 			StatusMessage = $"Ошибка: {exception.Message}";
 			IsLoading = false;
