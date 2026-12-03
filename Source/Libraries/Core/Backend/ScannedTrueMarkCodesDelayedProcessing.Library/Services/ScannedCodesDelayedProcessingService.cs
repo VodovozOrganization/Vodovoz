@@ -559,7 +559,20 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 					driversScannedCode.DriversScannedTrueMarkCodeStatus = driversScannedCodeStatus;
 					driversScannedCode.DriversScannedTrueMarkCodeError = driversScannedCodeError;
 				}
-				catch(Exception ex) when(!IsDatabaseOrCancellationException(ex))
+				catch(Exception ex) when(IsDatabaseOrCancellationException(ex))
+				{
+					_logger.LogError(
+						ex,
+						"При добавлении отсканированного водителем кода ЧЗ {ScannedCodeId} к адресу маршрутного листа {RouteListAddressId}," +
+						" строка закза {OrderItemId} возникла ошибка при сохранении данных",
+						driversScannedCode.Id,
+						routeListAddress.Id,
+						orderItemId);
+
+					driversScannedCode.DriversScannedTrueMarkCodeStatus = DriversScannedTrueMarkCodeStatus.Error;
+					driversScannedCode.DriversScannedTrueMarkCodeError = DriversScannedTrueMarkCodeError.Exception;
+				}
+				catch(Exception ex)
 				{
 					_logger.LogError(
 						ex,
