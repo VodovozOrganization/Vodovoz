@@ -169610,7 +169610,7 @@ not tooltip</property>
       </widget>
     </child>
   </widget>
-  <widget class="Gtk.Bin" id="Vodovoz.Views.Orders.OnlineOrderView" design-size="1365 976">
+  <widget class="Gtk.Bin" id="Vodovoz.Views.Orders.OnlineOrderView" design-size="1839 976">
     <property name="MemberName" />
     <property name="Visible">False</property>
     <child>
@@ -169782,34 +169782,10 @@ not tooltip</property>
                         <child>
                           <widget class="Gamma.GtkWidgets.yTable" id="tableMain">
                             <property name="MemberName" />
-                            <property name="NRows">12</property>
-                            <property name="NColumns">6</property>
+                            <property name="NRows">8</property>
+                            <property name="NColumns">9</property>
                             <property name="RowSpacing">6</property>
                             <property name="ColumnSpacing">6</property>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
-                            <child>
-                              <placeholder />
-                            </child>
                             <child>
                               <placeholder />
                             </child>
@@ -169855,10 +169831,10 @@ not tooltip</property>
                                 <property name="Events">ButtonPressMask</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">11</property>
-                                <property name="BottomAttach">12</property>
+                                <property name="TopAttach">7</property>
+                                <property name="BottomAttach">8</property>
                                 <property name="LeftAttach">1</property>
-                                <property name="RightAttach">3</property>
+                                <property name="RightAttach">5</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -169880,10 +169856,10 @@ not tooltip</property>
                                 <property name="UseUnderline">True</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">9</property>
-                                <property name="BottomAttach">10</property>
-                                <property name="LeftAttach">2</property>
-                                <property name="RightAttach">3</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">4</property>
+                                <property name="RightAttach">5</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -169907,8 +169883,8 @@ not tooltip</property>
                               <packing>
                                 <property name="TopAttach">4</property>
                                 <property name="BottomAttach">5</property>
-                                <property name="LeftAttach">1</property>
-                                <property name="RightAttach">3</property>
+                                <property name="LeftAttach">3</property>
+                                <property name="RightAttach">5</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -169955,8 +169931,8 @@ not tooltip</property>
                               <packing>
                                 <property name="TopAttach">4</property>
                                 <property name="BottomAttach">5</property>
-                                <property name="LeftAttach">3</property>
-                                <property name="RightAttach">4</property>
+                                <property name="LeftAttach">5</property>
+                                <property name="RightAttach">6</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -169980,10 +169956,10 @@ not tooltip</property>
                                 <property name="HideButtonClearDate">False</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">11</property>
-                                <property name="BottomAttach">12</property>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">6</property>
+                                <property name="TopAttach">7</property>
+                                <property name="BottomAttach">8</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">9</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170004,7 +169980,7 @@ not tooltip</property>
                                 <property name="TopAttach">3</property>
                                 <property name="BottomAttach">4</property>
                                 <property name="LeftAttach">1</property>
-                                <property name="RightAttach">6</property>
+                                <property name="RightAttach">9</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170023,10 +169999,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@CallBeforeArrivalMinutes@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">10</property>
-                                <property name="BottomAttach">11</property>
-                                <property name="LeftAttach">1</property>
-                                <property name="RightAttach">2</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">6</property>
+                                <property name="RightAttach">7</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170045,8 +170021,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Отзвон за:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">10</property>
-                                <property name="BottomAttach">11</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">5</property>
+                                <property name="RightAttach">6</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170065,8 +170043,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Причина отмены:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">11</property>
-                                <property name="BottomAttach">12</property>
+                                <property name="TopAttach">7</property>
+                                <property name="BottomAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170085,10 +170063,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Номер для связи:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">9</property>
-                                <property name="BottomAttach">10</property>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">5</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170110,7 +170088,7 @@ not tooltip</property>
                                 <property name="TopAttach">2</property>
                                 <property name="BottomAttach">3</property>
                                 <property name="LeftAttach">1</property>
-                                <property name="RightAttach">6</property>
+                                <property name="RightAttach">9</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170149,8 +170127,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@DeliveryDate@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">8</property>
-                                <property name="BottomAttach">9</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
                                 <property name="LeftAttach">1</property>
                                 <property name="RightAttach">2</property>
                                 <property name="AutoSize">True</property>
@@ -170171,8 +170149,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Дата доставки:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">8</property>
-                                <property name="BottomAttach">9</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170211,10 +170189,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@DeliverySchedule@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">9</property>
-                                <property name="BottomAttach">10</property>
-                                <property name="LeftAttach">1</property>
-                                <property name="RightAttach">2</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">3</property>
+                                <property name="RightAttach">4</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170233,8 +170211,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Время доставки:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">9</property>
-                                <property name="BottomAttach">10</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">2</property>
+                                <property name="RightAttach">3</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170253,8 +170233,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@EmployeeWorkWith@</property>
                               </widget>
                               <packing>
-                                <property name="LeftAttach">5</property>
-                                <property name="RightAttach">6</property>
+                                <property name="LeftAttach">8</property>
+                                <property name="RightAttach">9</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170273,8 +170253,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">В работе у:</property>
                               </widget>
                               <packing>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">5</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170327,14 +170307,14 @@ not tooltip</property>
                             <child>
                               <widget class="Gamma.GtkWidgets.yLabel" id="lblNextCallTitle">
                                 <property name="MemberName" />
-                                <property name="Xalign">0</property>
+                                <property name="Xalign">1</property>
                                 <property name="LabelProp" translatable="yes">Дата след. звонка:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">11</property>
-                                <property name="BottomAttach">12</property>
-                                <property name="LeftAttach">3</property>
-                                <property name="RightAttach">4</property>
+                                <property name="TopAttach">7</property>
+                                <property name="BottomAttach">8</property>
+                                <property name="LeftAttach">6</property>
+                                <property name="RightAttach">7</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170353,10 +170333,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@OnlinePaymentSource@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
-                                <property name="LeftAttach">5</property>
-                                <property name="RightAttach">6</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170375,10 +170355,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Источник оплаты:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">5</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">6</property>
+                                <property name="RightAttach">7</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170397,10 +170377,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Номер оплаты:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
-                                <property name="LeftAttach">2</property>
-                                <property name="RightAttach">3</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">4</property>
+                                <property name="RightAttach">5</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170421,8 +170401,8 @@ not tooltip</property>
                               <packing>
                                 <property name="TopAttach">1</property>
                                 <property name="BottomAttach">2</property>
-                                <property name="LeftAttach">5</property>
-                                <property name="RightAttach">6</property>
+                                <property name="LeftAttach">8</property>
+                                <property name="RightAttach">9</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170438,13 +170418,13 @@ not tooltip</property>
                               <widget class="Gamma.GtkWidgets.yLabel" id="lblOrderTitle">
                                 <property name="MemberName" />
                                 <property name="Xalign">1</property>
-                                <property name="LabelProp" translatable="yes">Оформленный заказ:</property>
+                                <property name="LabelProp" translatable="yes">Оформленные заказы:</property>
                               </widget>
                               <packing>
                                 <property name="TopAttach">1</property>
                                 <property name="BottomAttach">2</property>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">5</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170463,10 +170443,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@PaymentStatus@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">7</property>
-                                <property name="BottomAttach">8</property>
-                                <property name="LeftAttach">1</property>
-                                <property name="RightAttach">2</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">3</property>
+                                <property name="RightAttach">4</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170485,8 +170465,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Статус оплаты:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">7</property>
-                                <property name="BottomAttach">8</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">2</property>
+                                <property name="RightAttach">3</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170505,8 +170487,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@PaymentType@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
                                 <property name="LeftAttach">1</property>
                                 <property name="RightAttach">2</property>
                                 <property name="AutoSize">True</property>
@@ -170527,8 +170509,8 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Форма оплаты:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170547,10 +170529,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">@SelfDeliveryGeoGroup@</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">5</property>
-                                <property name="BottomAttach">6</property>
-                                <property name="LeftAttach">1</property>
-                                <property name="RightAttach">2</property>
+                                <property name="TopAttach">4</property>
+                                <property name="BottomAttach">5</property>
+                                <property name="LeftAttach">2</property>
+                                <property name="RightAttach">3</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170569,8 +170551,10 @@ not tooltip</property>
                                 <property name="LabelProp" translatable="yes">Район города:</property>
                               </widget>
                               <packing>
-                                <property name="TopAttach">5</property>
-                                <property name="BottomAttach">6</property>
+                                <property name="TopAttach">4</property>
+                                <property name="BottomAttach">5</property>
+                                <property name="LeftAttach">1</property>
+                                <property name="RightAttach">2</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170633,8 +170617,8 @@ not tooltip</property>
                               <packing>
                                 <property name="TopAttach">4</property>
                                 <property name="BottomAttach">5</property>
-                                <property name="LeftAttach">5</property>
-                                <property name="RightAttach">6</property>
+                                <property name="LeftAttach">7</property>
+                                <property name="RightAttach">8</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170656,8 +170640,8 @@ not tooltip</property>
                               <packing>
                                 <property name="TopAttach">4</property>
                                 <property name="BottomAttach">5</property>
-                                <property name="LeftAttach">4</property>
-                                <property name="RightAttach">5</property>
+                                <property name="LeftAttach">6</property>
+                                <property name="RightAttach">7</property>
                                 <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">Fill</property>
@@ -170722,18 +170706,18 @@ not tooltip</property>
                                 </child>
                               </widget>
                               <packing>
-                                <property name="TopAttach">9</property>
-                                <property name="BottomAttach">10</property>
-                                <property name="LeftAttach">5</property>
-                                <property name="RightAttach">6</property>
-                                <property name="AutoSize">False</property>
+                                <property name="TopAttach">6</property>
+                                <property name="BottomAttach">7</property>
+                                <property name="LeftAttach">8</property>
+                                <property name="RightAttach">9</property>
+                                <property name="AutoSize">True</property>
                                 <property name="XOptions">Fill</property>
-                                <property name="YOptions">0</property>
+                                <property name="YOptions">Fill</property>
                                 <property name="XExpand">False</property>
                                 <property name="XFill">True</property>
                                 <property name="XShrink">False</property>
                                 <property name="YExpand">False</property>
-                                <property name="YFill">False</property>
+                                <property name="YFill">True</property>
                                 <property name="YShrink">False</property>
                               </packing>
                             </child>
@@ -170776,10 +170760,10 @@ not tooltip</property>
                                 </child>
                               </widget>
                               <packing>
-                                <property name="TopAttach">6</property>
-                                <property name="BottomAttach">7</property>
-                                <property name="LeftAttach">3</property>
-                                <property name="RightAttach">4</property>
+                                <property name="TopAttach">5</property>
+                                <property name="BottomAttach">6</property>
+                                <property name="LeftAttach">5</property>
+                                <property name="RightAttach">6</property>
                                 <property name="AutoSize">False</property>
                                 <property name="XOptions">Fill</property>
                                 <property name="YOptions">0</property>
@@ -204690,7 +204674,6 @@ not tooltip</property>
                 <property name="MemberName" />
                 <property name="CanFocus">True</property>
                 <property name="Label" translatable="yes">Информация</property>
-                <property name="Active">True</property>
                 <property name="DrawIndicator">False</property>
                 <property name="HasLabel">True</property>
                 <property name="UseUnderline">True</property>

@@ -319,8 +319,8 @@ namespace Vodovoz.Views.Orders
 			// Container child yhbox2.Gtk.Box+BoxChild
 			this.tableMain = new global::Gamma.GtkWidgets.yTable();
 			this.tableMain.Name = "tableMain";
-			this.tableMain.NRows = ((uint)(12));
-			this.tableMain.NColumns = ((uint)(6));
+			this.tableMain.NRows = ((uint)(8));
+			this.tableMain.NColumns = ((uint)(9));
 			this.tableMain.RowSpacing = ((uint)(6));
 			this.tableMain.ColumnSpacing = ((uint)(6));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -329,10 +329,10 @@ namespace Vodovoz.Views.Orders
 			this.cancellationReasonEntry.Name = "cancellationReasonEntry";
 			this.tableMain.Add(this.cancellationReasonEntry);
 			global::Gtk.Table.TableChild w13 = ((global::Gtk.Table.TableChild)(this.tableMain[this.cancellationReasonEntry]));
-			w13.TopAttach = ((uint)(11));
-			w13.BottomAttach = ((uint)(12));
+			w13.TopAttach = ((uint)(7));
+			w13.BottomAttach = ((uint)(8));
 			w13.LeftAttach = ((uint)(1));
-			w13.RightAttach = ((uint)(3));
+			w13.RightAttach = ((uint)(5));
 			w13.XOptions = ((global::Gtk.AttachOptions)(4));
 			w13.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -344,10 +344,10 @@ namespace Vodovoz.Views.Orders
 			this.chkIsFastDelivery.UseUnderline = true;
 			this.tableMain.Add(this.chkIsFastDelivery);
 			global::Gtk.Table.TableChild w14 = ((global::Gtk.Table.TableChild)(this.tableMain[this.chkIsFastDelivery]));
-			w14.TopAttach = ((uint)(9));
-			w14.BottomAttach = ((uint)(10));
-			w14.LeftAttach = ((uint)(2));
-			w14.RightAttach = ((uint)(3));
+			w14.TopAttach = ((uint)(6));
+			w14.BottomAttach = ((uint)(7));
+			w14.LeftAttach = ((uint)(4));
+			w14.RightAttach = ((uint)(5));
 			w14.XOptions = ((global::Gtk.AttachOptions)(4));
 			w14.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -361,8 +361,8 @@ namespace Vodovoz.Views.Orders
 			global::Gtk.Table.TableChild w15 = ((global::Gtk.Table.TableChild)(this.tableMain[this.chkIsNeedConfirmationByCall]));
 			w15.TopAttach = ((uint)(4));
 			w15.BottomAttach = ((uint)(5));
-			w15.LeftAttach = ((uint)(1));
-			w15.RightAttach = ((uint)(3));
+			w15.LeftAttach = ((uint)(3));
+			w15.RightAttach = ((uint)(5));
 			w15.XOptions = ((global::Gtk.AttachOptions)(4));
 			w15.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -389,8 +389,8 @@ namespace Vodovoz.Views.Orders
 			global::Gtk.Table.TableChild w17 = ((global::Gtk.Table.TableChild)(this.tableMain[this.chkIsTemplateOrder]));
 			w17.TopAttach = ((uint)(4));
 			w17.BottomAttach = ((uint)(5));
-			w17.LeftAttach = ((uint)(3));
-			w17.RightAttach = ((uint)(4));
+			w17.LeftAttach = ((uint)(5));
+			w17.RightAttach = ((uint)(6));
 			w17.XOptions = ((global::Gtk.AttachOptions)(4));
 			w17.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -405,10 +405,10 @@ namespace Vodovoz.Views.Orders
 			this.datepickerNextCallDate.HideButtonClearDate = false;
 			this.tableMain.Add(this.datepickerNextCallDate);
 			global::Gtk.Table.TableChild w18 = ((global::Gtk.Table.TableChild)(this.tableMain[this.datepickerNextCallDate]));
-			w18.TopAttach = ((uint)(11));
-			w18.BottomAttach = ((uint)(12));
-			w18.LeftAttach = ((uint)(4));
-			w18.RightAttach = ((uint)(6));
+			w18.TopAttach = ((uint)(7));
+			w18.BottomAttach = ((uint)(8));
+			w18.LeftAttach = ((uint)(7));
+			w18.RightAttach = ((uint)(9));
 			w18.XOptions = ((global::Gtk.AttachOptions)(4));
 			w18.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -420,7 +420,7 @@ namespace Vodovoz.Views.Orders
 			w19.TopAttach = ((uint)(3));
 			w19.BottomAttach = ((uint)(4));
 			w19.LeftAttach = ((uint)(1));
-			w19.RightAttach = ((uint)(6));
+			w19.RightAttach = ((uint)(9));
 			w19.XOptions = ((global::Gtk.AttachOptions)(4));
 			w19.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -430,10 +430,10 @@ namespace Vodovoz.Views.Orders
 			this.lblCallBeforeArrivalMinutes.LabelProp = global::Mono.Unix.Catalog.GetString("@CallBeforeArrivalMinutes@");
 			this.tableMain.Add(this.lblCallBeforeArrivalMinutes);
 			global::Gtk.Table.TableChild w20 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblCallBeforeArrivalMinutes]));
-			w20.TopAttach = ((uint)(10));
-			w20.BottomAttach = ((uint)(11));
-			w20.LeftAttach = ((uint)(1));
-			w20.RightAttach = ((uint)(2));
+			w20.TopAttach = ((uint)(6));
+			w20.BottomAttach = ((uint)(7));
+			w20.LeftAttach = ((uint)(6));
+			w20.RightAttach = ((uint)(7));
 			w20.XOptions = ((global::Gtk.AttachOptions)(4));
 			w20.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -443,8 +443,10 @@ namespace Vodovoz.Views.Orders
 			this.lblCallBeforeArrivalMinutesTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Отзвон за:");
 			this.tableMain.Add(this.lblCallBeforeArrivalMinutesTitle);
 			global::Gtk.Table.TableChild w21 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblCallBeforeArrivalMinutesTitle]));
-			w21.TopAttach = ((uint)(10));
-			w21.BottomAttach = ((uint)(11));
+			w21.TopAttach = ((uint)(6));
+			w21.BottomAttach = ((uint)(7));
+			w21.LeftAttach = ((uint)(5));
+			w21.RightAttach = ((uint)(6));
 			w21.XOptions = ((global::Gtk.AttachOptions)(4));
 			w21.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -454,8 +456,8 @@ namespace Vodovoz.Views.Orders
 			this.lblCancellationReasonTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Причина отмены:");
 			this.tableMain.Add(this.lblCancellationReasonTitle);
 			global::Gtk.Table.TableChild w22 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblCancellationReasonTitle]));
-			w22.TopAttach = ((uint)(11));
-			w22.BottomAttach = ((uint)(12));
+			w22.TopAttach = ((uint)(7));
+			w22.BottomAttach = ((uint)(8));
 			w22.XOptions = ((global::Gtk.AttachOptions)(4));
 			w22.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -465,10 +467,10 @@ namespace Vodovoz.Views.Orders
 			this.lblContactPhoneTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Номер для связи:");
 			this.tableMain.Add(this.lblContactPhoneTitle);
 			global::Gtk.Table.TableChild w23 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblContactPhoneTitle]));
-			w23.TopAttach = ((uint)(9));
-			w23.BottomAttach = ((uint)(10));
-			w23.LeftAttach = ((uint)(4));
-			w23.RightAttach = ((uint)(5));
+			w23.TopAttach = ((uint)(6));
+			w23.BottomAttach = ((uint)(7));
+			w23.LeftAttach = ((uint)(7));
+			w23.RightAttach = ((uint)(8));
 			w23.XOptions = ((global::Gtk.AttachOptions)(4));
 			w23.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -481,7 +483,7 @@ namespace Vodovoz.Views.Orders
 			w24.TopAttach = ((uint)(2));
 			w24.BottomAttach = ((uint)(3));
 			w24.LeftAttach = ((uint)(1));
-			w24.RightAttach = ((uint)(6));
+			w24.RightAttach = ((uint)(9));
 			w24.XOptions = ((global::Gtk.AttachOptions)(4));
 			w24.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -502,8 +504,8 @@ namespace Vodovoz.Views.Orders
 			this.lblDeliveryDate.LabelProp = global::Mono.Unix.Catalog.GetString("@DeliveryDate@");
 			this.tableMain.Add(this.lblDeliveryDate);
 			global::Gtk.Table.TableChild w26 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblDeliveryDate]));
-			w26.TopAttach = ((uint)(8));
-			w26.BottomAttach = ((uint)(9));
+			w26.TopAttach = ((uint)(6));
+			w26.BottomAttach = ((uint)(7));
 			w26.LeftAttach = ((uint)(1));
 			w26.RightAttach = ((uint)(2));
 			w26.XOptions = ((global::Gtk.AttachOptions)(4));
@@ -515,8 +517,8 @@ namespace Vodovoz.Views.Orders
 			this.lblDeliveryDateTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Дата доставки:");
 			this.tableMain.Add(this.lblDeliveryDateTitle);
 			global::Gtk.Table.TableChild w27 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblDeliveryDateTitle]));
-			w27.TopAttach = ((uint)(8));
-			w27.BottomAttach = ((uint)(9));
+			w27.TopAttach = ((uint)(6));
+			w27.BottomAttach = ((uint)(7));
 			w27.XOptions = ((global::Gtk.AttachOptions)(4));
 			w27.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -537,10 +539,10 @@ namespace Vodovoz.Views.Orders
 			this.lblDeliverySchedule.LabelProp = global::Mono.Unix.Catalog.GetString("@DeliverySchedule@");
 			this.tableMain.Add(this.lblDeliverySchedule);
 			global::Gtk.Table.TableChild w29 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblDeliverySchedule]));
-			w29.TopAttach = ((uint)(9));
-			w29.BottomAttach = ((uint)(10));
-			w29.LeftAttach = ((uint)(1));
-			w29.RightAttach = ((uint)(2));
+			w29.TopAttach = ((uint)(6));
+			w29.BottomAttach = ((uint)(7));
+			w29.LeftAttach = ((uint)(3));
+			w29.RightAttach = ((uint)(4));
 			w29.XOptions = ((global::Gtk.AttachOptions)(4));
 			w29.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -550,8 +552,10 @@ namespace Vodovoz.Views.Orders
 			this.lblDeliveryScheduleTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Время доставки:");
 			this.tableMain.Add(this.lblDeliveryScheduleTitle);
 			global::Gtk.Table.TableChild w30 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblDeliveryScheduleTitle]));
-			w30.TopAttach = ((uint)(9));
-			w30.BottomAttach = ((uint)(10));
+			w30.TopAttach = ((uint)(6));
+			w30.BottomAttach = ((uint)(7));
+			w30.LeftAttach = ((uint)(2));
+			w30.RightAttach = ((uint)(3));
 			w30.XOptions = ((global::Gtk.AttachOptions)(4));
 			w30.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -561,8 +565,8 @@ namespace Vodovoz.Views.Orders
 			this.lblEmployeeWorkWith.LabelProp = global::Mono.Unix.Catalog.GetString("@EmployeeWorkWith@");
 			this.tableMain.Add(this.lblEmployeeWorkWith);
 			global::Gtk.Table.TableChild w31 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblEmployeeWorkWith]));
-			w31.LeftAttach = ((uint)(5));
-			w31.RightAttach = ((uint)(6));
+			w31.LeftAttach = ((uint)(8));
+			w31.RightAttach = ((uint)(9));
 			w31.XOptions = ((global::Gtk.AttachOptions)(4));
 			w31.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -572,8 +576,8 @@ namespace Vodovoz.Views.Orders
 			this.lblEmployeeWorkWithTitle.LabelProp = global::Mono.Unix.Catalog.GetString("В работе у:");
 			this.tableMain.Add(this.lblEmployeeWorkWithTitle);
 			global::Gtk.Table.TableChild w32 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblEmployeeWorkWithTitle]));
-			w32.LeftAttach = ((uint)(4));
-			w32.RightAttach = ((uint)(5));
+			w32.LeftAttach = ((uint)(7));
+			w32.RightAttach = ((uint)(8));
 			w32.XOptions = ((global::Gtk.AttachOptions)(4));
 			w32.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -599,14 +603,14 @@ namespace Vodovoz.Views.Orders
 			// Container child tableMain.Gtk.Table+TableChild
 			this.lblNextCallTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblNextCallTitle.Name = "lblNextCallTitle";
-			this.lblNextCallTitle.Xalign = 0F;
+			this.lblNextCallTitle.Xalign = 1F;
 			this.lblNextCallTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Дата след. звонка:");
 			this.tableMain.Add(this.lblNextCallTitle);
 			global::Gtk.Table.TableChild w35 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblNextCallTitle]));
-			w35.TopAttach = ((uint)(11));
-			w35.BottomAttach = ((uint)(12));
-			w35.LeftAttach = ((uint)(3));
-			w35.RightAttach = ((uint)(4));
+			w35.TopAttach = ((uint)(7));
+			w35.BottomAttach = ((uint)(8));
+			w35.LeftAttach = ((uint)(6));
+			w35.RightAttach = ((uint)(7));
 			w35.XOptions = ((global::Gtk.AttachOptions)(4));
 			w35.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -616,10 +620,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlinePaymentSource.LabelProp = global::Mono.Unix.Catalog.GetString("@OnlinePaymentSource@");
 			this.tableMain.Add(this.lblOnlinePaymentSource);
 			global::Gtk.Table.TableChild w36 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblOnlinePaymentSource]));
-			w36.TopAttach = ((uint)(6));
-			w36.BottomAttach = ((uint)(7));
-			w36.LeftAttach = ((uint)(5));
-			w36.RightAttach = ((uint)(6));
+			w36.TopAttach = ((uint)(5));
+			w36.BottomAttach = ((uint)(6));
+			w36.LeftAttach = ((uint)(7));
+			w36.RightAttach = ((uint)(8));
 			w36.XOptions = ((global::Gtk.AttachOptions)(4));
 			w36.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -629,10 +633,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlinePaymentSourceTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Источник оплаты:");
 			this.tableMain.Add(this.lblOnlinePaymentSourceTitle);
 			global::Gtk.Table.TableChild w37 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblOnlinePaymentSourceTitle]));
-			w37.TopAttach = ((uint)(6));
-			w37.BottomAttach = ((uint)(7));
-			w37.LeftAttach = ((uint)(4));
-			w37.RightAttach = ((uint)(5));
+			w37.TopAttach = ((uint)(5));
+			w37.BottomAttach = ((uint)(6));
+			w37.LeftAttach = ((uint)(6));
+			w37.RightAttach = ((uint)(7));
 			w37.XOptions = ((global::Gtk.AttachOptions)(4));
 			w37.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -642,10 +646,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlinePaymentTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Номер оплаты:");
 			this.tableMain.Add(this.lblOnlinePaymentTitle);
 			global::Gtk.Table.TableChild w38 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblOnlinePaymentTitle]));
-			w38.TopAttach = ((uint)(6));
-			w38.BottomAttach = ((uint)(7));
-			w38.LeftAttach = ((uint)(2));
-			w38.RightAttach = ((uint)(3));
+			w38.TopAttach = ((uint)(5));
+			w38.BottomAttach = ((uint)(6));
+			w38.LeftAttach = ((uint)(4));
+			w38.RightAttach = ((uint)(5));
 			w38.XOptions = ((global::Gtk.AttachOptions)(4));
 			w38.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -657,21 +661,21 @@ namespace Vodovoz.Views.Orders
 			global::Gtk.Table.TableChild w39 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblOrder]));
 			w39.TopAttach = ((uint)(1));
 			w39.BottomAttach = ((uint)(2));
-			w39.LeftAttach = ((uint)(5));
-			w39.RightAttach = ((uint)(6));
+			w39.LeftAttach = ((uint)(8));
+			w39.RightAttach = ((uint)(9));
 			w39.XOptions = ((global::Gtk.AttachOptions)(4));
 			w39.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
 			this.lblOrderTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOrderTitle.Name = "lblOrderTitle";
 			this.lblOrderTitle.Xalign = 1F;
-			this.lblOrderTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Оформленный заказ:");
+			this.lblOrderTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Оформленные заказы:");
 			this.tableMain.Add(this.lblOrderTitle);
 			global::Gtk.Table.TableChild w40 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblOrderTitle]));
 			w40.TopAttach = ((uint)(1));
 			w40.BottomAttach = ((uint)(2));
-			w40.LeftAttach = ((uint)(4));
-			w40.RightAttach = ((uint)(5));
+			w40.LeftAttach = ((uint)(7));
+			w40.RightAttach = ((uint)(8));
 			w40.XOptions = ((global::Gtk.AttachOptions)(4));
 			w40.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -681,10 +685,10 @@ namespace Vodovoz.Views.Orders
 			this.lblPaymentStatus.LabelProp = global::Mono.Unix.Catalog.GetString("@PaymentStatus@");
 			this.tableMain.Add(this.lblPaymentStatus);
 			global::Gtk.Table.TableChild w41 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblPaymentStatus]));
-			w41.TopAttach = ((uint)(7));
-			w41.BottomAttach = ((uint)(8));
-			w41.LeftAttach = ((uint)(1));
-			w41.RightAttach = ((uint)(2));
+			w41.TopAttach = ((uint)(5));
+			w41.BottomAttach = ((uint)(6));
+			w41.LeftAttach = ((uint)(3));
+			w41.RightAttach = ((uint)(4));
 			w41.XOptions = ((global::Gtk.AttachOptions)(4));
 			w41.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -694,8 +698,10 @@ namespace Vodovoz.Views.Orders
 			this.lblPaymentStatusTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Статус оплаты:");
 			this.tableMain.Add(this.lblPaymentStatusTitle);
 			global::Gtk.Table.TableChild w42 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblPaymentStatusTitle]));
-			w42.TopAttach = ((uint)(7));
-			w42.BottomAttach = ((uint)(8));
+			w42.TopAttach = ((uint)(5));
+			w42.BottomAttach = ((uint)(6));
+			w42.LeftAttach = ((uint)(2));
+			w42.RightAttach = ((uint)(3));
 			w42.XOptions = ((global::Gtk.AttachOptions)(4));
 			w42.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -705,8 +711,8 @@ namespace Vodovoz.Views.Orders
 			this.lblPaymentType.LabelProp = global::Mono.Unix.Catalog.GetString("@PaymentType@");
 			this.tableMain.Add(this.lblPaymentType);
 			global::Gtk.Table.TableChild w43 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblPaymentType]));
-			w43.TopAttach = ((uint)(6));
-			w43.BottomAttach = ((uint)(7));
+			w43.TopAttach = ((uint)(5));
+			w43.BottomAttach = ((uint)(6));
 			w43.LeftAttach = ((uint)(1));
 			w43.RightAttach = ((uint)(2));
 			w43.XOptions = ((global::Gtk.AttachOptions)(4));
@@ -718,8 +724,8 @@ namespace Vodovoz.Views.Orders
 			this.lblPaymentTypeTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Форма оплаты:");
 			this.tableMain.Add(this.lblPaymentTypeTitle);
 			global::Gtk.Table.TableChild w44 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblPaymentTypeTitle]));
-			w44.TopAttach = ((uint)(6));
-			w44.BottomAttach = ((uint)(7));
+			w44.TopAttach = ((uint)(5));
+			w44.BottomAttach = ((uint)(6));
 			w44.XOptions = ((global::Gtk.AttachOptions)(4));
 			w44.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -729,10 +735,10 @@ namespace Vodovoz.Views.Orders
 			this.lblSelfDeliveryGeoGroup.LabelProp = global::Mono.Unix.Catalog.GetString("@SelfDeliveryGeoGroup@");
 			this.tableMain.Add(this.lblSelfDeliveryGeoGroup);
 			global::Gtk.Table.TableChild w45 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblSelfDeliveryGeoGroup]));
-			w45.TopAttach = ((uint)(5));
-			w45.BottomAttach = ((uint)(6));
-			w45.LeftAttach = ((uint)(1));
-			w45.RightAttach = ((uint)(2));
+			w45.TopAttach = ((uint)(4));
+			w45.BottomAttach = ((uint)(5));
+			w45.LeftAttach = ((uint)(2));
+			w45.RightAttach = ((uint)(3));
 			w45.XOptions = ((global::Gtk.AttachOptions)(4));
 			w45.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -742,8 +748,10 @@ namespace Vodovoz.Views.Orders
 			this.lblSelfDeliveryGeoGroupTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Район города:");
 			this.tableMain.Add(this.lblSelfDeliveryGeoGroupTitle);
 			global::Gtk.Table.TableChild w46 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblSelfDeliveryGeoGroupTitle]));
-			w46.TopAttach = ((uint)(5));
-			w46.BottomAttach = ((uint)(6));
+			w46.TopAttach = ((uint)(4));
+			w46.BottomAttach = ((uint)(5));
+			w46.LeftAttach = ((uint)(1));
+			w46.RightAttach = ((uint)(2));
 			w46.XOptions = ((global::Gtk.AttachOptions)(4));
 			w46.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -779,8 +787,8 @@ namespace Vodovoz.Views.Orders
 			global::Gtk.Table.TableChild w49 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblTemplateId]));
 			w49.TopAttach = ((uint)(4));
 			w49.BottomAttach = ((uint)(5));
-			w49.LeftAttach = ((uint)(5));
-			w49.RightAttach = ((uint)(6));
+			w49.LeftAttach = ((uint)(7));
+			w49.RightAttach = ((uint)(8));
 			w49.XOptions = ((global::Gtk.AttachOptions)(4));
 			w49.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -792,8 +800,8 @@ namespace Vodovoz.Views.Orders
 			global::Gtk.Table.TableChild w50 = ((global::Gtk.Table.TableChild)(this.tableMain[this.lblTemplateIdTitle]));
 			w50.TopAttach = ((uint)(4));
 			w50.BottomAttach = ((uint)(5));
-			w50.LeftAttach = ((uint)(4));
-			w50.RightAttach = ((uint)(5));
+			w50.LeftAttach = ((uint)(6));
+			w50.RightAttach = ((uint)(7));
 			w50.XOptions = ((global::Gtk.AttachOptions)(4));
 			w50.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
@@ -840,12 +848,12 @@ namespace Vodovoz.Views.Orders
 			w55.Fill = false;
 			this.tableMain.Add(this.yhboxContactPhone);
 			global::Gtk.Table.TableChild w56 = ((global::Gtk.Table.TableChild)(this.tableMain[this.yhboxContactPhone]));
-			w56.TopAttach = ((uint)(9));
-			w56.BottomAttach = ((uint)(10));
-			w56.LeftAttach = ((uint)(5));
-			w56.RightAttach = ((uint)(6));
+			w56.TopAttach = ((uint)(6));
+			w56.BottomAttach = ((uint)(7));
+			w56.LeftAttach = ((uint)(8));
+			w56.RightAttach = ((uint)(9));
 			w56.XOptions = ((global::Gtk.AttachOptions)(4));
-			w56.YOptions = ((global::Gtk.AttachOptions)(0));
+			w56.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableMain.Gtk.Table+TableChild
 			this.yhboxOnlinePayment = new global::Gamma.GtkWidgets.yHBox();
 			this.yhboxOnlinePayment.Name = "yhboxOnlinePayment";
@@ -876,10 +884,10 @@ namespace Vodovoz.Views.Orders
 			w59.Fill = false;
 			this.tableMain.Add(this.yhboxOnlinePayment);
 			global::Gtk.Table.TableChild w60 = ((global::Gtk.Table.TableChild)(this.tableMain[this.yhboxOnlinePayment]));
-			w60.TopAttach = ((uint)(6));
-			w60.BottomAttach = ((uint)(7));
-			w60.LeftAttach = ((uint)(3));
-			w60.RightAttach = ((uint)(4));
+			w60.TopAttach = ((uint)(5));
+			w60.BottomAttach = ((uint)(6));
+			w60.LeftAttach = ((uint)(5));
+			w60.RightAttach = ((uint)(6));
 			w60.XOptions = ((global::Gtk.AttachOptions)(4));
 			w60.YOptions = ((global::Gtk.AttachOptions)(0));
 			this.yhbox2.Add(this.tableMain);
