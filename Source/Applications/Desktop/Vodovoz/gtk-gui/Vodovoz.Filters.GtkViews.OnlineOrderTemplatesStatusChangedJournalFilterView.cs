@@ -10,11 +10,15 @@ namespace Vodovoz.Filters.GtkViews
 
 		private global::QS.Widgets.GtkUI.DateRangePicker dateRangePickerStatusChangedTime;
 
-		private global::Gamma.GtkWidgets.yLabel lblEventsTitle;
+		private global::Gtk.Frame frame1;
+
+		private global::Gtk.Alignment GtkAlignment2;
+
+		private global::Gtk.ScrolledWindow scrolledwindowEvents;
+
+		private global::Gtk.Label FrameLabelEvents;
 
 		private global::Gamma.GtkWidgets.yLabel lblPeriodTitle;
-
-		private global::Gamma.GtkWidgets.yVBox vboxEventsWidgets;
 
 		protected virtual void Build()
 		{
@@ -43,39 +47,46 @@ namespace Vodovoz.Filters.GtkViews
 			global::Gtk.Table.TableChild w1 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.dateRangePickerStatusChangedTime]));
 			w1.LeftAttach = ((uint)(1));
 			w1.RightAttach = ((uint)(2));
-			w1.YOptions = ((global::Gtk.AttachOptions)(4));
+			w1.XOptions = ((global::Gtk.AttachOptions)(0));
+			w1.YOptions = ((global::Gtk.AttachOptions)(0));
 			// Container child tableParameters.Gtk.Table+TableChild
-			this.lblEventsTitle = new global::Gamma.GtkWidgets.yLabel();
-			this.lblEventsTitle.Name = "lblEventsTitle";
-			this.lblEventsTitle.Xalign = 1F;
-			this.lblEventsTitle.LabelProp = global::Mono.Unix.Catalog.GetString("События:");
-			this.tableParameters.Add(this.lblEventsTitle);
-			global::Gtk.Table.TableChild w2 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.lblEventsTitle]));
-			w2.LeftAttach = ((uint)(2));
-			w2.RightAttach = ((uint)(3));
-			w2.XOptions = ((global::Gtk.AttachOptions)(4));
-			w2.YOptions = ((global::Gtk.AttachOptions)(4));
+			this.frame1 = new global::Gtk.Frame();
+			this.frame1.Name = "frame1";
+			this.frame1.ShadowType = ((global::Gtk.ShadowType)(0));
+			// Container child frame1.Gtk.Container+ContainerChild
+			this.GtkAlignment2 = new global::Gtk.Alignment(0F, 0F, 1F, 1F);
+			this.GtkAlignment2.Name = "GtkAlignment2";
+			this.GtkAlignment2.LeftPadding = ((uint)(12));
+			// Container child GtkAlignment2.Gtk.Container+ContainerChild
+			this.scrolledwindowEvents = new global::Gtk.ScrolledWindow();
+			this.scrolledwindowEvents.CanFocus = true;
+			this.scrolledwindowEvents.Name = "scrolledwindowEvents";
+			this.scrolledwindowEvents.ShadowType = ((global::Gtk.ShadowType)(1));
+			this.GtkAlignment2.Add(this.scrolledwindowEvents);
+			this.frame1.Add(this.GtkAlignment2);
+			this.FrameLabelEvents = new global::Gtk.Label();
+			this.FrameLabelEvents.Name = "FrameLabelEvents";
+			this.FrameLabelEvents.LabelProp = global::Mono.Unix.Catalog.GetString("<b>События</b>");
+			this.FrameLabelEvents.UseMarkup = true;
+			this.frame1.LabelWidget = this.FrameLabelEvents;
+			this.tableParameters.Add(this.frame1);
+			global::Gtk.Table.TableChild w4 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.frame1]));
+			w4.LeftAttach = ((uint)(2));
+			w4.RightAttach = ((uint)(3));
+			w4.XOptions = ((global::Gtk.AttachOptions)(4));
+			w4.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableParameters.Gtk.Table+TableChild
 			this.lblPeriodTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblPeriodTitle.Name = "lblPeriodTitle";
 			this.lblPeriodTitle.Xalign = 1F;
 			this.lblPeriodTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Период:");
 			this.tableParameters.Add(this.lblPeriodTitle);
-			global::Gtk.Table.TableChild w3 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.lblPeriodTitle]));
-			w3.XOptions = ((global::Gtk.AttachOptions)(4));
-			w3.YOptions = ((global::Gtk.AttachOptions)(4));
-			// Container child tableParameters.Gtk.Table+TableChild
-			this.vboxEventsWidgets = new global::Gamma.GtkWidgets.yVBox();
-			this.vboxEventsWidgets.Name = "vboxEventsWidgets";
-			this.vboxEventsWidgets.Spacing = 6;
-			this.tableParameters.Add(this.vboxEventsWidgets);
-			global::Gtk.Table.TableChild w4 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.vboxEventsWidgets]));
-			w4.LeftAttach = ((uint)(3));
-			w4.RightAttach = ((uint)(4));
-			w4.YOptions = ((global::Gtk.AttachOptions)(4));
+			global::Gtk.Table.TableChild w5 = ((global::Gtk.Table.TableChild)(this.tableParameters[this.lblPeriodTitle]));
+			w5.XOptions = ((global::Gtk.AttachOptions)(4));
+			w5.YOptions = ((global::Gtk.AttachOptions)(4));
 			this.vboxMain.Add(this.tableParameters);
-			global::Gtk.Box.BoxChild w5 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.tableParameters]));
-			w5.Position = 0;
+			global::Gtk.Box.BoxChild w6 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.tableParameters]));
+			w6.Position = 0;
 			this.Add(this.vboxMain);
 			if ((this.Child != null))
 			{

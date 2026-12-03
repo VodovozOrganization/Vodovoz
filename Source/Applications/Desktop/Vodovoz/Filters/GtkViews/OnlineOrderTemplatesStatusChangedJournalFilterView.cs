@@ -32,7 +32,7 @@ namespace Vodovoz.Filters.GtkViews
 			var listView = new EnumCheckList();
 			listView.EnumType = typeof(OnlineOrderTemplateStatusChangedType);
 			listView.Show();
-			vboxEventsWidgets.Add(listView);
+			scrolledwindowEvents.Add(listView);
 
 			listView.Binding
 				.AddBinding(ViewModel, vm => vm.SelectedStatusChangedTypes, w => w.SelectedValuesList, new EnumsListConverter<OnlineOrderTemplateStatusChangedType>())

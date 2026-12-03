@@ -2222,6 +2222,8 @@
     <Compile Include="gtk-gui\Vodovoz.Views.Edo.EdoDiscrepancyView.cs" />
     <Compile Include="Filters\GtkViews\OnlineOrderTemplatesStatusChangedJournalFilterView.cs" />
     <Compile Include="gtk-gui\Vodovoz.Filters.GtkViews.OnlineOrderTemplatesStatusChangedJournalFilterView.cs" />
+    <Compile Include="Views\Sale\ChooseOnlineOrderTemplateResumeDatesWindowView.cs" />
+    <Compile Include="gtk-gui\Vodovoz.Views.Sale.ChooseOnlineOrderTemplateResumeDatesWindowView.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
   <ItemGroup>
