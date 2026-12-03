@@ -12,5 +12,14 @@ namespace Vodovoz.EntityRepositories.RentPackages
 		FreeRentPackage GetFreeRentPackage(IUnitOfWork uow, EquipmentKind equipmentKind);
 		PaidRentPackage GetPaidRentPackage(IUnitOfWork uow, EquipmentKind equipmentKind);
 		List<EquipmentKind> GetPaidRentEquipmentKinds(IUnitOfWork uow);
+		
+		/// <summary>
+		/// Доступность для продажи через ИПЗ
+		/// </summary>
+		/// <param name="uow">unit Of Work</param>
+		/// <param name="freeRentPackageId">Идентификатор бесплатного пакета аренды</param>
+		/// <param name="parameterType">Тип параметра</param>
+		/// <returns>true - доступно, false - нет</returns>
+		bool AvailableForSaleFreeRentPackageBySource(IUnitOfWork uow, int freeRentPackageId, GoodsOnlineParameterType parameterType);
 	}
 }

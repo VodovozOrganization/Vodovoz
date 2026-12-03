@@ -41,6 +41,16 @@ namespace Vodovoz.Infrastructure.Persistance.RentPackages
 
 			return availableTypes;
 		}
+
+		public bool AvailableForSaleFreeRentPackageBySource(IUnitOfWork uow, int freeRentPackageId, GoodsOnlineParameterType parameterType)
+		{
+			var query = uow.Session.Query<FreeRentPackageOnlineParameters>()
+				.Where(np => np.FreeRentPackage.Id == freeRentPackageId)
+				.Where(np => np.Type == parameterType)
+				.Where(np => np.PackageOnlineAvailability == GoodsOnlineAvailability.ShowAndSale);
+			
+			return query.Any();
+		}
 	}
 }
 

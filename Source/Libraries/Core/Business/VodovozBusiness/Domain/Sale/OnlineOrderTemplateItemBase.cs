@@ -1,5 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using Core.Infrastructure;
 using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using Vodovoz.Core.Domain.Interfaces;
@@ -21,7 +23,7 @@ namespace VodovozBusiness.Domain.Sale
 		/// <summary>
 		/// Статус
 		/// </summary>
-		public virtual string Status { get; set; }
+		public virtual OnlineOrderTemplateItemStatus Status { get; set; }
 		
 		/// <summary>
 		/// Рассчитанная цена
@@ -135,5 +137,44 @@ namespace VodovozBusiness.Domain.Sale
 		/// </summary>
 		public virtual string DiscountReasonsNames =>
 			string.Join(", ", DiscountReasons.Select(x => x.Name));
+		
+		public virtual string StatusText => Status.GetEnumDisplayName();
+	}
+	
+	/// <summary>
+	/// Статус расхождений позиции шаблона автозаказа
+	/// </summary>
+	[Flags]
+	public enum OnlineOrderTemplateItemStatus
+	{
+		/// <summary>
+		/// Нет расхождений
+		/// </summary>
+		[Display(Name = "Нет расхождений")]
+		Ok = 0,
+
+		/// <summary>
+		/// Цена изменилась
+		/// </summary>
+		[Display(Name = "Цена изменилась")]
+		PriceChanged = 1,
+
+		/// <summary>
+		/// Скидка изменилась
+		/// </summary>
+		[Display(Name = "Скидка изменилась")]
+		DiscountChanged = 2,
+
+		/// <summary>
+		/// Основание скидки заархивировано
+		/// </summary>
+		[Display(Name = "Основание скидки заархивировано")]
+		DiscountReasonArchived = 4,
+
+		/// <summary>
+		/// Позиция недоступна для продажи
+		/// </summary>
+		[Display(Name = "Позиция недоступна для продажи")]
+		PositionUnavailable = 8
 	}
 }

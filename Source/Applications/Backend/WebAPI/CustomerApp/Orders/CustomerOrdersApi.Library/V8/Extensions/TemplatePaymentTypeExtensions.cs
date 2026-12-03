@@ -1,25 +1,26 @@
 using System;
 using CustomerOrders.Contracts.V8.Sale.Templates;
 using Vodovoz.Core.Domain.Orders;
-using Vodovoz.Domain.Orders;
+using Vodovoz.Core.Domain.Sale;
 
 namespace CustomerOrdersApi.Library.V8.Extensions
 {
 	public static class TemplatePaymentTypeExtensions
 	{
-		public static TemplatePaymentType ToTemplatePaymentType(this OnlineOrder onlineOrder)
+		public static TemplatePaymentType ToTemplatePaymentType(
+			this OnlineOrderPaymentType paymentType,
+			OnlinePaymentSource? paymentSource
+			)
 		{
-			switch(onlineOrder.OnlineOrderPaymentType)
+			switch(paymentType)
 			{
 				case OnlineOrderPaymentType.Cash:
 					return TemplatePaymentType.Cash;
 				case OnlineOrderPaymentType.Terminal:
 					return TemplatePaymentType.Terminal;
 				case OnlineOrderPaymentType.PaidOnline:
-					if(onlineOrder.OnlinePaymentSource
-						is OnlinePaymentSource.FromAiBotByQr
-						or OnlinePaymentSource.FromMobileAppByQr
-						or OnlinePaymentSource.FromVodovozWebSite)
+					if(paymentSource is OnlinePaymentSource.FromMobileApp
+					)
 					{
 						return TemplatePaymentType.Sbp;
 					}
@@ -28,26 +29,28 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 				default:
 					throw new ArgumentOutOfRangeException(
 						nameof(OnlineOrderPaymentType),
-						onlineOrder.OnlineOrderPaymentType.ToString(),
+						paymentType.ToString(),
 						"Данное значение онлайн оплаты не поддерживается для перевода в тип оплаты автозаказа");
 			}
 		}
 
-		public static TemplatePaymentType ToTemplatePaymentType(this OnlineOrderPaymentType source)
+		public static TemplatePaymentType ToTemplatePaymentType(this OnlineOrderTemplatePaymentType source)
 		{
 			switch(source)
 			{
-				case OnlineOrderPaymentType.Cash:
+				case OnlineOrderTemplatePaymentType.Cash:
 					return TemplatePaymentType.Cash;
-				case OnlineOrderPaymentType.Terminal:
+				case OnlineOrderTemplatePaymentType.Terminal:
 					return TemplatePaymentType.Terminal;
-				case OnlineOrderPaymentType.PaidOnline:
+				case OnlineOrderTemplatePaymentType.PaidOnline:
 					return TemplatePaymentType.Online;
+				case OnlineOrderTemplatePaymentType.Sbp:
+					return TemplatePaymentType.Sbp;
 				default:
 					throw new ArgumentOutOfRangeException(
-						nameof(OnlineOrderPaymentType),
+						nameof(OnlineOrderTemplatePaymentType),
 						source.ToString(),
-						"Неизвестный тип оплаты онлайн заказа");
+						"Неизвестный тип оплаты шаблона автозаказа");
 			}
 		}
 	}

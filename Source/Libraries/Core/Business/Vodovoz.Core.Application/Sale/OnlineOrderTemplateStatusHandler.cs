@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,8 +41,7 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Success();
 			}
 
-			if(template.Status != OnlineOrderTemplateStatus.Active
-				&& template.Status != OnlineOrderTemplateStatus.PaymentProblem)
+			if(!template.CanPause)
 			{
 				var initiator = GetInitiatorString(customerId, employeeId);
 				_logger.LogWarning("Попытка остановки шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
@@ -58,7 +56,7 @@ namespace Vodovoz.Core.Application.Sale
 			template.Status = OnlineOrderTemplateStatus.Paused;
 			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 
-			await TryUpdateTemplateStatusChanged(
+			await TryUpdateTemplateStatusChangedAsync(
 				uow,
 				template.Id,
 				customerId,
@@ -68,6 +66,45 @@ namespace Vodovoz.Core.Application.Sale
 				);
 
 			return Result.Success();
+		}
+		
+		public Result<OnlineOrderTemplateStatusChanged> PauseTemplate(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			int? customerId,
+			int? employeeId
+		)
+		{
+			OnlineOrderTemplateStatusChanged statusChanged = null;
+			
+			if(template.Status == OnlineOrderTemplateStatus.Paused)
+			{
+				return Result.Success(statusChanged);
+			}
+
+			if(!template.CanPause)
+			{
+				var initiator = GetInitiatorString(customerId, employeeId);
+				_logger.LogWarning("Попытка остановки шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
+					template.Id,
+					template.Status.GetEnumDisplayName(),
+					initiator
+				);
+				
+				return Result.Failure<OnlineOrderTemplateStatusChanged>(OnlineOrderTemplateApiErrors.OrderTemplatePauseUnavailable);
+			}
+			
+			template.Status = OnlineOrderTemplateStatus.Paused;
+			
+			statusChanged = TryUpdateTemplateStatusChanged(
+				uow,
+				template.Id,
+				customerId,
+				employeeId,
+				OnlineOrderTemplateStatusChangedType.ToPause
+			);
+
+			return Result.Success(statusChanged);
 		}
 
 		public async Task<Result> ResumeTemplateAsync(
@@ -84,7 +121,7 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Success();
 			}
 
-			if(template.Status != OnlineOrderTemplateStatus.Paused)
+			if(!template.CanResume)
 			{
 				var initiator = GetInitiatorString(customerId, employeeId);
 				_logger.LogWarning("Попытка возобновления шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
@@ -100,7 +137,7 @@ namespace Vodovoz.Core.Application.Sale
 			await uow.SaveAsync(template.Schedule, cancellationToken: cancellationToken);
 			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 			
-			await TryUpdateTemplateStatusChanged(
+			await TryUpdateTemplateStatusChangedAsync(
 				uow,
 				template.Id,
 				customerId,
@@ -110,6 +147,46 @@ namespace Vodovoz.Core.Application.Sale
 				);
 
 			return Result.Success();
+		}
+		
+		public Result<OnlineOrderTemplateStatusChanged> ResumeTemplate(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			DateTime nextDeliveryDate,
+			int? customerId,
+			int? employeeId
+		)
+		{
+			OnlineOrderTemplateStatusChanged statusChanged = null;
+			
+			if(template.Status == OnlineOrderTemplateStatus.Active)
+			{
+				return Result.Success(statusChanged);
+			}
+
+			if(!template.CanResume)
+			{
+				var initiator = GetInitiatorString(customerId, employeeId);
+				_logger.LogWarning("Попытка возобновления шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
+					template.Id,
+					template.Status.GetEnumDisplayName(),
+					initiator
+				);
+				
+				return Result.Failure<OnlineOrderTemplateStatusChanged>(OnlineOrderTemplateApiErrors.OrderTemplateActionUnavailable);
+			}
+			
+			template.Resume(nextDeliveryDate);
+			
+			statusChanged = TryUpdateTemplateStatusChanged(
+				uow,
+				template.Id,
+				customerId,
+				employeeId,
+				OnlineOrderTemplateStatusChangedType.ToResume
+			);
+
+			return Result.Success(statusChanged);
 		}
 
 		public async Task<Result> ArchiveTemplateAsync(
@@ -154,7 +231,7 @@ namespace Vodovoz.Core.Application.Sale
 			template.Status = OnlineOrderTemplateStatus.Archived;
 			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 			
-			await TryUpdateTemplateStatusChanged(
+			await TryUpdateTemplateStatusChangedAsync(
 				uow,
 				template.Id,
 				customerId,
@@ -164,6 +241,45 @@ namespace Vodovoz.Core.Application.Sale
 
 			return Result.Success();
 		}
+		
+		public Result<OnlineOrderTemplateStatusChanged> ArchiveTemplate(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			int? customerId,
+			int? employeeId
+		)
+		{
+			OnlineOrderTemplateStatusChanged statusChanged = null;
+			
+			if(template.Status == OnlineOrderTemplateStatus.Archived)
+			{
+				return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
+			}
+			
+			if(!OnlineOrderTemplate.CanArchive.Contains(template.Status))
+			{
+				var initiator = GetInitiatorString(customerId, employeeId);
+				_logger.LogWarning("Попытка архивации шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
+					template.Id,
+					template.Status.GetEnumDisplayName(),
+					initiator
+				);
+				
+				return Result.Failure<OnlineOrderTemplateStatusChanged>(OnlineOrderTemplateApiErrors.OrderTemplateArchiveUnavailable);
+			}
+			
+			template.Status = OnlineOrderTemplateStatus.Archived;
+			
+			statusChanged = TryUpdateTemplateStatusChanged(
+				uow,
+				template.Id,
+				customerId,
+				employeeId,
+				OnlineOrderTemplateStatusChangedType.ToArchive
+				);
+
+			return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
+		}
 
 		private static string GetInitiatorString(int? customerId, int? employeeId) =>
 			customerId.HasValue
@@ -172,7 +288,7 @@ namespace Vodovoz.Core.Application.Sale
 					? $"сотрудник id {employeeId.Value}"
 					: "неизвестный";
 		
-		private async Task<OnlineOrderTemplateStatusChanged> TryUpdateTemplateStatusChanged(
+		private async Task<OnlineOrderTemplateStatusChanged> TryUpdateTemplateStatusChangedAsync(
 			IUnitOfWork uow,
 			int templateId,
 			int? customerId,
@@ -191,11 +307,35 @@ namespace Vodovoz.Core.Application.Sale
 			}
 			else
 			{
-				changed.Update(customerId, employeeId);
+				changed.Update(customerId, employeeId, statusChangedType);
 			}
 			
 			await uow.SaveAsync(changed, cancellationToken: cancellationToken);
 
+			return changed;
+		}
+		
+		private OnlineOrderTemplateStatusChanged TryUpdateTemplateStatusChanged(
+			IUnitOfWork uow,
+			int templateId,
+			int? customerId,
+			int? employeeId,
+			OnlineOrderTemplateStatusChangedType statusChangedType
+		)
+		{
+			var changed = GetStatusChangedEvent(uow, templateId);
+
+			if(changed is null)
+			{
+				changed = OnlineOrderTemplateStatusChanged.Create(
+					templateId, DateTime.Now, employeeId, customerId, statusChangedType
+				);
+			}
+			else
+			{
+				changed.Update(customerId, employeeId, statusChangedType);
+			}
+			
 			return changed;
 		}
 		
@@ -208,12 +348,25 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			var changed = await _templateStatusChangedRepository.GetAsync(
 					uow,
-					x => x.TemplateId == templateId
-						&& x.Type == statusChangedType,
+					x => x.TemplateId == templateId,
 					cancellationToken: cancellationToken)
 				;
 			
 			return changed.Value.FirstOrDefault();
+		}
+		
+		//храним только последнее событие
+		private OnlineOrderTemplateStatusChanged GetStatusChangedEvent(
+			IUnitOfWork uow,
+			int templateId
+		)
+		{
+			var changed = _templateStatusChangedRepository.Get(
+					uow,
+					x => x.TemplateId == templateId)
+				;
+			
+			return changed.FirstOrDefault();
 		}
 	}
 }

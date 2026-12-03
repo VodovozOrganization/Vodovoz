@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Goods.NomenclaturesOnlineParameters;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
@@ -45,5 +46,14 @@ namespace Vodovoz.EntityRepositories.Orders
 		/// <param name="promotionalSetIds">Идентификаторы промонаборов</param>
 		/// <returns></returns>
 		bool HasPromoSetsForNewClients(IUnitOfWork uow, IEnumerable<int> promotionalSetIds);
+
+		/// <summary>
+		/// Доступность для продажи через ИПЗ
+		/// </summary>
+		/// <param name="uow">Unit Of Work</param>
+		/// <param name="promoSetId">Идентификатор промонабора</param>
+		/// <param name="parameterType">Тип онлайн параметра</param>
+		/// <returns></returns>
+		bool AvailableForSaleBySource(IUnitOfWork uow, int promoSetId, GoodsOnlineParameterType parameterType);
 	}
 }

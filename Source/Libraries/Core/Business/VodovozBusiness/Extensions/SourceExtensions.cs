@@ -31,6 +31,7 @@ namespace VodovozBusiness.Extensions
 			switch(source)
 			{
 				case Source.MobileApp:
+				case Source.DeliveryWaterProgram:
 					return GoodsOnlineParameterType.ForMobileApp;
 				case Source.VodovozWebSite:
 					return GoodsOnlineParameterType.ForVodovozWebSite;

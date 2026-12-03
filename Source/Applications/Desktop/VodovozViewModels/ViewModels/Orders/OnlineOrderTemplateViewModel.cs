@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.Dialog;
 using QS.DomainModel.Entity;
+using QS.DomainModel.UoW;
 using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
 using QS.Project.Journal;
@@ -21,6 +22,7 @@ using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
@@ -70,6 +72,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private readonly ITemplateLogisticsRequirementsHandler _logisticsRequirementsHandler;
 		private readonly IOnlineOrderTemplateRepository _templateRepository;
 		private readonly ITemplateNextDeliveryDateGenerator _templateDeliveryDateGenerator;
+		private readonly IOnlineOrderTemplateDiscrepancyHandler _templateDiscrepancyHandler;
+		private readonly IOnlineOrderTemplateStatusHandler _templateStatusHandler;
 		private readonly ViewModelEEVMBuilder<DeliveryPoint> _deliveryPointViewModelBuilder;
 		private readonly ViewModelEEVMBuilder<DeliverySchedule> _deliveryScheduleViewModelBuilder;
 		private readonly DeliveryPointJournalFilterViewModel _deliveryPointJournalFilterViewModel;
@@ -85,7 +89,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private decimal? _trifle;
 		private OnlineOrderTemplateStatus _status;
 		private bool _canSelectPaymentType;
-		private OnlineOrderPaymentType _paymentType;
+		private OnlineOrderTemplatePaymentType _paymentType;
 		private Domain.Client.Counterparty _counterparty;
 		private DeliveryPoint _deliveryPoint;
 		private DeliverySchedule _deliverySchedule;
@@ -122,6 +126,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			ITemplateLogisticsRequirementsHandler logisticsRequirementsHandler,
 			IOnlineOrderTemplateRepository templateRepository,
 			ITemplateNextDeliveryDateGenerator templateDeliveryDateGenerator,
+			IOnlineOrderTemplateDiscrepancyHandler templateDiscrepancyHandler,
+			IOnlineOrderTemplateStatusHandler templateStatusHandler,
 			ViewModelEEVMBuilder<DeliveryPoint> deliveryPointViewModelBuilder,
 			ViewModelEEVMBuilder<DeliverySchedule> deliveryScheduleViewModelBuilder,
 			DeliveryPointJournalFilterViewModel deliveryPointJournalFilterViewModel,
@@ -143,6 +149,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			_logisticsRequirementsHandler = logisticsRequirementsHandler ?? throw new ArgumentNullException(nameof(logisticsRequirementsHandler));
 			_templateRepository = templateRepository ?? throw new ArgumentNullException(nameof(templateRepository));
 			_templateDeliveryDateGenerator = templateDeliveryDateGenerator ?? throw new ArgumentNullException(nameof(templateDeliveryDateGenerator));
+			_templateDiscrepancyHandler = templateDiscrepancyHandler ?? throw new ArgumentNullException(nameof(templateDiscrepancyHandler));
+			_templateStatusHandler = templateStatusHandler ?? throw new ArgumentNullException(nameof(templateStatusHandler));
 			DiscountsController = discountsController ?? throw new ArgumentNullException(nameof(discountsController));
 			_deliveryPointViewModelBuilder = deliveryPointViewModelBuilder ?? throw new ArgumentNullException(nameof(deliveryPointViewModelBuilder));
 			_deliveryScheduleViewModelBuilder =
@@ -194,6 +202,10 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		
 		public bool IsNewEntity => Entity.Id == 0;
 		public bool CanEdit => IsNewEntity;
+		public bool CanPause => Entity.CanPause;
+		public bool CanResume => Entity.CanResume;
+		public bool CanArchive => OnlineOrderTemplate.CanArchive.Contains(Entity.Status);
+		
 		public bool HasPermissionsForAlternativePrice { get; private set; }
 		
 		public IEntityEntryViewModel DeliveryPointEntryViewModel { get; private set; }
@@ -361,10 +373,26 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		}
 		
 		[PropertyChangedAlso(nameof(PaymentTypeString))]
-		public OnlineOrderPaymentType PaymentType
+		public OnlineOrderTemplatePaymentType PaymentType
 		{
 			get => _paymentType;
-			set => SetField(ref _paymentType, value);
+			set
+			{
+				if(SetField(ref _paymentType, value))
+				{
+					if(value == OnlineOrderTemplatePaymentType.Cash)
+					{
+						if(!Trifle.HasValue)
+						{
+							Trifle = 5000m;
+						}
+					}
+					else
+					{
+						Trifle = 0m;
+					}
+				}
+			}
 		}
 
 		public string PaymentTypeString => PaymentType.GetEnumDisplayName();
@@ -446,10 +474,17 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		public bool CanExpandFreeRentPackages { get; set; }
 		public IObservableList<OnlineOrderTemplateFreeRentPackage> FreeRentPackages { get; private set; }
 		public IEnumerable GeoGroups { get; set; }
+		public IDictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged> _statusChangedEvents { get; private set; }
 
-		public ICommand SelectPaymentTypeCommand { get; private set; }
 		public ICommand SaveCommand { get; private set; }
 		public ICommand CancelCommand { get; private set; }
+		
+		public ICommand PauseCommand { get; private set; }
+		public ICommand ResumeCommand { get; private set; }
+		public ICommand ArchiveCommand { get; private set; }
+		
+		public ICommand SelectPaymentTypeCommand { get; private set; }
+		
 		
 		public ICommand AddForSaleCommand { get; private set; }
 		public ICommand RemoveSaleItemCommand { get; private set; }
@@ -476,6 +511,39 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				DiscountReasonsViewModel.ResetSaleItem();
 			}
+		}
+
+		public override bool Save(bool needClose)
+		{
+			if(UoW.HasChanges)
+			{
+				// Удаление токена рекуррентного платежа
+				if(Entity.RecurrentPayment != null
+					&& Entity.IsArchive)
+				{
+					//TODO-6121 удалить его из сервиса, чтобы не было списаний
+					var payment = UoW.GetById<OnlineRecurrentPayment>(Entity.RecurrentPayment.Id);
+				
+					if(payment != null)
+					{
+						UoW.Delete(payment);
+					}
+				
+					Entity.RecurrentPayment = null;
+				}
+				
+				UoW.Save(Entity);
+
+				foreach(var keyPairValue in _statusChangedEvents)
+				{
+					UoW.Save(keyPairValue.Value);
+				}
+			}
+			
+			UoW.Commit();
+			Close(false, CloseSource.Save);
+
+			return true;
 		}
 
 		private void Initialize(INomenclatureSettings nomenclatureSettings)
@@ -513,6 +581,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		//TODO-5698 может стоит перенести инициализацию, т.к. мы здесь также получаем шаблон. Получается двойное обращение
 		private void InitializeProperties()
 		{
+			_statusChangedEvents = new Dictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged>();
+			
 			if(Entity.Id == 0)
 			{
 				SaleItems = new ObservableList<OnlineOrderTemplateSaleItem>();
@@ -521,7 +591,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				CanExpandSaleItems = true;
 				CanExpandPromoSets = true;
 				CanExpandFreeRentPackages = true;
-				PaymentType = OnlineOrderPaymentType.Cash;
+				PaymentType = OnlineOrderTemplatePaymentType.Cash;
 			}
 			else if(_templateData != null)
 			{
@@ -536,42 +606,16 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 
 		private void CheckTemplate()
 		{
-			foreach(var templateSaleItem in SaleItems)
-			{
-				templateSaleItem.CalculatedPrice = _goodsPriceCalculator.CalculateItemPrice(
-					SaleItems,
-					DeliveryPoint,
-					Counterparty,
-					templateSaleItem,
-					false
-				)
-				.Price;
-
-				if(templateSaleItem.CalculatedPrice != templateSaleItem.Price)
-				{
-					
-				}
-			}
-
-			foreach(var templatePromoSet in PromoSets)
-			{
-				templatePromoSet.CalculatedPrice = templatePromoSet.PromoSet.Sum();
-
-				if(templatePromoSet.CalculatedPrice != templatePromoSet.Price)
-				{
-					
-				}
-			}
-
-			foreach(var templateFreeRentPackage in FreeRentPackages)
-			{
-				templateFreeRentPackage.CalculatedPrice = templateFreeRentPackage.FreeRentPackage.Deposit;
-
-				if(templateFreeRentPackage.CalculatedPrice != templateFreeRentPackage.Price)
-				{
-					
-				}
-			}
+			_templateDiscrepancyHandler.Analyze(
+				UoW,
+				Entity.Source,
+				SaleItems,
+				PromoSets,
+				FreeRentPackages,
+				DeliveryPoint,
+				Counterparty,
+				false
+			);
 		}
 
 		private void InitializeBySavedEntity()
@@ -610,20 +654,9 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			BottlesReturn = Entity.BottlesReturn;
 			Trifle = Entity.Trifle;
 
-			if(SaleItems.Any())
-			{
-				CanExpandSaleItems = true;
-			}
-
-			if(PromoSets.Any())
-			{
-				CanExpandPromoSets = true;
-			}
-
-			if(FreeRentPackages.Any())
-			{
-				CanExpandFreeRentPackages = true;
-			}
+			CanExpandSaleItems = SaleItems.Any();
+			CanExpandPromoSets = PromoSets.Any();
+			CanExpandFreeRentPackages = FreeRentPackages.Any();
 		}
 
 		private IEnumerable<(int RepeatEveryWeeks, string RepeatEveryWeeksText)> GenerateRepeatEveryWeeksList()
@@ -654,6 +687,9 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		{
 			SaveCommand = new DelegateCommand(() => Save(false));
 			CancelCommand = new DelegateCommand(() => Close(false, CloseSource.Cancel));
+			PauseCommand = new DelegateCommand(Pause);
+			ResumeCommand = new DelegateCommand(Resume);
+			ArchiveCommand = new DelegateCommand(Archive);
 			AddForSaleCommand = new DelegateCommand(AddForSale);
 			RemoveSaleItemCommand = new DelegateCommand<IEnumerable<ISaleItem>>(RemoveSaleItem);
 			SelectPaymentTypeCommand = new DelegateCommand(SelectPaymentType);
@@ -661,6 +697,118 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			RemovePromoSetCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplatePromoSet>>(RemovePromoSet);
 			AddFreeRentPackageCommand = new DelegateCommand(AddFreeRentPackage);
 			RemoveFreeRentPackageCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplateFreeRentPackage>>(RemoveFreeRentPackage);
+		}
+
+		private void Archive()
+		{
+			if(!CanArchive)
+			{
+				_commonServices.InteractiveService.ShowMessage(
+					ImportanceLevel.Warning,
+					"Нельзя архивировать шаблон автозаказа в этом состоянии"
+				);
+				
+				return;
+			}
+
+			var archiveResult = _templateStatusHandler.ArchiveTemplate(UoW, Entity, null, _currentEmployee.Id);
+
+			if(archiveResult.IsFailure)
+			{
+				ShowWarningMessage(archiveResult.GetErrorsString(), "Не удалось заархивировать шаблон автозаказа");
+			}
+			
+			//т.к. мы ничего заранее не сохраняем в сессии, то если вдруг выполняли какие-либо действия с шаблоном
+			//просто очищаем его
+
+			if(archiveResult.Value != null)
+			{
+				_statusChangedEvents.Clear();
+				_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToArchive, archiveResult.Value);
+			}
+		}
+
+		private void Resume()
+		{
+			if(!CanResume)
+			{
+				_commonServices.InteractiveService.ShowMessage(
+					ImportanceLevel.Warning,
+					"Нельзя возобновить шаблон автозаказа в этом состоянии"
+				);
+				
+				return;
+			}
+			
+			var page = NavigationManager
+				.OpenViewModel<ChooseOnlineOrderTemplateResumeDatesWindowViewModel, IUnitOfWork, OnlineOrderTemplate>(
+					this, UoW, Entity, OpenPageOptions.AsSlave);
+
+			page.PageClosed += OnChooseResumeDatesClosed;
+		}
+
+		private void OnChooseResumeDatesClosed(object sender, PageClosedEventArgs e)
+		{
+			if(!(sender is IPage<ChooseOnlineOrderTemplateResumeDatesWindowViewModel> page))
+			{
+				return;
+			}
+			
+			page.PageClosed -= OnChooseResumeDatesClosed;
+
+			if(page.ViewModel.SelectedResumeDate != null)
+			{
+				var resumeResult = _templateStatusHandler
+					.ResumeTemplate(
+						UoW,
+						Entity,
+						page.ViewModel.SelectedResumeDate.Value.DeliveryDate,
+						null,
+						_currentEmployee.Id
+						);
+
+				if(resumeResult.IsFailure)
+				{
+					ShowWarningMessage(resumeResult.GetErrorsString(), "Не удалось возобновить шаблон автозаказа");
+				}
+			
+				//т.к. мы ничего заранее не сохраняем в сессии, то если вдруг выполняли какие-либо действия с шаблоном
+				//просто очищаем его
+
+				if(resumeResult.Value != null)
+				{
+					_statusChangedEvents.Clear();
+					_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToResume, resumeResult.Value);
+				}
+			}
+		}
+
+		private void Pause()
+		{
+			if(!CanPause)
+			{
+				_commonServices.InteractiveService.ShowMessage(
+					ImportanceLevel.Warning,
+					"Нельзя остановить шаблон автозаказа в этом состоянии"
+					);
+				
+				return;
+			}
+
+			var pauseResult = _templateStatusHandler.PauseTemplate(UoW, Entity, null, _currentEmployee.Id);
+
+			if(pauseResult.IsFailure)
+			{
+				ShowWarningMessage(pauseResult.GetErrorsString(), "Не удалось остановить шаблон автозаказа");
+			}
+			
+			//т.к. мы ничего заранее не сохраняем в сессии, то если вдруг выполняли какие-либо действия с шаблоном
+			//просто очищаем его
+			if(pauseResult.Value != null)
+			{
+				_statusChangedEvents.Clear();
+				_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToPause, pauseResult.Value);
+			}
 		}
 
 		private void RemovePromoSet(IEnumerable<OnlineOrderTemplatePromoSet> templatePromoSets)
@@ -756,19 +904,13 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		
 		private void ConfigureSelectPaymentTypeViewModel()
 		{
-			/*SelectPaymentTypeViewModel.AddExcludedPaymentTypes(
-				Domain.Client.PaymentType.Barter,
-				Domain.Client.PaymentType.Cashless,
-				Domain.Client.PaymentType.ContractDocumentation,
-				Domain.Client.PaymentType.SmsQR
-			);*/
+			SelectPaymentTypeViewModel.SetEnumPaymentType(typeof(OnlineOrderTemplatePaymentType));
 			SelectPaymentTypeViewModel.PaymentTypeSelected += OnPaymentTypeSelected;
-			SelectPaymentTypeViewModel.SetEnumPaymentType(typeof(OnlineOrderPaymentType));
 		}
 
 		private void OnPaymentTypeSelected(object sender, SelectPaymentTypeViewModel.PaymentTypeSelectedEventArgs e)
 		{
-			PaymentType = (OnlineOrderPaymentType)e.PaymentType;
+			PaymentType = (OnlineOrderTemplatePaymentType)e.PaymentType;
 		}
 
 		//TODO-5696 добавить сохранение логистических требований при создании шаблона

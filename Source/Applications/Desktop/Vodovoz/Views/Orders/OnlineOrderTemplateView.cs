@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using Autofac;
 using Gamma.ColumnConfig;
+using Gamma.GtkWidgets;
 using Gdk;
 using Gtk;
 using QS.Utilities;
@@ -27,9 +28,6 @@ namespace Vodovoz.Views.Orders
 		private static readonly Color _colorPrimaryText = GdkColors.PrimaryText;
 		private static readonly Color _colorBlue = GdkColors.InfoText;
 		private static readonly Color _colorGreen = GdkColors.SuccessText;
-		private static readonly Color _colorPrimaryBase = GdkColors.PrimaryBase;
-		private static readonly Color _colorLightYellow = GdkColors.WarningBase;
-		private static readonly Color _colorLightRed = GdkColors.DangerBase;
 		
 		public OnlineOrderTemplateView(OnlineOrderTemplateViewModel viewModel) : base(viewModel)
 		{
@@ -54,6 +52,8 @@ namespace Vodovoz.Views.Orders
 		{
 			btnSave.BindCommand(ViewModel.SaveCommand);
 			btnCancel.BindCommand(ViewModel.CancelCommand);
+
+			ConfigureTemplateManageButtons();
 			
 			radioInformation.Binding
 				.AddBinding(ViewModel, vm => vm.IsInformationTabActivated, w => w.Active)
@@ -62,6 +62,49 @@ namespace Vodovoz.Views.Orders
 			radioGoods.Binding
 				.AddBinding(ViewModel, vm => vm.IsGoodsTabActivated, w => w.Active)
 				.InitializeFromSource();
+		}
+
+		private void ConfigureTemplateManageButtons()
+		{
+			var pauseButton = new yButton();
+			pauseButton.Label = "Остановить";
+			pauseButton.Show();
+			hboxManageBtns.Add(pauseButton);
+			DontExpandManageButton(pauseButton);
+			
+			pauseButton.BindCommand(ViewModel.PauseCommand);
+			pauseButton.Binding
+				.AddBinding(ViewModel, vm => vm.CanPause, w => w.Visible)
+				.InitializeFromSource();
+			
+			var resumeButton = new yButton();
+			resumeButton.Label = "Возобновить";
+			resumeButton.Show();
+			hboxManageBtns.Add(resumeButton);
+			DontExpandManageButton(resumeButton);
+			
+			resumeButton.BindCommand(ViewModel.ResumeCommand);
+			resumeButton.Binding
+				.AddBinding(ViewModel, vm => vm.CanResume, w => w.Visible)
+				.InitializeFromSource();
+			
+			var archiveButton = new yButton();
+			archiveButton.Label = "Архивировать";
+			archiveButton.Show();
+			hboxManageBtns.Add(archiveButton);
+			DontExpandManageButton(archiveButton);
+			
+			archiveButton.BindCommand(ViewModel.ArchiveCommand);
+			archiveButton.Binding
+				.AddBinding(ViewModel, vm => vm.CanArchive, w => w.Visible)
+				.InitializeFromSource();
+		}
+
+		private void DontExpandManageButton(Widget button)
+		{
+			var box = (Box.BoxChild)hboxManageBtns[button];
+			box.Expand = false;
+			box.Fill = false;
 		}
 
 		private void ConfigureInformationTab()
@@ -237,6 +280,7 @@ namespace Vodovoz.Views.Orders
 		private void ConfigureSaleItemsWidgets()
 		{
 			ConfigureTreeSaleItems();
+			saleItemsExpander.Expanded = ViewModel.CanExpandSaleItems;
 			
 			btnAddGoods.BindCommand(ViewModel.AddForSaleCommand);
 			
@@ -329,6 +373,12 @@ namespace Vodovoz.Views.Orders
 							}
 						}
 					})
+					.AddSetter((cell, node) =>
+					{
+						cell.CellBackgroundGdk = node.Status == OnlineOrderTemplateItemStatus.PriceChanged
+							? GdkColors.DangerBase
+							: GdkColors.PrimaryBase;
+					})
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName, false)
 				.AddColumn("Скидка")
 					.HeaderAlignment(0.5f)
@@ -380,10 +430,16 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Статус")
 					.HeaderAlignment(0.5f)
-					.AddTextRenderer(node => node.Status)
+					.AddTextRenderer(node => node.StatusText)
 					.XAlign(0.5f)
 					.WrapMode(Pango.WrapMode.Word)
 					.WrapWidth(350)
+					.AddSetter((cell, node) =>
+					{
+						cell.ForegroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
+							? GdkColors.DangerBase
+							: _colorGreen;
+					})
 				.AddColumn("")
 				;
 
@@ -398,6 +454,7 @@ namespace Vodovoz.Views.Orders
 		private void ConfigurePromoSetsWidgets()
 		{
 			ConfigureTreePromoSets();
+			promoSetsExpander.Expanded = ViewModel.CanExpandPromoSets;
 			
 			btnPromoSetAdd.BindCommand(ViewModel.AddPromoSetCommand);
 			btnPromoSetRemove.BindCommand(
@@ -446,6 +503,12 @@ namespace Vodovoz.Views.Orders
 					.AddSetter((c, node) => c.Editable = node.CanEditPrice)
 					.EditedEvent(OnPromoSetSavedPriceEdited)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName, false)
+					.AddSetter((cell, node) =>
+					{
+						cell.CellBackgroundGdk = node.Status == OnlineOrderTemplateItemStatus.PriceChanged
+							? GdkColors.DangerBase
+							: GdkColors.PrimaryBase;
+					})
 				.AddColumn("Скидка")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.GetCalculatedDiscount)
@@ -495,10 +558,16 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Статус")
 					.HeaderAlignment(0.5f)
-					.AddTextRenderer(node => node.Status)
+					.AddTextRenderer(node => node.StatusText)
 					.XAlign(0.5f)
 					.WrapMode(Pango.WrapMode.Word)
 					.WrapWidth(350)
+					.AddSetter((cell, node) =>
+					{
+						cell.CellBackgroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
+							? GdkColors.DangerBase
+							: GdkColors.DarkGreen;
+					})
 				.AddColumn("")
 				;
 			
@@ -513,6 +582,7 @@ namespace Vodovoz.Views.Orders
 		private void ConfigureFreeRentPackagesWidgets()
 		{
 			ConfigureTreeFreeRentPackages();
+			freeRentPackagesExpander.Expanded = ViewModel.CanExpandFreeRentPackages;
 			
 			btnFreeRentAdd.BindCommand(ViewModel.AddFreeRentPackageCommand);
 			btnFreeRentRemove.BindCommand(
@@ -560,6 +630,12 @@ namespace Vodovoz.Views.Orders
 					.AddSetter((c, node) => c.Editable = node.CanEditPrice)
 					.EditedEvent(OnRentPackageSavedPriceEdited)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName, false)
+					.AddSetter((cell, node) =>
+					{
+						cell.CellBackgroundGdk = node.Status == OnlineOrderTemplateItemStatus.PriceChanged
+							? GdkColors.DangerBase
+							: GdkColors.PrimaryBase;
+					})
 				.AddColumn("Скидка")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.GetCalculatedDiscount)
@@ -609,10 +685,16 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Статус")
 					.HeaderAlignment(0.5f)
-					.AddTextRenderer(node => node.Status)
+					.AddTextRenderer(node => node.StatusText)
 					.XAlign(0.5f)
 					.WrapMode(Pango.WrapMode.Word)
 					.WrapWidth(350)
+					.AddSetter((cell, node) =>
+					{
+						cell.CellBackgroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
+							? GdkColors.DangerBase
+							: GdkColors.DarkGreen;
+					})
 				.AddColumn("")
 				;
 			

@@ -1,11 +1,9 @@
-﻿using QS.Project.Journal;
+﻿using Vodovoz.ViewModels.Journals.JournalNodes.Common;
 
 namespace Vodovoz.ViewModels.Journals.JournalNodes.Orders
 {
-	public class OnlineOrderCancellationReasonsJournalNode : JournalEntityNodeBase
+	public class OnlineOrderCancellationReasonsJournalNode : EntityWithNameAndArchiveJournalNode
 	{
-		public override string Title => Name;
-		public string Name { get; set; }
-		public bool IsArchive { get; set; }
+		
 	}
 }

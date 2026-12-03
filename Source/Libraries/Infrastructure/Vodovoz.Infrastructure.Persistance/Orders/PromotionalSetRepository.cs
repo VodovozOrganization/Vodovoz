@@ -4,12 +4,16 @@ using System.Linq;
 using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Dialect.Function;
+using NHibernate.SqlCommand;
 using NHibernate.Transform;
+using NHibernate.Util;
 using QS.BusinessCommon.Domain;
 using QS.DomainModel.UoW;
 using QS.Project.DB;
+using Vodovoz.Core.Domain.Goods.NomenclaturesOnlineParameters;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
+using Vodovoz.Domain.Goods.PromotionalSetsOnlineParameters;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Orders;
 using VodovozBusiness.Domain.Orders;
@@ -184,6 +188,16 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 					&& promoSet.PromotionalSetForNewClients
 				select promoSet.Id)
 			.Any();
+		}
+
+		public bool AvailableForSaleBySource(IUnitOfWork uow, int promoSetId, GoodsOnlineParameterType parameterType)
+		{
+			var query = uow.Session.Query<PromotionalSetOnlineParameters>()
+				.Where(np => np.PromotionalSet.Id == promoSetId)
+				.Where(np => np.Type == parameterType)
+				.Where(np => np.PromotionalSetOnlineAvailability == GoodsOnlineAvailability.ShowAndSale);
+			
+			return query.Any();
 		}
 
 		private string GetBuildingNumber(string building)

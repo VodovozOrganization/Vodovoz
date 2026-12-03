@@ -483,6 +483,16 @@ namespace Vodovoz.Infrastructure.Persistance.Goods
 			return result.FirstOrDefault();
 		}
 
+		public bool AvailableForSaleBySource(IUnitOfWork uow, int nomenclatureId, GoodsOnlineParameterType parameterType)
+		{
+			var query = uow.Session.Query<NomenclatureOnlineParameters>()
+				.Where(np => np.Nomenclature.Id == nomenclatureId)
+				.Where(np => np.Type == parameterType)
+				.Where(np => np.NomenclatureOnlineAvailability == GoodsOnlineAvailability.ShowAndSale);
+			
+			return query.Any();
+		}
+
 		public bool CheckAnyOrderWithNomenclature(IUnitOfWork unitOfWork, int nomenclatureId)
 		{
 			if(nomenclatureId == 0) 

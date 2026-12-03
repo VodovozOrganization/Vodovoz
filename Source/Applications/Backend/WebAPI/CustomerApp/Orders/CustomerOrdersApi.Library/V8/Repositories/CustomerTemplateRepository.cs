@@ -48,7 +48,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 					WeekDay = deliveryScheduleRestriction.WeekDay,
 					Schedule = DeliveryScheduleDto.Create(
 						deliverySchedule.Id,
-						IntervalName.CustomerOrdersApiIntervalName(deliverySchedule.From, deliverySchedule.To))
+						IntervalName.FromAndToWithHyphen(deliverySchedule.From, deliverySchedule.To))
 				};
 
 			return query
@@ -72,7 +72,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 					WeekDay = deliveryScheduleRestriction.WeekDay,
 					Schedule = DeliveryScheduleDto.Create(
 						deliverySchedule.Id,
-						IntervalName.CustomerOrdersApiIntervalName(deliverySchedule.From, deliverySchedule.To))
+						IntervalName.FromAndToWithHyphen(deliverySchedule.From, deliverySchedule.To))
 				};
 
 			return query

@@ -166,6 +166,7 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOrderLogisticsRequirementsHandler, OrderLogisticsRequirementsHandler>()
 				.AddScoped<ITemplateLogisticsRequirementsHandler, TemplateLogisticsRequirementsHandler>()
 				.AddScoped<OnlineOrderTemplateStateKey>()
+				.AddTemplateDiscrepancyHandlers()
 				.TryAddScoped(sp => PermissionsSettings.CurrentPermissionService)
 				;
 
@@ -218,6 +219,18 @@ namespace Vodovoz.Core.Application
 				.AddTransient<OrganizationForDeliveryOrderByPaymentTypeHandler>()
 				.AddTransient<OrganizationForSelfDeliveryOrderByPaymentTypeHandler>()
 				.AddTransient<OrganizationFromClientForOrderHandler>()
+				;
+			
+			return services;
+		}
+
+		private static IServiceCollection AddTemplateDiscrepancyHandlers(this IServiceCollection services)
+		{
+			services
+				.AddScoped<IOnlineOrderTemplateDiscrepancyHandler, OnlineOrderTemplateDiscrepancyHandler>()
+				.AddScoped<IOnlineOrderTemplateSaleItemsDiscrepancyHandler, OnlineOrderTemplateSaleItemsDiscrepancyHandler>()
+				.AddScoped<IOnlineOrderTemplatePromoSetsDiscrepancyHandler, OnlineOrderTemplatePromoSetsDiscrepancyHandler>()
+				.AddScoped<IOnlineOrderTemplateFreeRentPackagesDiscrepancyHandler, OnlineOrderTemplateFreeRentPackagesDiscrepancyHandler>()
 				;
 			
 			return services;

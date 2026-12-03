@@ -34,7 +34,8 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Sale
 			: base(unitOfWorkFactory, interactiveService, navigation)
 		{
 			_filterViewModel = filterViewModel ?? throw new ArgumentNullException(nameof(filterViewModel));
-			
+
+			SearchEnabled = false;
 			_filterViewModel.IsShow = true;
 			JournalFilter = _filterViewModel;
 			_filterViewModel.OnFiltered += OnFilterViewModelFiltered;

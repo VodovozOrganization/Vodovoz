@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -139,6 +139,7 @@
     <Compile Include="Journals\FilterViewModels\Sales\OnlineOrderTemplatesStatusChangedJournalFilterViewModel.cs" />
     <Compile Include="Journals\FilterViewModels\WageCalculation\CallCenterMotivationCoefficientJournalFilterViewModel.cs" />
     <Compile Include="Journals\JournalNodes\Banks\BanksJournalNode.cs" />
+    <Compile Include="Journals\JournalNodes\Common\EntityWithNameAndArchiveJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Edo\EdoDeviationJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Edo\EdoDeviationJournalNodeType.cs" />
     <Compile Include="Journals\JournalNodes\Edo\EdoDiscrepancyJournalNode.cs" />
@@ -151,6 +152,7 @@
     <Compile Include="Journals\JournalNodes\Payments\NotAllocatedCounterpartiesJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Payments\ProfitCategoriesJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Orders\OnlineOrderNotificationSettingJournalNode.cs" />
+    <Compile Include="Journals\JournalNodes\Sales\OnlineOrdersTemplatesArchivingReasonsJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Sales\OnlineOrderTemplatesJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\Sales\OnlineOrderTemplatesStatusChangedJournalNode.cs" />
     <Compile Include="Journals\JournalNodes\WageCalculation\CallCenterMotivationCoefficientJournalNode.cs" />
@@ -166,6 +168,7 @@
     <Compile Include="Journals\JournalViewModels\Goods\PromotionalSetsJournalViewModel.cs" />
     <Compile Include="Journals\JournalViewModels\Orders\OnlineOrderNotificationSettingJournalViewModel.cs" />
     <Compile Include="Journals\JournalViewModels\Employees\FineCategoryJournalViewModel.cs" />
+    <Compile Include="Journals\JournalViewModels\Sale\OnlineOrdersTemplatesArchivingReasonsJournalViewModel.cs" />
     <Compile Include="Journals\JournalViewModels\Sale\OnlineOrderTemplatesJournalViewModel.cs" />
     <Compile Include="Journals\JournalViewModels\Sale\OnlineOrderTemplatesStatusChangedJournalViewModel.cs" />
     <Compile Include="Journals\Mappings\PromotionalSetToJournalMapping.cs" />
@@ -1149,6 +1152,7 @@
     <Compile Include="ViewModels\Reports\WageCalculation\CallCenterMotivation\CallCenterMotivationReport.cs" />
     <Compile Include="ViewModels\Reports\WageCalculation\CallCenterMotivation\CallCenterMotivationReport.ExcelExporter.cs" />
     <Compile Include="ViewModels\Sale\DeliveryPriceRuleViewModel.cs" />
+    <Compile Include="ViewModels\Sale\OnlineOrderTemplateArchivingReasonViewModel.cs" />
     <Compile Include="ViewModels\Security\RegisteredRMViewModel.cs" />
     <Compile Include="ViewModels\Retail\SalesChannelViewModel.cs" />
     <Compile Include="ViewModels\BulkEmailViewModel.cs" />

@@ -8,6 +8,7 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Employees;
+using Vodovoz.Extensions;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
 using VodovozBusiness.Services.Orders;
@@ -60,7 +61,7 @@ namespace Vodovoz.Core.Application.Sale
 				onlineOrder.DontArriveBeforeInterval,
 				onlineOrder.CallBeforeArrivalMinutes,
 				onlineOrder.BottlesReturn,
-				onlineOrder.OnlineOrderPaymentType,
+				onlineOrder.OnlineOrderPaymentType.ToTemplatePaymentType(onlineOrder.OnlinePaymentSource),
 				onlineOrder.ContactPhone,
 				onlineOrder.OnlineOrderComment,
 				schedule,

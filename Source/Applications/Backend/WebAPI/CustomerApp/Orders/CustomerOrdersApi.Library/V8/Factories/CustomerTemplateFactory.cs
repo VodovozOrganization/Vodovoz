@@ -87,7 +87,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 					),
 				DeliveryPointId = onlineOrder.DeliveryPoint.Id,
 				DeliveryAddress = onlineOrder.DeliveryPoint.ShortAddress,
-				PaymentMethod = onlineOrder.ToTemplatePaymentType()
+				PaymentMethod = onlineOrder.OnlineOrderPaymentType.ToTemplatePaymentType(onlineOrder.OnlinePaymentSource)
 			};
 			
 			AddOnlineOrders(
@@ -223,7 +223,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 			}
 			
 			response.SetPaymentMethod(
-				onlineOrder.ToTemplatePaymentType(),
+				onlineOrder.OnlineOrderPaymentType.ToTemplatePaymentType(onlineOrder.OnlinePaymentSource),
 				OnlineOrderTimerSetupDto.Create(
 					onlineOrder.Template.CreatedAt,
 					(int)timers.AutoOrderPayTime.TotalSeconds)
@@ -264,7 +264,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				templateDeliverySchedule,
 				DeliveryScheduleDto.Create(
 					deliveryInterval.Id,
-					IntervalName.CustomerOrdersApiIntervalName(deliveryInterval.From, deliveryInterval.To)),
+					IntervalName.FromAndToWithHyphen(deliveryInterval.From, deliveryInterval.To)),
 				_deliveryScheduleDescriptionFactory.Create(templateInfoRawData.Schedule, deliveryInterval.From, deliveryInterval.To)
 			);
 			
@@ -397,7 +397,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
                     templateDeliverySchedule,
                     DeliveryScheduleDto.Create(
 						deliveryInterval.Id,
-						IntervalName.CustomerOrdersApiIntervalName(deliveryInterval.From, deliveryInterval.To)),
+						IntervalName.FromAndToWithHyphen(deliveryInterval.From, deliveryInterval.To)),
                     _deliveryScheduleDescriptionFactory.Create(rawTemplateCard.Schedule, deliveryInterval.From, deliveryInterval.To)
                 );
                 
@@ -588,7 +588,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 						nextDate.DayOfWeek,
 						DeliveryScheduleDto.Create(
 							deliveryScheduleData.DeliveryInterval.Id,
-							IntervalName.CustomerOrdersApiIntervalName(
+							IntervalName.FromAndToWithHyphen(
 								deliveryScheduleData.DeliveryInterval.From,
 								deliveryScheduleData.DeliveryInterval.To))
 						)
@@ -646,7 +646,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 						nextDate.DayOfWeek,
 						DeliveryScheduleDto.Create(
 							deliveryScheduleData.DeliveryInterval.Id,
-							IntervalName.CustomerOrdersApiIntervalName(
+							IntervalName.FromAndToWithHyphen(
 								deliveryScheduleData.DeliveryInterval.From,
 								deliveryScheduleData.DeliveryInterval.To)))
 				)

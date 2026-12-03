@@ -169,7 +169,7 @@ namespace Vodovoz.Core.Application.Sale
 			return (totalDiscountMoney, discountAmounts);
 		}
 
-		public decimal CalculateMoneyDiscount(
+		protected decimal CalculateMoneyDiscount(
 			decimal currentRawPrice,
 			DiscountReasonBase discountReason
 		)
@@ -180,6 +180,22 @@ namespace Vodovoz.Core.Application.Sale
 			}
 
 			return currentRawPrice * discountReason.Value / 100m;
+		}
+		
+		public decimal CalculateMoneyDiscount(
+			decimal currentRawPrice,
+			DiscountReasonBase discountReason,
+			PersonalDiscount personalDiscount
+		)
+		{
+			if(discountReason.Id == PersonalDiscountReasonId)
+			{
+				return personalDiscount != null
+					? personalDiscount.DiscountValue.DiscountMoney
+					: 0m;
+			}
+
+			return CalculateMoneyDiscount(currentRawPrice, discountReason);
 		}
 
 		/// <summary>

@@ -125,5 +125,18 @@ namespace Vodovoz.EntityRepositories.Goods
 			int nomenclatureId,
 			bool notArchive = true
 		);
+
+		/// <summary>
+		/// Доступность для продажи через ИПЗ
+		/// </summary>
+		/// <param name="uow">unit Of Work</param>
+		/// <param name="nomenclatureId">Идентификатор номенклатуры</param>
+		/// <param name="parameterType">Тип параметра</param>
+		/// <returns>true - доступно, false - нет</returns>
+		bool AvailableForSaleBySource(
+			IUnitOfWork uow,
+			int nomenclatureId,
+			GoodsOnlineParameterType parameterType
+		);
 	}
 }

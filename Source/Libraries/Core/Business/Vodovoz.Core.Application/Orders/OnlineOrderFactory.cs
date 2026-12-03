@@ -9,6 +9,7 @@ using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
+using VodovozBusiness.Extensions;
 using VodovozBusiness.Factories;
 
 namespace Vodovoz.Factories
@@ -42,7 +43,7 @@ namespace Vodovoz.Factories
 				IsNeedConfirmationByCall = template.IsNeedConfirmationByCall,
 				BottlesReturn = template.BottlesReturn,
 				ContactPhone = template.ContactPhone,
-				OnlineOrderPaymentType = template.PaymentType,
+				OnlineOrderPaymentType = template.PaymentType.ToOnlineOrderPaymentType(),
 				OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.UnPaid,
 				OnlinePaymentSource = null,
 				OnlinePayment = null,

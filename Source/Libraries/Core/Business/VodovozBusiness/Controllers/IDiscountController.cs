@@ -51,14 +51,16 @@ namespace VodovozBusiness.Controllers
 		);
 
 		/// <summary>
-		/// Подсчет Скидки в деньгах из основания скидки
+		/// Подсчет скидки в деньгах из основания скидки
 		/// </summary>
 		/// <param name="currentRawPrice">Стоимость товара/позиции</param>
 		/// <param name="discountReason">Основание скидки</param>
+		/// <param name="personalDiscount">Персональная скидка</param>
 		/// <returns></returns>
 		decimal CalculateMoneyDiscount(
 			decimal currentRawPrice,
-			DiscountReasonBase discountReason
+			DiscountReasonBase discountReason,
+			PersonalDiscount personalDiscount
 		);
 	}
 }

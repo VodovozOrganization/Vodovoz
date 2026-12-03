@@ -7,7 +7,6 @@ using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Logistics;
-using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
 
 namespace Vodovoz.Core.Domain.Sale
@@ -31,7 +30,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private bool _isSelfDelivery;
 		private bool _isFastDelivery;
 		private string _contactPhone;
-		private OnlineOrderPaymentType _paymentType;
+		private OnlineOrderTemplatePaymentType _paymentType;
 		private bool _isNeedConfirmationByCall;
 		private bool _dontArriveBeforeInterval;
 		private int _counterpartyId;
@@ -65,7 +64,7 @@ namespace Vodovoz.Core.Domain.Sale
 			bool dontArriveBeforeInterval,
 			int? callBeforeArrivalMinutes,
 			int? bottlesReturn,
-			OnlineOrderPaymentType paymentType,
+			OnlineOrderTemplatePaymentType paymentType,
 			string contactPhone,
 			string comment,
 			TemplateDeliveryScheduleData schedule,
@@ -162,7 +161,7 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Тип оплаты
 		/// </summary>
 		[Display(Name = "Тип оплаты")]
-		public virtual OnlineOrderPaymentType PaymentType
+		public virtual OnlineOrderTemplatePaymentType PaymentType
 		{
 			get => _paymentType;
 			set => SetField(ref _paymentType, value);
@@ -354,6 +353,17 @@ namespace Vodovoz.Core.Domain.Sale
 			set => SetField(ref _status, value);
 		}
 
+		public virtual bool CanPause =>
+			Id > 0
+			&& (Status == OnlineOrderTemplateStatus.Active
+				|| Status == OnlineOrderTemplateStatus.PaymentProblem);
+		
+		public virtual bool CanResume =>
+			Id > 0
+			&& Status == OnlineOrderTemplateStatus.Paused;
+
+		public virtual bool IsArchive => Status == OnlineOrderTemplateStatus.Archived;
+
 		public override string ToString()
 		{
 			if(Id == 0)
@@ -397,10 +407,10 @@ namespace Vodovoz.Core.Domain.Sale
 			Status = OnlineOrderTemplateStatus.Archived;
 		}
 
-		public static OnlineOrderPaymentType[] PostPayments => new OnlineOrderPaymentType[]
+		public static OnlineOrderTemplatePaymentType[] PostPayments => new OnlineOrderTemplatePaymentType[]
 		{
-			OnlineOrderPaymentType.Cash,
-			OnlineOrderPaymentType.Terminal
+			OnlineOrderTemplatePaymentType.Cash,
+			OnlineOrderTemplatePaymentType.Terminal
 		};
 
 		public static OnlineOrderTemplateStatus[] CanArchive { get; } =
@@ -423,7 +433,7 @@ namespace Vodovoz.Core.Domain.Sale
 			bool dontArriveBeforeInterval,
 			int? callBeforeArrivalMinutes,
 			int? bottlesReturn,
-			OnlineOrderPaymentType paymentType,
+			OnlineOrderTemplatePaymentType paymentType,
 			string contactPhone,
 			string comment,
 			TemplateDeliveryScheduleData schedule,

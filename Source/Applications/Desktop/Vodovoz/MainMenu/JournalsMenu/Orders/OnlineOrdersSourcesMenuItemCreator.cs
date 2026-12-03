@@ -2,6 +2,7 @@
 using Gtk;
 using QS.Navigation;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Orders;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Sale;
 
 namespace Vodovoz.MainMenu.JournalsMenu.Orders
 {
@@ -29,7 +30,14 @@ namespace Vodovoz.MainMenu.JournalsMenu.Orders
 			onlineOrdersSourcesMenuItem.Submenu = onlineOrdersSourcesMenu;
 			
 			onlineOrdersSourcesMenu.Add(_ordersRatingsMenuItemCreator.Create());
-			onlineOrdersSourcesMenu.Add(_concreteMenuItemCreator.CreateMenuItem("Причины отмены онлайн заказов", OnOnlineOrdersCancellationReasonsPressed));
+			onlineOrdersSourcesMenu.Add(
+				_concreteMenuItemCreator.CreateMenuItem("Причины отмены онлайн заказов", OnOnlineOrdersCancellationReasonsPressed));
+			onlineOrdersSourcesMenu.Add(
+				_concreteMenuItemCreator.CreateMenuItem(
+					"Причины архивации шаблонов автозаказов", OnOnlineOrdersTemplatesArchivingReasonsPressed));
+			onlineOrdersSourcesMenu.Add(
+				_concreteMenuItemCreator.CreateMenuItem(
+					"Журнал действий над автозаказами", OnOnlineOrderTemplatesStatusChangedPressed));
 			
 			return onlineOrdersSourcesMenuItem;
 		}
@@ -42,6 +50,28 @@ namespace Vodovoz.MainMenu.JournalsMenu.Orders
 		private void OnOnlineOrdersCancellationReasonsPressed(object sender, ButtonPressEventArgs e)
 		{
 			Startup.MainWin.NavigationManager.OpenViewModel<OnlineOrderCancellationReasonsJournalViewModel>(null, OpenPageOptions.IgnoreHash);
+		}
+		
+		/// <summary>
+		/// Причины архивации шаблонов автозаказов
+		/// </summary>
+		/// <param name="sender"></param>
+		/// <param name="e"></param>
+		private void OnOnlineOrdersTemplatesArchivingReasonsPressed(object sender, ButtonPressEventArgs e)
+		{
+			Startup.MainWin.NavigationManager.OpenViewModel<OnlineOrdersTemplatesArchivingReasonsJournalViewModel>(
+				null, OpenPageOptions.IgnoreHash);
+		}
+		
+		/// <summary>
+		/// Журнал действий над автозаказами
+		/// </summary>
+		/// <param name="sender"></param>
+		/// <param name="e"></param>
+		private void OnOnlineOrderTemplatesStatusChangedPressed(object sender, ButtonPressEventArgs e)
+		{
+			Startup.MainWin.NavigationManager.OpenViewModel<OnlineOrderTemplatesStatusChangedJournalViewModel>(
+				null, OpenPageOptions.IgnoreHash);
 		}
 	}
 }

@@ -4,9 +4,9 @@ using QS.DomainModel.Entity;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
-using Vodovoz.Extensions;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale;
+using VodovozBusiness.Extensions;
 
 namespace Vodovoz.Core.Application.Sale
 {

@@ -241,7 +241,8 @@ namespace CustomerOrdersApi.Library.V8.Services.Validators
 				return Result.Failure(OnlineOrderTemplateApiErrors.OrderTemplatesLimitExceeded("409"));
 			}
 
-			if(template.PaymentType == OnlineOrderPaymentType.PaidOnline)
+			if(template.PaymentType is OnlineOrderTemplatePaymentType.PaidOnline
+				or OnlineOrderTemplatePaymentType.Sbp)
 			{
 				if(template.Status == OnlineOrderTemplateStatus.PaymentProblem
 					|| template.RecurrentPayment == null

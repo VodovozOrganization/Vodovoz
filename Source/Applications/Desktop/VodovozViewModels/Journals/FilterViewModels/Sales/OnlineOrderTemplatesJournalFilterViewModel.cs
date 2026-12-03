@@ -24,7 +24,7 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 		private string _contactPhone;
 		private Counterparty _counterparty;
 		private DeliveryPoint _deliveryPoint;
-		private OnlineOrderPaymentType? _paymentType;
+		private OnlineOrderTemplatePaymentType? _paymentType;
 		private OnlineOrderTemplateStatus? _templateStatus;
 
 		public OnlineOrderTemplatesJournalFilterViewModel(
@@ -111,7 +111,7 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 		/// <summary>
 		/// Форма оплаты
 		/// </summary>
-		public OnlineOrderPaymentType? PaymentType
+		public OnlineOrderTemplatePaymentType? PaymentType
 		{
 			get => _paymentType;
 			set => UpdateFilterField(ref _paymentType, value);

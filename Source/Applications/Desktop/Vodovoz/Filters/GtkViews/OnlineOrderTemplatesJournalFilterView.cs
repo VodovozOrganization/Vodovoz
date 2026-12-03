@@ -46,7 +46,7 @@ namespace Vodovoz.Filters.GtkViews
 				.InitializeFromSource();
 
 			paymentTypeCmb.ShowSpecialStateAll = true;
-			paymentTypeCmb.ItemsEnum = typeof(OnlineOrderPaymentType);
+			paymentTypeCmb.ItemsEnum = typeof(OnlineOrderTemplatePaymentType);
 			paymentTypeCmb.Binding
 				.AddBinding(ViewModel, vm => vm.PaymentType, w => w.SelectedItemOrNull)
 				.InitializeFromSource();

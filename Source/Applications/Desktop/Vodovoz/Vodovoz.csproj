@@ -453,6 +453,7 @@
     <Compile Include="JournalColumnsConfigs\BusinessAccountsJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\BusinessActivitiesJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\CallTaskJournalRegistrar.cs" />
+    <Compile Include="JournalColumnsConfigs\Common\EntityWithNameAndArchiveJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\EdoDiscrepancyJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\EdoProblemJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\EdoProcessJournalRegistrar.cs" />
@@ -463,6 +464,7 @@
     <Compile Include="JournalColumnsConfigs\NonReturnReasonJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\NotAllocatedCounterpartiesJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\EdoNotificationSettingJournalRegistrar.cs" />
+    <Compile Include="JournalColumnsConfigs\OnlineOrdersTemplatesArchivingReasonsJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\OnlineOrderTemplatesJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\OnlineOrderTemplatesStatusChangedJournalViewModelRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\ProfitCategoriesJournalRegistrar.cs" />
