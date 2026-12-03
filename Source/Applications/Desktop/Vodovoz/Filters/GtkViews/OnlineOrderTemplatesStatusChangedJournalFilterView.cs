@@ -29,6 +29,7 @@ namespace Vodovoz.Filters.GtkViews
 
 		private void ConfigureStatusChangedTypesWidgets()
 		{
+			frame1.WidthRequest = 200;
 			var listView = new EnumCheckList();
 			listView.EnumType = typeof(OnlineOrderTemplateStatusChangedType);
 			listView.Show();
