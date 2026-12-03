@@ -16,6 +16,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			Map(x => x.EmployeeId).Column("employee_id");
 			Map(x => x.CreatedOn).Column("created_on").Not.Nullable();
 			Map(x => x.Type).Column("type").Not.Nullable();
+			Map(x => x.ArchiveReasonId).Column("archive_reason_id");
 		}
 	}
 }

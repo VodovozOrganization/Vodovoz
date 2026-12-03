@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using QS.DomainModel.Entity;
 using QS.HistoryLog;
 
@@ -19,16 +20,19 @@ namespace Vodovoz.Core.Domain.Sale
 		/// <summary>
 		/// Идентификатор
 		/// </summary>
+		[Display(Name = "Идентификатор")]
 		public virtual int Id { get; set; }
 		
 		/// <summary>
 		/// Идентификатор шаблона
 		/// </summary>
+		[Display(Name = "Идентификатор шаблона")]
 		public virtual int TemplateId { get; set; }
 
 		/// <summary>
 		/// Дата и время события смены статуса
 		/// </summary>
+		[Display(Name = "Дата и время события смены статуса")]
 		public virtual DateTime CreatedOn { get; set; }
 
 		/// <summary>
@@ -47,11 +51,17 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Тип смены статуса
 		/// </summary>
 		public virtual OnlineOrderTemplateStatusChangedType Type { get; set; }
+		
+		/// <summary>
+		/// Идентификатор причины архивации
+		/// </summary>
+		public virtual int? ArchiveReasonId { get; set; }
 
-		public virtual void Update(int? counterpartyId, int? employeeId)
+		public virtual void Update(int? counterpartyId, int? employeeId, OnlineOrderTemplateStatusChangedType type)
 		{
 			CounterpartyId = counterpartyId;
 			EmployeeId = employeeId;
+			Type = type;
 			CreatedOn = DateTime.Now;
 		}
 
@@ -78,16 +88,19 @@ namespace Vodovoz.Core.Domain.Sale
 		/// <summary>
 		/// Приостановка шаблона
 		/// </summary>
+		[Display(Name = "Приостановка шаблона")]
 		ToPause,
 
 		/// <summary>
 		/// Возобновление шаблона
 		/// </summary>
+		[Display(Name = "Возобновление шаблона")]
 		ToResume,
 
 		/// <summary>
 		/// Архивирование шаблона
 		/// </summary>
+		[Display(Name = "Архивирование шаблона")]
 		ToArchive
 	}
 }
