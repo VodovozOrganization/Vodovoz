@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TrueMark.Contracts;
 
 namespace TrueMark.Api.Extensions
@@ -42,6 +42,7 @@ namespace TrueMark.Api.Extensions
 			{
 				case "water": return TrueMarkProductGroup.water;
 				case "petfood": return TrueMarkProductGroup.petfood;
+				case "softdrinks": return TrueMarkProductGroup.softdrinks;
 				default: return null;
 			}
 		}

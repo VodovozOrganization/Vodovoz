@@ -426,12 +426,9 @@ namespace Vodovoz.Core.Application.TrueMark
 					return Result.Failure<TrueMarkAnyCode>(Errors.TrueMarkApi.CodeNotInCorrectStatus);
 				}
 
-				// Сверка распознанной группы с той, что вернул ЧЗ: ловит расхождение парсера с ЧЗ.
-				var productGroupMismatch = GetProductGroupMismatchError(parsedCode, productInstanceStatus);
-				if(productGroupMismatch != null)
-				{
-					return Result.Failure<TrueMarkAnyCode>(productGroupMismatch);
-				}
+				// Источник истины по товарной группе — ответ ЧЗ.
+				// Парсер мог определить группу неверно (например, код напитка с 93 разбирается парсером воды).
+				ApplyActualProductGroup(parsedCode, productInstanceStatus);
 			}
 			catch(Exception ex)
 			{
@@ -656,11 +653,17 @@ namespace Vodovoz.Core.Application.TrueMark
 				}
 				else if(instanceStatus.GeneralPackageType == GeneralPackageType.Group)
 				{
-					newCodes.Add(_trueMarkGroupCodeFactory.CreateFromProductInstanceStatus(instanceStatus));
+					var savedGroupCode = FindSavedGroupCode(instanceStatus);
+					newCodes.Add(savedGroupCode != null
+						? (TrueMarkAnyCode)savedGroupCode
+						: _trueMarkGroupCodeFactory.CreateFromProductInstanceStatus(instanceStatus));
 				}
 				else if(instanceStatus.GeneralPackageType == GeneralPackageType.Unit)
 				{
-					newCodes.Add(_trueMarkIdentificationCodeFactory.CreateFromProductInstanceStatus(instanceStatus));
+					var savedIdentificationCode = FindSavedIdentificationCode(instanceStatus);
+					newCodes.Add(savedIdentificationCode != null
+						? (TrueMarkAnyCode)savedIdentificationCode
+						: _trueMarkIdentificationCodeFactory.CreateFromProductInstanceStatus(instanceStatus));
 				}
 			}
 
@@ -767,19 +770,15 @@ namespace Vodovoz.Core.Application.TrueMark
 						TrueMarkCodeErrors.CreateProductGroupNotSupported(instanceStatus.IdentificationCode));
 				}
 
-				// Сверка распознанной группы с той, что вернул ЧЗ: ловит расхождение парсера с ЧЗ.
-				// Парсер мог не участвовать, если код пришёл только из ЧЗ.
+				// Источник истины по товарной группе — ответ ЧЗ.
+				// Парсер мог не участвовать или определить группу неверно.
 				ITrueMarkCode requestParsedCode = null;
 				if(requestCodesData.TryGetValue(requestCode, out var requestCodeData))
 				{
 					requestParsedCode = requestCodeData.ParsedCode;
 				}
 
-				var productGroupMismatch = GetProductGroupMismatchError(requestParsedCode, instanceStatus);
-				if(productGroupMismatch != null)
-				{
-					return Result.Failure<IDictionary<string, TrueMarkAnyCode>>(productGroupMismatch);
-				}
+				ApplyActualProductGroup(requestParsedCode, instanceStatus);
 
 				TrueMarkAnyCode trueMarkAnyCode = null;
 
@@ -789,16 +788,34 @@ namespace Vodovoz.Core.Application.TrueMark
 						trueMarkAnyCode = _trueMarkTransportCodeFactory.CreateFromRawCode(requestCode);
 						break;
 					case GeneralPackageType.Group:
-						trueMarkAnyCode =
-							requestCodesData.ContainsKey(requestCode) && requestCodesData[requestCode].ParsedCode != null
-							? _trueMarkGroupCodeFactory.CreateFromParsedCode(requestCodesData[requestCode].ParsedCode)
-							: _trueMarkGroupCodeFactory.CreateFromProductInstanceStatus(instanceStatus);
+						var parsedGroupCode = requestCodesData.ContainsKey(requestCode)
+							? requestCodesData[requestCode].ParsedCode
+							: null;
+
+						// Если парсер не распознал групповой код (например, пришла строка без кода проверки),
+						// ищем уже сохранённый код, чтобы не создавать дубль существующего.
+						var savedGroupCode = parsedGroupCode == null ? FindSavedGroupCode(instanceStatus) : null;
+
+						trueMarkAnyCode = parsedGroupCode != null
+							? _trueMarkGroupCodeFactory.CreateFromParsedCode(parsedGroupCode)
+							: savedGroupCode != null
+								? (TrueMarkAnyCode)savedGroupCode
+								: _trueMarkGroupCodeFactory.CreateFromProductInstanceStatus(instanceStatus);
 						break;
 					case GeneralPackageType.Unit:
-						trueMarkAnyCode =
-							requestCodesData.ContainsKey(requestCode) && requestCodesData[requestCode].ParsedCode != null
-							? _trueMarkIdentificationCodeFactory.CreateFromParsedCode(requestCodesData[requestCode].ParsedCode)
-							: _trueMarkIdentificationCodeFactory.CreateFromProductInstanceStatus(instanceStatus);
+						var parsedIdentificationCode = requestCodesData.ContainsKey(requestCode)
+							? requestCodesData[requestCode].ParsedCode
+							: null;
+
+						// Если парсер код не распознал (например, пришёл код идентификации без кода проверки),
+						// ищем уже сохранённый код, чтобы не создавать дубль существующего.
+						var savedIdentificationCode = parsedIdentificationCode == null ? FindSavedIdentificationCode(instanceStatus) : null;
+
+						trueMarkAnyCode = parsedIdentificationCode != null
+							? _trueMarkIdentificationCodeFactory.CreateFromParsedCode(parsedIdentificationCode)
+							: savedIdentificationCode != null
+								? (TrueMarkAnyCode)savedIdentificationCode
+								: _trueMarkIdentificationCodeFactory.CreateFromProductInstanceStatus(instanceStatus);
 						break;
 					default:
 						trueMarkAnyCode = null;
@@ -1189,12 +1206,9 @@ namespace Vodovoz.Core.Application.TrueMark
 					parsedCode = requestCodeData.ParsedCode;
 				}
 
-				// Сверка распознанной группы с той, что вернул ЧЗ: ловит расхождение парсера с ЧЗ.
-				var productGroupMismatch = GetProductGroupMismatchError(parsedCode, instanceStatus);
-				if(productGroupMismatch != null)
-				{
-					return Result.Failure<StagingTrueMarkCode>(productGroupMismatch);
-				}
+				// Источник истины по товарной группе — ответ ЧЗ.
+				// Парсер мог определить группу неверно (например, код напитка с 93 разбирается парсером воды).
+				ApplyActualProductGroup(parsedCode, instanceStatus);
 
 				switch(instanceStatus.GeneralPackageType)
 				{
@@ -1617,29 +1631,68 @@ namespace Vodovoz.Core.Application.TrueMark
 		}
 
 		/// <summary>
-		/// Сверяет группу, распознанную парсером, с группой, которую вернул Честный Знак.
-		/// Расхождение означает, что парсер ошибся в классификации кода, и код нельзя принимать.
-		/// Если парсер не участвовал (код пришёл только из ЧЗ) — сверять нечего.
+		/// Ищет уже сохранённый код идентификации по GTIN и серийному номеру из ответа ЧЗ.
+		/// Нужно для кодов, которые парсер не распознал: например, когда пришёл только
+		/// код идентификации без кода проверки (из ЧЗ или 1С) либо строка в нестандартном виде.
+		/// Без поиска сервис создаёт новый код и падает на уникальном <c>raw_code</c>.
 		/// </summary>
-		/// <param name="parsedCode">Код, распознанный парсером; может быть <c>null</c></param>
-		/// <param name="instanceStatus">Статус экземпляра из ответа ЧЗ</param>
-		/// <returns>Ошибка расхождения либо <c>null</c>, если группы совпадают</returns>
-		private Error GetProductGroupMismatchError(ITrueMarkCode parsedCode, ProductInstanceStatus instanceStatus)
+		private TrueMarkIdentificationCode FindSavedIdentificationCode(ProductInstanceStatus instanceStatus)
 		{
-			if(parsedCode == null
-				|| !instanceStatus.ProductGroup.HasValue
-				|| parsedCode.ProductGroup == instanceStatus.ProductGroup.Value)
+			var serialNumber = TrueMarkCodeHelper.ExtractSerialNumber(instanceStatus.IdentificationCode, instanceStatus.Gtin);
+
+			if(string.IsNullOrWhiteSpace(serialNumber))
 			{
 				return null;
 			}
 
-			_logger.LogError(
-				"Товарная группа кода {IdentificationCode}: парсер определил {ParsedGroup}, а ЧЗ вернул {RepoGroup}",
+			return _trueMarkIdentificationCodeRepository
+				.Get(_uow, x => x.Gtin == instanceStatus.Gtin && x.SerialNumber == serialNumber, 1)
+				.FirstOrDefault();
+		}
+
+		/// <summary>
+		/// Ищет уже сохранённый групповой код по GTIN и серийному номеру из ответа ЧЗ.
+		/// Нужно для кодов, которые парсер не распознал, чтобы не создавать дубль существующего кода.
+		/// </summary>
+		private TrueMarkGroupCode FindSavedGroupCode(ProductInstanceStatus instanceStatus)
+		{
+			var serialNumber = TrueMarkCodeHelper.ExtractSerialNumber(instanceStatus.IdentificationCode, instanceStatus.Gtin);
+
+			if(string.IsNullOrWhiteSpace(serialNumber))
+			{
+				return null;
+			}
+
+			return _trueMarkGroupCodeRepository
+				.Get(_uow, x => x.GTIN == instanceStatus.Gtin && x.SerialNumber == serialNumber, 1)
+				.FirstOrDefault();
+		}
+
+		/// <summary>
+		/// Проставляет распознанному коду товарную группу из ответа ЧЗ.
+		/// ЧЗ — источник истины по группе. Структура кодов воды и напитков одинаковая
+		/// (01&lt;GTIN&gt;21&lt;серийник&gt; + код проверки), поэтому парсер воды разбирает
+		/// и коды напитков, определяя для них группу water.
+		/// </summary>
+		private void ApplyActualProductGroup(ITrueMarkCode parsedCode, ProductInstanceStatus instanceStatus)
+		{
+			if(parsedCode == null || !instanceStatus.ProductGroup.HasValue)
+			{
+				return;
+			}
+
+			if(parsedCode.ProductGroup == instanceStatus.ProductGroup.Value)
+			{
+				return;
+			}
+
+			_logger.LogWarning(
+				"Товарная группа кода {IdentificationCode}: парсер определил {ParsedGroup}, а ЧЗ вернул {RepoGroup}. Используем группу ЧЗ",
 				instanceStatus.IdentificationCode,
 				parsedCode.ProductGroup,
 				instanceStatus.ProductGroup.Value);
 
-			return TrueMarkCodeErrors.CreateProductGroupMismatch(instanceStatus.IdentificationCode);
+			parsedCode.ProductGroup = instanceStatus.ProductGroup.Value;
 		}
 	}
 }
