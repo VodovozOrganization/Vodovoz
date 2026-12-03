@@ -168,14 +168,14 @@ ORDER BY Category
 FROM
 	cash_income
 LEFT JOIN
-	financial_categories_groups ON financial_categories_groups.id = cash_income.financial_expense_category_id
+	financial_categories_groups ON financial_categories_groups.id = COALESCE(cash_income.financial_expense_category_id, cash_income.financial_income_category_id)
 WHERE
 	cash_income.type_operation = 'Return' 
     AND cash_income.date BETWEEN @startDate AND @endDate
 	AND (@Casher = -1 OR cash_income.casher_employee_id = @Casher)
 	AND (@Employee = -1 OR cash_income.employee_id = @Employee)
 	AND cash_income.related_to_subdivision_id in (@cash_subdivisions)
-GROUP BY cash_income.financial_expense_category_id
+GROUP BY COALESCE(cash_income.financial_expense_category_id, cash_income.financial_income_category_id)
 ORDER BY Category;</CommandText>
         <QueryParameters>
           <QueryParameter Name="startDate">

@@ -91,16 +91,17 @@ namespace Vodovoz.Cash
 				.AddBinding(ViewModel, vm => vm.CanEditDate, w => w.Sensitive)
 				.InitializeFromSource();
 
+			// Для возврата может показываться статья прихода вместо статьи расхода
 			entryExpenseFinancialCategory.ViewModel = ViewModel.FinancialExpenseCategoryViewModel;
 
 			entryExpenseFinancialCategory.Binding
-				.AddBinding(ViewModel, vm => vm.IsReturnOperation, w => w.Visible)
+				.AddBinding(ViewModel, vm => vm.ShowExpenseFinancialCategory, w => w.Visible)
 				.InitializeFromSource();
 
 			entryIncomeFinancialCategory.ViewModel = ViewModel.FinancialIncomeCategoryViewModel;
 
 			entryIncomeFinancialCategory.Binding
-				.AddBinding(ViewModel, vm => vm.IsNotReturnOperation, w => w.Visible)
+				.AddBinding(ViewModel, vm => vm.ShowIncomeFinancialCategory, w => w.Visible)
 				.InitializeFromSource();
 
 			specialListCmbOrganisation.ShowSpecialStateNot = true;
@@ -161,7 +162,7 @@ namespace Vodovoz.Cash
 				.InitializeFromSource();
 
 			labelExpenseTitle.Binding
-				.AddBinding(ViewModel, vm => vm.IsReturnOperation, w => w.Visible)
+				.AddBinding(ViewModel, vm => vm.ShowExpenseFinancialCategory, w => w.Visible)
 				.InitializeFromSource();
 
 			ylabel1.Binding
@@ -169,7 +170,7 @@ namespace Vodovoz.Cash
 				.InitializeFromSource();
 
 			labelIncomeTitle.Binding
-				.AddBinding(ViewModel, vm => vm.IsNotReturnOperation, w => w.Visible)
+				.AddBinding(ViewModel, vm => vm.ShowIncomeFinancialCategory, w => w.Visible)
 				.InitializeFromSource();
 
 			vboxDebts.Binding

@@ -68,6 +68,12 @@ namespace Vodovoz.ViewModels.Cash
 		private FinancialIncomeCategory _financialIncomeCategory;
 		private bool _noClose;
 
+		// Возврат оформляется статьёй прихода
+		private bool _isReturnWithIncomeCategory;
+
+		// Не перезагружать авансы при техническом изменении Employee от RouteListClosing
+		private bool _isUpdatingRouteListInfo;
+
 		public delegate void DebtsChangedHandler(bool isListReloaded = false, bool isSelectionChanged = false);
 		public event DebtsChangedHandler OnDebtsChanged;
 
@@ -171,6 +177,12 @@ namespace Vodovoz.ViewModels.Cash
 
 				Entity.Date = DateTime.Now;
 			}
+			else if(Entity.TypeOperation == IncomeType.Return && Entity.IncomeCategoryId.HasValue)
+			{
+				// Ранее сохранённый возврат, оформленный статьёй прихода, должен открываться
+				// с тем же набором полей, с которым он был создан
+				_isReturnWithIncomeCategory = true;
+			}
 
 			EmployeeViewModel = BuildEmployeeEntityViewModel();
 
@@ -188,7 +200,9 @@ namespace Vodovoz.ViewModels.Cash
 
 			SetPropertyChangeRelation(
 				e => e.IncomeCategoryId,
-				() => FinancialIncomeCategory);
+				() => FinancialIncomeCategory,
+				() => ShowIncomeFinancialCategory,
+				() => ShowExpenseFinancialCategory);
 
 			SetPropertyChangeRelation(
 				e => e.Id,
@@ -215,7 +229,9 @@ namespace Vodovoz.ViewModels.Cash
 				() => IsReturnOperationOrNew,
 				() => IsDriverReport,
 				() => ShowRouteList,
-				() => CanChangeMoney);
+				() => CanChangeMoney,
+				() => ShowIncomeFinancialCategory,
+				() => ShowExpenseFinancialCategory);
 
 			Entity.PropertyChanged += OnEntityPropertyChanged;
 
@@ -413,6 +429,33 @@ namespace Vodovoz.ViewModels.Cash
 
 		public bool IsNotReturnOperation => !IsReturnOperation;
 
+		/// <summary>
+		/// Возврат оформляется статьёй прихода
+		/// </summary>
+		private bool IsReturnWithIncomeCategory
+		{
+			get => _isReturnWithIncomeCategory;
+			set
+			{
+				if(SetField(ref _isReturnWithIncomeCategory, value))
+				{
+					OnPropertyChanged(nameof(ShowIncomeFinancialCategory));
+					OnPropertyChanged(nameof(ShowExpenseFinancialCategory));
+				}
+			}
+		}
+
+		/// <summary>
+		/// Видимость поля статьи прихода
+		/// </summary>
+		public bool ShowIncomeFinancialCategory =>
+			IsNotReturnOperation || IsReturnWithIncomeCategory || Entity.IncomeCategoryId.HasValue;
+
+		/// <summary>
+		/// Видимость поля статьи расхода
+		/// </summary>
+		public bool ShowExpenseFinancialCategory => IsReturnOperation && !ShowIncomeFinancialCategory;
+
 		public bool IsPayment => Entity.TypeOperation == IncomeType.Payment;
 
 		public bool IsDriverReport => Entity.TypeOperation == IncomeType.DriverReport;
@@ -503,7 +546,7 @@ namespace Vodovoz.ViewModels.Cash
 					_accountableDebtsRepository.GetUnclosedAdvances(
 						UoW,
 						Entity.Employee,
-						Entity.ExpenseCategoryId,
+						GetExpenseCategoryIdForAdvancesSearch(),
 						Entity.Organisation?.Id);
 
 				ClearDebts();
@@ -596,8 +639,11 @@ namespace Vodovoz.ViewModels.Cash
 		{
 			if(e.PropertyName == nameof(Entity.TypeOperation))
 			{
+				// При смене типа операции возврат статьёй прихода больше не актуален,
+				// состав полей диалога возвращается к обычному виду
+				IsReturnWithIncomeCategory = false;
 				OnPropertyChanged(nameof(CanChangeRouteList));
-				
+
 				Entity.Money = 0m;
 
 				if(IsDriverReport)
@@ -606,13 +652,77 @@ namespace Vodovoz.ViewModels.Cash
 				}
 			}
 
-			if(e.PropertyName == nameof(Entity.Employee)
+			// RouteListClosing уведомляет об изменении Employee; список авансов при этом не перезагружаем
+			if((e.PropertyName == nameof(Entity.Employee) && !_isUpdatingRouteListInfo)
 				|| e.PropertyName == nameof(Entity.ExpenseCategoryId)
+				|| (e.PropertyName == nameof(Entity.IncomeCategoryId) && Entity.TypeOperation == IncomeType.Return)
 				|| e.PropertyName == nameof(Entity.Organisation)
 				|| e.PropertyName == nameof(Entity.TypeOperation))
 			{
 				FillDebtsCommand.Execute();
 			}
+		}
+
+		/// <summary>
+		/// Статья расхода для поиска авансов; null — без фильтра по статье
+		/// </summary>
+		private int? GetExpenseCategoryIdForAdvancesSearch()
+		{
+			if(Entity.ExpenseCategoryId.HasValue)
+			{
+				return Entity.ExpenseCategoryId;
+			}
+
+			if(Entity.IncomeCategoryId == _financialCategoriesGroupsSettings.ChangeFinancialIncomeCategoryId)
+			{
+				return _financialCategoriesGroupsSettings.ChangeFinancialExpenseCategoryId;
+			}
+
+			if(Entity.IncomeCategoryId == _financialCategoriesGroupsSettings.EmployeeLoanFinancialIncomeCategoryId)
+			{
+				return _financialCategoriesGroupsSettings.EmployeeLoanFinancialExpenseCategoryId;
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// Статья прихода, которой оформляется возврат по статье расхода
+		/// </summary>
+		private bool TryGetReturnIncomeCategoryId(int? expenseCategoryId, out int incomeCategoryId)
+		{
+			incomeCategoryId = default;
+
+			if(expenseCategoryId == null)
+			{
+				return false;
+			}
+
+			if(expenseCategoryId == _financialCategoriesGroupsSettings.ChangeFinancialExpenseCategoryId)
+			{
+				incomeCategoryId = _financialCategoriesGroupsSettings.ChangeFinancialIncomeCategoryId;
+				return true;
+			}
+
+			if(expenseCategoryId == _financialCategoriesGroupsSettings.EmployeeLoanFinancialExpenseCategoryId)
+			{
+				incomeCategoryId = _financialCategoriesGroupsSettings.EmployeeLoanFinancialIncomeCategoryId;
+				return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// Оформляет возврат статьёй прихода
+		/// </summary>
+		private void SetReturnIncomeCategory(int incomeCategoryId)
+		{
+			IsReturnWithIncomeCategory = true;
+
+			// Сначала статья прихода, затем очистка статьи расхода
+			Entity.IncomeCategoryId = incomeCategoryId;
+			Entity.ExpenseCategoryId = null;
 		}
 
 		public string GetCachedExpenseCategoryTitle(int id) =>
@@ -624,8 +734,6 @@ namespace Vodovoz.ViewModels.Cash
 
 			var routeList = UoW.GetById<RouteList>(routeListId);
 
-			Entity.Description = $"Приход по МЛ №{routeListId} от {routeList.Date:d}";
-
 			if(routeList is null)
 			{
 				_logger.LogError("Конфигурация возврата прервана, МЛ {RouteListId} не найден", routeListId);
@@ -633,9 +741,13 @@ namespace Vodovoz.ViewModels.Cash
 				return;
 			}
 
+			Entity.Description = $"Приход по МЛ №{routeListId} от {routeList.Date:d}";
 			Entity.RouteListClosing = routeList;
+
+			// Возврат сдачи оформляется статьёй прихода
+			SetReturnIncomeCategory(_financialCategoriesGroupsSettings.ChangeFinancialIncomeCategoryId);
+
 			Entity.Employee = routeList.Driver;
-			Entity.ExpenseCategoryId = _financialCategoriesGroupsSettings.ChangeFinancialExpenseCategoryId;
 
 			var unclosedSelectableExpense = _selectableAdvances
 				.Where(ex =>
@@ -648,7 +760,7 @@ namespace Vodovoz.ViewModels.Cash
 
 			if(unclosedSelectableExpense is null)
 			{
-				_logger.LogError("Не найдены подходящие авансы для возврвта сдачи, для МЛ {RouteLsitId}", routeListId);
+				_logger.LogError("Не найдены подходящие авансы для возврата сдачи, для МЛ {RouteListId}", routeListId);
 				InitializationFailed("Нельзя выполнить возврат сдачи",
 					 "Для данного маршрутного листа отсутствуют авансы со статусом \"Сдача клиенту\"");
 				return;
@@ -662,9 +774,14 @@ namespace Vodovoz.ViewModels.Cash
 				return;
 			}
 
+			var selectedExpenseId = unclosedSelectableExpense.Value.Id;
 			Entity.Organisation = unclosedSelectableExpense.Value.Organisation;
 
-			unclosedSelectableExpense.Selected = true;
+			var selectableAdvance = SelectableAdvances.FirstOrDefault(x => x.Value.Id == selectedExpenseId);
+			if(selectableAdvance != null)
+			{
+				selectableAdvance.Selected = true;
+			}
 		}
 
 		public void ConfigureForReturn(int expenseId)
@@ -680,10 +797,29 @@ namespace Vodovoz.ViewModels.Cash
 			}
 
 			Entity.TypeOperation = IncomeType.Return;
-			Entity.ExpenseCategoryId = expense.ExpenseCategoryId;
+
+			if(TryGetReturnIncomeCategoryId(expense.ExpenseCategoryId, out var returnIncomeCategoryId))
+			{
+				// Для этих статей возврат оформляется статьёй прихода, а не статьёй расхода
+				SetReturnIncomeCategory(returnIncomeCategoryId);
+			}
+			else
+			{
+				// Для остальных статей возврат, как и раньше, оформляется статьёй расхода,
+				// по которой был выдан аванс
+				IsReturnWithIncomeCategory = false;
+				Entity.IncomeCategoryId = null;
+				Entity.ExpenseCategoryId = expense.ExpenseCategoryId;
+			}
+
 			Entity.Employee = expense.Employee;
 			Entity.Organisation = expense.Organisation;
-			SelectableAdvances.Find(x => x.Value.Id == expenseId).Selected = true;
+
+			var selectableAdvance = SelectableAdvances.Find(x => x.Value.Id == expenseId);
+			if(selectableAdvance != null)
+			{
+				selectableAdvance.Selected = true;
+			}
 		}
 
 		protected void OnAdvanceSelectionChanged(object sender, SelectionChanged<Expense> e)
@@ -727,13 +863,26 @@ namespace Vodovoz.ViewModels.Cash
 				.ToList();
 
 			var selectedRouteListsCount = selectedAdvances?.GroupBy(rl => rl?.Id).Count();
-			if(selectedRouteListsCount != 1)
-			{
-				Entity.RouteListClosing = null;
-				return;
-			}
 
-			Entity.RouteListClosing = selectedAdvances.FirstOrDefault();
+			SetRouteListClosingWithoutDebtsReload(
+				selectedRouteListsCount == 1 ? selectedAdvances.FirstOrDefault() : null);
+		}
+
+		/// <summary>
+		/// Устанавливает МЛ без перезагрузки списка авансов
+		/// </summary>
+		private void SetRouteListClosingWithoutDebtsReload(RouteList routeList)
+		{
+			_isUpdatingRouteListInfo = true;
+
+			try
+			{
+				Entity.RouteListClosing = routeList;
+			}
+			finally
+			{
+				_isUpdatingRouteListInfo = false;
+			}
 		}
 
 		private void Print()
@@ -788,6 +937,19 @@ namespace Vodovoz.ViewModels.Cash
 				UpdateCashDistributionsDocuments();
 			}
 
+			return true;
+		}
+
+		/// <summary>
+		/// Сохраняет ордер и после коммита пересчитывает долг по МЛ
+		/// </summary>
+		public override bool Save(bool close)
+		{
+			if(!base.Save(false))
+			{
+				return false;
+			}
+
 			if(Entity.RouteListClosing != null)
 			{
 				_logger.LogInformation("Обновляем сумму долга по МЛ...");
@@ -795,7 +957,7 @@ namespace Vodovoz.ViewModels.Cash
 				_logger.LogInformation("Ok");
 			}
 
-			return true;
+			return base.Save(close);
 		}
 	}
 }
