@@ -23,6 +23,12 @@ namespace TrueMark.Contracts
 		/// Корма для животных
 		/// </summary>
 		[Display(Name = "Корма для животных", ShortName = "Корма")]
-		petfood
+		petfood,
+
+		/// <summary>
+		/// Безалкогольные напитки
+		/// </summary>
+		[Display(Name = "Безалкогольные напитки", ShortName = "Напитки")]
+		softdrinks
 	}
 }

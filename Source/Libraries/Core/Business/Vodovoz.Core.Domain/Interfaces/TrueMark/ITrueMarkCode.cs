@@ -1,4 +1,4 @@
-﻿using TrueMark.Contracts;
+using TrueMark.Contracts;
 using Vodovoz.Core.Domain.TrueMark;
 
 namespace Vodovoz.Core.Domain.Interfaces.TrueMark
@@ -50,6 +50,6 @@ namespace Vodovoz.Core.Domain.Interfaces.TrueMark
 		/// <summary>
 		/// Товарная группа, к которой относится код
 		/// </summary>
-		TrueMarkProductGroup ProductGroup { get; }
+		TrueMarkProductGroup ProductGroup { get; set; }
 	}
 }
