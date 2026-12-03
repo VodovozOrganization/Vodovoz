@@ -28,7 +28,6 @@ using QS.Extensions.Observable.Collections.List;
 using TrueMark.Codes.Pool;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Responses;
-using TrueMark.Library;
 using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Data.Repositories.Goods;
@@ -55,7 +54,7 @@ namespace Receipt.Dispatcher.Tests
 		private readonly ForOwnNeedsReceiptEdoTaskHandler _receiptHandler;
 		private readonly TenderEdoTaskHandler _tenderHandler;
 		private readonly ProductInstanceStatus _codeStatus;
-		private readonly TrueMarkWaterIdentificationCode _code = new TrueMarkWaterIdentificationCode
+		private readonly TrueMarkIdentificationCode _code = new TrueMarkIdentificationCode
 		{
 			Id = 100, Gtin = "04600000000001", SerialNumber = "code", RawCode = "code"
 		};
@@ -82,29 +81,25 @@ namespace Receipt.Dispatcher.Tests
 			_validator = new TrueMarkTaskCodesValidator(repository, nomenclatures, edoSettings, _api);
 			var factory = Substitute.For<IUnitOfWorkFactory>();
 			var registrar = new EdoProblemRegistrar(_uow, factory,
-				new EdoTaskCustomSourcesPersister(factory, new EdoTaskProblemCustomSource[]
-				{
-					new IndustryRequisiteMissingOrganizationToken(), new IndustryRequisiteRegualtoryDocumentIsMissing(),
-					new IndustryRequisiteCheckApiError()
-				}),
+				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
 				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
 				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
 			var taskValidator = new EdoTaskValidator(Substitute.For<ILogger<EdoTaskValidator>>(),
 				new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(factory, Array.Empty<IEdoTaskValidator>())),
 				Substitute.For<IServiceProvider>(), registrar);
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
-			var waterCodeService = Substitute.For<ITrueMarkWaterCodeService>();
+			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
-				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, waterCodeService, CreateOutbox(_bus));
+				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus));
 			var receiptSettings = Substitute.For<IEdoReceiptSettings>();
 			receiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			_receiptHandler = new ForOwnNeedsReceiptEdoTaskHandler(
 				Substitute.For<ILogger<ForOwnNeedsReceiptEdoTaskHandler>>(), _uow, taskValidator, registrar,
 				providerFactory, new TransferRequestCreator(repository), repository, receiptSettings, _validator,
 				new ReceiptTrueMarkCodesPool(_uow), Substitute.For<ITrueMarkCodesPoolCodeProvider>(),
-				new Tag1260Checker(Substitute.For<IHttpClientFactory>()), Substitute.For<ITrueMarkCodeRepository>(),
+				Substitute.For<ITrueMarkCodeRepository>(),
 				Substitute.For<IGenericRepository<TrueMarkProductCode>>(), Substitute.For<IEdoOrderContactProvider>(),
-				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, waterCodeService);
+				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
 				_validator, new TransferRequestCreator(repository), _bus, cancellation);

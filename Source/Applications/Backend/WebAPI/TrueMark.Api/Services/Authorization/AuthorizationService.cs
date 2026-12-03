@@ -1,4 +1,4 @@
-﻿using CryptoPro.Security.Cryptography.Pkcs;
+using CryptoPro.Security.Cryptography.Pkcs;
 using CryptoPro.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

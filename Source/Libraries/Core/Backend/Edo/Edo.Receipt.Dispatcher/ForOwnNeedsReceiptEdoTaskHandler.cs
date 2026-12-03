@@ -1,4 +1,4 @@
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using Edo.Admin;
 using Edo.Common;
 using Edo.Common.Services;
@@ -17,7 +17,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TrueMark.Codes.Pool;
-using TrueMark.Library;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
@@ -43,7 +42,6 @@ namespace Edo.Receipt.Dispatcher
 		private readonly ITrueMarkCodesValidator _localCodesValidator;
 		private readonly ReceiptTrueMarkCodesPool _trueMarkCodesPool;
 		private readonly ITrueMarkCodesPoolCodeProvider _trueMarkCodesPoolCodeProvider;
-		private readonly Tag1260Checker _tag1260Checker;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly IGenericRepository<TrueMarkProductCode> _productCodeRepository;
 		private readonly IEdoOrderContactProvider _edoOrderContactProvider;
@@ -51,13 +49,11 @@ namespace Edo.Receipt.Dispatcher
 		private readonly IOrganizationSettings _organizationSettings;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly EdoCancellationService _edoCancellationService;
-		private readonly ITrueMarkWaterCodeService _trueMarkWaterCodeService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService;
 		private readonly IUnitOfWork _uow;
 		private readonly EdoTaskValidator _edoTaskValidator;
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
 		private readonly int _maxCodesInReceipt;
-
-		private int _prepareReceiptAttempts = 3;
 
 		public ForOwnNeedsReceiptEdoTaskHandler(
 			ILogger<ForOwnNeedsReceiptEdoTaskHandler> logger,
@@ -71,7 +67,6 @@ namespace Edo.Receipt.Dispatcher
 			ITrueMarkCodesValidator localCodesValidator,
 			ReceiptTrueMarkCodesPool trueMarkCodesPool,
 			ITrueMarkCodesPoolCodeProvider trueMarkCodesPoolCodeProvider,
-			Tag1260Checker tag1260Checker,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			IGenericRepository<TrueMarkProductCode> productCodeRepository,
 			IEdoOrderContactProvider edoOrderContactProvider,
@@ -79,7 +74,7 @@ namespace Edo.Receipt.Dispatcher
 			IOrganizationSettings organizationSettings,
 			IPublishEndpoint publishEndpoint,
 			EdoCancellationService edoCancellationService,
-			ITrueMarkWaterCodeService trueMarkWaterCodeService)
+			ITrueMarkCodeHierarchyService trueMarkCodeService)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -92,7 +87,6 @@ namespace Edo.Receipt.Dispatcher
 			_localCodesValidator = localCodesValidator ?? throw new ArgumentNullException(nameof(localCodesValidator));
 			_trueMarkCodesPool = trueMarkCodesPool ?? throw new ArgumentNullException(nameof(trueMarkCodesPool));
 			_trueMarkCodesPoolCodeProvider = trueMarkCodesPoolCodeProvider ?? throw new ArgumentNullException(nameof(trueMarkCodesPoolCodeProvider));
-			_tag1260Checker = tag1260Checker ?? throw new ArgumentNullException(nameof(tag1260Checker));
 			_productCodeRepository = productCodeRepository ?? throw new ArgumentNullException(nameof(productCodeRepository));
 			_edoOrderContactProvider = edoOrderContactProvider ?? throw new ArgumentNullException(nameof(edoOrderContactProvider));
 			_saveCodesService = saveCodesService ?? throw new ArgumentNullException(nameof(saveCodesService));
@@ -101,7 +95,7 @@ namespace Edo.Receipt.Dispatcher
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
 			_maxCodesInReceipt = _edoReceiptSettings.MaxCodesInReceiptCount;
-			_trueMarkWaterCodeService = trueMarkWaterCodeService ?? throw new ArgumentNullException(nameof(trueMarkWaterCodeService));
+			_trueMarkCodeService = trueMarkCodeService ?? throw new ArgumentNullException(nameof(trueMarkCodeService));
 		}
 
 		public async Task HandleNewReceipt(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
@@ -116,18 +110,14 @@ namespace Edo.Receipt.Dispatcher
 			// предзагрузка для ускорения
 			var productCodes = await _uow.Session.QueryOver<TrueMarkProductCode>()
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoRequest.Id == receiptEdoTask.FormalEdoRequest.Id)
 				.ListAsync();
 
 			var taskCodes = await _uow.Session.QueryOver<EdoTaskItem>()
 				.Fetch(SelectMode.Fetch, x => x.ProductCode)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoTask.Id == receiptEdoTask.Id)
 				.ListAsync(cancellationToken);
 
@@ -225,18 +215,14 @@ namespace Edo.Receipt.Dispatcher
 			// предзагрузка для ускорения
 			var productCodes = await _uow.Session.QueryOver<TrueMarkProductCode>()
 				.Fetch(SelectMode.Fetch, x => x.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoRequest.Id == receiptEdoTask.FormalEdoRequest.Id)
 				.ListAsync();
 
 			var taskCodes = await _uow.Session.QueryOver<EdoTaskItem>()
 				.Fetch(SelectMode.Fetch, x => x.ProductCode)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.SourceCode.Tag1260CodeCheckResult)
 				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode)
-				.Fetch(SelectMode.Fetch, x => x.ProductCode.ResultCode.Tag1260CodeCheckResult)
 				.Where(x => x.CustomerEdoTask.Id == receiptEdoTask.Id)
 				.ListAsync(cancellationToken);
 
@@ -278,10 +264,10 @@ namespace Edo.Receipt.Dispatcher
 			{
 				if(x.EdoTaskItem != null)
 				{
-					return x.EdoTaskItem.ProductCode.ResultCode.FormatForCheck1260;
+					return x.EdoTaskItem.ProductCode.ResultCode.CashReceiptCode;
 				}
 
-				return x.GroupCode.FormatForCheck1260;
+				return x.GroupCode.CashReceiptCode;
 			});
 
 			var hasDuplicateInventPositions = groupedByCode.Any(x => x.Count() > 1);
@@ -320,24 +306,6 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
-			// итоговая валидация и получение разрешительного режима
-			var industryRequisitePrepareResult = await PrepareIndustryRequisite(receiptEdoTask, cancellationToken);
-			switch(industryRequisitePrepareResult)
-			{
-				case IndustryRequisitePrepareResult.Succeeded:
-					// Ничего не делаем, продолжаем
-					break;
-				case IndustryRequisitePrepareResult.NeedToChange:
-					await PrepareReceipt(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
-					return;
-				case IndustryRequisitePrepareResult.Problem:
-					return;
-				default:
-					throw new NotSupportedException($"Неизвестный результат подготовки разрешительного " +
-						$"режима: {industryRequisitePrepareResult}");
-			}
-
-			// перевод в отправку
 			receiptEdoTask.Status = EdoTaskStatus.InProgress;
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
@@ -400,17 +368,17 @@ namespace Edo.Receipt.Dispatcher
 						}
 
 						// определить что TaskItem принадлежит групповому коду
-						if(codeResult.EdoTaskItem.ProductCode.ResultCode.ParentWaterGroupCodeId != null)
+						if(codeResult.EdoTaskItem.ProductCode.ResultCode.ParentGroupCodeId != null)
 						{
 							// так же надо зачистить все части этого группового кода
 							var groupCode = await _trueMarkCodeRepository.GetGroupCode(
-								codeResult.EdoTaskItem.ProductCode.ResultCode.ParentWaterGroupCodeId.Value,
+								codeResult.EdoTaskItem.ProductCode.ResultCode.ParentGroupCodeId.Value,
 								cancellationToken
 							);
-							foreach(var individualCode in groupCode.GetAllCodes().Where(x => x.IsTrueMarkWaterIdentificationCode))
+							foreach(var individualCode in groupCode.GetAllCodes().Where(x => x.IsTrueMarkIdentificationCode))
 							{
 								var foundInvalidGroupIdentificationCode = receiptEdoTask.Items
-									.FirstOrDefault(x => x.ProductCode.SourceCode == individualCode.TrueMarkWaterIdentificationCode);
+									.FirstOrDefault(x => x.ProductCode.SourceCode == individualCode.TrueMarkIdentificationCode);
 								foundInvalidGroupIdentificationCode.ProductCode.SourceCode = null;
 								foundInvalidGroupIdentificationCode.ProductCode.ResultCode = null;
 							}
@@ -430,7 +398,7 @@ namespace Edo.Receipt.Dispatcher
 								cancellationToken);
 							codeResult.EdoTaskItem.ProductCode.ResultCode = newCode;
 
-							await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, newCode, cancellationToken);
+							await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, newCode, cancellationToken);
 						}
 					}
 
@@ -459,22 +427,6 @@ namespace Edo.Receipt.Dispatcher
 					return;
 				}
 
-				// итоговая валидация и получение разрешительного режима
-				var industryRequisitePrepareResult = await PrepareIndustryRequisite(receiptEdoTask, cancellationToken);
-				switch(industryRequisitePrepareResult)
-				{
-					case IndustryRequisitePrepareResult.Succeeded:
-						// Ничего не делаем, продолжаем
-						break;
-					case IndustryRequisitePrepareResult.NeedToChange:
-						isValid = false;
-						continue;
-					case IndustryRequisitePrepareResult.Problem:
-						return;
-					default:
-						throw new NotSupportedException($"Неизвестный результат подготовки разрешительного " +
-							$"режима: {industryRequisitePrepareResult}");
-				}
 
 				if(attempts == 0)
 				{
@@ -548,7 +500,7 @@ namespace Edo.Receipt.Dispatcher
 				.Select(x => x.ProductCode)
 				.Where(x => x.ResultCode == null)
 				.Where(x => x.SourceCode != null)
-				.Where(x => x.SourceCode.ParentWaterGroupCodeId == null)
+				.Where(x => x.SourceCode.ParentGroupCodeId == null)
 				.ToList();
 		}
 
@@ -771,7 +723,7 @@ namespace Edo.Receipt.Dispatcher
 					_logger.LogWarning("Для группового кода Id {groupCodeId} GTIN {groupCodeGTIN} не хватает товаров в заказе. Дезагрегируем",
 						groupCode.Id, groupCode.GTIN);
 
-					await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, remainGroupCodeItem.Key, cancellationToken);
+					await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, remainGroupCodeItem.Key, cancellationToken);
 
 					continue;
 				}
@@ -794,7 +746,7 @@ namespace Edo.Receipt.Dispatcher
 					// групповой код нельзя использовать в чеке: дезагрегируем его, а входящие штучные
 					// коды возвращаем в общий список необработанных (эти коды были удалены из unprocessedCodes в методе TakeGroupCodesWithTaskItems)
 					// Строки заказа при этом уйдут в индивидуальную обработку с подбором недостающих кодов из пула
-					await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, groupCode, cancellationToken);
+					await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, groupCode, cancellationToken);
 					unprocessedCodes.AddRange(remainGroupCodeItem.Value);
 					groupCodesWithTaskItems.Remove(groupCode);
 					continue;
@@ -927,7 +879,7 @@ namespace Edo.Receipt.Dispatcher
 			return (netSum * 100m) % quantity == 0;
 		}
 
-		private async Task<IDictionary<TrueMarkWaterGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
+		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
 			List<EdoTaskItem> unprocessedTaskItems,
 			CancellationToken cancellationToken
 			)
@@ -936,7 +888,7 @@ namespace Edo.Receipt.Dispatcher
 			var codesThatContainedInGroup = unprocessedTaskItems
 				.Where(x => x.ProductCode.SourceCode != null)
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
-				.Where(x => x.ProductCode.SourceCode.ParentWaterGroupCodeId != null)
+				.Where(x => x.ProductCode.SourceCode.ParentGroupCodeId != null)
 				.ToList()
 				;
 
@@ -944,13 +896,13 @@ namespace Edo.Receipt.Dispatcher
 			unprocessedTaskItems.RemoveAll(x => codesThatContainedInGroup.Contains(x));
 
 			var groupped = codesThatContainedInGroup
-				.GroupBy(x => x.ProductCode.SourceCode.ParentWaterGroupCodeId);
+				.GroupBy(x => x.ProductCode.SourceCode.ParentGroupCodeId);
 
 			var parentCodesIds = groupped
 				.Select(x => x.Key)
 				.Distinct();
 
-			var parentCodes = new List<TrueMarkWaterGroupCode>();
+			var parentCodes = new List<TrueMarkGroupCode>();
 			foreach(var parentCodesId in parentCodesIds)
 			{
 				var parentCode = await _trueMarkCodeRepository.GetGroupCode(parentCodesId.Value, cancellationToken);
@@ -963,13 +915,13 @@ namespace Edo.Receipt.Dispatcher
 				parentCodes.Add(parentCode);
 			}
 
-			var result = new Dictionary<TrueMarkWaterGroupCode, IEnumerable<EdoTaskItem>>();
+			var result = new Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>();
 
 			foreach(var parentCode in parentCodes)
 			{
 				var groupCodeIds = new HashSet<int>(parentCode.GetAllCodes()
-					.Where(x => x.IsTrueMarkWaterIdentificationCode)
-					.Select(x => x.TrueMarkWaterIdentificationCode.Id));
+					.Where(x => x.IsTrueMarkIdentificationCode)
+					.Select(x => x.TrueMarkIdentificationCode.Id));
 				var groupItems = codesThatContainedInGroup
 					.Where(x => groupCodeIds.Contains(x.ProductCode.SourceCode.Id)).ToList();
 				if(!groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
@@ -1079,7 +1031,7 @@ namespace Edo.Receipt.Dispatcher
 			var resultCodes = unprocessedCodes
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1101,7 +1053,7 @@ namespace Edo.Receipt.Dispatcher
 					&& x.ProductCode.SourceCode.IsInvalid == false
 					&& x.ProductCode.ResultCode == null
 					&& x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool
-					&& !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode));
+					&& !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue));
 			
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1130,8 +1082,8 @@ namespace Edo.Receipt.Dispatcher
 					&& (x.ProductCode.ResultCode == null
 						&& (x.ProductCode.Problem.IsIn(ProductCodeProblem.Defect, ProductCodeProblem.Duplicate)
 							|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.SavedToPool)
-						|| x.ProductCode.SourceCode.ParentWaterGroupCodeId != null
-							&& string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode)
+						|| x.ProductCode.SourceCode.ParentGroupCodeId != null
+							&& string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue)
 							&& (x.ProductCode.ResultCode == null || x.ProductCode.ResultCode.Id == x.ProductCode.SourceCode.Id)));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
@@ -1148,7 +1100,7 @@ namespace Edo.Receipt.Dispatcher
 						GetOrderOrganizationInn(receiptEdoTask),
 						cancellationToken);
 
-					await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, identificationCode, cancellationToken);
+					await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, identificationCode, cancellationToken);
 
 					matchEdoTaskItem.ProductCode.ResultCode = identificationCode;
 					matchEdoTaskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
@@ -1170,7 +1122,7 @@ namespace Edo.Receipt.Dispatcher
 				matchEdoTaskItem = invalidCodes.FirstOrDefault();
 				if(matchEdoTaskItem != null)
 				{
-					TrueMarkWaterIdentificationCode identificationCode = null;
+					TrueMarkIdentificationCode identificationCode = null;
 						
 					// запись кода из пула в result
 					try
@@ -1180,7 +1132,7 @@ namespace Edo.Receipt.Dispatcher
 							GetOrderOrganizationInn(receiptEdoTask),
 							cancellationToken);
 
-						await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, identificationCode, cancellationToken);
+						await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, identificationCode, cancellationToken);
 					}
 					catch
 					{
@@ -1206,7 +1158,7 @@ namespace Edo.Receipt.Dispatcher
 				GetOrderOrganizationInn(receiptEdoTask),
 				cancellationToken);
 
-			await _trueMarkWaterCodeService.DisaggregateRelatedCodesAsync(_uow, code, cancellationToken);
+			await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, code, cancellationToken);
 
 			var newProductCode = new AutoTrueMarkProductCode
 			{
@@ -1231,7 +1183,7 @@ namespace Edo.Receipt.Dispatcher
 			return inventPosition;
 		}
 
-		private async Task<TrueMarkWaterIdentificationCode> LoadCodeFromPool(
+		private async Task<TrueMarkIdentificationCode> LoadCodeFromPool(
 			NomenclatureEntity nomenclature,
 			string organizationInn,
 			CancellationToken cancellationToken)
@@ -1255,7 +1207,7 @@ namespace Edo.Receipt.Dispatcher
 			}
 		}
 
-		private async Task<TrueMarkWaterIdentificationCode> LoadCodeFromPool(
+		private async Task<TrueMarkIdentificationCode> LoadCodeFromPool(
 			GtinEntity gtin,
 			string organizationInn,
 			CancellationToken cancellationToken)
@@ -1285,112 +1237,6 @@ namespace Edo.Receipt.Dispatcher
 			return receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.INN;
 		}
 
-		private enum IndustryRequisitePrepareResult
-		{
-			Succeeded,
-			NeedToChange,
-			Problem
-		}
-
-		private async Task<IndustryRequisitePrepareResult> PrepareIndustryRequisite(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
-		{
-			var seller = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization;
-			var cashBoxToken = seller.CashBoxTokenFromTrueMark;
-			var regulatoryDocument =
-				_uow.GetById<FiscalIndustryRequisiteRegulatoryDocument>(_edoReceiptSettings.IndustryRequisiteRegulatoryDocumentId);
-
-			bool isValid = true;
-
-			foreach(var fiscalDocument in receiptEdoTask.FiscalDocuments)
-			{
-				var codesToCheck1260 = fiscalDocument.InventPositions
-					.Where(x => x.EdoTaskItem?.ProductCode != null || x.GroupCode != null)
-					.ToDictionary(x =>
-					{
-						if(x.EdoTaskItem != null)
-						{
-							return x.EdoTaskItem.ProductCode.ResultCode.FormatForCheck1260;
-						}
-						
-						return x.GroupCode.FormatForCheck1260;
-					});
-
-				if(!codesToCheck1260.Any())
-				{
-					continue;
-				}
-
-				if(cashBoxToken == null)
-				{
-					await _edoProblemRegistrar.RegisterCustomProblem<IndustryRequisiteMissingOrganizationToken>(
-						receiptEdoTask,
-						cancellationToken,
-						$"Отсутствует токен для организации Id {seller.Id}");
-					return IndustryRequisitePrepareResult.Problem;
-				}
-
-				if(regulatoryDocument == null)
-				{
-					await _edoProblemRegistrar.RegisterCustomProblem<IndustryRequisiteRegualtoryDocumentIsMissing>(
-						receiptEdoTask,
-						cancellationToken);
-					return IndustryRequisitePrepareResult.Problem;
-				}
-
-				var result = await _tag1260Checker.CheckCodesForTag1260Async(
-					codesToCheck1260.Keys, 
-					cashBoxToken.Value, 
-					cancellationToken
-				);
-
-				if(result.Code != 0)
-				{
-					await _edoProblemRegistrar.RegisterCustomProblem<IndustryRequisiteCheckApiError>(
-						receiptEdoTask,
-						cancellationToken,
-						$"Код ошибки: {result.Code}, сообщение: {result.Description}");
-					return IndustryRequisitePrepareResult.Problem;
-				}
-
-				var invalidCodes = result.Codes.Where(codeResult =>
-				{
-					var canSell = codeResult.ErrorCode == 0
-						&& codeResult.Found
-						&& codeResult.Valid
-						&& codeResult.Verified
-						&& codeResult.ExpireDate > DateTime.Now
-						&& codeResult.Realizable
-						&& codeResult.Utilised
-						&& !codeResult.IsBlocked
-						&& !codeResult.Sold;
-					return !canSell;
-				});
-
-				if(invalidCodes.Any())
-				{
-					isValid = false;
-					continue;
-				}
-
-				foreach(var codeResult in result.Codes)
-				{
-					var inventPosition = codesToCheck1260[codeResult.Cis];
-					inventPosition.IndustryRequisiteData = $"UUID={result.ReqId}&Time={result.ReqTimestamp}";
-					inventPosition.RegulatoryDocument = regulatoryDocument;
-					await _uow.SaveAsync(inventPosition, cancellationToken: cancellationToken);
-				}
-			}
-
-			if(isValid)
-			{
-				_edoProblemRegistrar.SolveCustomProblem<IndustryRequisiteMissingOrganizationToken>(receiptEdoTask);
-				_edoProblemRegistrar.SolveCustomProblem<IndustryRequisiteRegualtoryDocumentIsMissing>(receiptEdoTask);
-				_edoProblemRegistrar.SolveCustomProblem<IndustryRequisiteCheckApiError>(receiptEdoTask);
-				return IndustryRequisitePrepareResult.Succeeded;
-			}
-
-			return IndustryRequisitePrepareResult.NeedToChange;
-		}
 
 		private EdoFiscalDocument PrepareFiscalDocument(ReceiptEdoTask receiptEdoTask, int documentIndex)
 		{

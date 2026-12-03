@@ -35,21 +35,15 @@ namespace Vodovoz.Core.Domain.Edo.Upd
 		public virtual string IdentificationCode { get; set; }
 
 		/// <summary>
-		/// Товар в УПД
-		/// </summary>
-		[Display(Name = "Товар в УПД")]
-		public virtual UpdInventPosition InventPosition { get; set; }
-
-		/// <summary>
 		/// Индивидуальный код
 		/// </summary>
 		[Display(Name = "Индивидуальный код")]
-		public virtual TrueMarkWaterIdentificationCode IndividualCode { get; set; }
+		public virtual TrueMarkIdentificationCode IndividualCode { get; set; }
 
 		/// <summary>
 		/// Групповой код
 		/// </summary>
 		[Display(Name = "Групповой код")]
-		public virtual TrueMarkWaterGroupCode GroupCode { get; set; }
+		public virtual TrueMarkGroupCode GroupCode { get; set; }
 	}
 }

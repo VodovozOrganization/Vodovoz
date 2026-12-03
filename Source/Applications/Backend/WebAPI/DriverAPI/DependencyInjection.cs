@@ -3,6 +3,7 @@ using CustomerNotifications.Contracts;
 using DriverAPI.Data;
 using DriverAPI.HealthChecks;
 using DriverAPI.Library;
+using DriverAPI.Options;
 using DriverAPI.Library.Helpers;
 using DriverAPI.Services;
 using DriverAPI.Workers;
@@ -13,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using Swashbuckle.AspNetCore.SwaggerGen;
 using Notifications.Infrastructure;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -22,6 +24,7 @@ using QS.Project.DB;
 using QS.Project.Services.Interactive;
 using System;
 using System.Text;
+using Vodovoz;
 using Notifications.Core;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Core.Data.NHibernate.Mappings;
@@ -90,7 +93,7 @@ namespace DriverAPI
 
 				// ErrorReporter
 				.AddScoped<IErrorReporter>((sp) => ErrorReporter.Instance)
-				.AddScoped<TrueMarkWaterCodeParser>()
+				.AddTrueMarkCodeParsers()
 				.AddScoped<TrueMarkCodesPool, TrueMarkTransactionalCodesPool>()
 
 				// Телеметрия

@@ -23,6 +23,12 @@ namespace TrueMark.Contracts
 		public string Gtin { get; set; }
 
 		/// <summary>
+		/// Товарная группа (water, petfood и т.д.)
+		/// </summary>
+		[JsonPropertyName("productGroup")]
+		public string ProductGroup { get; set; }
+
+		/// <summary>
 		/// Уровень вложенности типа упаковки упаковки
 		/// </summary>
 		[JsonPropertyName("packageType")]

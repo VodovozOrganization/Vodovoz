@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
   <Description></Description>
   <Author></Author>
@@ -13,10 +13,11 @@
     <DataSet Name="Data">
       <Query>
         <DataSourceName>DS1</DataSourceName>
-        <CommandText>SELECT 
-	nom_id,
-	nomenclature,
-	category,
+        <CommandText>SELECT
+nom_id,
+nomenclature,
+category,
+is_marked,
 	unit,
 	digits,
 	tare_volume,
@@ -33,6 +34,7 @@ FROM
 		nomenclature.id AS nom_id,
 	    nomenclature.name AS nomenclature,
 	    nomenclature.category,
+	    nomenclature.is_accountable_in_chestniy_znak AS is_marked,
 	    measurement_units.name AS unit,
 	    measurement_units.digits AS digits,
 	    nomenclature.tare_volume,
@@ -56,7 +58,8 @@ UNION ALL
 	SELECT 
 		aldi.nomenclature_id AS nom_id,
 		n.name,
-		n.category,  
+		n.category,
+		n.is_accountable_in_chestniy_znak AS is_marked,
 	    mu.name AS unit,
 	    mu.digits AS digits,
 	    n.tare_volume,
@@ -73,11 +76,12 @@ UNION ALL
 		measurement_units mu ON mu.id = n.unit_id
 	WHERE
 		rl.id = @id
-		AND n.category NOT IN ('equipment', 'additional', 'spare_parts', 'material', 'fuel', 'bottle')
+		AND (n.category NOT IN ('equipment', 'additional', 'spare_parts', 'material', 'fuel', 'bottle')
+     OR n.is_accountable_in_chestniy_znak)
 	GROUP BY nom_id
 ) t
 
-GROUP BY nom_id, nomenclature, category, unit, digits, tare_volume, clmn_for_sorting
+GROUP BY nom_id, nomenclature, category, is_marked, unit, digits, tare_volume, clmn_for_sorting
 ORDER BY clmn_for_sorting;</CommandText>
         <QueryParameters>
           <QueryParameter Name="id">
@@ -93,6 +97,10 @@ ORDER BY clmn_for_sorting;</CommandText>
         <Field Name="category">
           <DataField>category</DataField>
           <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="is_marked">
+          <DataField>is_marked</DataField>
+          <rd:TypeName>System.Boolean</rd:TypeName>
         </Field>
         <Field Name="unit">
           <DataField>unit</DataField>
@@ -218,6 +226,7 @@ FROM
 	WHERE
 		rla.route_list_id = @id
 		AND n.category IN ('equipment', 'additional', 'spare_parts', 'material', 'fuel', 'bottle','PromotionalProducts','Overalls')
+		AND NOT n.is_accountable_in_chestniy_znak
 		AND n.online_store_id IS NULL
 	GROUP BY nom_id
 	
@@ -334,7 +343,7 @@ GROUP BY order_id</CommandText>
     <ReportItems>
       <Table Name="Table1">
         <DataSetName>Data</DataSetName>
-        <NoRows>Нет отгрузки воды со склада воды</NoRows>
+        <NoRows>Нет отгрузки маркированной продукции</NoRows>
         <Style>
           <BorderStyle>
             <Default>None</Default>
@@ -877,10 +886,10 @@ GROUP BY order_id</CommandText>
         </Footer>
         <Filters>
           <Filter>
-            <FilterExpression>={category}</FilterExpression>
+            <FilterExpression>={is_marked}</FilterExpression>
             <Operator>Equal</Operator>
             <FilterValues>
-              <FilterValue>water</FilterValue>
+<FilterValue>true</FilterValue>
             </FilterValues>
           </Filter>
         </Filters>
@@ -1036,7 +1045,7 @@ GROUP BY order_id</CommandText>
         <Left>311.0pt</Left>
         <Top>72.2pt</Top>
         <ZIndex>0</ZIndex>
-        <NoRows>Нет отгрузки со склада воды</NoRows>
+        <NoRows>Нет отгрузки со склада</NoRows>
       </Table>
       <Line Name="Line2">
         <Height>-134.46pt</Height>
@@ -1053,7 +1062,7 @@ GROUP BY order_id</CommandText>
       </Line>
       <Table Name="Table4" xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition">
         <DataSetName>Data</DataSetName>
-        <NoRows>Нет отгрузки воды со склада воды</NoRows>
+        <NoRows>Нет отгрузки маркированной продукции</NoRows>
         <Style>
           <BorderStyle>
             <Default>None</Default>
@@ -1457,10 +1466,10 @@ GROUP BY order_id</CommandText>
         </Footer>
         <Filters>
           <Filter>
-            <FilterExpression>={category}</FilterExpression>
+            <FilterExpression>={is_marked}</FilterExpression>
             <Operator>Equal</Operator>
             <FilterValues>
-              <FilterValue>water</FilterValue>
+<FilterValue>true</FilterValue>
             </FilterValues>
           </Filter>
         </Filters>
