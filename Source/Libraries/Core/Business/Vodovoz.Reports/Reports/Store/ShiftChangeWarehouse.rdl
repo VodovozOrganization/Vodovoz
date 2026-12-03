@@ -317,7 +317,7 @@ WHERE stored_resource.id = @id1</CommandText>
         WHEN 'deposit' THEN 'Залог'
         WHEN 'spare_parts' THEN 'Запчасти сервисного центра'
         WHEN 'equipment' THEN 'Оборудование'
-        WHEN 'additional' THEN IF(nomenclature.is_accountable_in_chestniy_znak, 'Маркированная продукция', 'Товары')
+        WHEN 'additional' THEN IF(n.is_accountable_in_chestniy_znak, 'Маркированная продукция', 'Товары')
         WHEN 'service' THEN 'Услуга'
         WHEN 'bottle' THEN 'Тара'
         WHEN 'material' THEN 'Сырьё'
