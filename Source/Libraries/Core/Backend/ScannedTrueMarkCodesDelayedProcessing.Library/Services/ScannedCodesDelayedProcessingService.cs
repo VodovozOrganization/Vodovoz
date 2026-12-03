@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Errors;
 using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Repositories;
@@ -28,6 +29,12 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 {
 	public class ScannedCodesDelayedProcessingService
 	{
+		private readonly IList<string> _unknownCodeErrors = new List<string>
+		{
+			Vodovoz.Core.Application.Errors.TrueMarkApi.UnknownCode.Code,
+			TrueMarkCodeErrors.ProductGroupNotSupported.Code
+		};
+
 		private readonly ILogger<ScannedCodesDelayedProcessingService> _logger;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IRouteListItemTrueMarkProductCodesProcessingService _routeListItemTrueMarkProductCodesProcessingService;
@@ -197,9 +204,15 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 				{
 					foreach(var driversScannedCode in routeListItemScannedCode.Value)
 					{
+						var firstError = scannedTrueMarkAnyCodesDataResult.Errors.FirstOrDefault();
+
+						var unknownCode =
+							firstError != null
+							&& _unknownCodeErrors.Contains(firstError.Code);
+
 						driversScannedCode.DriversScannedTrueMarkCodeStatus = DriversScannedTrueMarkCodeStatus.Error;
 						driversScannedCode.DriversScannedTrueMarkCodeError =
-							scannedTrueMarkAnyCodesDataResult.Errors.FirstOrDefault() == Vodovoz.Core.Application.Errors.TrueMarkApi.UnknownCode
+							unknownCode
 							? DriversScannedTrueMarkCodeError.NotTrueMarkCode
 							: DriversScannedTrueMarkCodeError.TrueMarkApiRequestError;
 
@@ -546,7 +559,20 @@ namespace ScannedTrueMarkCodesDelayedProcessing.Library.Services
 					driversScannedCode.DriversScannedTrueMarkCodeStatus = driversScannedCodeStatus;
 					driversScannedCode.DriversScannedTrueMarkCodeError = driversScannedCodeError;
 				}
-				catch(Exception ex) when(!IsDatabaseOrCancellationException(ex))
+				catch(Exception ex) when(IsDatabaseOrCancellationException(ex))
+				{
+					_logger.LogError(
+						ex,
+						"При добавлении отсканированного водителем кода ЧЗ {ScannedCodeId} к адресу маршрутного листа {RouteListAddressId}," +
+						" строка закза {OrderItemId} возникла ошибка при сохранении данных",
+						driversScannedCode.Id,
+						routeListAddress.Id,
+						orderItemId);
+
+					driversScannedCode.DriversScannedTrueMarkCodeStatus = DriversScannedTrueMarkCodeStatus.Error;
+					driversScannedCode.DriversScannedTrueMarkCodeError = DriversScannedTrueMarkCodeError.Exception;
+				}
+				catch(Exception ex)
 				{
 					_logger.LogError(
 						ex,
