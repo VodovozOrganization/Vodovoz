@@ -12,10 +12,11 @@ namespace Edo.Common.Services
 	{
 		public TrueMarkCodesUsageInOtherOrders(
 			IReadOnlyDictionary<int, TrueMarkCodeUsageInOtherOrder> codeUsages,
-			IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> aggregateCodes)
+			IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> aggregateCodesWithBottlesInOtherOrders)
 		{
 			CodeUsages = codeUsages ?? throw new ArgumentNullException(nameof(codeUsages));
-			AggregateCodes = aggregateCodes ?? throw new ArgumentNullException(nameof(aggregateCodes));
+			AggregateCodesWithBottlesInOtherOrders = aggregateCodesWithBottlesInOtherOrders
+				?? throw new ArgumentNullException(nameof(aggregateCodesWithBottlesInOtherOrders));
 		}
 
 		/// <summary>
@@ -23,7 +24,7 @@ namespace Edo.Common.Services
 		/// </summary>
 		public static TrueMarkCodesUsageInOtherOrders Empty { get; } = new TrueMarkCodesUsageInOtherOrders(
 			new Dictionary<int, TrueMarkCodeUsageInOtherOrder>(),
-			new List<TrueMarkAggregateCodeUsedInOtherOrder>());
+			new List<TrueMarkAggregateCodeWithBottleInOtherOrder>());
 
 		/// <summary>
 		/// Проверенные коды документа, использованные в других заказах, по Id экземплярного кода
@@ -33,12 +34,12 @@ namespace Edo.Common.Services
 		/// <summary>
 		/// Агрегатные коды над проверенными кодами, бутылка которых использована в другом заказе
 		/// </summary>
-		public IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> AggregateCodes { get; }
+		public IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> AggregateCodesWithBottlesInOtherOrders { get; }
 
 		/// <summary>
-		/// Групповые коды из <see cref="AggregateCodes"/>
+		/// Групповые коды из <see cref="AggregateCodesWithBottlesInOtherOrders"/>
 		/// </summary>
-		public IEnumerable<TrueMarkAggregateCodeUsedInOtherOrder> GroupCodes =>
-			AggregateCodes.Where(x => x.Kind == TrueMarkAggregateCodeKind.Group);
+		public IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> GroupCodesWithBottlesInOtherOrders =>
+			AggregateCodesWithBottlesInOtherOrders.Where(x => x.Kind == TrueMarkAggregateCodeKind.Group);
 	}
 }

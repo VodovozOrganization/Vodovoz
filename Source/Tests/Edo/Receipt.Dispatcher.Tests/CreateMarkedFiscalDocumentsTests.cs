@@ -1009,8 +1009,8 @@ namespace Receipt.Dispatcher.Tests
 						: new Dictionary<int, TrueMarkCodeUsageInOtherOrder>();
 
 					var aggregateCodes = aggregatedCodes.Any(x => x.ParentGroupCodeId == groupCode.Id)
-						? new List<TrueMarkAggregateCodeUsedInOtherOrder> { new TrueMarkAggregateCodeUsedInOtherOrder(groupCode, usage) }
-						: new List<TrueMarkAggregateCodeUsedInOtherOrder>();
+						? new List<TrueMarkAggregateCodeWithBottleInOtherOrder> { new TrueMarkAggregateCodeWithBottleInOtherOrder(groupCode, usage) }
+						: new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
 
 					return Task.FromResult(new TrueMarkCodesUsageInOtherOrders(codeUsages, aggregateCodes));
 				});

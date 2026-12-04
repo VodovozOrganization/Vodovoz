@@ -7,9 +7,9 @@ namespace Edo.Common.Services
 	/// <summary>
 	/// Агрегатный код (групповой или транспортный), бутылка которого на любом уровне использована в другом заказе
 	/// </summary>
-	public class TrueMarkAggregateCodeUsedInOtherOrder
+	public class TrueMarkAggregateCodeWithBottleInOtherOrder
 	{
-		public TrueMarkAggregateCodeUsedInOtherOrder(TrueMarkAnyCode code, TrueMarkCodeUsageInOtherOrder usage)
+		public TrueMarkAggregateCodeWithBottleInOtherOrder(TrueMarkAnyCode code, TrueMarkCodeUsageInOtherOrder usage)
 		{
 			Code = code ?? throw new ArgumentNullException(nameof(code));
 			Usage = usage ?? throw new ArgumentNullException(nameof(usage));

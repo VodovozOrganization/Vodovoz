@@ -145,8 +145,8 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Исключает из подбора групповые коды, бутылка которых на любом уровне использована в другом заказе,
-		/// их элементы задачи возвращает в необработанные. Связи кодов не меняются
+		/// Переносит в поштучный подбор групповые коды, бутылка которых на любом уровне использована в другом заказе:
+		/// убирает их из целого назначения, их элементы задачи возвращает в необработанные. Коды и связи не меняются
 		/// </summary>
 		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
 		/// <param name="unitOfWork">Единица работы</param>
@@ -154,8 +154,9 @@ namespace Edo.Common.Services
 		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
 		/// <param name="orderId">Id заказа задачи</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Исключённые групповые коды с использованием их бутылки в другом заказе</returns>
-		public static async Task<IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder>> ExcludeGroupCodesUsedInOtherOrdersAsync(
+		/// <returns>Перенесённые групповые коды с использованием их бутылки в другом заказе</returns>
+		public static async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
+			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
 			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
 			IUnitOfWork unitOfWork,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
@@ -175,7 +176,7 @@ namespace Edo.Common.Services
 
 			if(!groupCodesWithTaskItems.Any())
 			{
-				return Array.Empty<TrueMarkAggregateCodeUsedInOtherOrder>();
+				return Array.Empty<TrueMarkAggregateCodeWithBottleInOtherOrder>();
 			}
 
 			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
@@ -185,7 +186,7 @@ namespace Edo.Common.Services
 				new[] { orderId },
 				cancellationToken);
 
-			return groupCodesWithTaskItems.ExcludeGroupCodesUsedInOtherOrders(codesUsage, unprocessedTaskItems);
+			return groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(codesUsage, unprocessedTaskItems);
 		}
 
 		private static IEnumerable<TrueMarkIdentificationCode> GetCodesToSpecify(IEnumerable<EdoTaskItem> taskItems) =>

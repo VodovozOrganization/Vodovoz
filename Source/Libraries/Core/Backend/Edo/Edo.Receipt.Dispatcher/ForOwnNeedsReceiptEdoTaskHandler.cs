@@ -599,8 +599,12 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await ExcludeGroupCodesUsedInActiveDocumentsAsync(receiptEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
-			var groupCodesUsedInOtherOrders = await ExcludeGroupCodesUsedInOtherOrdersAsync(
+			await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+				receiptEdoTask,
+				groupCodesWithTaskItems,
+				unprocessedCodes,
+				cancellationToken);
+			var groupCodesWithBottlesInOtherOrders = await MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
 				receiptEdoTask,
 				groupCodesWithTaskItems,
 				unprocessedCodes,
@@ -854,8 +858,8 @@ namespace Edo.Receipt.Dispatcher
 
 			} while(currentProcessingPositions.Any());
 
-			// Связи снимаются после распределения кодов по позициям: решения о составе принимаются до изменений иерархии
-			await RemoveGroupCodesUsedInOtherOrdersLinksAsync(receiptEdoTask, groupCodesUsedInOtherOrders, cancellationToken);
+			// Связи в нашей базе снимаются после распределения кодов по позициям: решения о составе принимаются до изменений иерархии
+			await UnlinkGroupCodesWithBottlesInOtherOrdersAsync(receiptEdoTask, groupCodesWithBottlesInOtherOrders, cancellationToken);
 
 			// Очистка неиспользованных элементов без исходного скана
 			foreach(var unprocessedCode in unprocessedCodes.Where(x => x.ProductCode.SourceCode == null))
@@ -883,7 +887,7 @@ namespace Edo.Receipt.Dispatcher
 			return (netSum * 100m) % quantity == 0;
 		}
 
-		private async Task ExcludeGroupCodesUsedInActiveDocumentsAsync(
+		private async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 			ReceiptEdoTask receiptEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes,
@@ -894,11 +898,11 @@ namespace Edo.Receipt.Dispatcher
 				receiptEdoTask.Id,
 				cancellationToken);
 
-			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
+			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
 				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
 				unprocessedCodes);
 
-			foreach(var groupCode in excludedGroupCodes)
+			foreach(var groupCode in movedGroupCodes)
 			{
 				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
 
@@ -938,10 +942,11 @@ namespace Edo.Receipt.Dispatcher
 		}
 
 		/// <summary>
-		/// Исключает из целого назначения упаковки, бутылка которых использована в другом заказе.
-		/// Связи снимаются после распределения кодов по позициям
+		/// Переносит в поштучный подбор упаковки, бутылка которых использована в другом заказе.
+		/// Связи в нашей базе снимаются после распределения кодов по позициям
 		/// </summary>
-		private async Task<IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder>> ExcludeGroupCodesUsedInOtherOrdersAsync(
+		private async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
+			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
 			ReceiptEdoTask receiptEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes,
@@ -949,14 +954,14 @@ namespace Edo.Receipt.Dispatcher
 		{
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 
-			var excludedGroupCodes = await _trueMarkCodeService.ExcludeGroupCodesUsedInOtherOrdersAsync(
+			var movedGroupCodes = await _trueMarkCodeService.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
 				_uow,
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				order.Id,
 				cancellationToken);
 
-			foreach(var groupCode in excludedGroupCodes)
+			foreach(var groupCode in movedGroupCodes)
 			{
 				_logger.LogInformation(
 					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
@@ -966,18 +971,19 @@ namespace Edo.Receipt.Dispatcher
 					groupCode.Usage.ToReason());
 			}
 
-			return excludedGroupCodes;
+			return movedGroupCodes;
 		}
 
 		/// <summary>
-		/// Снимает связи упаковок, бутылка которых использована в другом заказе, от корня их дерева
+		/// Снимает в нашей базе связи упаковок, бутылка которых использована в другом заказе, от корня их дерева.
+		/// В ЧЗ не обращается
 		/// </summary>
-		private async Task RemoveGroupCodesUsedInOtherOrdersLinksAsync(
+		private async Task UnlinkGroupCodesWithBottlesInOtherOrdersAsync(
 			ReceiptEdoTask receiptEdoTask,
-			IEnumerable<TrueMarkAggregateCodeUsedInOtherOrder> groupCodesUsedInOtherOrders,
+			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodesWithBottlesInOtherOrders,
 			CancellationToken cancellationToken)
 		{
-			foreach(var groupCode in groupCodesUsedInOtherOrders)
+			foreach(var groupCode in groupCodesWithBottlesInOtherOrders)
 			{
 				await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, groupCode.Code, cancellationToken);
 

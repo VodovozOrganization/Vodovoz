@@ -12,53 +12,56 @@ namespace Edo.Common.Aggregation
 	public static class GroupCodesWithTaskItemsExtensions
 	{
 		/// <summary>
-		/// Исключить групповые коды из подбора, их элементы задачи вернуть в необработанные
+		/// Перенести групповые коды в поштучный подбор: убрать их из целого назначения,
+		/// их элементы задачи вернуть в необработанные. Коды и связи не меняются
 		/// </summary>
 		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
-		/// <param name="groupCodeIds">Id исключаемых групповых кодов</param>
+		/// <param name="groupCodeIds">Id переносимых групповых кодов</param>
 		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
-		/// <returns>Исключённые групповые коды</returns>
-		public static IReadOnlyList<TrueMarkGroupCode> ExcludeGroupCodes(
+		/// <returns>Перенесённые групповые коды</returns>
+		public static IReadOnlyList<TrueMarkGroupCode> MoveGroupCodesToIndividualSelection(
 			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			IEnumerable<int> groupCodeIds,
 			List<EdoTaskItem> unprocessedTaskItems)
 		{
-			var excludedIds = new HashSet<int>(groupCodeIds);
+			var movedIds = new HashSet<int>(groupCodeIds);
 
-			var excludedGroupCodes = groupCodesWithTaskItems.Keys
-				.Where(x => excludedIds.Contains(x.Id))
+			var movedGroupCodes = groupCodesWithTaskItems.Keys
+				.Where(x => movedIds.Contains(x.Id))
 				.ToList();
 
-			foreach(var groupCode in excludedGroupCodes)
+			foreach(var groupCode in movedGroupCodes)
 			{
 				unprocessedTaskItems.AddRange(groupCodesWithTaskItems[groupCode]);
 				groupCodesWithTaskItems.Remove(groupCode);
 			}
 
-			return excludedGroupCodes;
+			return movedGroupCodes;
 		}
 
 		/// <summary>
-		/// Исключить из подбора групповые коды, бутылка которых использована в другом заказе,
-		/// их элементы задачи вернуть в необработанные. Связи кодов не меняются
+		/// Перенести в поштучный подбор групповые коды, бутылка которых использована в другом заказе:
+		/// убрать их из целого назначения, их элементы задачи вернуть в необработанные. Коды и связи не меняются
 		/// </summary>
 		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
 		/// <param name="codesUsage">Использование кодов в других заказах</param>
 		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
-		/// <returns>Исключённые групповые коды с использованием их бутылки в другом заказе</returns>
-		public static IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> ExcludeGroupCodesUsedInOtherOrders(
+		/// <returns>Перенесённые групповые коды с использованием их бутылки в другом заказе</returns>
+		public static IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
 			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			TrueMarkCodesUsageInOtherOrders codesUsage,
 			List<EdoTaskItem> unprocessedTaskItems)
 		{
-			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
+			var groupCodesWithBottlesInOtherOrders = codesUsage.GroupCodesWithBottlesInOtherOrders.ToList();
 
-			var excludedGroupCodeIds = new HashSet<int>(groupCodesWithTaskItems
-				.ExcludeGroupCodes(groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id), unprocessedTaskItems)
+			var movedGroupCodeIds = new HashSet<int>(groupCodesWithTaskItems
+				.MoveGroupCodesToIndividualSelection(
+					groupCodesWithBottlesInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id),
+					unprocessedTaskItems)
 				.Select(x => x.Id));
 
-			return groupCodesUsedInOtherOrders
-				.Where(x => excludedGroupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
+			return groupCodesWithBottlesInOtherOrders
+				.Where(x => movedGroupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
 				.ToList();
 		}
 	}

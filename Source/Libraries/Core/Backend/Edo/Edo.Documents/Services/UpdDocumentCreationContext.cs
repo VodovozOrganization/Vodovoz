@@ -52,8 +52,8 @@ namespace Edo.Documents.Services
 			/// <summary>
 			/// Агрегатные коды над кодами задачи, бутылка которых использована в другом заказе: целиком не идут, связи снимаются
 			/// </summary>
-			public IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> AggregateCodesUsedInOtherOrders { get; set; } =
-				new List<TrueMarkAggregateCodeUsedInOtherOrder>();
+			public IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> AggregateCodesWithBottlesInOtherOrders { get; set; } =
+				new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
 		}
 	}
 }

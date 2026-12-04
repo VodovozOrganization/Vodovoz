@@ -600,11 +600,11 @@ namespace Edo.Common.Services
 		/// Агрегатные коды, хотя бы одна бутылка которых на любом уровне использована в другом заказе,
 		/// с первой найденной такой бутылкой
 		/// </summary>
-		private static IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> FindAggregateCodesUsedInOtherOrders(
+		private static IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> FindAggregateCodesUsedInOtherOrders(
 			IEnumerable<TrueMarkAnyCode> aggregates,
 			IReadOnlyDictionary<int, TrueMarkCodeUsageInOtherOrder> usages)
 		{
-			var aggregateCodes = new List<TrueMarkAggregateCodeUsedInOtherOrder>();
+			var aggregateCodes = new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
 
 			foreach(var aggregate in aggregates)
 			{
@@ -614,7 +614,7 @@ namespace Edo.Common.Services
 
 				if(usage != null)
 				{
-					aggregateCodes.Add(new TrueMarkAggregateCodeUsedInOtherOrder(aggregate, usage));
+					aggregateCodes.Add(new TrueMarkAggregateCodeWithBottleInOtherOrder(aggregate, usage));
 				}
 			}
 
