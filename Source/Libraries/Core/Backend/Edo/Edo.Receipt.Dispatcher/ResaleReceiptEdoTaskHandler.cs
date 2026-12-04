@@ -16,6 +16,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
 using Edo.Common.Aggregation;
+using Edo.Common.Services;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
@@ -46,6 +47,7 @@ namespace Edo.Receipt.Dispatcher
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly EdoCancellationService _edoCancellationService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 		private readonly int _maxCodesInReceipt;
 
 		public ResaleReceiptEdoTaskHandler(
@@ -62,7 +64,8 @@ namespace Edo.Receipt.Dispatcher
 			IOrganizationSettings organizationSettings,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			IPublishEndpoint publishEndpoint,
-			EdoCancellationService edoCancellationService
+			EdoCancellationService edoCancellationService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -79,6 +82,8 @@ namespace Edo.Receipt.Dispatcher
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 
 			_maxCodesInReceipt = _edoReceiptSettings.MaxCodesInReceiptCount;
 		}
@@ -290,6 +295,12 @@ namespace Edo.Receipt.Dispatcher
 		/// <returns></returns>
 		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
 		{
+			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
+				_uow,
+				receiptEdoTask.Items,
+				receiptEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
 			//создать или обновить немаркированные позиции
 			var mainFiscalDocument = UpdateUnmarkedFiscalDocument(receiptEdoTask);
 
@@ -353,6 +364,7 @@ namespace Edo.Receipt.Dispatcher
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
 			await ExcludeGroupCodesUsedInActiveDocumentsAsync(receiptEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
+			await ExcludeGroupCodesUsedInOtherOrdersAsync(receiptEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -664,6 +676,37 @@ namespace Edo.Receipt.Dispatcher
 					receiptEdoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
 			}
+		}
+
+		/// <summary>
+		/// Исключает из целого назначения упаковки, бутылка которых использована в другом заказе. Связи не меняются
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder>> ExcludeGroupCodesUsedInOtherOrdersAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			var order = receiptEdoTask.FormalEdoRequest.Order;
+
+			var excludedGroupCodes = await _trueMarkCodeHierarchyService.ExcludeGroupCodesUsedInOtherOrdersAsync(
+				_uow,
+				groupCodesWithTaskItems,
+				unprocessedCodes,
+				order.Id,
+				cancellationToken);
+
+			foreach(var groupCode in excludedGroupCodes)
+			{
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
+					groupCode.DisplayCode,
+					receiptEdoTask.Id,
+					order.Id,
+					groupCode.Usage.ToReason());
+			}
+
+			return excludedGroupCodes;
 		}
 
 		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(

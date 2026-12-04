@@ -89,7 +89,7 @@ namespace Receipt.Dispatcher.Tests
 				new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(factory, Array.Empty<IEdoTaskValidator>())),
 				Substitute.For<IServiceProvider>(), registrar);
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
-			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
+			var identificationCodeService = TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
 				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus),
 				Substitute.For<IEdoRepository>(),

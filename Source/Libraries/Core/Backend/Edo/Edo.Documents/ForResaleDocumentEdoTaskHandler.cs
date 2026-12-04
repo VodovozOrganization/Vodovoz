@@ -396,34 +396,23 @@ namespace Edo.Documents
 			List<EdoTaskItem> unprocessedCodes,
 			CancellationToken cancellationToken)
 		{
-			if(!groupCodesWithTaskItems.Any())
-			{
-				return;
-			}
-
 			var order = documentEdoTask.FormalEdoRequest.Order;
 
-			var codesUsage = await _trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+			var excludedGroupCodes = await _trueMarkCodeHierarchyService.ExcludeGroupCodesUsedInOtherOrdersAsync(
 				_uow,
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
-				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
-				new[] { order.Id },
+				groupCodesWithTaskItems,
+				unprocessedCodes,
+				order.Id,
 				cancellationToken);
-
-			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
-
-			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
-				groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id),
-				unprocessedCodes);
 
 			foreach(var groupCode in excludedGroupCodes)
 			{
 				_logger.LogInformation(
 					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					groupCode.IdentificationCode,
+					groupCode.DisplayCode,
 					documentEdoTask.Id,
 					order.Id,
-					groupCodesUsedInOtherOrders.First(x => x.Code.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
+					groupCode.Usage.ToReason());
 			}
 		}
 

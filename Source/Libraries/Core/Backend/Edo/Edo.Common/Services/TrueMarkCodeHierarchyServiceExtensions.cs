@@ -1,4 +1,5 @@
-﻿using QS.DomainModel.UoW;
+﻿using Edo.Common.Aggregation;
+using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,11 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Errors;
+using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Edo.Common.Services
 {
 	/// <summary>
-	/// Проверки кодов задачи ЭДО через сервис иерархии кодов
+	/// Проверки кодов задачи ЭДО на использование в других заказах
 	/// </summary>
 	public static class TrueMarkCodeHierarchyServiceExtensions
 	{
@@ -41,16 +44,9 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(taskItems));
 			}
 
-			var codes = taskItems
-				.Select(x => x.ProductCode)
-				.Where(x => x != null)
-				.Select(x => x.ResultCode ?? x.SourceCode)
-				.Where(x => x != null)
-				.ToList();
-
 			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				unitOfWork,
-				codes,
+				GetCodesToSpecify(taskItems),
 				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				new[] { orderId },
 				cancellationToken);
@@ -66,5 +62,138 @@ namespace Edo.Common.Services
 				throw new CodeDuplicatedException(string.Join("; ", messages));
 			}
 		}
+
+		/// <summary>
+		/// Проверяет коды, которые задача укажет (итоговый, если назначен, иначе отсканированный),
+		/// и сбрасывает использованные в другом заказе (см. <see cref="ResetCodesUsedInOtherOrders"/>)
+		/// </summary>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="taskItems">Элементы задачи</param>
+		/// <param name="orderId">Id заказа задачи</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Использование сброшенных кодов в других заказах</returns>
+		public static async Task<IReadOnlyList<TrueMarkCodeUsageInOtherOrder>> ResetTaskCodesUsedInOtherOrdersAsync(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IUnitOfWork unitOfWork,
+			IEnumerable<EdoTaskItem> taskItems,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			if(trueMarkCodeHierarchyService is null)
+			{
+				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
+			}
+
+			if(taskItems is null)
+			{
+				throw new ArgumentNullException(nameof(taskItems));
+			}
+
+			var taskItemsList = taskItems.ToList();
+
+			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+				unitOfWork,
+				GetCodesToSpecify(taskItemsList),
+				Enumerable.Empty<TrueMarkIdentificationCode>(),
+				new[] { orderId },
+				cancellationToken);
+
+			return taskItemsList.ResetCodesUsedInOtherOrders(codesUsage);
+		}
+
+		/// <summary>
+		/// Сбрасывает коды задачи, использованные в другом заказе: итоговый код снимается,
+		/// строка кода помечается дублем, дальше её заменит код из пула
+		/// </summary>
+		/// <param name="taskItems">Элементы задачи</param>
+		/// <param name="codesUsage">Использование кодов в других заказах</param>
+		/// <returns>Использование сброшенных кодов в других заказах</returns>
+		public static IReadOnlyList<TrueMarkCodeUsageInOtherOrder> ResetCodesUsedInOtherOrders(
+			this IEnumerable<EdoTaskItem> taskItems,
+			TrueMarkCodesUsageInOtherOrders codesUsage)
+		{
+			if(taskItems is null)
+			{
+				throw new ArgumentNullException(nameof(taskItems));
+			}
+
+			if(codesUsage is null)
+			{
+				throw new ArgumentNullException(nameof(codesUsage));
+			}
+
+			var resetCodesUsages = new List<TrueMarkCodeUsageInOtherOrder>();
+
+			foreach(var productCode in taskItems.Select(x => x.ProductCode).Where(x => x != null))
+			{
+				var code = productCode.ResultCode ?? productCode.SourceCode;
+
+				if(code is null || !codesUsage.CodeUsages.TryGetValue(code.Id, out var usage))
+				{
+					continue;
+				}
+
+				productCode.ResultCode = null;
+				productCode.Problem = ProductCodeProblem.Duplicate;
+				productCode.SourceCodeStatus = SourceProductCodeStatus.Problem;
+
+				resetCodesUsages.Add(usage);
+			}
+
+			return resetCodesUsages;
+		}
+
+		/// <summary>
+		/// Исключает из подбора групповые коды, бутылка которых на любом уровне использована в другом заказе,
+		/// их элементы задачи возвращает в необработанные. Связи кодов не меняются
+		/// </summary>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
+		/// <param name="orderId">Id заказа задачи</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Исключённые групповые коды с использованием их бутылки в другом заказе</returns>
+		public static async Task<IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder>> ExcludeGroupCodesUsedInOtherOrdersAsync(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IUnitOfWork unitOfWork,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedTaskItems,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			if(trueMarkCodeHierarchyService is null)
+			{
+				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
+			}
+
+			if(groupCodesWithTaskItems is null)
+			{
+				throw new ArgumentNullException(nameof(groupCodesWithTaskItems));
+			}
+
+			if(!groupCodesWithTaskItems.Any())
+			{
+				return Array.Empty<TrueMarkAggregateCodeUsedInOtherOrder>();
+			}
+
+			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+				unitOfWork,
+				Enumerable.Empty<TrueMarkIdentificationCode>(),
+				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
+				new[] { orderId },
+				cancellationToken);
+
+			return groupCodesWithTaskItems.ExcludeGroupCodesUsedInOtherOrders(codesUsage, unprocessedTaskItems);
+		}
+
+		private static IEnumerable<TrueMarkIdentificationCode> GetCodesToSpecify(IEnumerable<EdoTaskItem> taskItems) =>
+			taskItems
+				.Select(x => x.ProductCode)
+				.Where(x => x != null)
+				.Select(x => x.ResultCode ?? x.SourceCode)
+				.Where(x => x != null)
+				.ToList();
 	}
 }

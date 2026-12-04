@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using Edo.Common.Services;
+using System.Collections.Generic;
 using System.Linq;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
@@ -35,6 +36,30 @@ namespace Edo.Common.Aggregation
 			}
 
 			return excludedGroupCodes;
+		}
+
+		/// <summary>
+		/// Исключить из подбора групповые коды, бутылка которых использована в другом заказе,
+		/// их элементы задачи вернуть в необработанные. Связи кодов не меняются
+		/// </summary>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="codesUsage">Использование кодов в других заказах</param>
+		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
+		/// <returns>Исключённые групповые коды с использованием их бутылки в другом заказе</returns>
+		public static IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> ExcludeGroupCodesUsedInOtherOrders(
+			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			TrueMarkCodesUsageInOtherOrders codesUsage,
+			List<EdoTaskItem> unprocessedTaskItems)
+		{
+			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
+
+			var excludedGroupCodeIds = new HashSet<int>(groupCodesWithTaskItems
+				.ExcludeGroupCodes(groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id), unprocessedTaskItems)
+				.Select(x => x.Id));
+
+			return groupCodesUsedInOtherOrders
+				.Where(x => excludedGroupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
+				.ToList();
 		}
 	}
 }

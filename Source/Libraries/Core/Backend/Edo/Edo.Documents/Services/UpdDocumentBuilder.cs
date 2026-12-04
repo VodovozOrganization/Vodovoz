@@ -1034,22 +1034,11 @@ namespace Edo.Documents.Services
 				new[] { order.Id },
 				cancellationToken);
 
-			foreach(var productCode in productCodes)
+			foreach(var usage in documentEdoTask.Items.ResetCodesUsedInOtherOrders(codesUsage))
 			{
-				var code = productCode.ResultCode ?? productCode.SourceCode;
-
-				if(code is null || !codesUsage.CodeUsages.TryGetValue(code.Id, out var usage))
-				{
-					continue;
-				}
-
-				productCode.ResultCode = null;
-				productCode.Problem = ProductCodeProblem.Duplicate;
-				productCode.SourceCodeStatus = SourceProductCodeStatus.Problem;
-
 				_logger.LogInformation(
 					"Код {IdentificationCode} задачи {EdoTaskId} заказа {OrderId} не идёт в документ и заменяется кодом из пула: {Reason}",
-					code.IdentificationCode,
+					usage.Code.IdentificationCode,
 					documentEdoTask.Id,
 					order.Id,
 					usage.ToReason());
@@ -1064,20 +1053,14 @@ namespace Edo.Documents.Services
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes)
 		{
-			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
-
-			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
-				groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id),
-				unprocessedCodes);
-
-			foreach(var groupCode in excludedGroupCodes)
+			foreach(var groupCode in groupCodesWithTaskItems.ExcludeGroupCodesUsedInOtherOrders(codesUsage, unprocessedCodes))
 			{
 				_logger.LogInformation(
 					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					groupCode.IdentificationCode,
+					groupCode.DisplayCode,
 					documentEdoTask.Id,
 					documentEdoTask.FormalEdoRequest.Order.Id,
-					groupCodesUsedInOtherOrders.First(x => x.Code.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
+					groupCode.Usage.ToReason());
 			}
 		}
 
