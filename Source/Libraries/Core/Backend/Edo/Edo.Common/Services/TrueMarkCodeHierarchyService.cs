@@ -54,7 +54,7 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task DeleteDocumentAggregatesAsync(
+		public async Task DeleteDocumentAggregateCodesAsync(
 			IUnitOfWork unitOfWork,
 			int edoTaskId,
 			IEnumerable<TrueMarkGroupCode> documentGroupCodes,
@@ -493,7 +493,7 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<TrueMarkCodesUsageCheckResult> GetCodesUsageInOtherOrdersAsync(
+		public async Task<TrueMarkCodesUsageInOtherOrders> GetCodesUsageInOtherOrdersAsync(
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codes,
 			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
@@ -519,14 +519,14 @@ namespace Edo.Common.Services
 				.Where(x => x != null)
 				.ToList();
 
-			var codesInAggregates = aggregatedCodes
+			var codesInAggregateCodes = aggregatedCodes
 				.Where(x => x != null && (x.ParentGroupCodeId.HasValue || x.ParentTransportCodeId.HasValue))
 				.ToList();
 
-			var codesInAggregatesIds = codesInAggregates.Select(x => x.Id).ToArray();
+			var codesInAggregateCodesIds = codesInAggregateCodes.Select(x => x.Id).ToArray();
 
-			var aggregates = GetRootAggregates(unitOfWork, codesInAggregates)
-				.SelectMany(x => x.GetAggregatesContaining(codesInAggregatesIds))
+			var aggregates = GetRootAggregateCodes(unitOfWork, codesInAggregateCodes)
+				.SelectMany(x => x.GetAggregateCodesContaining(codesInAggregateCodesIds))
 				.ToList();
 
 			var codesToCheck = checkedCodes
@@ -536,7 +536,7 @@ namespace Edo.Common.Services
 
 			if(!codesToCheck.Any())
 			{
-				return TrueMarkCodesUsageCheckResult.Empty;
+				return TrueMarkCodesUsageInOtherOrders.Empty;
 			}
 
 			var resultCodeUsages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(codesToCheck.Keys, cancellationToken);
@@ -548,7 +548,7 @@ namespace Edo.Common.Services
 				.GroupBy(x => x.IdentificationCodeId)
 				.ToDictionary(
 					x => x.Key,
-					x => new CodeUsageInOtherOrder(codesToCheck[x.Key], x.First().OrderId, x.First().ProductCodeId));
+					x => new TrueMarkCodeUsageInOtherOrder(codesToCheck[x.Key], x.First().OrderId, x.First().ProductCodeId));
 
 			var codeUsages = checkedCodes
 				.Select(x => x.Id)
@@ -556,20 +556,20 @@ namespace Edo.Common.Services
 				.Where(usages.ContainsKey)
 				.ToDictionary(x => x, x => usages[x]);
 
-			return new TrueMarkCodesUsageCheckResult(codeUsages, FindBusyAggregates(aggregates, usages));
+			return new TrueMarkCodesUsageInOtherOrders(codeUsages, FindAggregateCodesUsedInOtherOrders(aggregates, usages));
 		}
 
 		/// <summary>
-		/// Корни деревьев агрегатов над кодами, без повторов
+		/// Корни деревьев агрегатных кодов над кодами, без повторов
 		/// </summary>
-		private IReadOnlyList<TrueMarkAnyCode> GetRootAggregates(
+		private IReadOnlyList<TrueMarkAnyCode> GetRootAggregateCodes(
 			IUnitOfWork unitOfWork,
-			IEnumerable<TrueMarkIdentificationCode> codesInAggregates)
+			IEnumerable<TrueMarkIdentificationCode> codesInAggregateCodes)
 		{
 			var roots = new Dictionary<string, TrueMarkAnyCode>();
 			var resolvedParents = new HashSet<string>();
 
-			foreach(var code in codesInAggregates)
+			foreach(var code in codesInAggregateCodes)
 			{
 				if(!resolvedParents.Add($"{code.ParentGroupCodeId}:{code.ParentTransportCodeId}"))
 				{
@@ -597,14 +597,14 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Агрегаты, хотя бы одна бутылка которых на любом уровне использована в другом заказе,
+		/// Агрегатные коды, хотя бы одна бутылка которых на любом уровне использована в другом заказе,
 		/// с первой найденной такой бутылкой
 		/// </summary>
-		private static IReadOnlyList<BusyAggregate> FindBusyAggregates(
+		private static IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> FindAggregateCodesUsedInOtherOrders(
 			IEnumerable<TrueMarkAnyCode> aggregates,
-			IReadOnlyDictionary<int, CodeUsageInOtherOrder> usages)
+			IReadOnlyDictionary<int, TrueMarkCodeUsageInOtherOrder> usages)
 		{
-			var busyAggregates = new List<BusyAggregate>();
+			var aggregateCodes = new List<TrueMarkAggregateCodeUsedInOtherOrder>();
 
 			foreach(var aggregate in aggregates)
 			{
@@ -614,11 +614,11 @@ namespace Edo.Common.Services
 
 				if(usage != null)
 				{
-					busyAggregates.Add(new BusyAggregate(aggregate, usage));
+					aggregateCodes.Add(new TrueMarkAggregateCodeUsedInOtherOrder(aggregate, usage));
 				}
 			}
 
-			return busyAggregates;
+			return aggregateCodes;
 		}
 	}
 }

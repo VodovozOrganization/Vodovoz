@@ -215,7 +215,7 @@ namespace Edo.Documents
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
 			await ExcludeGroupCodesUsedInActiveDocumentsAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
-			await ExcludeBusyGroupCodesAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
+			await ExcludeGroupCodesUsedInOtherOrdersAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 			var orderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray();
 			
 			var updInventPositions = new List<UpdInventPosition>();
@@ -390,7 +390,7 @@ namespace Edo.Documents
 		/// <summary>
 		/// Исключает из целого назначения упаковки, бутылка которых использована в другом заказе. Связи не меняются
 		/// </summary>
-		private async Task ExcludeBusyGroupCodesAsync(
+		private async Task ExcludeGroupCodesUsedInOtherOrdersAsync(
 			DocumentEdoTask documentEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes,
@@ -410,10 +410,10 @@ namespace Edo.Documents
 				new[] { order.Id },
 				cancellationToken);
 
-			var busyGroupCodes = codesUsage.BusyGroupCodes.ToList();
+			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
 
 			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
-				busyGroupCodes.Select(x => x.Aggregate.TrueMarkGroupCode.Id),
+				groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id),
 				unprocessedCodes);
 
 			foreach(var groupCode in excludedGroupCodes)
@@ -423,7 +423,7 @@ namespace Edo.Documents
 					groupCode.IdentificationCode,
 					documentEdoTask.Id,
 					order.Id,
-					busyGroupCodes.First(x => x.Aggregate.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
+					groupCodesUsedInOtherOrders.First(x => x.Code.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
 			}
 		}
 

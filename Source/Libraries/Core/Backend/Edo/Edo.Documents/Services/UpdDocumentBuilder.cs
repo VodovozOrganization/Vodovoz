@@ -84,7 +84,7 @@ namespace Edo.Documents.Services
 			var codesUsage = await ResetTaskCodesUsedInOtherOrdersAsync(documentEdoTask, cancellationToken);
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
 			await ExcludeGroupCodesUsedInActiveDocumentsAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
-			ExcludeBusyGroupCodes(documentEdoTask, codesUsage, groupCodesWithTaskItems, unprocessedCodes);
+			ExcludeGroupCodesUsedInOtherOrders(documentEdoTask, codesUsage, groupCodesWithTaskItems, unprocessedCodes);
 
 			// ---------------------------------------------------------------------
 			// алгоритм назначения кодов на товары в заказе
@@ -98,7 +98,7 @@ namespace Edo.Documents.Services
 				UnprocessedCodes = unprocessedCodes,
 				GroupCodesWithTaskItems = groupCodesWithTaskItems,
 				OrderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray(),
-				BusyAggregates = codesUsage.BusyAggregates
+				AggregateCodesUsedInOtherOrders = codesUsage.AggregateCodes
 			};
 
 			// 1. Создаем инвентарные позиции и собираем информацию о необходимых кодах
@@ -110,8 +110,8 @@ namespace Edo.Documents.Services
 			// 3. Создаем TaskItem'ы и привязываем полученные коды
 			await AssignLoadedCodesAsync(context, loadedCodesByGtin, cancellationToken);
 
-			// Связи занятых агрегатов снимаются после распределения: до него распределение идёт по нашей иерархии
-			await RemoveBusyAggregatesLinksAsync(context, cancellationToken);
+			// Связи занятых агрегатных кодов снимаются после распределения: до него распределение идёт по нашей иерархии
+			await RemoveAggregateCodesUsedInOtherOrdersLinksAsync(context, cancellationToken);
 
 			// 4. Очищаем неиспользованные коды
 			CleanupUnusedCodes(context);
@@ -1014,10 +1014,10 @@ namespace Edo.Documents.Services
 
 
 		/// <summary>
-		/// Проверка кодов задачи и агрегатов над ними на использование в других заказах.
+		/// Проверка кодов задачи и агрегатных кодов над ними на использование в других заказах.
 		/// Код задачи, использованный в другом заказе, сбрасывается, дальше его заменит код из пула
 		/// </summary>
-		private async Task<TrueMarkCodesUsageCheckResult> ResetTaskCodesUsedInOtherOrdersAsync(
+		private async Task<TrueMarkCodesUsageInOtherOrders> ResetTaskCodesUsedInOtherOrdersAsync(
 			DocumentEdoTask documentEdoTask,
 			CancellationToken cancellationToken)
 		{
@@ -1058,16 +1058,16 @@ namespace Edo.Documents.Services
 			return codesUsage;
 		}
 
-		private void ExcludeBusyGroupCodes(
+		private void ExcludeGroupCodesUsedInOtherOrders(
 			DocumentEdoTask documentEdoTask,
-			TrueMarkCodesUsageCheckResult codesUsage,
+			TrueMarkCodesUsageInOtherOrders codesUsage,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes)
 		{
-			var busyGroupCodes = codesUsage.BusyGroupCodes.ToList();
+			var groupCodesUsedInOtherOrders = codesUsage.GroupCodes.ToList();
 
 			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
-				busyGroupCodes.Select(x => x.Aggregate.TrueMarkGroupCode.Id),
+				groupCodesUsedInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id),
 				unprocessedCodes);
 
 			foreach(var groupCode in excludedGroupCodes)
@@ -1077,33 +1077,33 @@ namespace Edo.Documents.Services
 					groupCode.IdentificationCode,
 					documentEdoTask.Id,
 					documentEdoTask.FormalEdoRequest.Order.Id,
-					busyGroupCodes.First(x => x.Aggregate.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
+					groupCodesUsedInOtherOrders.First(x => x.Code.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
 			}
 		}
 
 		/// <summary>
-		/// Снимает связи агрегатов, бутылка которых использована в другом заказе.
+		/// Снимает связи агрегатных кодов, бутылка которых использована в другом заказе.
 		/// Разбор идёт от занятой бутылки: снимаются паллета над ней и её упаковка,
 		/// упаковки без занятых бутылок, взятые в документ целиком, остаются упаковками
 		/// </summary>
-		private async Task RemoveBusyAggregatesLinksAsync(UpdDocumentCreationContext context, CancellationToken cancellationToken)
+		private async Task RemoveAggregateCodesUsedInOtherOrdersLinksAsync(UpdDocumentCreationContext context, CancellationToken cancellationToken)
 		{
 			var disaggregatedCodeIds = new HashSet<int>();
 
-			foreach(var busyAggregate in context.BusyAggregates)
+			foreach(var aggregateCode in context.AggregateCodesUsedInOtherOrders)
 			{
-				if(disaggregatedCodeIds.Add(busyAggregate.Usage.Code.Id))
+				if(disaggregatedCodeIds.Add(aggregateCode.Usage.Code.Id))
 				{
-					await _updTransportCodeService.DisaggregateCodeAsync(busyAggregate.Usage.Code, cancellationToken);
+					await _updTransportCodeService.DisaggregateCodeAsync(aggregateCode.Usage.Code, cancellationToken);
 				}
 
 				_logger.LogInformation(
 					"Связи агрегата {AggregateCode} ({AggregateKind}) сняты при подготовке документа задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					busyAggregate.AggregateCode,
-					busyAggregate.Kind,
+					aggregateCode.DisplayCode,
+					aggregateCode.Kind,
 					context.DocumentEdoTask.Id,
 					context.Order.Id,
-					busyAggregate.Usage.ToReason());
+					aggregateCode.Usage.ToReason());
 			}
 		}
 

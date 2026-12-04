@@ -27,7 +27,7 @@ using Xunit;
 
 namespace EdoServices.Tests
 {
-	public class EdoCancellationServiceAggregatesTests
+	public class EdoCancellationServiceAggregateCodesTests
 	{
 		private const int _taskId = 5;
 		private const int _orderId = 10;
@@ -38,7 +38,7 @@ namespace EdoServices.Tests
 		private readonly IEdoRepository _edoRepository = Substitute.For<IEdoRepository>();
 		private readonly EdoCancellationService _service;
 
-		public EdoCancellationServiceAggregatesTests()
+		public EdoCancellationServiceAggregateCodesTests()
 		{
 			var uowFactory = Substitute.For<IUnitOfWorkFactory>();
 			var validator = Substitute.For<IEdoCancellationValidator>();
@@ -209,14 +209,14 @@ namespace EdoServices.Tests
 		private async Task AssertAggregatesNotDeletedAsync()
 		{
 			await _trueMarkCodeService.DidNotReceiveWithAnyArgs()
-				.DeleteDocumentAggregatesAsync(default, default, default, default, default);
+				.DeleteDocumentAggregateCodesAsync(default, default, default, default, default);
 		}
 
 		private async Task AssertAggregatesDeletedAsync(
 			IEnumerable<TrueMarkGroupCode> groupCodes,
 			IEnumerable<TrueMarkIdentificationCode> individualCodes)
 		{
-			await _trueMarkCodeService.Received(1).DeleteDocumentAggregatesAsync(
+			await _trueMarkCodeService.Received(1).DeleteDocumentAggregateCodesAsync(
 				_uow,
 				_taskId,
 				Arg.Is<IEnumerable<TrueMarkGroupCode>>(x => x.SequenceEqual(groupCodes)),

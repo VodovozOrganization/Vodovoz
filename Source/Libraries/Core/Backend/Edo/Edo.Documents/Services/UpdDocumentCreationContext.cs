@@ -50,9 +50,10 @@ namespace Edo.Documents.Services
 			public List<UpdPendingCodeItem> PendingCodeItems { get; set; } = new List<UpdPendingCodeItem>();
 
 			/// <summary>
-			/// Агрегаты над кодами задачи, бутылка которых использована в другом заказе: целиком не идут, связи снимаются
+			/// Агрегатные коды над кодами задачи, бутылка которых использована в другом заказе: целиком не идут, связи снимаются
 			/// </summary>
-			public IReadOnlyList<BusyAggregate> BusyAggregates { get; set; } = new List<BusyAggregate>();
+			public IReadOnlyList<TrueMarkAggregateCodeUsedInOtherOrder> AggregateCodesUsedInOtherOrders { get; set; } =
+				new List<TrueMarkAggregateCodeUsedInOtherOrder>();
 		}
 	}
 }

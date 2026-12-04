@@ -123,12 +123,12 @@ namespace Vodovoz.Core.Domain.TrueMark
 				.Select(x => x.TrueMarkIdentificationCode);
 
 		/// <summary>
-		/// Агрегаты (сам код и вложенные в него групповые и транспортные коды), в составе которых на любом уровне
+		/// Агрегатные коды (сам код и вложенные в него групповые и транспортные коды), в составе которых на любом уровне
 		/// есть хотя бы один из указанных экземплярных кодов
 		/// </summary>
 		/// <param name="identificationCodeIds">Id экземплярных кодов</param>
 		/// <returns>Групповые и транспортные коды, вложенные - раньше внешних</returns>
-		public IReadOnlyList<TrueMarkAnyCode> GetAggregatesContaining(IEnumerable<int> identificationCodeIds)
+		public IReadOnlyList<TrueMarkAnyCode> GetAggregateCodesContaining(IEnumerable<int> identificationCodeIds)
 		{
 			if(identificationCodeIds is null)
 			{
@@ -137,12 +137,12 @@ namespace Vodovoz.Core.Domain.TrueMark
 
 			var aggregates = new List<TrueMarkAnyCode>();
 
-			CollectAggregatesContaining(this, new HashSet<int>(identificationCodeIds), aggregates);
+			CollectAggregateCodesContaining(this, new HashSet<int>(identificationCodeIds), aggregates);
 
 			return aggregates;
 		}
 
-		private static bool CollectAggregatesContaining(
+		private static bool CollectAggregateCodesContaining(
 			TrueMarkAnyCode code,
 			HashSet<int> identificationCodeIds,
 			List<TrueMarkAnyCode> aggregates)
@@ -162,10 +162,10 @@ namespace Vodovoz.Core.Domain.TrueMark
 
 			var containsCodes = false;
 
-			// Обходятся все вложенные коды, чтобы собрать и вложенные агрегаты
+			// Обходятся все вложенные коды, чтобы собрать и вложенные агрегатные коды
 			foreach(var innerCode in innerCodes)
 			{
-				containsCodes |= CollectAggregatesContaining(innerCode, identificationCodeIds, aggregates);
+				containsCodes |= CollectAggregateCodesContaining(innerCode, identificationCodeIds, aggregates);
 			}
 
 			if(containsCodes)

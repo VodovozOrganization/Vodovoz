@@ -276,7 +276,7 @@ namespace Edo.Admin
 			OrderEdoTask orderTask,
 			CancellationToken cancellationToken)
 		{
-			await ProcessAggregatesOnCancellationAsync(unitOfWork, orderTask, cancellationToken);
+			await ProcessAggregateCodesOnCancellationAsync(unitOfWork, orderTask, cancellationToken);
 
 			foreach(var item in orderTask.Items)
 			{
@@ -286,17 +286,17 @@ namespace Edo.Admin
 		}
 
 		/// <summary>
-		/// Агрегаты удаляются только у УПД клиенту не на перепродажу, коды документа которого прошли через ЧЗ,
-		/// и только агрегаты, указанные в документе, с паллетами над ними
+		/// Агрегатные коды удаляются только у УПД клиенту не на перепродажу, коды документа которого прошли через ЧЗ,
+		/// и только агрегатные коды, указанные в документе, с паллетами над ними
 		/// </summary>
-		private async Task ProcessAggregatesOnCancellationAsync(
+		private async Task ProcessAggregateCodesOnCancellationAsync(
 			IUnitOfWork unitOfWork,
 			OrderEdoTask orderTask,
 			CancellationToken cancellationToken)
 		{
 			if(!(orderTask is DocumentEdoTask documentTask) || documentTask.DocumentType != EdoDocumentType.UPD)
 			{
-				LogAggregatesKeptOnCancellation(orderTask, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
+				LogAggregateCodesKeptOnCancellation(orderTask, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
 				return;
 			}
 
@@ -304,7 +304,7 @@ namespace Edo.Admin
 
 			if(order.IsOrderForResale)
 			{
-				LogAggregatesKeptOnCancellation(orderTask, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
+				LogAggregateCodesKeptOnCancellation(orderTask, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
 				return;
 			}
 
@@ -312,7 +312,7 @@ namespace Edo.Admin
 
 			if(documentCodes.Count == 0)
 			{
-				LogAggregatesKeptOnCancellation(orderTask, "в документе задачи нет кодов");
+				LogAggregateCodesKeptOnCancellation(orderTask, "в документе задачи нет кодов");
 				return;
 			}
 
@@ -326,7 +326,7 @@ namespace Edo.Admin
 
 			if(!checkResult.CodesPassed)
 			{
-				LogAggregatesKeptOnCancellation(orderTask, checkResult.Basis.GetEnumTitle());
+				LogAggregateCodesKeptOnCancellation(orderTask, checkResult.Basis.GetEnumTitle());
 				return;
 			}
 
@@ -335,7 +335,7 @@ namespace Edo.Admin
 				documentTask.Id,
 				checkResult.Basis.GetEnumTitle());
 
-			await _trueMarkCodeService.DeleteDocumentAggregatesAsync(
+			await _trueMarkCodeService.DeleteDocumentAggregateCodesAsync(
 				unitOfWork,
 				documentTask.Id,
 				documentCodes.Where(x => x.GroupCode != null).Select(x => x.GroupCode).ToArray(),
@@ -368,7 +368,7 @@ namespace Edo.Admin
 		/// <summary>
 		/// Берётся итоговый код строки задачи, а если он ещё не выбран - исходный
 		/// </summary>
-		private void LogAggregatesKeptOnCancellation(OrderEdoTask orderTask, string reason)
+		private void LogAggregateCodesKeptOnCancellation(OrderEdoTask orderTask, string reason)
 		{
 			var taskCodes = orderTask.Items
 				.Select(x => x.ProductCode?.ResultCode ?? x.ProductCode?.SourceCode)

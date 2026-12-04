@@ -10,7 +10,7 @@ namespace Edo.Common.Services
 	public interface ITrueMarkCodeHierarchyService
 	{
 		/// <summary>
-		/// Удаляет агрегаты, указанные в документе: упаковки, указанные целиком (с вложенными упаковками),
+		/// Удаляет агрегатные коды, указанные в документе: упаковки, указанные целиком (с вложенными упаковками),
 		/// упаковки, с которыми ещё связаны указанные поштучно бутылки, и все паллеты над ними.
 		/// Ссылки документов на удаляемые упаковки снимаются. Бутылки освобождаются.
 		/// Соседние упаковки удаляемых паллет сохраняются со своими бутылками, снимается только их связь с паллетой
@@ -20,7 +20,7 @@ namespace Edo.Common.Services
 		/// <param name="documentGroupCodes">Упаковки, указанные в документе целиком</param>
 		/// <param name="documentIndividualCodes">Бутылки, указанные в документе поштучно</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		Task DeleteDocumentAggregatesAsync(
+		Task DeleteDocumentAggregateCodesAsync(
 			IUnitOfWork unitOfWork,
 			int edoTaskId,
 			IEnumerable<TrueMarkGroupCode> documentGroupCodes,
@@ -36,17 +36,17 @@ namespace Edo.Common.Services
 		TrueMarkAnyCode GetParentGroupCode(IUnitOfWork unitOfWork, TrueMarkAnyCode trueMarkAnyCode);
 
 		/// <summary>
-		/// Использование кодов и бутылок агрегатов над кодами в других заказах по нашей базе.
+		/// Использование кодов и бутылок агрегатных кодов над кодами в других заказах по нашей базе.
 		/// Код использован, если он итоговый код принятой или заменённой строки кода товара заказа не из числа своих.
 		/// Код строки, заказ которой определить нельзя, считается использованным
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>
 		/// <param name="codes">Коды, которые проверяются сами</param>
-		/// <param name="aggregatedCodes">Коды, агрегаты над которыми проверяются на всех уровнях</param>
+		/// <param name="aggregatedCodes">Коды, агрегатные коды над которыми проверяются на всех уровнях</param>
 		/// <param name="ownOrderIds">Id своих заказов: их строки кодов не учитываются</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Занятые коды из <paramref name="codes"/> и занятые агрегаты</returns>
-		Task<TrueMarkCodesUsageCheckResult> GetCodesUsageInOtherOrdersAsync(
+		/// <returns>Занятые коды из <paramref name="codes"/> и занятые агрегатные коды</returns>
+		Task<TrueMarkCodesUsageInOtherOrders> GetCodesUsageInOtherOrdersAsync(
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codes,
 			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,

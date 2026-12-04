@@ -67,9 +67,9 @@ namespace Receipt.Dispatcher.Tests
 			var result = await CheckAsync(bottles.Take(2), bottles.Take(2));
 
 			Assert.Empty(result.CodeUsages);
-			Assert.Equal(new object[] { group, pallet }, result.BusyAggregates.Select(x => ToEntity(x.Aggregate)));
-			Assert.Equal($"бутылка {bottles[2].IdentificationCode} использована в заказе {_otherOrderId}", result.BusyAggregates[0].Usage.ToReason());
-			Assert.Single(result.BusyGroupCodes);
+			Assert.Equal(new object[] { group, pallet }, result.AggregateCodes.Select(x => ToEntity(x.Code)));
+			Assert.Equal($"бутылка {bottles[2].IdentificationCode} использована в заказе {_otherOrderId}", result.AggregateCodes[0].Usage.ToReason());
+			Assert.Single(result.GroupCodes);
 		}
 
 		[Fact]
@@ -84,7 +84,7 @@ namespace Receipt.Dispatcher.Tests
 			var usage = Assert.Single(result.CodeUsages).Value;
 			Assert.Same(bottles[0], usage.Code);
 			Assert.Equal($"Код {bottles[0].IdentificationCode} уже использован в заказе {_otherOrderId}", ProblemMessage(usage));
-			Assert.Single(result.BusyGroupCodes);
+			Assert.Single(result.GroupCodes);
 		}
 
 		[Fact]
@@ -98,7 +98,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = await CheckAsync(bottles, bottles);
 
 			Assert.Empty(result.CodeUsages);
-			Assert.Empty(result.BusyAggregates);
+			Assert.Empty(result.AggregateCodes);
 		}
 
 		[Fact]
@@ -110,7 +110,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = await CheckAsync(bottles.Take(1), bottles.Take(1), _ownOrderId, _transferOrderId);
 
-			Assert.Empty(result.BusyAggregates);
+			Assert.Empty(result.AggregateCodes);
 		}
 
 		[Fact]
@@ -125,7 +125,7 @@ namespace Receipt.Dispatcher.Tests
 			var usage = Assert.Single(result.CodeUsages).Value;
 			Assert.Equal($"Код {bottles[0].IdentificationCode} уже использован: заказ не определён, строка кода 9001", ProblemMessage(usage));
 			Assert.Equal($"бутылка {bottles[0].IdentificationCode}: заказ не определён, строка кода 9001", usage.ToReason());
-			Assert.Single(result.BusyGroupCodes);
+			Assert.Single(result.GroupCodes);
 		}
 
 		[Fact]
@@ -137,7 +137,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = await CheckAsync(new[] { bottle }, new[] { bottle });
 
 			Assert.Single(result.CodeUsages);
-			Assert.Empty(result.BusyAggregates);
+			Assert.Empty(result.AggregateCodes);
 		}
 
 		[Fact]
@@ -145,12 +145,12 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), Array.Empty<TrueMarkIdentificationCode>());
 
-			Assert.Same(TrueMarkCodesUsageCheckResult.Empty, result);
+			Assert.Same(TrueMarkCodesUsageInOtherOrders.Empty, result);
 			await _trueMarkCodeRepository.DidNotReceive()
 				.GetResultCodeUsagesAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>());
 		}
 
-		private Task<TrueMarkCodesUsageCheckResult> CheckAsync(
+		private Task<TrueMarkCodesUsageInOtherOrders> CheckAsync(
 			IEnumerable<TrueMarkIdentificationCode> codes,
 			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
 			params int[] ownOrderIds) =>
@@ -171,7 +171,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = await CheckAsync(taskBottles, taskBottles);
 
-			Assert.Equal(new object[] { innerGroup, outerGroup }, result.BusyAggregates.Select(x => ToEntity(x.Aggregate)));
+			Assert.Equal(new object[] { innerGroup, outerGroup }, result.AggregateCodes.Select(x => ToEntity(x.Code)));
 		}
 
 		[Fact]
@@ -187,8 +187,8 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), taskBottles);
 
-			Assert.Equal(new object[] { busyGroup, innerPallet, pallet }, result.BusyAggregates.Select(x => ToEntity(x.Aggregate)));
-			Assert.All(result.BusyAggregates, x => Assert.Same(busyBottle, x.Usage.Code));
+			Assert.Equal(new object[] { busyGroup, innerPallet, pallet }, result.AggregateCodes.Select(x => ToEntity(x.Code)));
+			Assert.All(result.AggregateCodes, x => Assert.Same(busyBottle, x.Usage.Code));
 		}
 
 		[Fact]
@@ -202,13 +202,13 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), group.InnerIdentificationCodes.ToArray());
 
-			var busyPallet = Assert.Single(result.BusyAggregates);
-			Assert.Same(pallet, busyPallet.Aggregate.TrueMarkTransportCode);
-			Assert.Equal(AggregateKind.Transport, busyPallet.Kind);
-			Assert.Equal(pallet.RawCode, busyPallet.AggregateCode);
+			var busyPallet = Assert.Single(result.AggregateCodes);
+			Assert.Same(pallet, busyPallet.Code.TrueMarkTransportCode);
+			Assert.Equal(TrueMarkAggregateCodeKind.Transport, busyPallet.Kind);
+			Assert.Equal(pallet.RawCode, busyPallet.DisplayCode);
 		}
 
-		private static string ProblemMessage(CodeUsageInOtherOrder usage) =>
+		private static string ProblemMessage(TrueMarkCodeUsageInOtherOrder usage) =>
 			TrueMarkCodeErrors.CreateTrueMarkCodeIsAlreadyUsedInOrder(usage.Code.IdentificationCode, usage.OrderId, usage.ProductCodeId).Message;
 
 		private void UseAsResultCode(TrueMarkIdentificationCode code, int? orderId, int? productCodeId = null) =>

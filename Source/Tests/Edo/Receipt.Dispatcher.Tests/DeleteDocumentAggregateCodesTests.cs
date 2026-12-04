@@ -16,7 +16,7 @@ using Xunit;
 
 namespace Receipt.Dispatcher.Tests
 {
-	public class DeleteDocumentAggregatesTests
+	public class DeleteDocumentAggregateCodesTests
 	{
 		private const int _edoTaskId = 77;
 
@@ -31,7 +31,7 @@ namespace Receipt.Dispatcher.Tests
 		private readonly TrueMarkCodeHierarchyService _service;
 		private int _nextId = 1;
 
-		public DeleteDocumentAggregatesTests()
+		public DeleteDocumentAggregateCodesTests()
 		{
 			_uow.When(x => x.DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()))
 				.Do(call => _deleted.Add(call[0]));
@@ -198,7 +198,7 @@ namespace Receipt.Dispatcher.Tests
 		private Task DeleteAsync(
 			IEnumerable<TrueMarkGroupCode> groups = null,
 			IEnumerable<TrueMarkIdentificationCode> bottles = null) =>
-			_service.DeleteDocumentAggregatesAsync(
+			_service.DeleteDocumentAggregateCodesAsync(
 				_uow,
 				_edoTaskId,
 				groups ?? Array.Empty<TrueMarkGroupCode>(),

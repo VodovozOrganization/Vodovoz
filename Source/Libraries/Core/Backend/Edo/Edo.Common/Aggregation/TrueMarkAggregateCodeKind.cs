@@ -1,9 +1,9 @@
 ﻿namespace Edo.Common.Aggregation
 {
 	/// <summary>
-	/// Вид агрегата кодов маркировки
+	/// Вид агрегатного кода маркировки
 	/// </summary>
-	public enum AggregateKind
+	public enum TrueMarkAggregateCodeKind
 	{
 		/// <summary>
 		/// Групповой код

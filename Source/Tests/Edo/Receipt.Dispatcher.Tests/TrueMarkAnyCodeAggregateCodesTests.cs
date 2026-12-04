@@ -6,9 +6,9 @@ using Xunit;
 namespace Receipt.Dispatcher.Tests
 {
 	/// <summary>
-	/// Обход дерева кодов: все коды, экземплярные коды, агрегаты над кодами
+	/// Обход дерева кодов: все коды, экземплярные коды, агрегатные коды над кодами
 	/// </summary>
-	public class TrueMarkAnyCodeAggregatesTests
+	public class TrueMarkAnyCodeAggregateCodesTests
 	{
 		private int _nextId = 1;
 
@@ -20,7 +20,7 @@ namespace Receipt.Dispatcher.Tests
 			var neighbourGroup = Group(pallet);
 			var taskBottle = group.InnerIdentificationCodes.First();
 
-			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregatesContaining(new[] { taskBottle.Id });
+			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregateCodesContaining(new[] { taskBottle.Id });
 
 			Assert.Equal(new object[] { group, pallet }, aggregates.Select(ToEntity));
 			Assert.DoesNotContain(aggregates, x => ReferenceEquals(ToEntity(x), neighbourGroup));
@@ -34,7 +34,7 @@ namespace Receipt.Dispatcher.Tests
 			var group = Group(innerPallet);
 			Group(innerPallet);
 
-			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregatesContaining(group.InnerIdentificationCodes.Select(x => x.Id));
+			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregateCodesContaining(group.InnerIdentificationCodes.Select(x => x.Id));
 
 			Assert.Equal(new object[] { group, innerPallet, pallet }, aggregates.Select(ToEntity));
 		}
@@ -47,7 +47,7 @@ namespace Receipt.Dispatcher.Tests
 			var bottle = Bottle();
 			pallet.AddInnerIdentificationCode(bottle);
 
-			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregatesContaining(new[] { bottle.Id });
+			var aggregates = ((TrueMarkAnyCode)pallet).GetAggregateCodesContaining(new[] { bottle.Id });
 
 			Assert.Equal(new object[] { pallet }, aggregates.Select(ToEntity));
 		}
@@ -57,7 +57,7 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var bottle = Bottle();
 
-			Assert.Empty(((TrueMarkAnyCode)bottle).GetAggregatesContaining(new[] { bottle.Id }));
+			Assert.Empty(((TrueMarkAnyCode)bottle).GetAggregateCodesContaining(new[] { bottle.Id }));
 		}
 
 		[Fact]

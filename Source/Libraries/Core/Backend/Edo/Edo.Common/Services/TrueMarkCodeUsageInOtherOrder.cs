@@ -6,9 +6,9 @@ namespace Edo.Common.Services
 	/// <summary>
 	/// Экземплярный код, использованный как итоговый код строки кода товара другого заказа
 	/// </summary>
-	public class CodeUsageInOtherOrder
+	public class TrueMarkCodeUsageInOtherOrder
 	{
-		public CodeUsageInOtherOrder(TrueMarkIdentificationCode code, int? orderId, int productCodeId)
+		public TrueMarkCodeUsageInOtherOrder(TrueMarkIdentificationCode code, int? orderId, int productCodeId)
 		{
 			Code = code ?? throw new ArgumentNullException(nameof(code));
 			OrderId = orderId;
@@ -31,7 +31,7 @@ namespace Edo.Common.Services
 		public int ProductCodeId { get; }
 
 		/// <summary>
-		/// Причина, по которой агрегат с этим кодом не идёт целиком, для журнала
+		/// Причина, по которой агрегатный код с этим кодом не идёт целиком, для журнала
 		/// </summary>
 		/// <returns>Код и заказ, в котором он использован, или номер строки кода, если заказ не определён</returns>
 		public string ToReason() =>

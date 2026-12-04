@@ -14,7 +14,7 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 	public static class TrueMarkCodeHierarchyServiceFixture
 	{
 		/// <summary>
-		/// Сервис, по которому ни коды, ни агрегаты в других заказах не использованы
+		/// Сервис, по которому ни коды, ни агрегатные коды в других заказах не использованы
 		/// </summary>
 		public static ITrueMarkCodeHierarchyService WithoutUsagesInOtherOrders()
 		{
@@ -27,7 +27,7 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
 					Arg.Any<IReadOnlyCollection<int>>(),
 					Arg.Any<CancellationToken>())
-				.Returns(Task.FromResult(TrueMarkCodesUsageCheckResult.Empty));
+				.Returns(Task.FromResult(TrueMarkCodesUsageInOtherOrders.Empty));
 
 			return service;
 		}

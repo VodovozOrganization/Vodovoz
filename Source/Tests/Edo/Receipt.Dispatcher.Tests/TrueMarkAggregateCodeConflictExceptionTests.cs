@@ -5,15 +5,15 @@ using Xunit;
 
 namespace Receipt.Dispatcher.Tests
 {
-	public class AggregateConflictExceptionTests
+	public class TrueMarkAggregateCodeConflictExceptionTests
 	{
 		[Fact]
 		public void Message_FewConflicts_ContainsAllConflicts()
 		{
-			var exception = new AggregateConflictException(new[]
+			var exception = new TrueMarkAggregateCodeConflictException(new[]
 			{
-				AggregateConflictItem.GroupWithoutOwnBottles("group-1"),
-				AggregateConflictItem.TransportWithoutComposition("transport-1")
+				TrueMarkAggregateCodeConflictItem.GroupWithoutOwnBottles("group-1"),
+				TrueMarkAggregateCodeConflictItem.TransportWithoutComposition("transport-1")
 			});
 
 			Assert.Equal(
@@ -26,15 +26,15 @@ namespace Receipt.Dispatcher.Tests
 		public void Message_ManyConflicts_FitsLimitAndEndsWithNotFittedCount()
 		{
 			var conflicts = Enumerable.Range(1, 50)
-				.Select(x => AggregateConflictItem.GroupWithoutOwnBottles($"group-identification-code-{x:D3}"))
+				.Select(x => TrueMarkAggregateCodeConflictItem.GroupWithoutOwnBottles($"group-identification-code-{x:D3}"))
 				.ToArray();
 
-			var exception = new AggregateConflictException(conflicts);
+			var exception = new TrueMarkAggregateCodeConflictException(conflicts);
 
-			Assert.True(exception.Message.Length <= AggregateConflictException.MaxMessageLength);
+			Assert.True(exception.Message.Length <= TrueMarkAggregateCodeConflictException.MaxMessageLength);
 			Assert.StartsWith("Агрегатов с конфликтами: 50; ", exception.Message);
 
-			var shownCount = conflicts.Count(x => exception.Message.Contains(x.AggregateCode));
+			var shownCount = conflicts.Count(x => exception.Message.Contains(x.DisplayCode));
 			Assert.Equal(12, shownCount);
 			Assert.EndsWith("; и ещё 38 кодов", exception.Message);
 		}
@@ -42,11 +42,11 @@ namespace Receipt.Dispatcher.Tests
 		[Fact]
 		public void Message_SingleConflictLongerThanLimit_FitsLimitAndShowsCount()
 		{
-			var longCode = new string('x', AggregateConflictException.MaxMessageLength);
+			var longCode = new string('x', TrueMarkAggregateCodeConflictException.MaxMessageLength);
 
-			var exception = new AggregateConflictException(new[] { AggregateConflictItem.TransportWithoutOwnCodes(longCode) });
+			var exception = new TrueMarkAggregateCodeConflictException(new[] { TrueMarkAggregateCodeConflictItem.TransportWithoutOwnCodes(longCode) });
 
-			Assert.True(exception.Message.Length <= AggregateConflictException.MaxMessageLength);
+			Assert.True(exception.Message.Length <= TrueMarkAggregateCodeConflictException.MaxMessageLength);
 			Assert.Equal("Агрегатов с конфликтами: 1; и ещё 1 код", exception.Message);
 		}
 	}

@@ -7,9 +7,9 @@ using System.Text;
 namespace Edo.Common
 {
 	/// <summary>
-	/// Конфликт агрегатов: агрегированные коды нельзя использовать без изменения их связей
+	/// Конфликт агрегатных кодов: их нельзя использовать без изменения их связей
 	/// </summary>
-	public class AggregateConflictException : Exception
+	public class TrueMarkAggregateCodeConflictException : Exception
 	{
 		/// <summary>
 		/// Максимальная длина текста сообщения
@@ -19,10 +19,10 @@ namespace Edo.Common
 		private const string _separator = "; ";
 
 		/// <summary>
-		/// Создание исключения по списку конфликтов агрегатов
+		/// Создание исключения по списку конфликтов агрегатных кодов
 		/// </summary>
-		/// <param name="conflicts">Конфликты агрегатов</param>
-		public AggregateConflictException(IReadOnlyCollection<AggregateConflictItem> conflicts)
+		/// <param name="conflicts">Конфликты агрегатных кодов</param>
+		public TrueMarkAggregateCodeConflictException(IReadOnlyCollection<TrueMarkAggregateCodeConflictItem> conflicts)
 		{
 			if(conflicts is null)
 			{
@@ -31,16 +31,16 @@ namespace Edo.Common
 
 			if(conflicts.Count == 0)
 			{
-				throw new ArgumentException("Не передано ни одного агрегата", nameof(conflicts));
+				throw new ArgumentException("Не передано ни одного агрегатного кода", nameof(conflicts));
 			}
 
 			Conflicts = conflicts;
 		}
 
 		/// <summary>
-		/// Конфликты агрегатов
+		/// Конфликты агрегатных кодов
 		/// </summary>
-		public IReadOnlyCollection<AggregateConflictItem> Conflicts { get; }
+		public IReadOnlyCollection<TrueMarkAggregateCodeConflictItem> Conflicts { get; }
 
 		/// <inheritdoc/>
 		public override string Message => BuildMessage();
