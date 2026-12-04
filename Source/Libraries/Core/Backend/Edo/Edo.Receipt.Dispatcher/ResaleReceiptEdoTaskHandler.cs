@@ -15,6 +15,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
+using Edo.Common.Aggregation;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
@@ -351,6 +352,7 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			await ExcludeGroupCodesUsedInActiveDocumentsAsync(receiptEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -358,14 +360,6 @@ namespace Edo.Receipt.Dispatcher
 			{
 				var groupCode = groupCodeWithTaskItems.Key;
 				var affectedTaskItems = groupCodeWithTaskItems.Value;
-
-				var isGroupCodeUsedInEdoDocument = _trueMarkCodeRepository.IsGroupCodeUsedInEdoDocument(groupCode.Id);
-				if(isGroupCodeUsedInEdoDocument)
-				{
-					// Уже используется в каком-то ЭДО документе, пропускаем
-					groupCodesWithTaskItems.Remove(groupCode);
-					continue;
-				}
 
 				var individualCodesInGroupCount = affectedTaskItems.Count();
 
@@ -641,6 +635,35 @@ namespace Edo.Receipt.Dispatcher
 			}
 
 			return (netSum * 100m) % quantity == 0;
+		}
+
+		private async Task ExcludeGroupCodesUsedInActiveDocumentsAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
+				receiptEdoTask.Id,
+				cancellationToken);
+
+			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
+				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
+				unprocessedCodes);
+
+			foreach(var groupCode in excludedGroupCodes)
+			{
+				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
+
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
+						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
+					groupCode.IdentificationCode,
+					receiptEdoTask.Id,
+					receiptEdoTask.FormalEdoRequest.Order.Id,
+					blockingEdoTaskId);
+			}
 		}
 
 		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(

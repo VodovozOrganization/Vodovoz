@@ -5,14 +5,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.TrueMark;
 using NHibernate.Linq;
+using NHibernate.Transform;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Vodovoz.Core.Data.NHibernate.Repositories
 {
 	internal sealed class TrueMarkCodeRepository : ITrueMarkCodeRepository
 	{
+		private const int _groupCodeIdsBatchSize = 1000;
+
 		private readonly IUnitOfWork _uow;
 
 		private Dictionary<int, TrueMarkGroupCode> _groupCodes = new Dictionary<int, TrueMarkGroupCode>();
@@ -149,21 +153,107 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			return transportCode;
 		}
 
-		public bool IsGroupCodeUsedInEdoDocument(int groupCodeId)
+		/// <inheritdoc/>
+		public async Task<IReadOnlyCollection<GroupCodeInEdoDocumentNode>> GetGroupCodesInActiveEdoDocumentsAsync(
+			IEnumerable<int> groupCodeIds,
+			int requestingTaskId,
+			CancellationToken cancellationToken)
 		{
-			var fiscalPositions = _uow.Session.QueryOver<FiscalInventPosition>()
-				.Where(x => x.GroupCode != null && x.GroupCode.Id == groupCodeId)
-				.Select(x => x.Id)
-				.Take(1)
-				.Future<int>();
+			if(groupCodeIds is null)
+			{
+				throw new System.ArgumentNullException(nameof(groupCodeIds));
+			}
 
-			var updPositions = _uow.Session.QueryOver<EdoUpdInventPositionCode>()
-				.Where(x => x.GroupCode != null && x.GroupCode.Id == groupCodeId)
-				.Select(x => x.Id)
-				.Take(1)
-				.Future<int>();
+			var ids = groupCodeIds.Distinct().ToArray();
+			var usages = new List<GroupCodeInEdoDocumentNode>();
 
-			return fiscalPositions.Any() || updPositions.Any();
+			for(var skip = 0; skip < ids.Length; skip += _groupCodeIdsBatchSize)
+			{
+				var batch = ids.Skip(skip).Take(_groupCodeIdsBatchSize).ToArray();
+
+				usages.AddRange(await GetGroupCodeUsagesInReceiptsAsync(batch, requestingTaskId, cancellationToken));
+				usages.AddRange(await GetGroupCodeUsagesInUpdsAsync(batch, requestingTaskId, cancellationToken));
+				usages.AddRange(await GetGroupCodeUsagesInOldUpdsAsync(batch, requestingTaskId, cancellationToken));
+			}
+
+			return usages
+				.GroupBy(x => x.GroupCodeId)
+				.Select(x => x.OrderBy(usage => usage.EdoTaskId).First())
+				.ToList();
+		}
+
+		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInReceiptsAsync(
+			int[] groupCodeIds,
+			int requestingTaskId,
+			CancellationToken cancellationToken)
+		{
+			EdoFiscalDocument documentAlias = null;
+			ReceiptEdoTask taskAlias = null;
+			FiscalInventPosition positionAlias = null;
+			GroupCodeInEdoDocumentNode resultAlias = null;
+
+			return await _uow.Session.QueryOver(() => documentAlias)
+				.JoinAlias(() => documentAlias.ReceiptEdoTask, () => taskAlias)
+				.JoinAlias(() => documentAlias.InventPositions, () => positionAlias)
+				.WhereRestrictionOn(() => positionAlias.GroupCode.Id).IsIn(groupCodeIds)
+				.And(() => taskAlias.Id != requestingTaskId)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(() => taskAlias.Status != EdoTaskStatus.InCancellation)
+				.SelectList(list => list
+					.Select(() => positionAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
+					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
+				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
+				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
+		}
+
+		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInUpdsAsync(
+			int[] groupCodeIds,
+			int requestingTaskId,
+			CancellationToken cancellationToken)
+		{
+			DocumentEdoTask taskAlias = null;
+			EdoUpdDocument updAlias = null;
+			UpdInventPosition positionAlias = null;
+			UpdProductCode codeAlias = null;
+			GroupCodeInEdoDocumentNode resultAlias = null;
+
+			return await _uow.Session.QueryOver(() => taskAlias)
+				.JoinAlias(() => taskAlias.Upd, () => updAlias)
+				.JoinAlias(() => updAlias.InventPositions, () => positionAlias)
+				.JoinAlias(() => positionAlias.Codes, () => codeAlias)
+				.WhereRestrictionOn(() => codeAlias.GroupCode.Id).IsIn(groupCodeIds)
+				.And(() => taskAlias.Id != requestingTaskId)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(() => taskAlias.Status != EdoTaskStatus.InCancellation)
+				.SelectList(list => list
+					.Select(() => codeAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
+					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
+				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
+				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
+		}
+
+		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInOldUpdsAsync(
+			int[] groupCodeIds,
+			int requestingTaskId,
+			CancellationToken cancellationToken)
+		{
+			DocumentEdoTask taskAlias = null;
+			EdoUpdInventPosition positionAlias = null;
+			EdoUpdInventPositionCode codeAlias = null;
+			GroupCodeInEdoDocumentNode resultAlias = null;
+
+			return await _uow.Session.QueryOver(() => taskAlias)
+				.JoinAlias(() => taskAlias.UpdInventPositions, () => positionAlias)
+				.JoinAlias(() => positionAlias.Codes, () => codeAlias)
+				.WhereRestrictionOn(() => codeAlias.GroupCode.Id).IsIn(groupCodeIds)
+				.And(() => taskAlias.Id != requestingTaskId)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(() => taskAlias.Status != EdoTaskStatus.InCancellation)
+				.SelectList(list => list
+					.Select(() => codeAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
+					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
+				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
+				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
 		}
 
 		public async Task<IEnumerable<TrueMarkIdentificationCode>> LoadIdentificationCodes(

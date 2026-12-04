@@ -1,10 +1,12 @@
 ﻿using Edo.Common;
+using Edo.Common.Aggregation;
 using Edo.Contracts.Messages.Events;
 using Edo.Documents.Services;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
 using Edo.Problems.Exception.EdoExceptions;
 using MassTransit;
+using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -22,6 +24,7 @@ namespace Edo.Documents
 {
 	public class ForResaleDocumentEdoTaskHandler : IDisposable
 	{
+		private readonly ILogger<ForResaleDocumentEdoTaskHandler> _logger;
 		private readonly IUnitOfWork _uow;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly ITrueMarkCodesValidator _trueMarkTaskCodesValidator;
@@ -33,6 +36,7 @@ namespace Edo.Documents
 		private readonly IUpdTransportCodeService _updTransportCodeService;
 
 		public ForResaleDocumentEdoTaskHandler(
+			ILogger<ForResaleDocumentEdoTaskHandler> logger,
 			IUnitOfWork uow,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			ITrueMarkCodesValidator trueMarkTaskCodesValidator,
@@ -44,6 +48,7 @@ namespace Edo.Documents
 			IUpdTransportCodeService updTransportCodeService
 			)
 		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 			_trueMarkTaskCodesValidator = trueMarkTaskCodesValidator ?? throw new ArgumentNullException(nameof(trueMarkTaskCodesValidator));
@@ -197,6 +202,7 @@ namespace Edo.Documents
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			await ExcludeGroupCodesUsedInActiveDocumentsAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 			var orderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray();
 			
 			var updInventPositions = new List<UpdInventPosition>();
@@ -334,6 +340,35 @@ namespace Edo.Documents
 			updDocument.InventPositions = updInventPositions;
 
 			documentEdoTask.Upd = updDocument;
+		}
+
+		private async Task ExcludeGroupCodesUsedInActiveDocumentsAsync(
+			DocumentEdoTask documentEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
+				documentEdoTask.Id,
+				cancellationToken);
+
+			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
+				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
+				unprocessedCodes);
+
+			foreach(var groupCode in excludedGroupCodes)
+			{
+				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
+
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
+						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
+					groupCode.IdentificationCode,
+					documentEdoTask.Id,
+					documentEdoTask.FormalEdoRequest.Order.Id,
+					blockingEdoTaskId);
+			}
 		}
 
 		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(

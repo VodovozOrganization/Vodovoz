@@ -33,11 +33,17 @@ namespace Vodovoz.Core.Data.Repositories
 		Task<TrueMarkGroupCode> GetGroupCode(int id, CancellationToken cancellationToken);
 
 		/// <summary>
-		/// Групповой код используется в ЭДО документе?
+		/// Групповые коды, указанные в документах действующих задач ЭДО: чеках, текущих и старых УПД.
+		/// Действующая задача - не отменённая и не в процессе отмены. Документы запрашивающей задачи не учитываются
 		/// </summary>
-		/// <param name="groupCodeId">Id группового кода</param>
-		/// <returns>Признак использования группового кода в ЭДО документе</returns>
-		bool IsGroupCodeUsedInEdoDocument(int groupCodeId);
+		/// <param name="groupCodeIds">Id групповых кодов</param>
+		/// <param name="requestingTaskId">Id задачи, которая подбирает коды</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>По одной записи на групповой код с наименьшим id задачи, в документе которой он указан</returns>
+		Task<IReadOnlyCollection<GroupCodeInEdoDocumentNode>> GetGroupCodesInActiveEdoDocumentsAsync(
+			IEnumerable<int> groupCodeIds,
+			int requestingTaskId,
+			CancellationToken cancellationToken);
 
 		/// <summary>
 		/// Экземплярный код уже используется как итоговый код принятого или заменённого кода товара?

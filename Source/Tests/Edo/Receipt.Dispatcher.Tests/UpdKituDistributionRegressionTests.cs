@@ -163,6 +163,31 @@ namespace Receipt.Dispatcher.Tests
 			Assert.All(f.Groups, g => Assert.Null(g.ParentTransportCodeId));
 		}
 
+		[Fact]
+		public async Task GroupInActiveDocumentOfAnotherTaskGoesAsBottles()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			f.UseGroupsInActiveDocuments(77, f.Groups[0]);
+			await f.BuildAndDetach();
+			Assert.Equal(4, f.Codes.Sum(x => x.Quantity));
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(new[] { f.Bottles[0], f.Bottles[1] }, f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode));
+			Assert.All(f.Groups, g => Assert.Null(g.ParentTransportCodeId));
+		}
+
+		[Fact]
+		public async Task RebuildOfOwnTaskExcludesOnlyDocumentsOfOtherTasks()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			f.Task.Id = 10;
+			await f.BuildAndDetach();
+			await f.Repository.Received(1).GetGroupCodesInActiveEdoDocumentsAsync(
+				Arg.Is<IEnumerable<int>>(x => x.OrderBy(id => id).SequenceEqual(new[] { 1, 2 })),
+				10,
+				Arg.Any<CancellationToken>());
+			Assert.Equal(2, f.Codes.Count(x => x.GroupCode != null));
+		}
+
 		private class Scenario
 		{
 			public readonly TrueMarkTransportCode Transport = new TrueMarkTransportCode { Id = 1000, RawCode = "transport" };
@@ -171,6 +196,7 @@ namespace Receipt.Dispatcher.Tests
 			public readonly DocumentEdoTask Task;
 			public readonly UpdDocumentBuilder Builder;
 			public readonly UpdTransportCodeService Service;
+			public readonly ITrueMarkCodeRepository Repository = Substitute.For<ITrueMarkCodeRepository>();
 			private readonly ITrueMarkCodesPool _pool = Substitute.For<ITrueMarkCodesPool>();
 			private readonly ITrueMarkCodesPoolCodeProvider _provider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 			public UpdProductCode[] Codes => Task.Upd.InventPositions.SelectMany(x => x.Codes).ToArray();
@@ -209,10 +235,18 @@ namespace Receipt.Dispatcher.Tests
 					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
 					new GenericRepositoryFixture<UpdProductCode>(), new GenericRepositoryFixture<FiscalInventPosition>(), new GenericRepositoryFixture<TransferOrderTrueMarkCode>());
 				Service = new UpdTransportCodeService(uow, common);
-				var repository = Substitute.For<ITrueMarkCodeRepository>();
-				repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
+				Repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 					.Returns(call => System.Threading.Tasks.Task.FromResult(Groups.Single(x => x.Id == (int)call[0])));
-				Builder = UpdDocumentBuilderFixture.CreateBuilder(uow, _pool, repository, _provider, Service);
+				UseGroupsInActiveDocuments(0);
+				Builder = UpdDocumentBuilderFixture.CreateBuilder(uow, _pool, Repository, _provider, Service);
+			}
+
+			public void UseGroupsInActiveDocuments(int edoTaskId, params TrueMarkGroupCode[] groups)
+			{
+				Repository.GetGroupCodesInActiveEdoDocumentsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+					.Returns(System.Threading.Tasks.Task.FromResult<IReadOnlyCollection<GroupCodeInEdoDocumentNode>>(groups
+						.Select(x => new GroupCodeInEdoDocumentNode { GroupCodeId = x.Id, EdoTaskId = edoTaskId })
+						.ToList()));
 			}
 
 			public void UseReplacement(TrueMarkIdentificationCode replacement)

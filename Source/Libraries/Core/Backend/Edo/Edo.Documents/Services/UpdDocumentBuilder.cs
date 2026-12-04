@@ -1,4 +1,5 @@
 ﻿using Edo.Common;
+using Edo.Common.Aggregation;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
@@ -76,6 +77,7 @@ namespace Edo.Documents.Services
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			await ExcludeGroupCodesUsedInActiveDocumentsAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 
 			// ---------------------------------------------------------------------
 			// алгоритм назначения кодов на товары в заказе
@@ -365,14 +367,6 @@ namespace Edo.Documents.Services
 					.FirstOrDefault(x => x.GTIN == availableGtin.GtinNumber);
 				if(groupCode is null)
 				{
-					continue;
-				}
-
-				var isGroupCodeUsedInEdoDocument = _trueMarkCodeRepository.IsGroupCodeUsedInEdoDocument(groupCode.Id);
-				if(isGroupCodeUsedInEdoDocument)
-				{
-					// Уже используется в каком-то ЭДО документе, пропускаем
-					context.GroupCodesWithTaskItems.Remove(groupCode);
 					continue;
 				}
 
@@ -1005,6 +999,35 @@ namespace Edo.Documents.Services
 			}
 		}
 
+
+		private async Task ExcludeGroupCodesUsedInActiveDocumentsAsync(
+			DocumentEdoTask documentEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
+				documentEdoTask.Id,
+				cancellationToken);
+
+			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
+				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
+				unprocessedCodes);
+
+			foreach(var groupCode in excludedGroupCodes)
+			{
+				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
+
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
+						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
+					groupCode.IdentificationCode,
+					documentEdoTask.Id,
+					documentEdoTask.FormalEdoRequest.Order.Id,
+					blockingEdoTaskId);
+			}
+		}
 
 		private async Task<Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
 			List<EdoTaskItem> unprocessedTaskItems,
