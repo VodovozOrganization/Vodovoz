@@ -876,7 +876,8 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ILogger<Edo.Documents.ForResaleDocumentEdoTaskHandler>>(), _unitOfWork, repository,
 				Substitute.For<ITrueMarkCodesValidator>(), new TransferRequestCreator(Substitute.For<IEdoRepository>()),
 				pool, CreateUpdDocumentBuilderForResale(), registrar, Substitute.For<IPublishEndpoint>(),
-				new UpdTransportCodeService(_unitOfWork, Substitute.For<ITrueMarkCodeHierarchyService>()));
+				new UpdTransportCodeService(_unitOfWork, Substitute.For<ITrueMarkCodeHierarchyService>()),
+				TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
 		}
 
 		private static void UseGroupCodesInActiveDocuments(

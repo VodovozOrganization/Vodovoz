@@ -25,6 +25,7 @@ using NSubstitute;
 using NSubstitute.Extensions;
 using QS.DomainModel.UoW;
 using QS.Extensions.Observable.Collections.List;
+using Receipt.Dispatcher.Tests.Fixtures;
 using TrueMark.Codes.Pool;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Responses;
@@ -104,7 +105,7 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
-				_validator, new TransferRequestCreator(repository), _bus, cancellation);
+				_validator, new TransferRequestCreator(repository), _bus, cancellation, TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
 		}
 
 		[Theory]

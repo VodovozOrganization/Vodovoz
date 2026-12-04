@@ -83,6 +83,22 @@ namespace Vodovoz.Core.Domain.Errors
 				$"Код ЧЗ уже был использован в заказе {orderId}");
 
 		/// <summary>
+		/// Ошибка: код ЧЗ уже использован как итоговый код строки кода товара другого заказа.
+		/// Если заказ строки определить нельзя, указывается Id строки
+		/// </summary>
+		/// <param name="identificationCode">Код идентификации</param>
+		/// <param name="orderId">Id заказа, null - заказ не определён</param>
+		/// <param name="productCodeId">Id строки кода товара</param>
+		/// <returns>Ошибка</returns>
+		public static Error CreateTrueMarkCodeIsAlreadyUsedInOrder(string identificationCode, int? orderId, int productCodeId) =>
+			new Error(
+				typeof(TrueMarkCodeErrors),
+				nameof(TrueMarkCodeIsAlreadyUsed),
+				orderId.HasValue
+					? $"Код {identificationCode} уже использован в заказе {orderId}"
+					: $"Код {identificationCode} уже использован: заказ не определён, строка кода {productCodeId}");
+
+		/// <summary>
 		/// Ошибка несоответствия GTIN кода ЧЗ и номенклатуры
 		/// </summary>
 		public static Error TrueMarkCodeGtinIsNotEqualsNomenclatureGtin =>

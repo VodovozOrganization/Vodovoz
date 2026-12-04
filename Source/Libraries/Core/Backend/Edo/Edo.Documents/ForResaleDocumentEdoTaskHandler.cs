@@ -1,5 +1,6 @@
 ﻿using Edo.Common;
 using Edo.Common.Aggregation;
+using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Documents.Services;
 using Edo.Problems;
@@ -34,6 +35,7 @@ namespace Edo.Documents
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly IUpdTransportCodeService _updTransportCodeService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 
 		public ForResaleDocumentEdoTaskHandler(
 			ILogger<ForResaleDocumentEdoTaskHandler> logger,
@@ -45,7 +47,8 @@ namespace Edo.Documents
 			IUpdDocumentBuilder updDocumentBuilder,
 			EdoProblemRegistrar edoProblemRegistrar,
 			IPublishEndpoint publishEndpoint,
-			IUpdTransportCodeService updTransportCodeService
+			IUpdTransportCodeService updTransportCodeService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -58,6 +61,8 @@ namespace Edo.Documents
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_updTransportCodeService = updTransportCodeService ?? throw new ArgumentNullException(nameof(updTransportCodeService));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 		}
 
 		public async Task HandleNewForResaleFormalDocument(
@@ -69,6 +74,13 @@ namespace Edo.Documents
 			object message = null;
 
 			var order = documentEdoTask.FormalEdoRequest.Order;
+
+			// До назначения итоговых кодов и запроса на перенос: занятый код задача указать не может
+			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
+				_uow,
+				documentEdoTask.Items,
+				order.Id,
+				cancellationToken);
 
 			foreach(var taskItem in documentEdoTask.Items)
 			{
@@ -203,6 +215,7 @@ namespace Edo.Documents
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
 			await ExcludeGroupCodesUsedInActiveDocumentsAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
+			await ExcludeBusyGroupCodesAsync(documentEdoTask, groupCodesWithTaskItems, unprocessedCodes, cancellationToken);
 			var orderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray();
 			
 			var updInventPositions = new List<UpdInventPosition>();
@@ -295,6 +308,9 @@ namespace Edo.Documents
 						var availableGtins = orderItem.Nomenclature.Gtins.Select(x => x.GtinNumber);
 						foreach(var availableGtin in availableGtins)
 						{
+							// Бутылку, которая по нашей базе числится в упаковке, не попавшей в документ целиком, и не имеет
+							// криптохвоста (код получен из состава упаковки, а не отсканирован), поштучно не берём:
+							// у перепродажи связь с упаковкой не снимается, а замены кодом из пула нет.
 							var availableCode = unprocessedCodes.FirstOrDefault(x => x.ProductCode.SourceCode.Gtin == availableGtin
 								&& (x.ProductCode.SourceCode.ParentGroupCodeId == null
 									|| !string.IsNullOrEmpty((x.ProductCode.ResultCode ?? x.ProductCode.SourceCode).CheckCodeValue)));
@@ -368,6 +384,46 @@ namespace Edo.Documents
 					documentEdoTask.Id,
 					documentEdoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
+			}
+		}
+
+		/// <summary>
+		/// Исключает из целого назначения упаковки, бутылка которых использована в другом заказе. Связи не меняются
+		/// </summary>
+		private async Task ExcludeBusyGroupCodesAsync(
+			DocumentEdoTask documentEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			if(!groupCodesWithTaskItems.Any())
+			{
+				return;
+			}
+
+			var order = documentEdoTask.FormalEdoRequest.Order;
+
+			var codesUsage = await _trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+				_uow,
+				Enumerable.Empty<TrueMarkIdentificationCode>(),
+				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
+				new[] { order.Id },
+				cancellationToken);
+
+			var busyGroupCodes = codesUsage.BusyGroupCodes.ToList();
+
+			var excludedGroupCodes = groupCodesWithTaskItems.ExcludeGroupCodes(
+				busyGroupCodes.Select(x => x.Aggregate.TrueMarkGroupCode.Id),
+				unprocessedCodes);
+
+			foreach(var groupCode in excludedGroupCodes)
+			{
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
+					groupCode.IdentificationCode,
+					documentEdoTask.Id,
+					order.Id,
+					busyGroupCodes.First(x => x.Aggregate.TrueMarkGroupCode.Id == groupCode.Id).Usage.ToReason());
 			}
 		}
 

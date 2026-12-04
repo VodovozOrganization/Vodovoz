@@ -514,40 +514,21 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 		/// <inheritdoc/>
 		public int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int documentTaskId)
 		{
-			return uow.Session.Query<WithdrawalEdoRequest>()
-				.Where(x => x.BaseDocumentEdoTask.Id == documentTaskId && x.Task != null)
-				.Select(x => x.Task.Id)
-				.ToArray();
+			return GetWithdrawalTaskIdsQuery(uow, documentTaskId).ToArray();
 		}
 
 		/// <inheritdoc/>
 		public TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(IUnitOfWork uow, int documentTaskId, int orderId)
 		{
-			var withdrawalTaskIds = GetWithdrawalTaskIdsForBaseTask(uow, documentTaskId);
+			// Оба запроса выполняются одним обращением к БД
+			var taskDocuments = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId).ToFuture();
+			var orderDocuments = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId).ToFuture();
 
-			var withdrawalDocuments = withdrawalTaskIds.Any()
-				? uow.Session.Query<TrueMarkDocument>()
-					.Where(x => x.WithdrawalEdoTask != null
-						&& withdrawalTaskIds.Contains(x.WithdrawalEdoTask.Id)
-						&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
-						&& x.IsSuccess
-						&& x.Guid != null)
-					.ToArray()
-				: Array.Empty<TrueMarkDocument>();
+			var withdrawalDocuments = taskDocuments.ToArray();
 
-			if(withdrawalDocuments.Length > 0)
-			{
-				return withdrawalDocuments;
-			}
-
-			// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу.
-			return uow.Session.Query<TrueMarkDocument>()
-				.Where(x => x.Order.Id == orderId
-					&& x.WithdrawalEdoTask == null
-					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
-					&& x.IsSuccess
-					&& x.Guid != null)
-				.ToArray();
+			return withdrawalDocuments.Length > 0
+				? withdrawalDocuments
+				: orderDocuments.ToArray();
 		}
 
 		/// <inheritdoc/>
@@ -557,41 +538,88 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			int orderId,
 			CancellationToken cancellationToken)
 		{
-			var documents = await uow.Session.Query<OrderEdoDocument>()
+			// Все запросы выполняются одним обращением к БД
+			var documentsQuery = uow.Session.Query<OrderEdoDocument>()
 				.Where(x => x.DocumentTaskId == documentTaskId)
 				.Select(x => new EdoDocumentSignNode
 				{
 					Id = x.Id,
 					AcceptTime = x.AcceptTime
 				})
-				.ToListAsync(cancellationToken);
+				.ToFuture();
 
-			var documentIds = documents.Select(x => x.Id).ToArray();
+			var documentIds = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId)
+				.Select(x => x.Id);
 
-			var docflows = documentIds.Any()
-				? await uow.Session.Query<TaxcomDocflow>()
-					.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
-					.Select(x => new DocflowSignNode
-					{
-						Id = x.Id,
-						EdoDocumentId = x.EdoDocumentId,
-						CreationTime = x.CreationTime,
-						TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
-					})
-					.ToListAsync(cancellationToken)
-				: new List<DocflowSignNode>();
+			var docflowsQuery = uow.Session.Query<TaxcomDocflow>()
+				.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
+				.Select(x => new DocflowSignNode
+				{
+					Id = x.Id,
+					EdoDocumentId = x.EdoDocumentId,
+					CreationTime = x.CreationTime,
+					TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
+				})
+				.ToFuture();
+
+			var taskWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var orderWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var documents = (await documentsQuery.GetEnumerableAsync(cancellationToken)).ToList();
+			var docflows = (await docflowsQuery.GetEnumerableAsync(cancellationToken)).ToList();
 
 			foreach(var document in documents)
 			{
 				document.Docflows = docflows.Where(x => x.EdoDocumentId == document.Id).ToList();
 			}
 
+			var hasSuccessfulWithdrawal = (await taskWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any()
+				|| (await orderWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
+
 			return new OrderTaskCancellationSignsNode
 			{
-				HasSuccessfulWithdrawal = GetSuccessfulWithdrawalDocumentsForTask(uow, documentTaskId, orderId).Any(),
+				HasSuccessfulWithdrawal = hasSuccessfulWithdrawal,
 				Documents = documents
 			};
 		}
+
+		private static IQueryable<int> GetWithdrawalTaskIdsQuery(IUnitOfWork uow, int documentTaskId) =>
+			uow.Session.Query<WithdrawalEdoRequest>()
+				.Where(x => x.BaseDocumentEdoTask.Id == documentTaskId && x.Task != null)
+				.Select(x => x.Task.Id);
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по задачам вывода, созданным для задачи документа
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfTaskQuery(IUnitOfWork uow, int documentTaskId)
+		{
+			var withdrawalTaskIds = GetWithdrawalTaskIdsQuery(uow, documentTaskId);
+
+			return uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.WithdrawalEdoTask != null
+					&& withdrawalTaskIds.Contains(x.WithdrawalEdoTask.Id)
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
+		}
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по заказу без связи с задачей вывода.
+		/// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(IUnitOfWork uow, int orderId) =>
+			uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.Order.Id == orderId
+					&& x.WithdrawalEdoTask == null
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
 
 		public async Task<IList<T>> GetProblemEdoTasks<T>(
 			IUnitOfWork uow,

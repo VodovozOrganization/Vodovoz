@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using Edo.Common.Services;
+using System.Collections.Generic;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Orders;
@@ -47,6 +48,11 @@ namespace Edo.Documents.Services
 			/// Коллекция элементов с кодами маркировки, которые необходимо получить из пула кодов
 			/// </summary>
 			public List<UpdPendingCodeItem> PendingCodeItems { get; set; } = new List<UpdPendingCodeItem>();
+
+			/// <summary>
+			/// Агрегаты над кодами задачи, бутылка которых использована в другом заказе: целиком не идут, связи снимаются
+			/// </summary>
+			public IReadOnlyList<BusyAggregate> BusyAggregates { get; set; } = new List<BusyAggregate>();
 		}
 	}
 }

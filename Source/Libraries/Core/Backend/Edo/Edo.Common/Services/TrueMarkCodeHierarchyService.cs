@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Repositories;
@@ -21,6 +22,7 @@ namespace Edo.Common.Services
 		private readonly IGenericRepository<UpdProductCode> _edoUpdDocumentCodeRepository; 
 		private readonly IGenericRepository<FiscalInventPosition> _fiscalInventPositionRepository;
 		private readonly IGenericRepository<TransferOrderTrueMarkCode> _transferOrderTrueMarkCodeRepository;
+		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 
 		public TrueMarkCodeHierarchyService(
 			ILogger<TrueMarkCodeHierarchyService> logger,
@@ -30,7 +32,8 @@ namespace Edo.Common.Services
 			IGenericRepository<EdoUpdInventPositionCode> edoUpdInventPositionCodeRepository,
 			IGenericRepository<UpdProductCode> edoUpdDocumentCodeRepository,
 			IGenericRepository<FiscalInventPosition> fiscalInventPositionRepository,
-			IGenericRepository<TransferOrderTrueMarkCode> transferOrderTrueMarkCodeRepository
+			IGenericRepository<TransferOrderTrueMarkCode> transferOrderTrueMarkCodeRepository,
+			ITrueMarkCodeRepository trueMarkCodeRepository
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -46,6 +49,8 @@ namespace Edo.Common.Services
 				?? throw new ArgumentNullException(nameof(fiscalInventPositionRepository));
 			_transferOrderTrueMarkCodeRepository = transferOrderTrueMarkCodeRepository
 				?? throw new ArgumentNullException(nameof(transferOrderTrueMarkCodeRepository));
+			_trueMarkCodeRepository = trueMarkCodeRepository
+				?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 		}
 
 		/// <inheritdoc/>
@@ -143,18 +148,21 @@ namespace Edo.Common.Services
 			}
 		}
 
+		/// <summary>
+		/// Добавляет упаковку и все вложенные в неё упаковки, внешние раньше вложенных
+		/// </summary>
 		private static void AddWithInnerGroupCodes(TrueMarkGroupCode groupCode, List<TrueMarkGroupCode> groupCodes)
 		{
-			if(groupCodes.Any(x => x.Id == groupCode.Id))
-			{
-				return;
-			}
+			var innerGroupCodes = groupCode.GetAllCodes()
+				.Where(x => x.IsTrueMarkGroupCode)
+				.Select(x => x.TrueMarkGroupCode);
 
-			groupCodes.Add(groupCode);
-
-			foreach(var innerGroupCode in groupCode.InnerGroupCodes)
+			foreach(var innerGroupCode in innerGroupCodes)
 			{
-				AddWithInnerGroupCodes(innerGroupCode, groupCodes);
+				if(groupCodes.All(x => x.Id != innerGroupCode.Id))
+				{
+					groupCodes.Add(innerGroupCode);
+				}
 			}
 		}
 
@@ -482,6 +490,135 @@ namespace Edo.Common.Services
 
 					return identificationCode;
 				});
+		}
+
+		/// <inheritdoc/>
+		public async Task<TrueMarkCodesUsageCheckResult> GetCodesUsageInOtherOrdersAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
+			IReadOnlyCollection<int> ownOrderIds,
+			CancellationToken cancellationToken)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			if(aggregatedCodes is null)
+			{
+				throw new ArgumentNullException(nameof(aggregatedCodes));
+			}
+
+			if(ownOrderIds is null)
+			{
+				throw new ArgumentNullException(nameof(ownOrderIds));
+			}
+
+			var checkedCodes = codes
+				.Where(x => x != null)
+				.ToList();
+
+			var codesInAggregates = aggregatedCodes
+				.Where(x => x != null && (x.ParentGroupCodeId.HasValue || x.ParentTransportCodeId.HasValue))
+				.ToList();
+
+			var codesInAggregatesIds = codesInAggregates.Select(x => x.Id).ToArray();
+
+			var aggregates = GetRootAggregates(unitOfWork, codesInAggregates)
+				.SelectMany(x => x.GetAggregatesContaining(codesInAggregatesIds))
+				.ToList();
+
+			var codesToCheck = checkedCodes
+				.Concat(aggregates.SelectMany(x => x.GetAllIdentificationCodes()))
+				.GroupBy(x => x.Id)
+				.ToDictionary(x => x.Key, x => x.First());
+
+			if(!codesToCheck.Any())
+			{
+				return TrueMarkCodesUsageCheckResult.Empty;
+			}
+
+			var resultCodeUsages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(codesToCheck.Keys, cancellationToken);
+
+			var ownOrderIdsSet = new HashSet<int>(ownOrderIds);
+
+			var usages = resultCodeUsages
+				.Where(x => !x.OrderId.HasValue || !ownOrderIdsSet.Contains(x.OrderId.Value))
+				.GroupBy(x => x.IdentificationCodeId)
+				.ToDictionary(
+					x => x.Key,
+					x => new CodeUsageInOtherOrder(codesToCheck[x.Key], x.First().OrderId, x.First().ProductCodeId));
+
+			var codeUsages = checkedCodes
+				.Select(x => x.Id)
+				.Distinct()
+				.Where(usages.ContainsKey)
+				.ToDictionary(x => x, x => usages[x]);
+
+			return new TrueMarkCodesUsageCheckResult(codeUsages, FindBusyAggregates(aggregates, usages));
+		}
+
+		/// <summary>
+		/// Корни деревьев агрегатов над кодами, без повторов
+		/// </summary>
+		private IReadOnlyList<TrueMarkAnyCode> GetRootAggregates(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkIdentificationCode> codesInAggregates)
+		{
+			var roots = new Dictionary<string, TrueMarkAnyCode>();
+			var resolvedParents = new HashSet<string>();
+
+			foreach(var code in codesInAggregates)
+			{
+				if(!resolvedParents.Add($"{code.ParentGroupCodeId}:{code.ParentTransportCodeId}"))
+				{
+					continue;
+				}
+
+				var root = GetParentGroupCode(unitOfWork, code);
+
+				if(root is null || root.IsTrueMarkIdentificationCode)
+				{
+					continue;
+				}
+
+				var rootKey = root.IsTrueMarkTransportCode
+					? $"transport:{root.TrueMarkTransportCode.Id}"
+					: $"group:{root.TrueMarkGroupCode.Id}";
+
+				if(!roots.ContainsKey(rootKey))
+				{
+					roots.Add(rootKey, root);
+				}
+			}
+
+			return roots.Values.ToList();
+		}
+
+		/// <summary>
+		/// Агрегаты, хотя бы одна бутылка которых на любом уровне использована в другом заказе,
+		/// с первой найденной такой бутылкой
+		/// </summary>
+		private static IReadOnlyList<BusyAggregate> FindBusyAggregates(
+			IEnumerable<TrueMarkAnyCode> aggregates,
+			IReadOnlyDictionary<int, CodeUsageInOtherOrder> usages)
+		{
+			var busyAggregates = new List<BusyAggregate>();
+
+			foreach(var aggregate in aggregates)
+			{
+				var usage = aggregate.GetAllIdentificationCodes()
+					.Select(x => usages.TryGetValue(x.Id, out var bottleUsage) ? bottleUsage : null)
+					.FirstOrDefault(x => x != null);
+
+				if(usage != null)
+				{
+					busyAggregates.Add(new BusyAggregate(aggregate, usage));
+				}
+			}
+
+			return busyAggregates;
 		}
 	}
 }

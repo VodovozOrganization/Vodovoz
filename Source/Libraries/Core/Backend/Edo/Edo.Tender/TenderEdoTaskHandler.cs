@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
 using Edo.Common;
+using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Validation;
@@ -34,6 +35,7 @@ namespace Edo.Tender
 		private readonly TransferRequestCreator _transferRequestCreator;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly EdoCancellationService _edoCancellationService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 
 		public TenderEdoTaskHandler(
 			ILogger<TenderEdoTaskHandler> logger,
@@ -45,7 +47,8 @@ namespace Edo.Tender
 			ITrueMarkCodesValidator trueMarkTaskCodesValidator,
 			TransferRequestCreator transferRequestCreator,
 			IPublishEndpoint publishEndpoint, 
-			EdoCancellationService edoCancellationService
+			EdoCancellationService edoCancellationService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService
 		)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -59,6 +62,8 @@ namespace Edo.Tender
 			_transferRequestCreator = transferRequestCreator ?? throw new ArgumentNullException(nameof(transferRequestCreator));
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 		}
 
 		/// <summary>
@@ -188,6 +193,13 @@ namespace Edo.Tender
 			CancellationToken cancellationToken
 		)
 		{
+			// До назначения итоговых кодов и запроса на перенос: занятый код задача указать не может
+			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
+				_uow,
+				tenderEdoTask.Items,
+				tenderEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
 			foreach(var taskItem in tenderEdoTask.Items)
 			{
 				if(taskItem.ProductCode.ResultCode == null)

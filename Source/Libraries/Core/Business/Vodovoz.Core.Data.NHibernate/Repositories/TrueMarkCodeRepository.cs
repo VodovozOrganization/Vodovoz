@@ -5,8 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo.Upd;
+using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.TrueMark;
+using NHibernate;
 using NHibernate.Linq;
 using NHibernate.Transform;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
@@ -16,6 +19,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 	internal sealed class TrueMarkCodeRepository : ITrueMarkCodeRepository
 	{
 		private const int _groupCodeIdsBatchSize = 1000;
+		private const int _identificationCodeIdsBatchSize = 1000;
 
 		private readonly IUnitOfWork _uow;
 
@@ -171,9 +175,14 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			{
 				var batch = ids.Skip(skip).Take(_groupCodeIdsBatchSize).ToArray();
 
-				usages.AddRange(await GetGroupCodeUsagesInReceiptsAsync(batch, requestingTaskId, cancellationToken));
-				usages.AddRange(await GetGroupCodeUsagesInUpdsAsync(batch, requestingTaskId, cancellationToken));
-				usages.AddRange(await GetGroupCodeUsagesInOldUpdsAsync(batch, requestingTaskId, cancellationToken));
+				// Три запроса порции выполняются одним обращением к БД
+				var receiptsUsages = GetGroupCodeUsagesInReceipts(batch, requestingTaskId);
+				var updsUsages = GetGroupCodeUsagesInUpds(batch, requestingTaskId);
+				var oldUpdsUsages = GetGroupCodeUsagesInOldUpds(batch, requestingTaskId);
+
+				usages.AddRange(await receiptsUsages.GetEnumerableAsync(cancellationToken));
+				usages.AddRange(await updsUsages.GetEnumerableAsync(cancellationToken));
+				usages.AddRange(await oldUpdsUsages.GetEnumerableAsync(cancellationToken));
 			}
 
 			return usages
@@ -182,17 +191,16 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 				.ToList();
 		}
 
-		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInReceiptsAsync(
+		private IFutureEnumerable<GroupCodeInEdoDocumentNode> GetGroupCodeUsagesInReceipts(
 			int[] groupCodeIds,
-			int requestingTaskId,
-			CancellationToken cancellationToken)
+			int requestingTaskId)
 		{
 			EdoFiscalDocument documentAlias = null;
 			ReceiptEdoTask taskAlias = null;
 			FiscalInventPosition positionAlias = null;
 			GroupCodeInEdoDocumentNode resultAlias = null;
 
-			return await _uow.Session.QueryOver(() => documentAlias)
+			return _uow.Session.QueryOver(() => documentAlias)
 				.JoinAlias(() => documentAlias.ReceiptEdoTask, () => taskAlias)
 				.JoinAlias(() => documentAlias.InventPositions, () => positionAlias)
 				.WhereRestrictionOn(() => positionAlias.GroupCode.Id).IsIn(groupCodeIds)
@@ -203,13 +211,12 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 					.Select(() => positionAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
 					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
 				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
-				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
+				.Future<GroupCodeInEdoDocumentNode>();
 		}
 
-		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInUpdsAsync(
+		private IFutureEnumerable<GroupCodeInEdoDocumentNode> GetGroupCodeUsagesInUpds(
 			int[] groupCodeIds,
-			int requestingTaskId,
-			CancellationToken cancellationToken)
+			int requestingTaskId)
 		{
 			DocumentEdoTask taskAlias = null;
 			EdoUpdDocument updAlias = null;
@@ -217,7 +224,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			UpdProductCode codeAlias = null;
 			GroupCodeInEdoDocumentNode resultAlias = null;
 
-			return await _uow.Session.QueryOver(() => taskAlias)
+			return _uow.Session.QueryOver(() => taskAlias)
 				.JoinAlias(() => taskAlias.Upd, () => updAlias)
 				.JoinAlias(() => updAlias.InventPositions, () => positionAlias)
 				.JoinAlias(() => positionAlias.Codes, () => codeAlias)
@@ -229,20 +236,19 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 					.Select(() => codeAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
 					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
 				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
-				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
+				.Future<GroupCodeInEdoDocumentNode>();
 		}
 
-		private async Task<IList<GroupCodeInEdoDocumentNode>> GetGroupCodeUsagesInOldUpdsAsync(
+		private IFutureEnumerable<GroupCodeInEdoDocumentNode> GetGroupCodeUsagesInOldUpds(
 			int[] groupCodeIds,
-			int requestingTaskId,
-			CancellationToken cancellationToken)
+			int requestingTaskId)
 		{
 			DocumentEdoTask taskAlias = null;
 			EdoUpdInventPosition positionAlias = null;
 			EdoUpdInventPositionCode codeAlias = null;
 			GroupCodeInEdoDocumentNode resultAlias = null;
 
-			return await _uow.Session.QueryOver(() => taskAlias)
+			return _uow.Session.QueryOver(() => taskAlias)
 				.JoinAlias(() => taskAlias.UpdInventPositions, () => positionAlias)
 				.JoinAlias(() => positionAlias.Codes, () => codeAlias)
 				.WhereRestrictionOn(() => codeAlias.GroupCode.Id).IsIn(groupCodeIds)
@@ -253,7 +259,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 					.Select(() => codeAlias.GroupCode.Id).WithAlias(() => resultAlias.GroupCodeId)
 					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId))
 				.TransformUsing(Transformers.AliasToBean<GroupCodeInEdoDocumentNode>())
-				.ListAsync<GroupCodeInEdoDocumentNode>(cancellationToken);
+				.Future<GroupCodeInEdoDocumentNode>();
 		}
 
 		public async Task<IEnumerable<TrueMarkIdentificationCode>> LoadIdentificationCodes(
@@ -278,5 +284,115 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 							|| x.SourceCodeStatus == SourceProductCodeStatus.Changed),
 					cancellationToken);
 		}
+
+		/// <inheritdoc/>
+		public async Task<IReadOnlyCollection<TrueMarkResultCodeUsageNode>> GetResultCodeUsagesAsync(
+			IEnumerable<int> identificationCodeIds,
+			CancellationToken cancellationToken)
+		{
+			if(identificationCodeIds is null)
+			{
+				throw new System.ArgumentNullException(nameof(identificationCodeIds));
+			}
+
+			var ids = identificationCodeIds.Distinct().ToArray();
+			var usages = new List<TrueMarkResultCodeUsageNode>();
+
+			for(var skip = 0; skip < ids.Length; skip += _identificationCodeIdsBatchSize)
+			{
+				var batch = ids.Skip(skip).Take(_identificationCodeIdsBatchSize).ToArray();
+
+				usages.AddRange(await GetResultCodeUsagesBatchAsync(batch, cancellationToken));
+			}
+
+			return usages;
+		}
+
+		/// <summary>
+		/// Использования порции бутылок с заказом строки кода: по владельцу (строка МЛ, строка талона погрузки,
+		/// строка самовывоза), иначе по заявке. Все запросы выполняются одним обращением к БД
+		/// </summary>
+		private async Task<IList<TrueMarkResultCodeUsageNode>> GetResultCodeUsagesBatchAsync(
+			int[] identificationCodeIds,
+			CancellationToken cancellationToken)
+		{
+			var usagesQuery = GetProductCodesWithUsedResultCode<TrueMarkProductCode>(identificationCodeIds)
+				.Select(x => new TrueMarkResultCodeUsageNode
+				{
+					IdentificationCodeId = x.ResultCode.Id,
+					ProductCodeId = x.Id
+				})
+				.ToFuture();
+
+			var routeListOrderIdsQuery = (
+				from productCode in GetProductCodesWithUsedResultCode<RouteListItemTrueMarkProductCode>(identificationCodeIds)
+				join routeListItem in _uow.Session.Query<RouteListItemEntity>()
+					on productCode.RouteListItemId equals (int?)routeListItem.Id
+				select new { ProductCodeId = productCode.Id, OrderId = (int?)routeListItem.Order.Id })
+				.ToFuture();
+
+			var carLoadOrderIdsQuery = (
+				from productCode in GetProductCodesWithUsedResultCode<CarLoadDocumentItemTrueMarkProductCode>(identificationCodeIds)
+				join carLoadItem in _uow.Session.Query<CarLoadDocumentItemEntity>()
+					on productCode.CarLoadDocumentItemId equals (int?)carLoadItem.Id
+				select new { ProductCodeId = productCode.Id, OrderId = carLoadItem.OrderId })
+				.ToFuture();
+
+			var selfDeliveryOrderIdsQuery = (
+				from productCode in GetProductCodesWithUsedResultCode<SelfDeliveryDocumentItemTrueMarkProductCode>(identificationCodeIds)
+				join selfDeliveryItem in _uow.Session.Query<SelfDeliveryDocumentItemEntity>()
+					on productCode.SelfDeliveryDocumentItemId equals (int?)selfDeliveryItem.Id
+				join selfDeliveryDocument in _uow.Session.Query<SelfDeliveryDocumentEntity>()
+					on selfDeliveryItem.Document.Id equals selfDeliveryDocument.Id
+				select new { ProductCodeId = productCode.Id, OrderId = (int?)selfDeliveryDocument.Order.Id })
+				.ToFuture();
+
+			var requestOrderIdsQuery = GetProductCodesWithUsedResultCode<TrueMarkProductCode>(identificationCodeIds)
+				.Where(x => x.CustomerEdoRequest != null)
+				.Select(x => new { ProductCodeId = x.Id, OrderId = (int?)x.CustomerEdoRequest.Order.Id })
+				.ToFuture();
+
+			var usages = (await usagesQuery.GetEnumerableAsync(cancellationToken)).ToList();
+
+			var ownerOrderIds = ToOrderIdsByProductCodeId(
+				(await routeListOrderIdsQuery.GetEnumerableAsync(cancellationToken))
+					.Concat(await carLoadOrderIdsQuery.GetEnumerableAsync(cancellationToken))
+					.Concat(await selfDeliveryOrderIdsQuery.GetEnumerableAsync(cancellationToken))
+					.Select(x => (x.ProductCodeId, x.OrderId)));
+
+			var requestOrderIds = ToOrderIdsByProductCodeId(
+				(await requestOrderIdsQuery.GetEnumerableAsync(cancellationToken))
+					.Select(x => (x.ProductCodeId, x.OrderId)));
+
+			foreach(var usage in usages)
+			{
+				if(ownerOrderIds.TryGetValue(usage.ProductCodeId, out var ownerOrderId))
+				{
+					usage.OrderId = ownerOrderId;
+				}
+				else if(requestOrderIds.TryGetValue(usage.ProductCodeId, out var requestOrderId))
+				{
+					usage.OrderId = requestOrderId;
+				}
+			}
+
+			return usages;
+		}
+
+		/// <summary>
+		/// Строки кодов товара указанного типа, у которых итоговый код из списка и статус «Принят» или «Заменён»
+		/// </summary>
+		private IQueryable<TProductCode> GetProductCodesWithUsedResultCode<TProductCode>(int[] identificationCodeIds)
+			where TProductCode : TrueMarkProductCode =>
+			_uow.Session.Query<TProductCode>()
+				.Where(x => identificationCodeIds.Contains(x.ResultCode.Id)
+					&& (x.SourceCodeStatus == SourceProductCodeStatus.Accepted
+						|| x.SourceCodeStatus == SourceProductCodeStatus.Changed));
+
+		private static Dictionary<int, int> ToOrderIdsByProductCodeId(IEnumerable<(int ProductCodeId, int? OrderId)> orderIds) =>
+			orderIds
+				.Where(x => x.OrderId.HasValue)
+				.GroupBy(x => x.ProductCodeId)
+				.ToDictionary(x => x.Key, x => x.First().OrderId.Value);
 	}
 }

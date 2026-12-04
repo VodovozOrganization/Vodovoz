@@ -52,5 +52,17 @@ namespace Vodovoz.Core.Data.Repositories
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Признак использования кода</returns>
 		Task<bool> IsIdentificationCodeUsedAsResultCodeAsync(int identificationCodeId, CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Использования экземплярных кодов как итоговых кодов принятых или заменённых кодов товара, с заказом строки.
+		/// Заказ берётся по владельцу строки (строка МЛ, строка талона погрузки, строка самовывоза),
+		/// иначе - по заявке ЭДО клиента
+		/// </summary>
+		/// <param name="identificationCodeIds">Id экземплярных кодов</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>По одной записи на строку кода товара</returns>
+		Task<IReadOnlyCollection<TrueMarkResultCodeUsageNode>> GetResultCodeUsagesAsync(
+			IEnumerable<int> identificationCodeIds,
+			CancellationToken cancellationToken);
 	}
 }

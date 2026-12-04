@@ -1,4 +1,5 @@
-using Edo.Common;
+﻿using Edo.Common;
+using Edo.Common.Aggregation;
 using Edo.Common.Services;
 using Edo.Documents.Services;
 using Edo.Problems.Validation.Sources;
@@ -188,6 +189,123 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(2, f.Codes.Count(x => x.GroupCode != null));
 		}
 
+		[Fact]
+		public async Task R10_1_GroupWithTaskBottleOfOtherOrder_GoesAsBottles_BottleReplacedFromPool_LinksRemoved()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var busyBottle = f.Bottles[0];
+			var poolCode = f.NewPoolCode(true);
+			f.UseInOtherOrder(busyBottle);
+			f.UseReplacements(poolCode);
+
+			await f.BuildAndDetach();
+
+			Assert.Equal(4, f.Codes.Sum(x => x.Quantity));
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				new[] { f.Bottles[1].Id, poolCode.Id }.OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			var busyProductCode = f.Task.Items.Single(x => x.ProductCode.SourceCode == busyBottle).ProductCode;
+			Assert.Same(poolCode, busyProductCode.ResultCode);
+			Assert.Equal(ProductCodeProblem.Duplicate, busyProductCode.Problem);
+			Assert.Equal(SourceProductCodeStatus.Changed, busyProductCode.SourceCodeStatus);
+			Assert.All(f.Groups[0].InnerIdentificationCodes, w => Assert.Null(w.ParentGroupCodeId));
+			Assert.All(f.Groups[1].InnerIdentificationCodes, w => Assert.Equal(f.Groups[1].Id, w.ParentGroupCodeId));
+			Assert.All(f.Groups, g => Assert.Null(g.ParentTransportCodeId));
+		}
+
+		[Fact]
+		public async Task R10_5_PalletWithBottleOfOtherOrderOutsideTask_GroupsWhole_PalletLinksRemovedBeforeSending()
+		{
+			var f = new Scenario(2, 1, Enumerable.Range(1, 4), true);
+			var busyBottle = f.Bottles[4];
+			f.UseInOtherOrder(busyBottle);
+
+			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, default);
+
+			Assert.Equal(2, f.Codes.Count(x => x.GroupCode != null));
+			Assert.All(f.Groups, g => Assert.Null(g.ParentTransportCodeId));
+			Assert.Null(busyBottle.ParentTransportCodeId);
+			Assert.All(f.Groups, g => Assert.All(g.InnerIdentificationCodes, w => Assert.Equal(g.Id, w.ParentGroupCodeId)));
+		}
+
+		[Fact]
+		public async Task R10_14_PalletOfBottlesWithBottleOfOtherOrder_TaskBottlesLoseLinkWithPallet()
+		{
+			var f = new Scenario(0, 4, Enumerable.Range(1, 3), true);
+			f.UseInOtherOrder(f.Bottles[3]);
+
+			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, default);
+
+			Assert.Equal(3, f.Codes.Count(x => x.IndividualCode != null));
+			Assert.All(f.Bottles, x => Assert.Null(x.ParentTransportCodeId));
+		}
+
+		[Fact]
+		public async Task R10_8_BottleUsedInOwnOrder_GroupGoesWhole()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			f.UseInOtherOrder(f.Bottles[0], f.Task.FormalEdoRequest.Order.Id);
+
+			await f.BuildAndDetach();
+
+			Assert.Equal(2, f.Codes.Count(x => x.GroupCode != null));
+			Assert.All(f.Task.Items, x => Assert.Equal(ProductCodeProblem.None, x.ProductCode.Problem));
+		}
+
+		[Fact]
+		public async Task R10_16_BusyGroupBottlesWithoutCheckCode_ReplacedFromPool()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), false);
+			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			f.UseInOtherOrder(f.Bottles[1]);
+			f.UseReplacements(poolCodes);
+
+			await f.BuildAndDetach();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				poolCodes.Select(x => x.Id).OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.All(f.Groups[0].InnerIdentificationCodes, w => Assert.Null(w.ParentGroupCodeId));
+		}
+
+		[Fact]
+		public async Task R10_16_BottleReplacedFromPoolEarlier_NotReplacedAgain()
+		{
+			var f = new Scenario(1, 0, Enumerable.Range(1, 2), true);
+			var busyBottle = f.Bottles[0];
+			var poolCode = f.NewPoolCode(true);
+			var replacedProductCode = f.Task.Items.Single(x => x.ProductCode.SourceCode == busyBottle).ProductCode;
+			replacedProductCode.ResultCode = poolCode;
+			replacedProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
+			f.UseInOtherOrder(busyBottle);
+
+			await f.BuildAndDetach();
+
+			Assert.Empty(f.Codes.Where(x => x.GroupCode != null));
+			Assert.Contains(f.Codes, x => x.IndividualCode == poolCode);
+			Assert.Same(poolCode, replacedProductCode.ResultCode);
+			Assert.Equal(ProductCodeProblem.None, replacedProductCode.Problem);
+		}
+
+		[Fact]
+		public async Task R10_16_GroupLinksRemovedEarlier_BottlesWithoutCheckCodeGoWithOwnCodes()
+		{
+			var f = new Scenario(1, 0, Enumerable.Range(1, 2), false);
+			foreach(var bottle in f.Groups[0].InnerIdentificationCodes.ToArray())
+			{
+				f.Groups[0].RemoveCode(bottle);
+				bottle.ParentGroupCodeId = null;
+			}
+
+			await f.BuildAndDetach();
+
+			Assert.Equal(
+				new[] { f.Bottles[0], f.Bottles[1] },
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode));
+		}
+
 		private class Scenario
 		{
 			public readonly TrueMarkTransportCode Transport = new TrueMarkTransportCode { Id = 1000, RawCode = "transport" };
@@ -199,6 +317,8 @@ namespace Receipt.Dispatcher.Tests
 			public readonly ITrueMarkCodeRepository Repository = Substitute.For<ITrueMarkCodeRepository>();
 			private readonly ITrueMarkCodesPool _pool = Substitute.For<ITrueMarkCodesPool>();
 			private readonly ITrueMarkCodesPoolCodeProvider _provider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
+			private readonly List<TrueMarkResultCodeUsageNode> _resultCodeUsages = new List<TrueMarkResultCodeUsageNode>();
+			private int _nextPoolCodeId = 10000;
 			public UpdProductCode[] Codes => Task.Upd.InventPositions.SelectMany(x => x.Codes).ToArray();
 
 			public Scenario(int groupCount, int directCount, IEnumerable<int> selectedIds, bool hasCheckCode)
@@ -233,12 +353,20 @@ namespace Receipt.Dispatcher.Tests
 					Task.Items.Add(new EdoTaskItem { Id = id, CustomerEdoTask = Task, ProductCode = new AutoTrueMarkProductCode { Id = id, SourceCode = Bottles[id - 1] } });
 				var common = new TrueMarkCodeHierarchyService(Substitute.For<ILogger<TrueMarkCodeHierarchyService>>(),
 					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
-					new GenericRepositoryFixture<UpdProductCode>(), new GenericRepositoryFixture<FiscalInventPosition>(), new GenericRepositoryFixture<TransferOrderTrueMarkCode>());
+					new GenericRepositoryFixture<UpdProductCode>(), new GenericRepositoryFixture<FiscalInventPosition>(),
+					new GenericRepositoryFixture<TransferOrderTrueMarkCode>(), Repository);
 				Service = new UpdTransportCodeService(uow, common);
 				Repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 					.Returns(call => System.Threading.Tasks.Task.FromResult(Groups.Single(x => x.Id == (int)call[0])));
 				UseGroupsInActiveDocuments(0);
-				Builder = UpdDocumentBuilderFixture.CreateBuilder(uow, _pool, Repository, _provider, Service);
+				Repository.GetResultCodeUsagesAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+					.Returns(call =>
+					{
+						var codeIds = new HashSet<int>((IEnumerable<int>)call[0]);
+						return System.Threading.Tasks.Task.FromResult<IReadOnlyCollection<TrueMarkResultCodeUsageNode>>(
+							_resultCodeUsages.Where(x => codeIds.Contains(x.IdentificationCodeId)).ToList());
+					});
+				Builder = UpdDocumentBuilderFixture.CreateBuilder(uow, _pool, Repository, _provider, Service, common);
 			}
 
 			public void UseGroupsInActiveDocuments(int edoTaskId, params TrueMarkGroupCode[] groups)
@@ -247,6 +375,30 @@ namespace Receipt.Dispatcher.Tests
 					.Returns(System.Threading.Tasks.Task.FromResult<IReadOnlyCollection<GroupCodeInEdoDocumentNode>>(groups
 						.Select(x => new GroupCodeInEdoDocumentNode { GroupCodeId = x.Id, EdoTaskId = edoTaskId })
 						.ToList()));
+			}
+
+			public void UseInOtherOrder(TrueMarkIdentificationCode code, int? orderId = 99) =>
+				_resultCodeUsages.Add(new TrueMarkResultCodeUsageNode
+				{
+					IdentificationCodeId = code.Id,
+					ProductCodeId = 5000 + code.Id,
+					OrderId = orderId
+				});
+
+			public TrueMarkIdentificationCode NewPoolCode(bool hasCheckCode) =>
+				new TrueMarkIdentificationCode
+				{
+					Id = _nextPoolCodeId++,
+					Gtin = "unit-gtin",
+					RawCode = "pool-" + _nextPoolCodeId,
+					CheckCodeValue = hasCheckCode ? "check" : null
+				};
+
+			public void UseReplacements(params TrueMarkIdentificationCode[] replacements)
+			{
+				_provider.TakeValidCodesBatchAsync(_pool, Arg.Any<IDictionary<string, int>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+					.Returns(Result.Success<IDictionary<string, IList<TrueMarkIdentificationCode>>>(
+						new Dictionary<string, IList<TrueMarkIdentificationCode>> { ["unit-gtin"] = replacements.ToList() }));
 			}
 
 			public void UseReplacement(TrueMarkIdentificationCode replacement)

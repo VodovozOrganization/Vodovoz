@@ -1,6 +1,7 @@
 ﻿using OneOf;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Vodovoz.Core.Domain.Edo;
 
 namespace Vodovoz.Core.Domain.TrueMark
@@ -102,6 +103,77 @@ namespace Vodovoz.Core.Domain.TrueMark
 				{
 					throw new InvalidOperationException("Нельзя добавить коды внуть кода экземпляра");
 				});
+		}
+
+		/// <summary>
+		/// Код и все вложенные в него коды на всех уровнях, начиная с самого кода
+		/// </summary>
+		public IEnumerable<TrueMarkAnyCode> GetAllCodes() =>
+			Match(
+				transportCode => transportCode.GetAllCodes(),
+				groupCode => groupCode.GetAllCodes(),
+				identificationCode => new TrueMarkAnyCode[] { identificationCode });
+
+		/// <summary>
+		/// Экземплярные коды на всех уровнях: сам код, если он экземплярный, иначе вложенные
+		/// </summary>
+		public IEnumerable<TrueMarkIdentificationCode> GetAllIdentificationCodes() =>
+			GetAllCodes()
+				.Where(x => x.IsTrueMarkIdentificationCode)
+				.Select(x => x.TrueMarkIdentificationCode);
+
+		/// <summary>
+		/// Агрегаты (сам код и вложенные в него групповые и транспортные коды), в составе которых на любом уровне
+		/// есть хотя бы один из указанных экземплярных кодов
+		/// </summary>
+		/// <param name="identificationCodeIds">Id экземплярных кодов</param>
+		/// <returns>Групповые и транспортные коды, вложенные - раньше внешних</returns>
+		public IReadOnlyList<TrueMarkAnyCode> GetAggregatesContaining(IEnumerable<int> identificationCodeIds)
+		{
+			if(identificationCodeIds is null)
+			{
+				throw new ArgumentNullException(nameof(identificationCodeIds));
+			}
+
+			var aggregates = new List<TrueMarkAnyCode>();
+
+			CollectAggregatesContaining(this, new HashSet<int>(identificationCodeIds), aggregates);
+
+			return aggregates;
+		}
+
+		private static bool CollectAggregatesContaining(
+			TrueMarkAnyCode code,
+			HashSet<int> identificationCodeIds,
+			List<TrueMarkAnyCode> aggregates)
+		{
+			if(code.IsTrueMarkIdentificationCode)
+			{
+				return identificationCodeIds.Contains(code.TrueMarkIdentificationCode.Id);
+			}
+
+			var innerCodes = code.Match(
+				transportCode => transportCode.InnerTransportCodes.Select(x => (TrueMarkAnyCode)x)
+					.Concat(transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x))
+					.Concat(transportCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)),
+				groupCode => groupCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
+					.Concat(groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)),
+				identificationCode => Enumerable.Empty<TrueMarkAnyCode>());
+
+			var containsCodes = false;
+
+			// Обходятся все вложенные коды, чтобы собрать и вложенные агрегаты
+			foreach(var innerCode in innerCodes)
+			{
+				containsCodes |= CollectAggregatesContaining(innerCode, identificationCodeIds, aggregates);
+			}
+
+			if(containsCodes)
+			{
+				aggregates.Add(code);
+			}
+
+			return containsCodes;
 		}
 	}
 }

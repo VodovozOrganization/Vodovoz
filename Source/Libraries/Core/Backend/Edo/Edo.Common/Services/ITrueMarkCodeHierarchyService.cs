@@ -34,5 +34,23 @@ namespace Edo.Common.Services
 		/// <param name="cancellationToken">Токен отмены</param>
 		Task DisaggregateRelatedCodesAsync(IUnitOfWork unitOfWork, TrueMarkAnyCode anyCode, CancellationToken cancellationToken);
 		TrueMarkAnyCode GetParentGroupCode(IUnitOfWork unitOfWork, TrueMarkAnyCode trueMarkAnyCode);
+
+		/// <summary>
+		/// Использование кодов и бутылок агрегатов над кодами в других заказах по нашей базе.
+		/// Код использован, если он итоговый код принятой или заменённой строки кода товара заказа не из числа своих.
+		/// Код строки, заказ которой определить нельзя, считается использованным
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="codes">Коды, которые проверяются сами</param>
+		/// <param name="aggregatedCodes">Коды, агрегаты над которыми проверяются на всех уровнях</param>
+		/// <param name="ownOrderIds">Id своих заказов: их строки кодов не учитываются</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Занятые коды из <paramref name="codes"/> и занятые агрегаты</returns>
+		Task<TrueMarkCodesUsageCheckResult> GetCodesUsageInOtherOrdersAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
+			IReadOnlyCollection<int> ownOrderIds,
+			CancellationToken cancellationToken);
 	}
 }
