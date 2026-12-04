@@ -167,7 +167,7 @@ GROUP BY rl.date</CommandText>
     ci.id as id,
     ocmo.operation_time as Date,
     category.title AS Category,
-    ci.financial_expense_category_id as CategoryId,
+    COALESCE(ci.financial_expense_category_id, ci.financial_income_category_id) as CategoryId,
     ocmo.amount as sum,
     ci.description,
     CASE WHEN ci.type_operation = 'Common' THEN "Прочий приход"
@@ -189,7 +189,7 @@ FROM
         LEFT JOIN 
     cash_income ci ON codd.cash_income_id = ci.id
         LEFT JOIN
-    financial_categories_groups AS category ON category.id = ci.financial_expense_category_id
+    financial_categories_groups AS category ON category.id = COALESCE(ci.financial_expense_category_id, ci.financial_income_category_id)
         LEFT JOIN
     employees ON employees.id = codd.employee_id
         LEFT JOIN
@@ -197,7 +197,7 @@ FROM
 WHERE
         ci.type_operation = 'Return'
   AND ocmo.operation_time BETWEEN @startDate AND @endDate
-  AND IF(@expenseCategoryUsed, ci.financial_expense_category_id IN (@expenseCategory), 1)
+  AND IF(@expenseCategoryUsed, COALESCE(ci.financial_expense_category_id, ci.financial_income_category_id) IN (@expenseCategory), 1)
   AND (@Casher = -1 OR codd.author_id = @Casher)
   AND (@Employee = -1 OR codd.employee_id = @Employee)
   AND codd.organisation_id in (@organisations)

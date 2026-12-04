@@ -64,12 +64,12 @@ namespace Vodovoz.ViewModels.Cash.Reports
 
 				foreach(var incomeCategory in incomesCategories)
 				{
+					// Возвраты со статьёй прихода учитываются как приход
 					incomeCategory.Money =
 						(from cashIncome in unitOfWork.Session.Query<Income>()
 						 where cashIncome.IncomeCategoryId == incomeCategory.Id
 							&& cashIncome.Date >= startDate
 							&& cashIncome.Date <= endDate
-							&& cashIncome.TypeOperation != IncomeType.Return
 						 select cashIncome.Money)
 						.ToArray()
 						.Sum();
@@ -108,9 +108,11 @@ namespace Vodovoz.ViewModels.Cash.Reports
 						.ToArray()
 						.Sum();
 
+					// Возвраты со статьёй расхода уменьшают расход; со статьёй прихода уже учтены в приходе
 					expensesSum -=
 						(from cashIncome in unitOfWork.Session.Query<Income>()
 						 where cashIncome.ExpenseCategoryId == expenseCategory.Id
+							&& cashIncome.IncomeCategoryId == null
 							&& cashIncome.Date >= startDate
 							&& cashIncome.Date <= endDate
 							&& cashIncome.TypeOperation == IncomeType.Return
