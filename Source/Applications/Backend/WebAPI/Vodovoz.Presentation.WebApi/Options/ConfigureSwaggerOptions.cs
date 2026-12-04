@@ -45,6 +45,7 @@ namespace Vodovoz.Presentation.WebApi.Options
 
 			options.DocumentFilter<EnumTypesDocumentFilter>();
 
+
 			foreach(var description in _apiVersionDescriptionProvider
 				.ApiVersionDescriptions)
 			{
