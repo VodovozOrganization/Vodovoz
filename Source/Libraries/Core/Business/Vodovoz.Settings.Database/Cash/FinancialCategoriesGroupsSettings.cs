@@ -16,7 +16,17 @@ namespace Vodovoz.Settings.Database.Cash
 
 		public int RouteListClosingFinancialExpenseCategoryId => _settingsController.GetValue<int>(nameof(RouteListClosingFinancialExpenseCategoryId).FromPascalCaseToSnakeCase());
 
+		/// <inheritdoc/>
 		public int ChangeFinancialExpenseCategoryId => _settingsController.GetValue<int>(nameof(ChangeFinancialExpenseCategoryId).FromPascalCaseToSnakeCase());
+
+		/// <inheritdoc/>
+		public int EmployeeLoanFinancialExpenseCategoryId => _settingsController.GetValue<int>(nameof(EmployeeLoanFinancialExpenseCategoryId).FromPascalCaseToSnakeCase());
+
+		/// <inheritdoc/>
+		public int ChangeFinancialIncomeCategoryId => _settingsController.GetValue<int>(nameof(ChangeFinancialIncomeCategoryId).FromPascalCaseToSnakeCase());
+
+		/// <inheritdoc/>
+		public int EmployeeLoanFinancialIncomeCategoryId => _settingsController.GetValue<int>(nameof(EmployeeLoanFinancialIncomeCategoryId).FromPascalCaseToSnakeCase());
 
 		public int FuelFinancialExpenseCategoryId => _settingsController.GetValue<int>(nameof(FuelFinancialExpenseCategoryId).FromPascalCaseToSnakeCase());
 
