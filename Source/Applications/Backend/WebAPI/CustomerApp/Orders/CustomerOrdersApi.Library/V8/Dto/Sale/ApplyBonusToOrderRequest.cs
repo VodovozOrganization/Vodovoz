@@ -16,9 +16,10 @@ namespace CustomerOrdersApi.Library.V8.Dto.Sale
 		public Source Source { get; set; }
 
 		/// <summary>
-		/// Идентификатор заказа из ИПЗ
+		/// Идентификатор заказа из ИПЗ.
+		/// Может быть null, если заказ ещё не создан в МП.
 		/// </summary>
-		public Guid ExternalOrderId { get; set; }
+		public Guid? ExternalOrderId { get; set; }
 
 		/// <summary>
 		/// Идентификатор клиента в ERP

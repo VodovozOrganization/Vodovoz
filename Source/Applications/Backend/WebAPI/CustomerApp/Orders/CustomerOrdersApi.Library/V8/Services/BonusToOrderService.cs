@@ -71,6 +71,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 
 			var erpCounterpartyId = request.ErpCounterpartyId.Value;
 			var bonusesToWriteOff = (int)request.BonusesToWriteOff.Value;
+			var externalOrderId = request.ExternalOrderId ?? Guid.NewGuid();
 
 			using var uow = _unitOfWorkFactory.CreateWithoutRoot("Расчёт бонусов при оформлении заказа");
 
@@ -118,7 +119,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			var result = await _authorizedCartService.CalculateAsync(
 				mindboxRequest,
 				erpCounterpartyId,
-				request.ExternalOrderId,
+				externalOrderId,
 				cancellationToken);
 
 			if(!result.IsSuccess)
@@ -162,11 +163,6 @@ namespace CustomerOrdersApi.Library.V8.Services
 			if(request.ErpCounterpartyId is null || request.ErpCounterpartyId <= 0)
 			{
 				throw new BonusToOrderValidationException("Не передан клиент");
-			}
-
-			if(request.ExternalOrderId == Guid.Empty)
-			{
-				throw new BonusToOrderValidationException("Не передан идентификатор заказа");
 			}
 		}
 
