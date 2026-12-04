@@ -1,0 +1,310 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Edo.Admin;
+using Edo.Admin.Aggregation;
+using Edo.Common.Services;
+using Edo.Problems;
+using Edo.Problems.Custom;
+using Edo.Problems.Exception;
+using MassTransit;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using QS.DomainModel.UoW;
+using TransactionalOutbox.MassTransit;
+using Vodovoz.Core.Data.Repositories;
+using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Edo.Upd;
+using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
+using Vodovoz.Settings.Edo;
+using Xunit;
+
+namespace EdoServices.Tests
+{
+	public class EdoCancellationServiceAggregatesTests
+	{
+		private const int _taskId = 5;
+		private const int _orderId = 10;
+		private const int _orderDocumentId = 20;
+
+		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
+		private readonly IEdoRepository _edoRepository = Substitute.For<IEdoRepository>();
+		private readonly EdoCancellationService _service;
+
+		public EdoCancellationServiceAggregatesTests()
+		{
+			var uowFactory = Substitute.For<IUnitOfWorkFactory>();
+			var validator = Substitute.For<IEdoCancellationValidator>();
+			validator.CanCancelEdoTask(Arg.Any<EdoTask>()).Returns(true);
+
+			var problemRegistrar = Substitute.For<EdoProblemRegistrar>(
+				_uow,
+				uowFactory,
+				Substitute.For<EdoTaskCustomSourcesPersister>(uowFactory, Enumerable.Empty<EdoTaskProblemCustomSource>()),
+				Substitute.For<EdoTaskExceptionSourcesPersister>(uowFactory, Enumerable.Empty<EdoTaskProblemExceptionSource>()),
+				Substitute.For<Notifications.Infrastructure.INotificationPublisher<EdoNotifications.Contracts.EdoNotificationMessage>>());
+
+			_service = new EdoCancellationService(
+				Substitute.For<ILogger<EdoCancellationService>>(),
+				_uow,
+				validator,
+				problemRegistrar,
+				_trueMarkCodeService,
+				Substitute.For<IUnitOfWorkOutbox<IBus>>(),
+				_edoRepository,
+				new TrueMarkPassageCheckService(Substitute.For<IEdoSettings>()));
+
+			UseSigns(hasSuccessfulWithdrawal: true);
+		}
+
+		[Fact]
+		public async Task CancelReceiptTask_DoesNotDeleteAggregates()
+		{
+			var task = new ReceiptEdoTask { Id = _taskId, FormalEdoRequest = Request(ReasonForLeaving.ForOwnNeeds) };
+			AddItem(task);
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+		}
+
+		[Fact]
+		public async Task CancelTenderTask_DoesNotDeleteAggregates()
+		{
+			var task = new TenderEdoTask { Id = _taskId, FormalEdoRequest = Request(ReasonForLeaving.Tender) };
+			AddItem(task);
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+		}
+
+		[Fact]
+		public async Task CancelBillTask_DoesNotDeleteAggregates()
+		{
+			var task = DocumentTask(documentType: EdoDocumentType.Bill);
+			UseCurrentUpd(task, Group());
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+		}
+
+		[Fact]
+		public async Task CancelResaleUpdTask_DoesNotDeleteAggregates()
+		{
+			var task = DocumentTask(ReasonForLeaving.Resale);
+			UseCurrentUpd(task, Group());
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+		}
+
+		[Fact]
+		public async Task R3_1_CancelTaskWithoutCodesInDocument_DoesNotDeleteAggregates()
+		{
+			var task = DocumentTask();
+			AddItem(task);
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+		}
+
+		[Fact]
+		public async Task CancelOwnNeedsUpdTaskWithoutSigns_DoesNotDeleteAggregates()
+		{
+			UseSigns(hasSuccessfulWithdrawal: false);
+			var task = DocumentTask();
+			UseCurrentUpd(task, Group());
+
+			await CancelAsync(task);
+
+			await AssertAggregatesNotDeletedAsync();
+			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+		}
+
+		[Fact]
+		public async Task CancelOwnNeedsUpdTaskWithSign_DeletesAggregatesOfCurrentUpd()
+		{
+			var task = DocumentTask();
+			var group = Group();
+			var bottle = Bottle();
+			UseCurrentUpd(task, group, bottle);
+			UseOldUpd(task, Group(), Bottle());
+			var item = AddItem(task);
+
+			await CancelAsync(task);
+
+			await AssertAggregatesDeletedAsync(new[] { group }, new[] { bottle });
+			Assert.Equal(SourceProductCodeStatus.Rejected, item.ProductCode.SourceCodeStatus);
+			Assert.Null(item.ProductCode.ResultCode);
+		}
+
+		[Fact]
+		public async Task CancelOwnNeedsUpdTaskWithSignWithoutCurrentUpd_DeletesAggregatesOfOldUpd()
+		{
+			var task = DocumentTask();
+			var group = Group();
+			var bottle = Bottle();
+			UseOldUpd(task, group, bottle);
+
+			await CancelAsync(task);
+
+			await AssertAggregatesDeletedAsync(new[] { group }, new[] { bottle });
+		}
+
+		[Fact]
+		public async Task AcceptOrderTaskCancellation_OwnNeedsUpdTaskWithSign_DeletesAggregates()
+		{
+			var task = DocumentTask();
+			task.Status = EdoTaskStatus.InCancellation;
+			var group = Group();
+			UseCurrentUpd(task, group);
+			var orderDocument = new OrderEdoDocument { Id = _orderDocumentId, DocumentTaskId = _taskId };
+			_uow.Session.GetAsync<OrderEdoDocument>(_orderDocumentId, Arg.Any<CancellationToken>()).Returns(orderDocument);
+			_uow.Session.GetAsync<OrderEdoTask>(_taskId, Arg.Any<CancellationToken>()).Returns(task);
+
+			await _service.AcceptOrderTaskCancellation(_orderDocumentId, CancellationToken.None);
+
+			await AssertAggregatesDeletedAsync(new[] { group }, Array.Empty<TrueMarkIdentificationCode>());
+			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+		}
+
+		[Fact]
+		public async Task AcceptOrderTaskCancellation_ResaleUpdTask_DoesNotDeleteAggregates()
+		{
+			var task = DocumentTask(ReasonForLeaving.Resale);
+			task.Status = EdoTaskStatus.InCancellation;
+			UseCurrentUpd(task, Group());
+			var orderDocument = new OrderEdoDocument { Id = _orderDocumentId, DocumentTaskId = _taskId };
+			_uow.Session.GetAsync<OrderEdoDocument>(_orderDocumentId, Arg.Any<CancellationToken>()).Returns(orderDocument);
+			_uow.Session.GetAsync<OrderEdoTask>(_taskId, Arg.Any<CancellationToken>()).Returns(task);
+
+			await _service.AcceptOrderTaskCancellation(_orderDocumentId, CancellationToken.None);
+
+			await AssertAggregatesNotDeletedAsync();
+		}
+
+		private async Task CancelAsync(EdoTask task)
+		{
+			_uow.Session.GetAsync<EdoTask>(task.Id, Arg.Any<CancellationToken>()).Returns(task);
+			_uow.Session.QueryOver<OrderEdoDocument>()
+				.Where(Arg.Any<Expression<Func<OrderEdoDocument, bool>>>())
+				.SingleOrDefaultAsync(Arg.Any<CancellationToken>())
+				.Returns((OrderEdoDocument)null);
+
+			await _service.CancelTask(task.Id, "Тест", needPublish: false, CancellationToken.None);
+		}
+
+		private async Task AssertAggregatesNotDeletedAsync()
+		{
+			await _trueMarkCodeService.DidNotReceiveWithAnyArgs()
+				.DeleteDocumentAggregatesAsync(default, default, default, default, default);
+		}
+
+		private async Task AssertAggregatesDeletedAsync(
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			IEnumerable<TrueMarkIdentificationCode> individualCodes)
+		{
+			await _trueMarkCodeService.Received(1).DeleteDocumentAggregatesAsync(
+				_uow,
+				_taskId,
+				Arg.Is<IEnumerable<TrueMarkGroupCode>>(x => x.SequenceEqual(groupCodes)),
+				Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(x => x.SequenceEqual(individualCodes)),
+				Arg.Any<CancellationToken>());
+		}
+
+		private void UseSigns(bool hasSuccessfulWithdrawal)
+		{
+			_edoRepository.GetOrderTaskCancellationSignsAsync(_uow, _taskId, _orderId, Arg.Any<CancellationToken>())
+				.Returns(new OrderTaskCancellationSignsNode { HasSuccessfulWithdrawal = hasSuccessfulWithdrawal });
+		}
+
+		private static PrimaryEdoRequest Request(ReasonForLeaving reasonForLeaving) =>
+			new PrimaryEdoRequest
+			{
+				Order = new OrderWithClient(new CounterpartyEntity { ReasonForLeaving = reasonForLeaving }) { Id = _orderId }
+			};
+
+		private static DocumentEdoTask DocumentTask(
+			ReasonForLeaving reasonForLeaving = ReasonForLeaving.ForOwnNeeds,
+			EdoDocumentType documentType = EdoDocumentType.UPD) =>
+			new DocumentEdoTask
+			{
+				Id = _taskId,
+				Status = EdoTaskStatus.InProgress,
+				DocumentType = documentType,
+				FormalEdoRequest = Request(reasonForLeaving)
+			};
+
+		private static EdoTaskItem AddItem(OrderEdoTask task)
+		{
+			var item = new EdoTaskItem
+			{
+				CustomerEdoTask = task,
+				ProductCode = new AutoTrueMarkProductCode
+				{
+					SourceCode = Bottle(),
+					ResultCode = Bottle(),
+					SourceCodeStatus = SourceProductCodeStatus.Accepted
+				}
+			};
+			task.Items.Add(item);
+			return item;
+		}
+
+		private static void UseCurrentUpd(
+			DocumentEdoTask task,
+			TrueMarkGroupCode groupCode,
+			TrueMarkIdentificationCode individualCode = null)
+		{
+			var position = new UpdInventPosition();
+			position.Codes.Add(new UpdProductCode { GroupCode = groupCode });
+
+			if(individualCode != null)
+			{
+				position.Codes.Add(new UpdProductCode { IndividualCode = individualCode });
+			}
+
+			task.Upd = new EdoUpdDocument();
+			task.Upd.InventPositions.Add(position);
+		}
+
+		private static void UseOldUpd(
+			DocumentEdoTask task,
+			TrueMarkGroupCode groupCode,
+			TrueMarkIdentificationCode individualCode)
+		{
+			var position = new EdoUpdInventPosition();
+			position.Codes.Add(new EdoUpdInventPositionCode { GroupCode = groupCode });
+			position.Codes.Add(new EdoUpdInventPositionCode { IndividualCode = individualCode });
+			task.UpdInventPositions.Add(position);
+		}
+
+		private static int _nextId = 1;
+
+		private class OrderWithClient : OrderEntity
+		{
+			public OrderWithClient(CounterpartyEntity client)
+			{
+				Client = client;
+			}
+		}
+
+		private static TrueMarkGroupCode Group() =>
+			new TrueMarkGroupCode { Id = _nextId++, GTIN = "group-gtin", SerialNumber = $"group-{_nextId}" };
+
+		private static TrueMarkIdentificationCode Bottle() =>
+			new TrueMarkIdentificationCode { Id = _nextId++, Gtin = "bottle-gtin", SerialNumber = $"bottle-{_nextId}" };
+	}
+}

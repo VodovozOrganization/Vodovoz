@@ -1,4 +1,5 @@
 ﻿using System;
+using Edo.Admin.Aggregation;
 using Edo.Common;
 using Edo.Common.Services;
 using Edo.Problems;
@@ -18,6 +19,7 @@ namespace Edo.Admin
 			services.TryAddScoped<IUnitOfWork>(sp => sp.GetService<IUnitOfWorkFactory>().CreateWithoutRoot());
 
 			services.TryAddScoped<EdoCancellationService>();
+			services.TryAddScoped<TrueMarkPassageCheckService>();
 			services.TryAddScoped<IEdoCancellationValidator, EdoCancellationValidator>();
 			services.TryAddScoped<ITrueMarkCodeHierarchyService, TrueMarkCodeHierarchyService>();
 

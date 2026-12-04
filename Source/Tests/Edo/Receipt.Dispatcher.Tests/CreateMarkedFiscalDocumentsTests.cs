@@ -1183,7 +1183,9 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<IEdoCancellationValidator>(),
 				edoProblemRegistrar,
 				trueMarkCodeService,
-				Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>());
+				Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>(),
+				Substitute.For<IEdoRepository>(),
+				new Edo.Admin.Aggregation.TrueMarkPassageCheckService(Substitute.For<IEdoSettings>()));
 			_trueMarkCodesPool = Substitute.For<ReceiptTrueMarkCodesPool>(unitOfWork);
 			var saveCodesService = new SaveCodesService(
 				Substitute.For<ILogger<SaveCodesService>>(),

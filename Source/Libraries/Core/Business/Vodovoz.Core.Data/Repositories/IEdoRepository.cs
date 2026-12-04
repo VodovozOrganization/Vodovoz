@@ -7,6 +7,7 @@ using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Goods;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Organizations;
 
 namespace Vodovoz.Core.Data.Repositories
@@ -143,6 +144,38 @@ namespace Vodovoz.Core.Data.Repositories
 			IEnumerable<int> orderIds,
 			CancellationToken cancellationToken
 		);
+
+		/// <summary>
+		/// Id задач вывода из оборота, созданных для задачи документа
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="documentTaskId">Id задачи документа</param>
+		/// <returns>Id задач вывода</returns>
+		int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int documentTaskId);
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по задаче: сначала по задачам вывода, созданным для неё,
+		/// иначе по заказу среди документов без связи с задачей вывода
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="documentTaskId">Id задачи документа</param>
+		/// <param name="orderId">Id заказа</param>
+		/// <returns>Документы вывода из оборота</returns>
+		TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(IUnitOfWork uow, int documentTaskId, int orderId);
+
+		/// <summary>
+		/// Признаки прохождения через ЧЗ документов задачи: время подписания, документообороты, вывод из оборота
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="documentTaskId">Id задачи документа</param>
+		/// <param name="orderId">Id заказа</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Признаки</returns>
+		Task<OrderTaskCancellationSignsNode> GetOrderTaskCancellationSignsAsync(
+			IUnitOfWork uow,
+			int documentTaskId,
+			int orderId,
+			CancellationToken cancellationToken);
 
 		/// <summary>
 		/// Возвращает список задач ЭДО с указанной проблемой

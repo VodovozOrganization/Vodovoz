@@ -90,7 +90,9 @@ namespace Receipt.Dispatcher.Tests
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
 			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
-				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus));
+				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus),
+				Substitute.For<IEdoRepository>(),
+				new Edo.Admin.Aggregation.TrueMarkPassageCheckService(Substitute.For<IEdoSettings>()));
 			var receiptSettings = Substitute.For<IEdoReceiptSettings>();
 			receiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			_receiptHandler = new ForOwnNeedsReceiptEdoTaskHandler(

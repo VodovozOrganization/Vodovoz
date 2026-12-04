@@ -1,6 +1,8 @@
 using QS.DomainModel.UoW;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
 
 namespace Edo.Common.Services
@@ -8,14 +10,21 @@ namespace Edo.Common.Services
 	public interface ITrueMarkCodeHierarchyService
 	{
 		/// <summary>
-		/// Удаляет связанные групповые и транспортные коды, сохраняя экземплярные коды без связи с упаковкой
+		/// Удаляет агрегаты, указанные в документе: упаковки, указанные целиком (с вложенными упаковками),
+		/// упаковки, с которыми ещё связаны указанные поштучно бутылки, и все паллеты над ними.
+		/// Ссылки документов на удаляемые упаковки снимаются. Бутылки освобождаются.
+		/// Соседние упаковки удаляемых паллет сохраняются со своими бутылками, снимается только их связь с паллетой
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>
-		/// <param name="anyCode">Любой код из удаляемой упаковочной иерархии</param>
+		/// <param name="edoTaskId">Id задачи, документ которой обрабатывается</param>
+		/// <param name="documentGroupCodes">Упаковки, указанные в документе целиком</param>
+		/// <param name="documentIndividualCodes">Бутылки, указанные в документе поштучно</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		Task DeleteRelatedGroupAndTransportCodesAsync(
+		Task DeleteDocumentAggregatesAsync(
 			IUnitOfWork unitOfWork,
-			TrueMarkAnyCode anyCode,
+			int edoTaskId,
+			IEnumerable<TrueMarkGroupCode> documentGroupCodes,
+			IEnumerable<TrueMarkIdentificationCode> documentIndividualCodes,
 			CancellationToken cancellationToken);
 
 		/// <summary>

@@ -511,6 +511,88 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			return existingOrders;
 		}
 
+		/// <inheritdoc/>
+		public int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int documentTaskId)
+		{
+			return uow.Session.Query<WithdrawalEdoRequest>()
+				.Where(x => x.BaseDocumentEdoTask.Id == documentTaskId && x.Task != null)
+				.Select(x => x.Task.Id)
+				.ToArray();
+		}
+
+		/// <inheritdoc/>
+		public TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(IUnitOfWork uow, int documentTaskId, int orderId)
+		{
+			var withdrawalTaskIds = GetWithdrawalTaskIdsForBaseTask(uow, documentTaskId);
+
+			var withdrawalDocuments = withdrawalTaskIds.Any()
+				? uow.Session.Query<TrueMarkDocument>()
+					.Where(x => x.WithdrawalEdoTask != null
+						&& withdrawalTaskIds.Contains(x.WithdrawalEdoTask.Id)
+						&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+						&& x.IsSuccess
+						&& x.Guid != null)
+					.ToArray()
+				: Array.Empty<TrueMarkDocument>();
+
+			if(withdrawalDocuments.Length > 0)
+			{
+				return withdrawalDocuments;
+			}
+
+			// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу.
+			return uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.Order.Id == orderId
+					&& x.WithdrawalEdoTask == null
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null)
+				.ToArray();
+		}
+
+		/// <inheritdoc/>
+		public async Task<OrderTaskCancellationSignsNode> GetOrderTaskCancellationSignsAsync(
+			IUnitOfWork uow,
+			int documentTaskId,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			var documents = await uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId)
+				.Select(x => new EdoDocumentSignNode
+				{
+					Id = x.Id,
+					AcceptTime = x.AcceptTime
+				})
+				.ToListAsync(cancellationToken);
+
+			var documentIds = documents.Select(x => x.Id).ToArray();
+
+			var docflows = documentIds.Any()
+				? await uow.Session.Query<TaxcomDocflow>()
+					.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
+					.Select(x => new DocflowSignNode
+					{
+						Id = x.Id,
+						EdoDocumentId = x.EdoDocumentId,
+						CreationTime = x.CreationTime,
+						TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
+					})
+					.ToListAsync(cancellationToken)
+				: new List<DocflowSignNode>();
+
+			foreach(var document in documents)
+			{
+				document.Docflows = docflows.Where(x => x.EdoDocumentId == document.Id).ToList();
+			}
+
+			return new OrderTaskCancellationSignsNode
+			{
+				HasSuccessfulWithdrawal = GetSuccessfulWithdrawalDocumentsForTask(uow, documentTaskId, orderId).Any(),
+				Documents = documents
+			};
+		}
+
 		public async Task<IList<T>> GetProblemEdoTasks<T>(
 			IUnitOfWork uow,
 			string problemSourceName,
