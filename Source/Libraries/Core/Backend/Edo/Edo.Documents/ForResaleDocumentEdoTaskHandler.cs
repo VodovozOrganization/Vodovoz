@@ -219,10 +219,10 @@ namespace Edo.Documents
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
-			await MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-				documentEdoTask,
+			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+				_uow,
 				groupCodesWithTaskItems,
-				unprocessedCodes,
+				order.Id,
 				cancellationToken);
 			var orderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray();
 			
@@ -392,35 +392,6 @@ namespace Edo.Documents
 					documentEdoTask.Id,
 					documentEdoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
-			}
-		}
-
-		/// <summary>
-		/// Переносит в поштучный подбор упаковки, бутылка которых использована в другом заказе. Коды и связи не меняются
-		/// </summary>
-		private async Task MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-			DocumentEdoTask documentEdoTask,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			List<EdoTaskItem> unprocessedCodes,
-			CancellationToken cancellationToken)
-		{
-			var order = documentEdoTask.FormalEdoRequest.Order;
-
-			var movedGroupCodes = await _trueMarkCodeHierarchyService.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-				_uow,
-				groupCodesWithTaskItems,
-				unprocessedCodes,
-				order.Id,
-				cancellationToken);
-
-			foreach(var groupCode in movedGroupCodes)
-			{
-				_logger.LogInformation(
-					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					groupCode.DisplayCode,
-					documentEdoTask.Id,
-					order.Id,
-					groupCode.Usage.ToReason());
 			}
 		}
 

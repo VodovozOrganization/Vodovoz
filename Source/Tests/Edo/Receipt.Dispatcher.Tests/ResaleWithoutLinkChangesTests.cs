@@ -188,7 +188,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R9_7_BusyGroupAfterTransfer_GoesAsBottles_GroupLinksKept()
+		public async Task R9_7_BusyGroupAfterTransfer_CodeDuplicated_CodesAndLinksKept()
 		{
 			foreach(var item in _task.Items)
 			{
@@ -198,14 +198,16 @@ namespace Receipt.Dispatcher.Tests
 
 			UseInOtherOrder(_bottles[1]);
 
-			await _handler.HandleTransferedForResaleFormalDocument(_task, _statusProvider, default);
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => _handler.HandleTransferedForResaleFormalDocument(_task, _statusProvider, default));
 
-			var codes = _task.Upd.InventPositions.SelectMany(x => x.Codes).ToArray();
-			Assert.Same(_groups[1], Assert.Single(codes.Where(x => x.GroupCode != null)).GroupCode);
 			Assert.Equal(
-				new[] { _bottles[0], _bottles[1] },
-				codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode));
-			Assert.All(_groups, g => Assert.All(g.InnerIdentificationCodes, w => Assert.Equal(g.Id, w.ParentGroupCodeId)));
+				$"Упаковка {_groups[0].IdentificationCode}: бутылка {_bottles[1].IdentificationCode} использована в заказе {_otherOrderId}",
+				exception.Message);
+			Assert.Null(_task.Upd);
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+			AssertLinksKept();
 		}
 
 		private void AssertLinksKept()

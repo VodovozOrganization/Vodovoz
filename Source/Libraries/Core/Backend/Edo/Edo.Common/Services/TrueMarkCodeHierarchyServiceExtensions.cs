@@ -13,7 +13,7 @@ using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 namespace Edo.Common.Services
 {
 	/// <summary>
-	/// Проверки кодов задачи ЭДО на использование в других заказах
+	/// Проверки кодов задачи ЭДО и их групповых кодов на использование в других заказах
 	/// </summary>
 	public static class TrueMarkCodeHierarchyServiceExtensions
 	{
@@ -179,15 +179,78 @@ namespace Edo.Common.Services
 				return Array.Empty<TrueMarkAggregateCodeWithBottleInOtherOrder>();
 			}
 
-			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+			var codesUsage = await trueMarkCodeHierarchyService.GetGroupCodesBottlesUsageInOtherOrdersAsync(
+				unitOfWork,
+				groupCodesWithTaskItems,
+				orderId,
+				cancellationToken);
+
+			return groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(codesUsage, unprocessedTaskItems);
+		}
+
+		/// <summary>
+		/// Проверяет групповые коды, которые задача укажет целиком. Если бутылка хотя бы одного из них на любом уровне
+		/// использована в другом заказе - исключение с кодами упаковок и причиной. Коды и связи не меняются
+		/// </summary>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="orderId">Id заказа задачи</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <exception cref="CodeDuplicatedException">Бутылка группового кода использована в другом заказе</exception>
+		public static async Task ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IUnitOfWork unitOfWork,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			if(trueMarkCodeHierarchyService is null)
+			{
+				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
+			}
+
+			if(groupCodesWithTaskItems is null)
+			{
+				throw new ArgumentNullException(nameof(groupCodesWithTaskItems));
+			}
+
+			if(!groupCodesWithTaskItems.Any())
+			{
+				return;
+			}
+
+			var codesUsage = await trueMarkCodeHierarchyService.GetGroupCodesBottlesUsageInOtherOrdersAsync(
+				unitOfWork,
+				groupCodesWithTaskItems,
+				orderId,
+				cancellationToken);
+
+			var groupCodeIds = new HashSet<int>(groupCodesWithTaskItems.Keys.Select(x => x.Id));
+
+			var messages = codesUsage.GroupCodesWithBottlesInOtherOrders
+				.Where(x => groupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
+				.Select(x => $"Упаковка {x.DisplayCode}: {x.Usage.ToReason()}")
+				.ToList();
+
+			if(messages.Any())
+			{
+				throw new CodeDuplicatedException(string.Join("; ", messages));
+			}
+		}
+
+		private static Task<TrueMarkCodesUsageInOtherOrders> GetGroupCodesBottlesUsageInOtherOrdersAsync(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IUnitOfWork unitOfWork,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			int orderId,
+			CancellationToken cancellationToken) =>
+			trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				unitOfWork,
 				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
 				new[] { orderId },
 				cancellationToken);
-
-			return groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(codesUsage, unprocessedTaskItems);
-		}
 
 		private static IEnumerable<TrueMarkIdentificationCode> GetCodesToSpecify(IEnumerable<EdoTaskItem> taskItems) =>
 			taskItems

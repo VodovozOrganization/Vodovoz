@@ -950,7 +950,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task ResaleReceiptGroupWithBottleOfAnotherOrderGoesAsBottlesWithoutLinkChanges()
+		public async Task ResaleReceiptGroupWithBottleOfAnotherOrderThrowsCodeDuplicatedWithoutCodeAndLinkChanges()
 		{
 			var receiptEdoTask = CreateTaskWithUnusedScans(true);
 			((OrderItemEntityFixture)receiptEdoTask.FormalEdoRequest.Order.OrderItems.Single()).SetPrice(100);
@@ -971,13 +971,16 @@ namespace Receipt.Dispatcher.Tests
 			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
-			await InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask);
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask));
 
-			var positions = mainFiscalDocument.InventPositions.Where(x => x.EdoTaskItem != null || x.GroupCode != null).ToArray();
-			Assert.Equal(2, positions.Length);
-			Assert.All(positions, x => Assert.Null(x.GroupCode));
+			Assert.Equal(
+				$"Упаковка {groupCode.IdentificationCode}: бутылка {bottles[0].IdentificationCode} использована в заказе {_otherOrderId}",
+				exception.Message);
+			Assert.DoesNotContain(mainFiscalDocument.InventPositions, x => x.EdoTaskItem != null || x.GroupCode != null);
+			Assert.Equal(items, receiptEdoTask.Items);
 			Assert.Same(resultCode, items[0].ProductCode.ResultCode);
-			Assert.Same(bottles[1], items[1].ProductCode.ResultCode);
+			Assert.Null(items[1].ProductCode.ResultCode);
 			Assert.All(bottles, x => Assert.Equal(groupCode.Id, x.ParentGroupCodeId));
 			await _trueMarkCodeHierarchyService.DidNotReceiveWithAnyArgs().DisaggregateRelatedCodesAsync(default, default, default);
 		}

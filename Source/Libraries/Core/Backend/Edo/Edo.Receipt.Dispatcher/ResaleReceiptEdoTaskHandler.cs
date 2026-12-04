@@ -368,10 +368,10 @@ namespace Edo.Receipt.Dispatcher
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
-			await MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-				receiptEdoTask,
+			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+				_uow,
 				groupCodesWithTaskItems,
-				unprocessedCodes,
+				order.Id,
 				cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
@@ -684,38 +684,6 @@ namespace Edo.Receipt.Dispatcher
 					receiptEdoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
 			}
-		}
-
-		/// <summary>
-		/// Переносит в поштучный подбор упаковки, бутылка которых использована в другом заказе. Коды и связи не меняются
-		/// </summary>
-		private async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
-			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-			ReceiptEdoTask receiptEdoTask,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			List<EdoTaskItem> unprocessedCodes,
-			CancellationToken cancellationToken)
-		{
-			var order = receiptEdoTask.FormalEdoRequest.Order;
-
-			var movedGroupCodes = await _trueMarkCodeHierarchyService.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-				_uow,
-				groupCodesWithTaskItems,
-				unprocessedCodes,
-				order.Id,
-				cancellationToken);
-
-			foreach(var groupCode in movedGroupCodes)
-			{
-				_logger.LogInformation(
-					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					groupCode.DisplayCode,
-					receiptEdoTask.Id,
-					order.Id,
-					groupCode.Usage.ToReason());
-			}
-
-			return movedGroupCodes;
 		}
 
 		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
