@@ -33,10 +33,6 @@ namespace Vodovoz.Settings.Database.Edo
 			.GetValue<TimeSpan>("edo.receipt.queue_notification_min_queue_age");
 
 		/// <inheritdoc/>
-		public TimeSpan ReceiptQueueNotificationRepeatInterval => _settingsController
-			.GetValue<TimeSpan>("edo.receipt.queue_notification_repeat_interval");
-
-		/// <inheritdoc/>
 		public int ReceiptQueueNotificationLookbackDays => _settingsController
 			.GetIntValue("edo.receipt.queue_notification_lookback_days");
 	}
