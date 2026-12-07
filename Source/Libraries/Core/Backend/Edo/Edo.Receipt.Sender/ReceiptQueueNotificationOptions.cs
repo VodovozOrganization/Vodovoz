@@ -19,11 +19,6 @@ namespace Edo.Receipt.Sender
 		public TimeSpan MinQueueAge { get; set; }
 
 		/// <summary>
-		/// Интервал между уведомлениями об одном чеке.
-		/// </summary>
-		public TimeSpan RepeatInterval { get; set; }
-
-		/// <summary>
 		/// Глубина выборки по времени попадания чека в очередь, в днях.
 		/// </summary>
 		public int LookbackDays { get; set; }
