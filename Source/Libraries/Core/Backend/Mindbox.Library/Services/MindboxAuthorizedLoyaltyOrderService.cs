@@ -217,14 +217,15 @@ namespace Mindbox.Library.Services
 					operation.DurationMs);
 			}
 
-			var change = GetBonusChange(response.Order.BonusPointsChanges);
-			var spentAmount = change is null ? 0 : Math.Abs(ToBonusPoints(change.SpentAmount));
+			var changes = GetBonusChanges(response.Order.BonusPointsChanges);
+			var spentAmount = changes.Sum(change => Math.Abs(ToBonusPoints(change.SpentAmount)));
+			var earnedAmount = changes.Sum(change => ToBonusPoints(change.EarnedAmount));
 
-			if(change is null || spentAmount != requestedAmount)
+			if(changes.Count == 0 || spentAmount != requestedAmount)
 			{
 				_logger.LogWarning(
 					"CreateAuthorizedLoyaltyOrder: списано {Spent}, запрошено {Requested}. {Details}",
-					change?.SpentAmount,
+					spentAmount,
 					requestedAmount,
 					details);
 
@@ -243,8 +244,8 @@ namespace Mindbox.Library.Services
 				onlineOrderId,
 				externalOrderId,
 				transactionId,
-				change.SpentAmount,
-				change.EarnedAmount,
+				spentAmount,
+				earnedAmount,
 				response.Order.Ids?.MindboxId,
 				operation.HttpStatusCode,
 				response.Status,
@@ -255,7 +256,7 @@ namespace Mindbox.Library.Services
 			return MindboxLoyaltyOrderResult.Success(
 				response.Order.Ids?.MindboxId,
 				spentAmount,
-				ToBonusPoints(change.EarnedAmount),
+				(int)Math.Round((double)earnedAmount, MidpointRounding.AwayFromZero),
 				operation.HttpStatusCode,
 				response.Status,
 				response.Order.ProcessingStatus,
@@ -263,32 +264,36 @@ namespace Mindbox.Library.Services
 				operation.DurationMs);
 		}
 
-		private MindboxAuthorizedCartBonusPointsChange GetBonusChange(
+		private List<MindboxAuthorizedCartBonusPointsChange> GetBonusChanges(
 			IEnumerable<MindboxAuthorizedCartBonusPointsChange> changes)
 		{
-			var list = changes?.Where(change => change != null).ToList();
+			var list = changes?
+				.Where(change => change != null)
+				.ToList() ?? new List<MindboxAuthorizedCartBonusPointsChange>();
 
-			if(list is null || list.Count == 0)
+			if(list.Count == 0)
 			{
-				return null;
+				return list;
 			}
 
 			var balanceSystemName = _settings.BonusBalanceSystemName;
 
 			if(!string.IsNullOrWhiteSpace(balanceSystemName))
 			{
-				var matching = list.FirstOrDefault(change =>
-					change.BalanceType?.Ids != null
-					&& change.BalanceType.Ids.TryGetValue("systemName", out var systemName)
-					&& string.Equals(systemName, balanceSystemName, StringComparison.Ordinal));
+				var matching = list
+					.Where(change =>
+						change.BalanceType?.Ids != null
+						&& change.BalanceType.Ids.TryGetValue("systemName", out var systemName)
+						&& string.Equals(systemName, balanceSystemName, StringComparison.Ordinal))
+					.ToList();
 
-				if(matching != null)
+				if(matching.Count > 0)
 				{
 					return matching;
 				}
 			}
 
-			return list[0];
+			return list;
 		}
 
 		private async Task SendAlertAsync(string message, CancellationToken cancellationToken)

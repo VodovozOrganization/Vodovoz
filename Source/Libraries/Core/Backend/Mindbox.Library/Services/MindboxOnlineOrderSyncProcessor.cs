@@ -71,12 +71,22 @@ namespace Mindbox.Library.Services
 
 			if(snapshot is null && isCanceled)
 			{
-				onlineOrder.MindboxSyncRequestedAt = null;
-				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Unknown;
-				onlineOrder.MindboxLastAttemptAt = now;
-				onlineOrder.MindboxLastError = "Заказ отменён до регистрации в Mindbox";
-				Save(unitOfWork, onlineOrder);
-				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+				if(onlineOrder.MindboxOrderId is null || onlineOrder.MindboxOrderId <= 0)
+				{
+					onlineOrder.MindboxSyncRequestedAt = null;
+					onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Unknown;
+					onlineOrder.MindboxLastAttemptAt = now;
+					onlineOrder.MindboxLastError = "Заказ отменён до регистрации в Mindbox";
+					Save(unitOfWork, onlineOrder);
+					await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+					return;
+				}
+
+				// Заказ уже был создан в Mindbox, но снимок не сохранился из-за ошибки.
+				// Отменяем его по текущему состоянию, используя MindboxOrderId заказа.
+				await SendStatusAsync(
+					unitOfWork, onlineOrder, null, current, transactionId, CanceledStatus, true, cancellationToken)
+					.ConfigureAwait(false);
 				return;
 			}
 
@@ -237,15 +247,16 @@ namespace Mindbox.Library.Services
 
 			if(IsSuccess(result))
 			{
-				ApplyStatuses(snapshot, changedLines, newStatus, updateAll);
-				snapshot.Status = newStatus;
-				snapshot.TotalPrice = current.TotalPrice;
-				snapshot.DeliveryCost = current.DeliveryCost;
+				var resultState = snapshot ?? current;
+				ApplyStatuses(resultState, changedLines, newStatus, updateAll);
+				resultState.Status = newStatus;
+				resultState.TotalPrice = current.TotalPrice;
+				resultState.DeliveryCost = current.DeliveryCost;
 
 				if(string.Equals(newStatus, CanceledStatus, StringComparison.OrdinalIgnoreCase))
 				{
-					snapshot.BonusesWrittenOff = 0;
-					snapshot.BonusesToEarn = 0;
+					resultState.BonusesWrittenOff = 0;
+					resultState.BonusesToEarn = 0;
 					onlineOrder.BonusesWrittenOff = 0;
 					onlineOrder.BonusesToEarn = 0;
 					onlineOrder.BonusesAvailable = false;
@@ -255,13 +266,13 @@ namespace Mindbox.Library.Services
 						item.BonusesWrittenOff = 0;
 					}
 
-					foreach(var line in snapshot.Lines)
+					foreach(var line in resultState.Lines)
 					{
 						line.BonusesWrittenOff = 0;
 					}
 				}
 
-				onlineOrder.MindboxSnapshot = SerializeSnapshot(snapshot);
+				onlineOrder.MindboxSnapshot = SerializeSnapshot(resultState);
 				onlineOrder.MindboxSnapshotUpdatedAt = now;
 				onlineOrder.MindboxLastChangeAt = now;
 				onlineOrder.MindboxTransactionId = transactionId;

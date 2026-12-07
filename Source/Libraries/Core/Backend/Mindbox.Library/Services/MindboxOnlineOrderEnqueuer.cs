@@ -72,7 +72,8 @@ namespace Mindbox.Library.Services
 
 			if(onlineOrder.MindboxSnapshot is null
 				&& onlineOrder.MindboxStatus != MindboxCounterpartyOutboxStatus.Queued
-				&& onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled)
+				&& onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
+				&& (onlineOrder.MindboxOrderId is null || onlineOrder.MindboxOrderId <= 0))
 			{
 				return;
 			}

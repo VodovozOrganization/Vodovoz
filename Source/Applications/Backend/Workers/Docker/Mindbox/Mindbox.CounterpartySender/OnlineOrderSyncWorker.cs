@@ -58,7 +58,11 @@ namespace Mindbox.CounterpartySender
 					var orders = unitOfWork.Session.Query<OnlineOrder>()
 						.Where(order =>
 							order.MindboxState != null
-							&& order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent)
+							&& (order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent
+								|| ((order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.DataError
+										|| order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Error)
+									&& order.MindboxState.MindboxOrderId != null
+									&& order.OnlineOrderStatus == OnlineOrderStatus.Canceled)))
 						.OrderBy(order => order.Id)
 						.Take(BatchSize)
 						.ToList();
