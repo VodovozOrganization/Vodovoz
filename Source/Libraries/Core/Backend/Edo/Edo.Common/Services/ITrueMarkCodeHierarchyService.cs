@@ -1,3 +1,4 @@
+using Edo.Common.Aggregation;
 using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using System.Threading;
@@ -25,6 +26,39 @@ namespace Edo.Common.Services
 			int edoTaskId,
 			IEnumerable<TrueMarkGroupCode> documentGroupCodes,
 			IEnumerable<TrueMarkIdentificationCode> documentIndividualCodes,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Сверяет агрегатные коды с ЧЗ одним запросом: статус, состав и владелец. База не меняется
+		/// </summary>
+		/// <param name="aggregateCodes">Групповые и транспортные коды</param>
+		/// <param name="itemsStatuses">Уже полученные статусы кодов элементов задачи по коду</param>
+		/// <param name="sellerInn">ИНН организации-продавца документа</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результаты сверки агрегатных кодов</returns>
+		/// <exception cref="EdoException">ЧЗ не ответил или вернул ошибку</exception>
+		Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
+			IEnumerable<TrueMarkAnyCode> aggregateCodes,
+			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
+			string sellerInn,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Приводит нашу базу к результатам сверки с ЧЗ: непригодные агрегатные коды удаляет, кроме групповых кодов
+		/// в действующих документах других задач, вложенные коды, которые по ЧЗ числятся вне агрегатного кода, отвязывает.
+		/// Соседние коды не меняются
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="reconciliations">Результаты сверки агрегатных кодов</param>
+		/// <param name="requestingTaskId">Id задачи, которая подбирает коды</param>
+		/// <param name="orderId">Id заказа задачи</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Что нельзя указать в документе целиком</returns>
+		Task<TrueMarkAggregateCodesReconciliationApplyResult> ApplyAggregateCodesReconciliationAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			int requestingTaskId,
+			int? orderId,
 			CancellationToken cancellationToken);
 
 		/// <summary>

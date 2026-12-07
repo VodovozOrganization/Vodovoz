@@ -3,7 +3,7 @@
 namespace Edo.Common.Aggregation
 {
 	/// <summary>
-	/// Конфликт агрегатного кода: сам код, его вид и причина конфликта
+	/// Конфликт агрегатного кода или причина решения по нему: сам код, его вид и причина
 	/// </summary>
 	public class TrueMarkAggregateCodeConflictItem
 	{
@@ -40,54 +40,88 @@ namespace Edo.Common.Aggregation
 			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, $"в ЧЗ статус {trueMarkStatus}");
 
 		/// <summary>
-		/// Конфликт группового кода: вложенная бутылка числится вне него
+		/// Конфликт агрегатного кода: вложенный код числится вне него
 		/// </summary>
-		/// <param name="groupCode">Групповой код</param>
-		/// <param name="bottleCode">Код бутылки</param>
-		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem BottleOutsideGroup(string groupCode, string bottleCode) =>
-			new TrueMarkAggregateCodeConflictItem(groupCode, TrueMarkAggregateCodeKind.Group, $"в ЧЗ бутылка {bottleCode} числится вне упаковки");
-
-		/// <summary>
-		/// Конфликт транспортного кода: вложенный код числится вне него
-		/// </summary>
-		/// <param name="transportCode">Транспортный код</param>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
 		/// <param name="innerCode">Вложенный код</param>
 		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem CodeOutsideTransport(string transportCode, string innerCode) =>
-			new TrueMarkAggregateCodeConflictItem(transportCode, TrueMarkAggregateCodeKind.Transport, $"в ЧЗ код {innerCode} числится вне паллеты");
+		public static TrueMarkAggregateCodeConflictItem CodeOutside(string aggregateCode, TrueMarkAggregateCodeKind kind, string innerCode) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, $"в ЧЗ код {innerCode} числится вне {GetKindNameGenitive(kind)}");
 
 		/// <summary>
-		/// Конфликт группового кода: в его составе нет ни одной нашей бутылки
+		/// Конфликт агрегатного кода: в его составе нет ни одного нашего кода
 		/// </summary>
-		/// <param name="groupCode">Групповой код</param>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
 		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem GroupWithoutOwnBottles(string groupCode) =>
-			new TrueMarkAggregateCodeConflictItem(groupCode, TrueMarkAggregateCodeKind.Group, "в ЧЗ в ней нет ни одной нашей бутылки");
+		public static TrueMarkAggregateCodeConflictItem WithoutOwnCodes(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ в ней нет ни одного нашего кода");
 
 		/// <summary>
-		/// Конфликт транспортного кода: в его составе нет ни одного нашего кода
+		/// Конфликт агрегатного кода: его состав не получен
 		/// </summary>
-		/// <param name="transportCode">Транспортный код</param>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
 		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem TransportWithoutOwnCodes(string transportCode) =>
-			new TrueMarkAggregateCodeConflictItem(transportCode, TrueMarkAggregateCodeKind.Transport, "в ЧЗ в ней нет ни одного нашего кода");
+		public static TrueMarkAggregateCodeConflictItem WithoutComposition(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, $"в ЧЗ нет состава {GetKindNameGenitive(kind)}");
 
 		/// <summary>
-		/// Конфликт транспортного кода: его состав не получен
+		/// Конфликт агрегатного кода: он принадлежит другой организации
 		/// </summary>
-		/// <param name="transportCode">Транспортный код</param>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
 		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem TransportWithoutComposition(string transportCode) =>
-			new TrueMarkAggregateCodeConflictItem(transportCode, TrueMarkAggregateCodeKind.Transport, "в ЧЗ нет состава паллеты");
+		public static TrueMarkAggregateCodeConflictItem OfAnotherOrganization(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ принадлежит другой организации");
 
 		/// <summary>
-		/// Конфликт транспортного кода: он принадлежит другой организации
+		/// Конфликт агрегатного кода: он принадлежит другой нашей организации
 		/// </summary>
-		/// <param name="transportCode">Транспортный код</param>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
 		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem TransportOfAnotherOrganization(string transportCode) =>
-			new TrueMarkAggregateCodeConflictItem(transportCode, TrueMarkAggregateCodeKind.Transport, "в ЧЗ паллета принадлежит другой организации");
+		public static TrueMarkAggregateCodeConflictItem OnOtherOurOrganization(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ числится на другой нашей организации");
+
+		/// <summary>
+		/// Конфликт агрегатного кода: в ответе ЧЗ нет данных о нём
+		/// </summary>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
+		/// <returns>Конфликт агрегатного кода</returns>
+		public static TrueMarkAggregateCodeConflictItem NoData(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ нет данных");
+
+		/// <summary>
+		/// Конфликт агрегатного кода: в ответе ЧЗ не указан владелец
+		/// </summary>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
+		/// <returns>Конфликт агрегатного кода</returns>
+		public static TrueMarkAggregateCodeConflictItem WithoutOwner(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ не указан владелец");
+
+		/// <summary>
+		/// Конфликт агрегатного кода: вложенного кода нет в составе по ЧЗ, а его собственных данных ЧЗ нет
+		/// </summary>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
+		/// <param name="innerCode">Вложенный код</param>
+		/// <returns>Конфликт агрегатного кода</returns>
+		public static TrueMarkAggregateCodeConflictItem InnerCodeWithoutData(string aggregateCode, TrueMarkAggregateCodeKind kind, string innerCode) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, $"в ЧЗ нет данных о вложенном коде {innerCode}");
+
+		/// <summary>
+		/// Конфликт агрегатного кода: в составе по ЧЗ есть код, которого нет среди вложенных кодов в нашей базе
+		/// </summary>
+		/// <param name="aggregateCode">Агрегатный код</param>
+		/// <param name="kind">Вид агрегатного кода</param>
+		/// <param name="innerCode">Код из состава по ЧЗ</param>
+		/// <returns>Конфликт агрегатного кода</returns>
+		public static TrueMarkAggregateCodeConflictItem UnknownCodeInComposition(string aggregateCode, TrueMarkAggregateCodeKind kind, string innerCode) =>
+			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, $"в ЧЗ в составе есть код {innerCode}, которого нет в нашей базе");
 
 		/// <summary>
 		/// Описание конфликта
@@ -99,5 +133,8 @@ namespace Edo.Common.Aggregation
 
 			return $"{kindName} {DisplayCode}: {Reason}";
 		}
+
+		private static string GetKindNameGenitive(TrueMarkAggregateCodeKind kind) =>
+			kind == TrueMarkAggregateCodeKind.Transport ? "паллеты" : "упаковки";
 	}
 }

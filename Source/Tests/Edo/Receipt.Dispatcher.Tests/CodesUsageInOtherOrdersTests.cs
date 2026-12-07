@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
@@ -53,7 +54,9 @@ namespace Receipt.Dispatcher.Tests
 				new GenericRepositoryFixture<UpdProductCode>(),
 				new GenericRepositoryFixture<FiscalInventPosition>(),
 				new GenericRepositoryFixture<TransferOrderTrueMarkCode>(),
-				_trueMarkCodeRepository);
+				_trueMarkCodeRepository,
+				Substitute.For<ITrueMarkApiClient>(),
+				Substitute.For<IEdoRepository>());
 		}
 
 		[Fact]

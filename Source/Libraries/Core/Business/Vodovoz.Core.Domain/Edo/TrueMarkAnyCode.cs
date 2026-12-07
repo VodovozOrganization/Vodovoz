@@ -115,6 +115,21 @@ namespace Vodovoz.Core.Domain.TrueMark
 				identificationCode => new TrueMarkAnyCode[] { identificationCode });
 
 		/// <summary>
+		/// Прямые вложенные коды: у транспортного кода - транспортные, групповые и экземплярные, у группового - групповые
+		/// и экземплярные, у экземплярного - нет
+		/// </summary>
+		public IReadOnlyList<TrueMarkAnyCode> GetInnerCodes() =>
+			Match(
+				transportCode => transportCode.InnerTransportCodes.Select(x => (TrueMarkAnyCode)x)
+					.Concat(transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x))
+					.Concat(transportCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x))
+					.ToList(),
+				groupCode => groupCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
+					.Concat(groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x))
+					.ToList(),
+				identificationCode => (IReadOnlyList<TrueMarkAnyCode>)Array.Empty<TrueMarkAnyCode>());
+
+		/// <summary>
 		/// Экземплярные коды на всех уровнях: сам код, если он экземплярный, иначе вложенные
 		/// </summary>
 		public IEnumerable<TrueMarkIdentificationCode> GetAllIdentificationCodes() =>
@@ -152,18 +167,10 @@ namespace Vodovoz.Core.Domain.TrueMark
 				return identificationCodeIds.Contains(code.TrueMarkIdentificationCode.Id);
 			}
 
-			var innerCodes = code.Match(
-				transportCode => transportCode.InnerTransportCodes.Select(x => (TrueMarkAnyCode)x)
-					.Concat(transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x))
-					.Concat(transportCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)),
-				groupCode => groupCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
-					.Concat(groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)),
-				identificationCode => Enumerable.Empty<TrueMarkAnyCode>());
-
 			var containsCodes = false;
 
 			// Обходятся все вложенные коды, чтобы собрать и вложенные агрегатные коды
-			foreach(var innerCode in innerCodes)
+			foreach(var innerCode in code.GetInnerCodes())
 			{
 				containsCodes |= CollectAggregateCodesContaining(innerCode, identificationCodeIds, aggregates);
 			}

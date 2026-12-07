@@ -15,6 +15,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TrueMark.Codes.Pool;
+using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Cash;
 using Vodovoz.Core.Domain.Clients;
@@ -45,6 +46,26 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(shipped, f.Codes.Sum(x => x.Quantity));
 			Assert.Equal(shipped, f.Codes.Count(x => x.IndividualCode != null));
 			Assert.All(f.Bottles, x => Assert.Equal(shipped == total ? (int?)f.Transport.Id : null, x.ParentTransportCodeId));
+		}
+
+		[Theory]
+		[InlineData(0, 4, 4)]
+		[InlineData(0, 4, 3)]
+		[InlineData(1, 2, 4)]
+		[InlineData(1, 2, 3)]
+		[InlineData(2, 1, 5)]
+		public async Task CompleteRootTransportCodeIdsMatchTransportsKeptByDetach(int groupsCount, int bottlesCount, int shipped)
+		{
+			var f = new Scenario(groupsCount, bottlesCount, Enumerable.Range(1, shipped), true);
+			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, default);
+
+			var completeRootTransportCodeIds = f.Service.GetCompleteRootTransportCodeIds(f.Task);
+			await f.Service.DetachIncompleteTransportCodesAsync(f.Task, default);
+
+			var transportKept = f.Groups.Any(x => x.ParentTransportCodeId == f.Transport.Id)
+				|| f.Bottles.Any(x => x.ParentTransportCodeId == f.Transport.Id);
+			Assert.Equal(transportKept ? new[] { f.Transport.Id } : new int[0], completeRootTransportCodeIds);
+			Assert.Equal(shipped == groupsCount * 2 + bottlesCount, transportKept);
 		}
 
 		[Theory]
@@ -354,7 +375,8 @@ namespace Receipt.Dispatcher.Tests
 				var common = new TrueMarkCodeHierarchyService(Substitute.For<ILogger<TrueMarkCodeHierarchyService>>(),
 					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
 					new GenericRepositoryFixture<UpdProductCode>(), new GenericRepositoryFixture<FiscalInventPosition>(),
-					new GenericRepositoryFixture<TransferOrderTrueMarkCode>(), Repository);
+					new GenericRepositoryFixture<TransferOrderTrueMarkCode>(), Repository,
+					Substitute.For<ITrueMarkApiClient>(), Substitute.For<IEdoRepository>());
 				Service = new UpdTransportCodeService(uow, common);
 				Repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 					.Returns(call => System.Threading.Tasks.Task.FromResult(Groups.Single(x => x.Id == (int)call[0])));

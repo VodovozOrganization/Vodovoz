@@ -120,7 +120,9 @@ namespace Receipt.Dispatcher.Tests
 				new GenericRepositoryFixture<UpdProductCode>(),
 				new GenericRepositoryFixture<FiscalInventPosition>(),
 				new GenericRepositoryFixture<TransferOrderTrueMarkCode>(),
-				_repository);
+				_repository,
+				Substitute.For<ITrueMarkApiClient>(),
+				Substitute.For<IEdoRepository>());
 			var transportCodeService = new UpdTransportCodeService(_uow, hierarchyService);
 			var pool = Substitute.For<ITrueMarkCodesPool>();
 			var builder = UpdDocumentBuilderFixture.CreateBuilder(

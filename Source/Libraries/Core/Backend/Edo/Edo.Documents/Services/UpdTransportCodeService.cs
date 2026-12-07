@@ -64,6 +64,46 @@ namespace Edo.Documents.Services
 				return;
 			}
 
+			var rootTransportCodes = GetRootTransportCodes(documentEdoTask, out var completeRootTransportCodeIds);
+
+			foreach(var transportCode in rootTransportCodes.Values.Where(x => !completeRootTransportCodeIds.Contains(x.Id)))
+			{
+				foreach(var code in transportCode.GetAllCodes().ToArray())
+				{
+					await code.Match(
+						innerTransportCode => ClearTransportCodeAsync(innerTransportCode, cancellationToken),
+						groupCode => ClearTransportCodeAsync(groupCode, cancellationToken),
+						identificationCode => ClearTransportCodeAsync(identificationCode, cancellationToken));
+				}
+			}
+		}
+
+		/// <inheritdoc/>
+		public IReadOnlyCollection<int> GetCompleteRootTransportCodeIds(DocumentEdoTask documentEdoTask)
+		{
+			if(documentEdoTask is null)
+			{
+				throw new ArgumentNullException(nameof(documentEdoTask));
+			}
+
+			if(documentEdoTask.DocumentType != EdoDocumentType.UPD)
+			{
+				return Array.Empty<int>();
+			}
+
+			GetRootTransportCodes(documentEdoTask, out var completeRootTransportCodeIds);
+
+			return completeRootTransportCodeIds;
+		}
+
+		/// <summary>
+		/// Корневые транспортные коды кодов задачи и позиций УПД; полные - весь состав указан в УПД ровно один раз
+		/// и с верным количеством в позициях
+		/// </summary>
+		private IReadOnlyDictionary<int, TrueMarkTransportCode> GetRootTransportCodes(
+			DocumentEdoTask documentEdoTask,
+			out HashSet<int> completeRootTransportCodeIds)
+		{
 			var transportCodes = new Dictionary<int, TrueMarkTransportCode>();
 			var documentGroupCounts = new Dictionary<int, int>();
 			var documentIdentificationCodeCounts = new Dictionary<int, int>();
@@ -126,6 +166,8 @@ namespace Edo.Documents.Services
 				}
 			}
 
+			completeRootTransportCodeIds = new HashSet<int>();
+
 			foreach(var transportCode in transportCodes.Values)
 			{
 				var allCodes = transportCode.GetAllCodes().ToArray();
@@ -138,17 +180,11 @@ namespace Edo.Documents.Services
 
 				if(!hasWrongGroup && !hasWrongIdentificationCode && !invalidTransportCodeIds.Contains(transportCode.Id))
 				{
-					continue;
-				}
-
-				foreach(var code in allCodes)
-				{
-					await code.Match(
-						innerTransportCode => ClearTransportCodeAsync(innerTransportCode, cancellationToken),
-						groupCode => ClearTransportCodeAsync(groupCode, cancellationToken),
-						identificationCode => ClearTransportCodeAsync(identificationCode, cancellationToken));
+					completeRootTransportCodeIds.Add(transportCode.Id);
 				}
 			}
+
+			return transportCodes;
 		}
 
 		private void AddTransportCode(

@@ -12,12 +12,12 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var exception = new TrueMarkAggregateCodeConflictException(new[]
 			{
-				TrueMarkAggregateCodeConflictItem.GroupWithoutOwnBottles("group-1"),
-				TrueMarkAggregateCodeConflictItem.TransportWithoutComposition("transport-1")
+				TrueMarkAggregateCodeConflictItem.WithoutOwnCodes("group-1", TrueMarkAggregateCodeKind.Group),
+				TrueMarkAggregateCodeConflictItem.WithoutComposition("transport-1", TrueMarkAggregateCodeKind.Transport)
 			});
 
 			Assert.Equal(
-				"Агрегатов с конфликтами: 2; Упаковка group-1: в ЧЗ в ней нет ни одной нашей бутылки; "
+				"Агрегатов с конфликтами: 2; Упаковка group-1: в ЧЗ в ней нет ни одного нашего кода; "
 					+ "Паллета transport-1: в ЧЗ нет состава паллеты",
 				exception.Message);
 		}
@@ -26,7 +26,7 @@ namespace Receipt.Dispatcher.Tests
 		public void Message_ManyConflicts_FitsLimitAndEndsWithNotFittedCount()
 		{
 			var conflicts = Enumerable.Range(1, 50)
-				.Select(x => TrueMarkAggregateCodeConflictItem.GroupWithoutOwnBottles($"group-identification-code-{x:D3}"))
+				.Select(x => TrueMarkAggregateCodeConflictItem.WithoutOwnCodes($"group-identification-code-{x:D3}", TrueMarkAggregateCodeKind.Group))
 				.ToArray();
 
 			var exception = new TrueMarkAggregateCodeConflictException(conflicts);
@@ -44,7 +44,8 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var longCode = new string('x', TrueMarkAggregateCodeConflictException.MaxMessageLength);
 
-			var exception = new TrueMarkAggregateCodeConflictException(new[] { TrueMarkAggregateCodeConflictItem.TransportWithoutOwnCodes(longCode) });
+			var exception = new TrueMarkAggregateCodeConflictException(
+				new[] { TrueMarkAggregateCodeConflictItem.WithoutOwnCodes(longCode, TrueMarkAggregateCodeKind.Transport) });
 
 			Assert.True(exception.Message.Length <= TrueMarkAggregateCodeConflictException.MaxMessageLength);
 			Assert.Equal("Агрегатов с конфликтами: 1; и ещё 1 код", exception.Message);

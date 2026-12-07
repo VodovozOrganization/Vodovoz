@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
@@ -27,5 +28,13 @@ namespace Edo.Documents.Services
 		Task DetachIncompleteTransportCodesAsync(
 			DocumentEdoTask documentEdoTask,
 			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Id корневых транспортных кодов кодов задачи, весь состав которых указан в УПД задачи ровно один раз
+		/// и с верным количеством в позициях
+		/// </summary>
+		/// <param name="documentEdoTask">Задача создания УПД</param>
+		/// <returns>Id полных корневых транспортных кодов</returns>
+		IReadOnlyCollection<int> GetCompleteRootTransportCodeIds(DocumentEdoTask documentEdoTask);
 	}
 }

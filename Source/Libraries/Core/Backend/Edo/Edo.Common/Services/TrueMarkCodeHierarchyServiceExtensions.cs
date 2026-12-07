@@ -13,7 +13,7 @@ using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 namespace Edo.Common.Services
 {
 	/// <summary>
-	/// Проверки кодов задачи ЭДО и их групповых кодов на использование в других заказах
+	/// Проверки кодов задачи ЭДО и их агрегатных кодов: использование в других заказах, сверка с ЧЗ
 	/// </summary>
 	public static class TrueMarkCodeHierarchyServiceExtensions
 	{
@@ -236,6 +236,53 @@ namespace Edo.Common.Services
 			if(messages.Any())
 			{
 				throw new CodeDuplicatedException(string.Join("; ", messages));
+			}
+		}
+
+		/// <summary>
+		/// Проверяет результаты сверки агрегатных кодов с ЧЗ для документооборота, в котором связи кодов не меняются.
+		/// Конфликт - непригодный агрегатный код, агрегатный код с вложенными кодами вне него и транспортный код, который
+		/// нельзя указать целиком, если его корень указан в документе целиком. База не меняется
+		/// </summary>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="reconciliations">Результаты сверки агрегатных кодов</param>
+		/// <param name="wholeDocumentRootTransportCodeIds">Id корневых транспортных кодов, указанных в документе целиком</param>
+		/// <exception cref="TrueMarkAggregateCodeConflictException">Есть конфликты агрегатных кодов</exception>
+		public static void ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			IReadOnlyCollection<int> wholeDocumentRootTransportCodeIds)
+		{
+			if(trueMarkCodeHierarchyService is null)
+			{
+				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
+			}
+
+			if(reconciliations is null)
+			{
+				throw new ArgumentNullException(nameof(reconciliations));
+			}
+
+			if(wholeDocumentRootTransportCodeIds is null)
+			{
+				throw new ArgumentNullException(nameof(wholeDocumentRootTransportCodeIds));
+			}
+
+			var conflicts = reconciliations
+				.Where(x => x.IsUnfit
+					|| x.ChildrenToUnlink.Any()
+					|| (x.IsExcludedFromDocument
+						&& x.Code.IsTrueMarkTransportCode
+						&& wholeDocumentRootTransportCodeIds.Contains(
+							trueMarkCodeHierarchyService.GetParentGroupCode(unitOfWork, x.Code).TrueMarkTransportCode.Id)))
+				.SelectMany(x => x.Reasons)
+				.ToList();
+
+			if(conflicts.Any())
+			{
+				throw new TrueMarkAggregateCodeConflictException(conflicts);
 			}
 		}
 
