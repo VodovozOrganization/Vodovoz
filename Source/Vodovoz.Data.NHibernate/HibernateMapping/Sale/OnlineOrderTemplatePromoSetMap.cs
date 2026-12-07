@@ -14,6 +14,14 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			Map(x => x.Count).Column("count").Not.Nullable();
 			Map(x => x.TemplateId).Column("template_id").Not.Nullable();
 			Map(x => x.Price).Column("price").Not.Nullable();
+			Map(x => x.IsFixedPrice)
+				.Column("is_fixed_price");
+			
+			Map(x => x.IsUserPrice)
+				.Column("is_user_price");
+			
+			Map(x => x.IsAlternativePrice)
+				.Column("is_alternative_price");
 
 			References(x => x.PromoSet).Column("promo_set_id").Not.Nullable();
 			References(x => x.PersonalDiscount).Column("personal_discount_id");

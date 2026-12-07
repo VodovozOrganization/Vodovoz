@@ -10,7 +10,6 @@ using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Goods.Rent;
 using Vodovoz.Domain.Orders;
-using Vodovoz.Domain.Service;
 using Vodovoz.EntityRepositories.Delivery;
 using Vodovoz.EntityRepositories.Goods;
 using Vodovoz.Settings.Nomenclature;
@@ -20,6 +19,7 @@ using VodovozBusiness.Domain.Service;
 using VodovozBusiness.Errors.Sale;
 using VodovozBusiness.Extensions;
 using VodovozBusiness.Factories;
+using VodovozBusiness.Services.Orders;
 using VodovozBusiness.Services.Sale;
 using VodovozBusiness.Specifications.Sale;
 
@@ -29,7 +29,7 @@ namespace Vodovoz.Core.Application.Sale
 	{
 		public TemplateSaleHandler(
 			TemplateSaleItemHandler saleItemHandler,
-			IGoodsPriceCalculator goodsPriceCalculator,
+			ITemplateItemPriceCalculator goodsPriceCalculator,
 			IDeliveryPriceService deliveryPriceService,
 			IFixedPriceGetter fixedPriceGetter,
 			IDeliveryRepository deliveryRepository,
@@ -205,7 +205,7 @@ namespace Vodovoz.Core.Application.Sale
 
 		#region Работа с товарами
 		
-		public virtual Result TryAddPromoSet(
+		public virtual Result<OnlineOrderTemplatePromoSet> TryAddPromoSet(
 			IUnitOfWork uow,
 			ITemplateSaleSource saleSource,
 			IInteractiveService interactiveService,
@@ -218,34 +218,39 @@ namespace Vodovoz.Core.Application.Sale
 			{
 				if(!interactiveService.Question(addPromoValidationResult.Value))
 				{
-					return Result.Success();
+					return Result.Success<OnlineOrderTemplatePromoSet>(null);
 				}
 			}
 			else if(addPromoValidationResult.IsFailure)
 			{
-				return addPromoValidationResult;
+				return Result.Failure<OnlineOrderTemplatePromoSet>(addPromoValidationResult.Errors);
 			}
 			
 			if(saleSource.PromoSets.Any(x => x.PromoSet.Id == proSet.Id))
 			{
-				return Result.Failure(OnlineOrderTemplateErrors.CantAddPromoSetTwice);
+				return Result.Failure<OnlineOrderTemplatePromoSet>(OnlineOrderTemplateErrors.CantAddPromoSetTwice);
 			}
 
-			return ActivatePromotionalSet(uow, saleSource, proSet);
+			var templatePromoSet = ActivatePromotionalSet(uow, saleSource, proSet);
+			return Result.Success(templatePromoSet);
 		}
 		
-		public void TryAddFreeRentPackages(
+		public IEnumerable<OnlineOrderTemplateFreeRentPackage> TryAddFreeRentPackages(
 			ITemplateSaleSource saleSource,
 			IEnumerable<FreeRentPackage> rentPackages
 			)
 		{
+			var packages = new List<OnlineOrderTemplateFreeRentPackage>();
+			
 			foreach(var rentPackage in rentPackages)
 			{
-				TryAddFreeRentPackage(saleSource, rentPackage);
+				packages.Add(TryAddFreeRentPackage(saleSource, rentPackage));
 			}
+			
+			return packages;
 		}
 
-		public void TryAddFreeRentPackage(
+		public OnlineOrderTemplateFreeRentPackage TryAddFreeRentPackage(
 			ITemplateSaleSource saleSource,
 			FreeRentPackage rentPackage
 			)
@@ -255,14 +260,15 @@ namespace Vodovoz.Core.Application.Sale
 
 			if(foundPackage != null)
 			{
-				return;
+				return null;
 			}
 			
 			var templateFreeRentPackage = OnlineOrderTemplateFreeRentPackage.Create(saleSource.Id, 1, rentPackage.Deposit, rentPackage);
 			(saleSource.FreeRentPackages as IList).Add(templateFreeRentPackage);
+			return templateFreeRentPackage;
 		}
 
-		protected virtual Result ActivatePromotionalSet(
+		protected virtual OnlineOrderTemplatePromoSet ActivatePromotionalSet(
 			IUnitOfWork uow,
 			ITemplateSaleSource saleSource,
 			PromotionalSet proSet
@@ -271,24 +277,26 @@ namespace Vodovoz.Core.Application.Sale
 			return AddPromoSet(uow, saleSource, proSet);
 		}
 		
-		protected virtual Result AddPromoSet(
+		protected virtual OnlineOrderTemplatePromoSet AddPromoSet(
 			IUnitOfWork uow,
 			ITemplateSaleSource saleSource,
 			PromotionalSet proSet
 			)
 		{
+			OnlineOrderTemplatePromoSet templatePromoSet = null;
+			
 			if(proSet is { IsArchive: false } && proSet.PromotionalSetItems.Any())
 			{
-				var templatePromoSet = OnlineOrderTemplatePromoSet.Create(saleSource.Id, 1, proSet.Sum(), proSet, null);
+				templatePromoSet = OnlineOrderTemplatePromoSet.Create(saleSource.Id, 1, proSet.Sum(), proSet, null);
 				(saleSource.PromoSets as IList).Add(templatePromoSet);
-				
-				return UpdateDeliveryCost(uow, saleSource);
+
+				UpdateDeliveryCost(uow, saleSource);
 			}
 			
-			return Result.Success();
+			return templatePromoSet;
 		}
 		
-		public virtual Result TryAddNomenclature(
+		public virtual Result<IEnumerable<ISaleItem>> TryAddNomenclature(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			Nomenclature nomenclature,
@@ -302,10 +310,10 @@ namespace Vodovoz.Core.Application.Sale
 
 			if(canAddNomenclatureResult.IsFailure)
 			{
-				return canAddNomenclatureResult;
+				return Result.Failure<IEnumerable<ISaleItem>>(canAddNomenclatureResult.Errors);
 			}
 
-			AddNomenclature(
+			var newItems = AddNomenclature(
 				uow,
 				saleSource,
 				NewSaleItem.Create(
@@ -318,10 +326,10 @@ namespace Vodovoz.Core.Application.Sale
 				)
 			);
 
-			return Result.Success();
+			return Result.Success(newItems);
 		}
 
-		public virtual void AddNomenclature(
+		public virtual IEnumerable<ISaleItem> AddNomenclature(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			NewSaleItem newSaleItem
@@ -330,11 +338,10 @@ namespace Vodovoz.Core.Application.Sale
 			switch(newSaleItem.Nomenclature.Category)
 			{
 				case NomenclatureCategory.water:
-					AddWaterForSale(uow, saleSource, newSaleItem);
-					break;
+					var newWater = AddWaterForSale(uow, saleSource, newSaleItem);
+					return newWater != null ? new[] { newWater } : Enumerable.Empty<ISaleItem>();
 				case NomenclatureCategory.master:
-					AddMasterNomenclature(uow, saleSource, newSaleItem);
-					break;
+					return AddMasterNomenclature(uow, saleSource, newSaleItem);
 				default:
 					var canApplyAlternativePrice = saleSource.HasPermissionsForAlternativePrice
 						&& newSaleItem.Nomenclature.AlternativeNomenclaturePrices.Any(x => x.MinCount <= newSaleItem.Count);
@@ -349,15 +356,15 @@ namespace Vodovoz.Core.Application.Sale
 					if(saleItem?.Nomenclature == null
 						|| !acceptableCategories.Contains(saleItem.Nomenclature.Category))
 					{
-						return;
+						return null;
 					}
 
-					AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
-					break;
+					var newItem = AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
+					return newItem != null ? new[] { newItem } : Enumerable.Empty<ISaleItem>();
 			}
 		}
 		
-		public virtual void AddWaterForSale(
+		public virtual ISaleItem AddWaterForSale(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			NewSaleItem newSaleItem
@@ -366,7 +373,7 @@ namespace Vodovoz.Core.Application.Sale
 			if(newSaleItem.Nomenclature.Category != NomenclatureCategory.water
 				&& !newSaleItem.Nomenclature.IsDisposableTare)
 			{
-				return;
+				return null;
 			}
 
 			if(newSaleItem.Discount > 0
@@ -385,20 +392,21 @@ namespace Vodovoz.Core.Application.Sale
 			);
 			
 			var saleItem = SaleItemFactory.Create(saleSource, newSaleItem);
-			AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
+			return AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
 		}
 
-		public virtual void AddMasterNomenclature(
+		public virtual IEnumerable<ISaleItem> AddMasterNomenclature(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			NewSaleItem newSaleItem,
 			int quantityOfFollowingNomenclatures = 0)
 		{
+			var newSaleItems = new List<ISaleItem>();
 			var nomenclature = newSaleItem.Nomenclature;
 			
 			if(nomenclature.Category != NomenclatureCategory.master)
 			{
-				return;
+				return null;
 			}
 
 			var canApplyAlternativePrice = saleSource.HasPermissionsForAlternativePrice
@@ -407,23 +415,35 @@ namespace Vodovoz.Core.Application.Sale
 			newSaleItem.PriceData = newSaleItem.Nomenclature.GetPrice(1, canApplyAlternativePrice);
 			var saleItem = SaleItemFactory.Create(saleSource, newSaleItem);
 
-			AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
+			var newItem = AddSaleItem(uow, saleSource, saleItem, newSaleItem.PriceData);
+
+			if(newItem != null)
+			{
+				newSaleItems.Add(newItem);
+			}
 
 			if(quantityOfFollowingNomenclatures > 0)
 			{
 				var followingNomenclature = NomenclatureRepository.GetNomenclatureToAddWithMaster(uow);
 				if(!saleSource.SaleItems.Any(i => i.Nomenclature.Id == followingNomenclature.Id))
 				{
-					AddAnyGoodsNomenclatureForSale(
+					var newService = AddAnyGoodsNomenclatureForSale(
 						uow,
 						saleSource,
 						followingNomenclature,
 						1);
+
+					if(newService != null)
+					{
+						newSaleItems.Add(newService);
+					}
 				}
 			}
+			
+			return newSaleItems;
 		}
 		
-		protected virtual void AddAnyGoodsNomenclatureForSale(
+		protected virtual ISaleItem AddAnyGoodsNomenclatureForSale(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			Nomenclature nomenclature,
@@ -432,7 +452,7 @@ namespace Vodovoz.Core.Application.Sale
 			var acceptableCategories = NomenclatureEntity.GetCategoriesForSale();
 			if(!acceptableCategories.Contains(nomenclature.Category))
 			{
-				return;
+				return null;
 			}
 
 			var count = nomenclature.Category is NomenclatureCategory.service or NomenclatureCategory.deposit ? 1 : 0;
@@ -448,10 +468,10 @@ namespace Vodovoz.Core.Application.Sale
 			var newSaleItemData = NewSaleItem.Create(nomenclature, count, nomenclature.GetPrice(1, canApplyAlternativePrice));
 			var newSaleItem = SaleItemFactory.Create(saleSource, newSaleItemData);
 
-			AddSaleItem(uow, saleSource, newSaleItem, newSaleItemData.PriceData);
+			return AddSaleItem(uow, saleSource, newSaleItem, newSaleItemData.PriceData);
 		}
 
-		public virtual void AddSaleItem(
+		public virtual ISaleItem AddSaleItem(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			ISaleItem newSaleItem,
@@ -462,7 +482,7 @@ namespace Vodovoz.Core.Application.Sale
 			
 			if(saleItems.Contains(newSaleItem))
 			{
-				return;
+				return null;
 			}
 
 			SetPriceForNewSaleItem(saleSource, newSaleItem, priceData);
@@ -470,6 +490,8 @@ namespace Vodovoz.Core.Application.Sale
 
 			Recalculate(saleSource);
 			TrySetMasterCallNomenclaturePrice(uow, saleSource);
+
+			return newSaleItem;
 		}
 		
 		public virtual Result TryRemoveSaleItem(
@@ -685,24 +707,24 @@ namespace Vodovoz.Core.Application.Sale
 			(SaleItemPriceType PriceType, decimal Price) priceData
 		);
 
-		Result TryAddPromoSet(
+		Result<OnlineOrderTemplatePromoSet> TryAddPromoSet(
 			IUnitOfWork uow,
 			ITemplateSaleSource saleSource,
 			IInteractiveService interactiveService,
 			PromotionalSet proSet
 		);
 
-		void TryAddFreeRentPackages(
+		IEnumerable<OnlineOrderTemplateFreeRentPackage> TryAddFreeRentPackages(
 			ITemplateSaleSource saleSource,
 			IEnumerable<FreeRentPackage> rentPackages
 		);
 		
-		void TryAddFreeRentPackage(
+		OnlineOrderTemplateFreeRentPackage TryAddFreeRentPackage(
 			ITemplateSaleSource saleSource,
 			FreeRentPackage rentPackage
 		);
 
-		Result TryAddNomenclature(
+		Result<IEnumerable<ISaleItem>> TryAddNomenclature(
 			IUnitOfWork uow,
 			ISaleSource saleSource,
 			Nomenclature nomenclature,

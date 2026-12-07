@@ -4,8 +4,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Errors.Orders;
 using Vodovoz.Settings.OnlineOrders;
 using VodovozBusiness.Services.Orders;
 
@@ -61,7 +63,23 @@ namespace Vodovoz.Core.Application.Orders.Services
 			}
 		}
 		
-		public void ToSetupTemplate(
+		public void NewFromTemplate(
+			OnlineOrder onlineOrder
+		)
+		{
+			var template = onlineOrder.Template;
+			
+			if(template is null)
+			{
+				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
+			}
+
+			onlineOrder.OnlineOrderStatus = template.NeedAdvancePayment()
+				? OnlineOrderStatus.AutoOrderDeductionFunds
+				: OnlineOrderStatus.New;
+		}
+		
+		public Result ToSetupTemplate(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			int timeToSetupInSeconds,
@@ -69,15 +87,21 @@ namespace Vodovoz.Core.Application.Orders.Services
 			DateTime? startTime = null
 			)
 		{
-			//TODO-6115 сделать различные проверки, чтобы нельзя было перевести в настройку не в тех состояниях
+			if(!onlineOrder.CanMoveToPendingAutoOrderSettings)
+			{
+				return Result.Failure(OnlineOrderErrors.CantChangePaymentType);
+			}
+			
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.PendingAutoOrderSettings;
+			onlineOrder.ClearTimestamps();
 			onlineOrder.TemplateSetupTimestamp =
 				OnlineOrderTimestamp.Create(startTime ?? DateTime.Now, timeToSetupInSeconds, onlineOrderTimestampType);
 			
 			uow.Save(onlineOrder.TemplateSetupTimestamp);
+			return Result.Success();
 		}
 		
-		public virtual void ToPayTemplateByCustomer(
+		public virtual Result ToPayTemplateByCustomer(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			int timeToPayInSeconds,
@@ -90,17 +114,23 @@ namespace Vodovoz.Core.Application.Orders.Services
 				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
 			}
 
+			if(!onlineOrder.CanMoveToPayTemplate)
+			{
+				return Result.Failure(OnlineOrderErrors.CantMoveToPayTemplate());
+			}
+
 			template.Status = OnlineOrderTemplateStatus.AwaitingPayment;
 			
-			//TODO-6115 сделать различные проверки, чтобы нельзя было перевести на оплату не в тех состояниях
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.WaitingForPayment;
-			onlineOrder.TemplateSetupTimestamp = null;
+			onlineOrder.ClearTimestamps();
 			onlineOrder.TemplatePayTimestamp = OnlineOrderTimestamp.Create(DateTime.Now, timeToPayInSeconds, onlineOrderTimestampType);
 			
 			uow.Save(onlineOrder.TemplatePayTimestamp);
+			return Result.Success();
 		}
 		
 		public void AutoOrderToManualProcessing(
+			IUnitOfWork uow,
 			OnlineOrder onlineOrder
 			)
 		{
@@ -110,9 +140,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 			{
 				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
 			}
-			
-			template.Status = OnlineOrderTemplateStatus.ManualProcessing;
+
+			template.ToManualProcessing();
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
+
+			uow.Save(template);
 		}
 
 		public async Task CancelAsync(IUnitOfWork uow, OnlineOrder onlineOrder, CancellationToken cancellationToken)

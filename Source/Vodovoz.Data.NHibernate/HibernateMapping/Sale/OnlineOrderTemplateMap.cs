@@ -16,6 +16,8 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			Id(x => x.Id).Column("id").GeneratedBy.Native();
 
 			Map(x => x.CreatedAt).Column("created_at");
+			Map(x => x.SourceOnlineOrderId).Column("source_online_order_id");
+			Map(x => x.LastOnlineOrderId).Column("last_online_order_id");
 			Map(x => x.CounterpartyId).Column("counterparty_id");
 			Map(x => x.DeliveryPointId).Column("delivery_point_id");
 			Map(x => x.AuthorId).Column("author_id");
@@ -32,6 +34,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			Map(x => x.Source).Column("source");
 			Map(x => x.PaymentType).Column("payment_type");
 			Map(x => x.Status).Column("status");
+			Map(x => x.HasDiscrepancies).Column("has_discrepancies");
 			
 			Component(x => x.Schedule,
 				m =>

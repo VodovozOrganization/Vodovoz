@@ -1,4 +1,5 @@
-﻿using Core.Infrastructure;
+﻿using System;
+using Core.Infrastructure;
 using QS.Project.Journal;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Sale;
@@ -142,6 +143,6 @@ namespace Vodovoz.ViewModels.Journals.JournalNodes.Sales
 		/// <summary>
 		/// Последние изменения
 		/// </summary>
-		public string LastChangesDate { get; set; }
+		public DateTime LastChangesDate { get; set; }
 	}
 }

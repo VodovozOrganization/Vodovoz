@@ -202,7 +202,7 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Success();
 			}
 			
-			if(!OnlineOrderTemplate.CanArchive.Contains(template.Status))
+			if(!OnlineOrderTemplate.CanArchiveStatuses.Contains(template.Status))
 			{
 				var initiator = GetInitiatorString(customerId, employeeId);
 				_logger.LogWarning("Попытка архивации шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
@@ -246,7 +246,8 @@ namespace Vodovoz.Core.Application.Sale
 			IUnitOfWork uow,
 			OnlineOrderTemplate template,
 			int? customerId,
-			int? employeeId
+			int? employeeId,
+			int? archivingReasonId = null
 		)
 		{
 			OnlineOrderTemplateStatusChanged statusChanged = null;
@@ -256,7 +257,7 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
 			}
 			
-			if(!OnlineOrderTemplate.CanArchive.Contains(template.Status))
+			if(!OnlineOrderTemplate.CanArchiveStatuses.Contains(template.Status))
 			{
 				var initiator = GetInitiatorString(customerId, employeeId);
 				_logger.LogWarning("Попытка архивации шаблона {TemplateId} не в том статусе {TemplateStatus} инициатор {Initiator}",
@@ -275,7 +276,8 @@ namespace Vodovoz.Core.Application.Sale
 				template.Id,
 				customerId,
 				employeeId,
-				OnlineOrderTemplateStatusChangedType.ToArchive
+				OnlineOrderTemplateStatusChangedType.ToArchive,
+				archivingReasonId
 				);
 
 			return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
@@ -320,7 +322,8 @@ namespace Vodovoz.Core.Application.Sale
 			int templateId,
 			int? customerId,
 			int? employeeId,
-			OnlineOrderTemplateStatusChangedType statusChangedType
+			OnlineOrderTemplateStatusChangedType statusChangedType,
+			int? archivingReasonId = null
 		)
 		{
 			var changed = GetStatusChangedEvent(uow, templateId);
@@ -328,12 +331,12 @@ namespace Vodovoz.Core.Application.Sale
 			if(changed is null)
 			{
 				changed = OnlineOrderTemplateStatusChanged.Create(
-					templateId, DateTime.Now, employeeId, customerId, statusChangedType
+					templateId, DateTime.Now, employeeId, customerId, statusChangedType, archivingReasonId
 				);
 			}
 			else
 			{
-				changed.Update(customerId, employeeId, statusChangedType);
+				changed.Update(customerId, employeeId, statusChangedType, archivingReasonId);
 			}
 			
 			return changed;

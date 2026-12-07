@@ -57,11 +57,16 @@ namespace Vodovoz.Core.Domain.Sale
 		/// </summary>
 		public virtual int? ArchiveReasonId { get; set; }
 
-		public virtual void Update(int? counterpartyId, int? employeeId, OnlineOrderTemplateStatusChangedType type)
+		public virtual void Update(
+			int? counterpartyId,
+			int? employeeId,
+			OnlineOrderTemplateStatusChangedType type,
+			int? archiveReasonId = null)
 		{
 			CounterpartyId = counterpartyId;
 			EmployeeId = employeeId;
 			Type = type;
+			ArchiveReasonId = archiveReasonId;
 			CreatedOn = DateTime.Now;
 		}
 
@@ -70,7 +75,8 @@ namespace Vodovoz.Core.Domain.Sale
 			DateTime createdOn,
 			int? employeeId,
 			int? counterpartyId,
-			OnlineOrderTemplateStatusChangedType type)
+			OnlineOrderTemplateStatusChangedType type,
+			int? archiveReasonId = null)
 		{
 			return new OnlineOrderTemplateStatusChanged
 			{
@@ -78,7 +84,8 @@ namespace Vodovoz.Core.Domain.Sale
 				CreatedOn = createdOn,
 				EmployeeId = employeeId,
 				CounterpartyId = counterpartyId,
-				Type = type
+				Type = type,
+				ArchiveReasonId = archiveReasonId
 			};
 		}
 	}

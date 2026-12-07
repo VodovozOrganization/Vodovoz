@@ -28,6 +28,9 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 			
 			Map(x => x.IsUserPrice)
 				.Column("is_user_price");
+			
+			Map(x => x.IsAlternativePrice)
+				.Column("is_alternative_price");
 
 			References(x => x.Nomenclature)
 				.Column("nomenclature_id");

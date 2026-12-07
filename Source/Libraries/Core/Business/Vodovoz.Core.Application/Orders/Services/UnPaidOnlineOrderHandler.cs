@@ -274,13 +274,14 @@ namespace Vodovoz.Core.Application.Orders.Services
 			CancellationToken cancellationToken
 		)
 		{
-			if(onlineOrder.Template is null)
+			var template = onlineOrder.Template;
+			if(template is null)
 			{
 				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
 			}
 
-			onlineOrder.Template.Status = OnlineOrderTemplateStatus.Active;
-			await uow.SaveAsync(onlineOrder.Template, cancellationToken: cancellationToken);
+			template.Status = OnlineOrderTemplateStatus.Active;
+			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 
 			onlineOrder.ClearTimestamps();
 			
@@ -577,6 +578,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				}
 				
 				onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
+				onlineOrder.ClearTimestamps();
 				var currentUnPaidReason = onlineOrder.UnPaidReason;
 				onlineOrder.UnPaidReason = string.IsNullOrWhiteSpace(currentUnPaidReason)
 					? $"\n{message}"

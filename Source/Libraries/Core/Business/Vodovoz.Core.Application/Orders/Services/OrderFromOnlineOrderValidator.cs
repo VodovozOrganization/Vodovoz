@@ -198,7 +198,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.ClientDontSetAutoOrderInAllottedTime());
 			}
 			
-			//TODO-5696 уточнить должны ли распространяться эти проверки на обычные заказы, не с шаблонов
 			if(OnlineOrder.Template != null)
 			{
 				var template = OnlineOrder.Template;

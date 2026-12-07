@@ -36,6 +36,7 @@ namespace Vodovoz.Core.Application.Sale
 			_promoSetRepository = promoSetRepository ?? throw new ArgumentNullException(nameof(promoSetRepository));
 		}
 		
+		/// <inheritdoc/>
 		public void Analyze(
 			IUnitOfWork uow,
 			Source source,
@@ -45,17 +46,33 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			foreach(var templatePromoSet in promoSets)
 			{
-				var priceChanged = false;
-				var discountChanged = false;
-				var discountReasonArchived = false;
-				var positionUnavailable = false;
-				
-				priceChanged = AnalyzePrice(templatePromoSet, hasPermissionsForAlternativePrice);
-				(discountChanged, discountReasonArchived) = AnalyzeDiscounts(templatePromoSet);
-				positionUnavailable = AnalyzePromoSet(uow, source, templatePromoSet.PromoSet);
-
-				templatePromoSet.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, positionUnavailable);
+				AnalyzeItem(uow, source, hasPermissionsForAlternativePrice, templatePromoSet);
 			}
+		}
+		
+		/// <inheritdoc/>
+		public void Analyze(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplatePromoSet promoSet,
+			bool hasPermissionsForAlternativePrice = false
+		)
+		{
+			AnalyzeItem(uow, source, hasPermissionsForAlternativePrice, promoSet);
+		}
+
+		private void AnalyzeItem(IUnitOfWork uow, Source source, bool hasPermissionsForAlternativePrice, OnlineOrderTemplatePromoSet templatePromoSet)
+		{
+			var priceChanged = false;
+			var discountChanged = false;
+			var discountReasonArchived = false;
+			var positionUnavailable = false;
+				
+			priceChanged = AnalyzePrice(templatePromoSet, hasPermissionsForAlternativePrice);
+			(discountChanged, discountReasonArchived) = AnalyzeDiscounts(templatePromoSet);
+			positionUnavailable = AnalyzePromoSet(uow, source, templatePromoSet.PromoSet);
+
+			templatePromoSet.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, positionUnavailable);
 		}
 
 		private bool AnalyzePrice(

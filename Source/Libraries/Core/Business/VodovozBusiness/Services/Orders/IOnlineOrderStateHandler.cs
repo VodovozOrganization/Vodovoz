@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 
@@ -29,7 +30,7 @@ namespace VodovozBusiness.Services.Orders
 		/// <param name="timeToSetupInSeconds">Время для действия</param>
 		/// <param name="onlineOrderTimestampType">Тип метки</param>
 		/// <param name="startTime">Начало действия</param>
-		void ToSetupTemplate(
+		Result ToSetupTemplate(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			int timeToSetupInSeconds,
@@ -44,7 +45,7 @@ namespace VodovozBusiness.Services.Orders
 		/// <param name="onlineOrder">Онлайн заказ</param>
 		/// <param name="timeToPayInSeconds">Время для действия</param>
 		/// <param name="onlineOrderTimestampType">Тип метки</param>
-		void ToPayTemplateByCustomer(
+		Result ToPayTemplateByCustomer(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			int timeToPayInSeconds,
@@ -53,8 +54,18 @@ namespace VodovozBusiness.Services.Orders
 		/// <summary>
 		/// Перевод онлайн заказа в состояние ручной обработки автозаказа
 		/// </summary>
+		/// <param name="uow">unit of work</param>
 		/// <param name="onlineOrder">Онлайн заказ</param>
 		void AutoOrderToManualProcessing(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder
+		);
+		
+		/// <summary>
+		/// Перевод в нужное состояние онлайн заказа при создании из шаблона
+		/// </summary>
+		/// <param name="onlineOrder">Онлайн заказ</param>
+		void NewFromTemplate(
 			OnlineOrder onlineOrder
 		);
 

@@ -33,14 +33,29 @@ namespace Vodovoz.Views.Orders
 
 		private void Configure()
 		{
+			ConfigureButtons();
+			ConfigureInfo();
+			ConfigureItemsWidgets();
+			ConfigureTreeRentWidgets();
+		}
+
+		private void ConfigureButtons()
+		{
+			ConfigureManageButtons();
+			ybuttonCallClient.BindCommand(ViewModel.CallClientCommand);
+			buttonSave.BindCommand(ViewModel.AddOperatorCommentCommand);
+			buttonAddFailedCallComment.BindCommand(ViewModel.AddFailedCallCommentCommand);
+		}
+
+		private void ConfigureManageButtons()
+		{
 			btnGetToWork.BindCommand(ViewModel.GetToWorkCommand);
 			btnCreateOrder.Clicked += OnCreateOrderClicked;
 			btnAssignCounterparty.BindCommand(ViewModel.OpenExternalCounterpartyMatchingCommand);
 			btnCancel.BindCommand(ViewModel.CancelCommand);
 			btnCancelOnlineOrder.BindCommand(ViewModel.CancelOnlineOrderCommand);
-			ybuttonCallClient.BindCommand(ViewModel.CallClientCommand);
-			buttonSave.BindCommand(ViewModel.AddOperatorCommentCommand);
-			buttonAddFailedCallComment.BindCommand(ViewModel.AddFailedCallCommentCommand);
+
+			ConfigureAutoOrderButtons();
 			
 			btnGetToWork.Binding
 				.AddBinding(ViewModel, vm => vm.CanGetToWork, w => w.Sensitive)
@@ -57,10 +72,48 @@ namespace Vodovoz.Views.Orders
 			btnCancelOnlineOrder.Binding
 				.AddBinding(ViewModel, vm => vm.CanCancelOnlineOrder, w => w.Sensitive)
 				.InitializeFromSource();
+		}
 
-			ConfigureInfo();
-			ConfigureItemsWidgets();
-			ConfigureTreeRentWidgets();
+		private void ConfigureAutoOrderButtons()
+		{
+			btnToOrderTemplate.BindCommand(ViewModel.OpenTemplateCommand);
+			btnToOrderTemplate.Binding
+				.AddBinding(ViewModel, vm => vm.CanOpenTemplate, w => w.Visible)
+				.InitializeFromSource();
+			
+			var archiveTemplateButton = new yButton();
+			archiveTemplateButton.Label = "Архивировать шаблон автозаказа";
+			archiveTemplateButton.Show();
+			
+			archiveTemplateButton.BindCommand(ViewModel.ArchiveTemplateCommand);
+			archiveTemplateButton.Binding
+				.AddBinding(ViewModel, vm => vm.CanArchiveTemplate, w => w.Visible)
+				.InitializeFromSource();
+
+			var toPendingAutoOrderSettingsButton = new yButton();
+			toPendingAutoOrderSettingsButton.Label = "Открыть настройку автозаказа";
+			toPendingAutoOrderSettingsButton.Show();
+			
+			toPendingAutoOrderSettingsButton.BindCommand(ViewModel.ToSetupTemplateCommand);
+			toPendingAutoOrderSettingsButton.Binding
+				.AddBinding(ViewModel, vm => vm.IsAutoOrderOrSourceTemplateAutoOrder, w => w.Visible)
+				.InitializeFromSource();
+			
+			var toWaitingForPaymentButton = new yButton();
+			toWaitingForPaymentButton.Label = $"Открыть оплату на {ViewModel.AutoOrderPayTimeByOperatorMinutes} минут";
+			toWaitingForPaymentButton.Show();
+			
+			toWaitingForPaymentButton.BindCommand(ViewModel.ToPayTemplateCommand);
+			toWaitingForPaymentButton.Binding
+				.AddBinding(ViewModel, vm => vm.IsAutoOrderOrSourceTemplateAutoOrder, w => w.Visible)
+				.InitializeFromSource();
+
+			hboxHandleButtons.Add(archiveTemplateButton);
+			hboxHandleButtons.Add(toPendingAutoOrderSettingsButton);
+			hboxHandleButtons.Add(toWaitingForPaymentButton);
+			NotExpandWidget(archiveTemplateButton, hboxHandleButtons);
+			NotExpandWidget(toPendingAutoOrderSettingsButton, hboxHandleButtons);
+			NotExpandWidget(toWaitingForPaymentButton, hboxHandleButtons);
 		}
 
 		private void ConfigureInfo()
@@ -663,6 +716,14 @@ namespace Vodovoz.Views.Orders
 		private void OnCopyOnlinePaymentNumberClicked(object sender, EventArgs e)
 		{
 			GetClipboard(Gdk.Selection.Clipboard).Text = ViewModel.OnlinePayment ?? string.Empty;
+		}
+
+		//TODO можно вынести в методы расширения
+		private void NotExpandWidget(Widget widget, Box box)
+		{
+			var boxChild = (Box.BoxChild)box[widget];
+			boxChild.Expand = false;
+			boxChild.Fill = false;
 		}
 	}
 }

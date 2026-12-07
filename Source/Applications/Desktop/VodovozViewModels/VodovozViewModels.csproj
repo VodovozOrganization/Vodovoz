@@ -894,6 +894,7 @@
     <Compile Include="ViewModels\Orders\OnlineOrderTemplateViewModel.cs" />
     <Compile Include="ViewModels\Orders\OnlineOrderV1ViewModel.cs" />
     <Compile Include="ViewModels\Orders\OnlineOrderV2ViewModel.cs" />
+    <Compile Include="ViewModels\Orders\OnlineOrderViewModel.AutoOrder.cs" />
     <Compile Include="ViewModels\Orders\ServiceDistrictsSetActivationViewModel.cs" />
     <Compile Include="ViewModels\Orders\ServiceDistrictsSetViewModel.cs" />
     <Compile Include="ViewModels\Orders\OnlineOrderCancellationReasonViewModel.cs" />

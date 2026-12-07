@@ -8,7 +8,7 @@ namespace VodovozBusiness.Services.Sale
 	public interface IOnlineOrderTemplatePromoSetsDiscrepancyHandler
 	{
 		/// <summary>
-		/// Анализ расхождений в позициц на продажу шаблона автозаказа
+		/// Анализ расхождений в промонаборах шаблона автозаказа
 		/// </summary>
 		/// <param name="uow">unit of work</param>
 		/// <param name="source">Источник шаблона</param>
@@ -18,6 +18,20 @@ namespace VodovozBusiness.Services.Sale
 			IUnitOfWork uow,
 			Source source,
 			IEnumerable<OnlineOrderTemplatePromoSet> promoSets,
+			bool hasPermissionsForAlternativePrice = false
+		);
+		
+		/// <summary>
+		/// Анализ расхождений в промонаборе шаблона автозаказа
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="source">Источник шаблона</param>
+		/// <param name="promoSet">Промонабор</param>
+		/// <param name="hasPermissionsForAlternativePrice">Права на альтернативную цену</param>
+		void Analyze(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplatePromoSet promoSet,
 			bool hasPermissionsForAlternativePrice = false
 		);
 	}

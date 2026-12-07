@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using Autofac;
 using Core.Infrastructure;
-using Gamma.Utilities;
 using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.DomainModel.UoW;
@@ -16,7 +15,6 @@ using QS.ViewModels;
 using QS.ViewModels.Control.EEVM;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
-using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Orders;
@@ -37,7 +35,11 @@ using VodovozBusiness.Services.Orders;
 
 namespace Vodovoz.ViewModels.ViewModels.Orders
 {
-	public abstract class OnlineOrderViewModel : DialogTabViewModelBase
+	/// <summary>
+	/// Вью модель разбита на части
+	/// Все, что касается автозаказа вынесено в <see cref="OnlineOrderViewModel.AutoOrder"/>
+	/// </summary>
+	public abstract partial class OnlineOrderViewModel : DialogTabViewModelBase
 	{
 		private readonly IOnlineOrderValidator _onlineOrderValidator;
 		private readonly ViewModelEEVMBuilder<DeliveryPoint> _deliveryPointViewModelBuilder;
@@ -124,42 +126,36 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		/// Команда взятия в работу
 		/// </summary>
 		public DelegateCommand GetToWorkCommand { get; private set; }
+
 		/// <summary>
 		/// Команда отмены онлайн заказа
 		/// </summary>
 		public DelegateCommand CancelOnlineOrderCommand { get; private set; }
+
 		/// <summary>
 		/// Команда открытия заявки на сопоставление клиента из ИПЗ, при наличии
 		/// </summary>
 		public DelegateCommand OpenExternalCounterpartyMatchingCommand { get; private set; }
+
 		/// <summary>
 		/// Команда звонка клиенту
 		/// </summary>
 		public DelegateCommand CallClientCommand { get; private set; }
+
 		/// <summary>
 		/// Команда добавления комментария оператора
 		/// </summary>
 		public DelegateCommand AddOperatorCommentCommand { get; private set; }
+
 		/// <summary>
 		/// Команда добавления комментария о недозвоне
 		/// </summary>
 		public DelegateCommand AddFailedCallCommentCommand { get; private set; }
+
 		/// <summary>
 		/// Команда закрытия карточки онлайн заказа
 		/// </summary>
 		public DelegateCommand CancelCommand { get; private set; }
-		/// <summary>
-		/// Команда открытия настройки автозаказа
-		/// </summary>
-		public DelegateCommand OpenSetupTemplateCommand { get; private set; }
-		/// <summary>
-		/// Команда открытия оплаты автозаказа
-		/// </summary>
-		public DelegateCommand OpenPayTemplateCommand { get; private set; }
-		/// <summary>
-		/// Команда архивации шаблона автозаказа
-		/// </summary>
-		public DelegateCommand ArchiveTemplateCommand { get; private set; }
 		
 		public IList<OnlineOrderItem> OnlineOrderPromoItems { get; } = new List<OnlineOrderItem>();
 		public IList<OnlineOrderItem> OnlineOrderNotPromoItems { get; } = new List<OnlineOrderItem>();
@@ -281,48 +277,6 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				? "Не нужен"
 				: $"{ Entity.CallBeforeArrivalMinutes }мин.";
 
-		/// <summary>
-		/// Автозаказ
-		/// </summary>
-		public bool IsTemplateOrder => Entity.Template != null;
-		
-		/// <summary>
-		/// Можно переводить в настройку автозаказа
-		/// </summary>
-		public bool CanMovedToSetupTemplate =>
-			Entity.OnlineOrderStatus == OnlineOrderStatus.New
-				&& Entity.Template is null;
-
-		/// <summary>
-		/// Можно переводить в настройку автозаказа
-		/// </summary>
-		public bool CanMovedToPayTemplate =>
-			Entity.OnlineOrderStatus == OnlineOrderStatus.New
-			&& Entity.Template != null
-			&& TemplateNotPaid();
-
-		
-		/// <summary>
-		/// Автозаказ не оплачен
-		/// </summary>
-		/// <returns>true - не оплачен и можно переводить на оплату, false - оплачен или нельзя переводить на оплату</returns>
-		private bool TemplateNotPaid()
-		{
-			if(Entity.Template is null)
-			{
-				return false;
-			}
-			
-			var template = UoW.GetById<OnlineOrderTemplate>(Entity.Template.Id);
-			//TODO Подумать, нет ли еще возможных вариантов
-			return template?.Status == OnlineOrderTemplateStatus.PaymentProblem;
-		}
-
-		/// <summary>
-		/// Идентификатор шаблона автозаказа
-		/// </summary>
-		public string TemplateIdString => IsTemplateOrder ? Entity.Template.Id.ToString() : string.Empty;
-
 		public string OnlineOrderPaymentType => Entity.OnlineOrderPaymentType.GetEnumDisplayName();
 		public string OnlineOrderDeliveryDate => Entity.DeliveryDate.ToShortDateString();
 		public string OnlinePayment => Entity.OnlinePayment.ToString();
@@ -398,6 +352,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				throw new InvalidOperationException(
 					$"Не установлены таймеры для онлайн заказов! ${nameof(OnlineOrderTimers)} Дальнейшая работа невозможна");
 			}
+
+			AutoOrderPayTimeByOperatorMinutes = (int)_onlineOrderTimers.AutoOrderPayTimeByOperator.TotalMinutes;
 		}
 		
 		private void SetPermissions()
@@ -421,69 +377,10 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			CreateAddFailedCallCommentCommand();
 			CreateAddOperatorCommentCommand();
 			CreateCancelCommand();
-			CreateOpenSetupTemplateCommand();
-			CreateOpenPayTemplateCommand();
+			CreateOpenTemplateCommand();
 			CreateArchiveTemplateCommand();
-		}
-
-		private void CreateArchiveTemplateCommand()
-		{
-			ArchiveTemplateCommand = new DelegateCommand(() =>
-				{
-					//TODO подумать над возможностью разархивации сущности, если не было закрытия вкладки/сохранения
-					UoW.Session.Refresh(Entity);
-
-					if(Entity.Template is null)
-					{
-						ShowWarningMessage("Невозможно архивировать шаблон автозаказа, т.к. он не привязан к онлайн заказу!");
-						return;
-					}
-
-					var template = UoW.GetById<OnlineOrderTemplate>(Entity.Template.Id);
-
-					if(template is null)
-					{
-						ShowWarningMessage("Невозможно архивировать шаблон автозаказа, т.к. он не найден");
-						return;
-					}
-
-					template.Archive();
-				}
-			);
-		}
-
-		private void CreateOpenPayTemplateCommand()
-		{
-			OpenPayTemplateCommand = new DelegateCommand(
-				() =>
-				{
-					_onlineOrderStateHandler.ToPayTemplateByCustomer(
-						UoW,
-						Entity,
-						_onlineOrderTimers.AutoOrderPayTimeByOperator.Seconds,
-						OnlineOrderTimestampType.AutoOrderPayTimeByOperator
-						);
-
-					Save();
-				}
-			);
-		}
-
-		private void CreateOpenSetupTemplateCommand()
-		{
-			OpenSetupTemplateCommand = new DelegateCommand(
-				() =>
-				{
-					_onlineOrderStateHandler.ToSetupTemplate(
-						UoW,
-						Entity,
-						_onlineOrderTimers.AutoOrderSettingsTimeByOperator.Seconds,
-						OnlineOrderTimestampType.AutoOrderSettingsTimeByOperator
-						);
-
-					Save();
-				}
-			);
+			CreateToSetupTemplateCommand();
+			CreateToPayTemplateCommand();
 		}
 
 		private void CreateGetToWorkCommand()

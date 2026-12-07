@@ -65,7 +65,8 @@ namespace Vodovoz.Core.Application.Sale
 				onlineOrder.ContactPhone,
 				onlineOrder.OnlineOrderComment,
 				schedule,
-				onlineOrder.Trifle
+				onlineOrder.Trifle,
+				onlineOrder.Id
 			);
 
 			await uow.SaveAsync(template, cancellationToken: cancellationToken);
@@ -116,7 +117,6 @@ namespace Vodovoz.Core.Application.Sale
 			);
 			
 			await uow.SaveAsync(onlineOrder.Template, cancellationToken: cancellationToken); 
-			await uow.SaveAsync(onlineOrder.TemplatePayTimestamp, cancellationToken: cancellationToken);
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 		}
 

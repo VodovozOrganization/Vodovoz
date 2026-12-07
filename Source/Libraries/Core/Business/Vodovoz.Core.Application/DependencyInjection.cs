@@ -132,7 +132,7 @@ namespace Vodovoz.Core.Application
 				.AddScoped<INewOrderSaleItemsFromPromoSetCreator, NewOrderSaleItemsFromPromoSetCreator>()
 				.AddScoped<NewOnlineOrderValidator>()
 				.AddScoped<OldOnlineOrderValidator>()
-				.AddScoped<IGoodsPriceCalculator, GoodsPriceCalculator>()
+				.AddPriceCalculators()
 				.AddScoped<IGoodsCountCalculator, GoodsCountCalculator>()
 				.AddScoped<IFixedPriceGetter, FixedPriceGetter>()
 				.AddScoped<IClientDeliveryPointsChecker, ClientDeliveryPointsChecker>()
@@ -178,6 +178,18 @@ namespace Vodovoz.Core.Application
 			services.TryAddScoped<IOrderDiscountsController, OrderDiscountsController>();
 			services.TryAddScoped<ISaleDiscountController, SaleDiscountController>();
 			services.TryAddScoped<IDiscountController, DiscountController>();
+			
+			return services;
+		}
+		
+		private static IServiceCollection AddPriceCalculators(this IServiceCollection services)
+		{
+			services
+				.AddScoped<IGoodsPriceCalculator, GoodsPriceCalculator>()
+				.AddScoped<ITemplateItemPriceCalculator, TemplateItemPriceCalculator>()
+				.AddScoped<TemplatePromoSetPriceCalculator>()
+				.AddScoped<TemplateFreeRentPackagePriceCalculator>()
+				;
 			
 			return services;
 		}

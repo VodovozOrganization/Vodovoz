@@ -19,7 +19,7 @@ namespace VodovozBusiness.Domain.Sale
 		PrepositionalPlural = "Промонаборах шаблонов автозаказов"
 	)]
 	[HistoryTrace]
-	public class OnlineOrderTemplatePromoSet : OnlineOrderTemplateItemBase, IDomainObject, IApplyDiscountReasonItem
+	public class OnlineOrderTemplatePromoSet : OnlineOrderTemplateItemBase, IDomainObject, ISaleItem, IApplyDiscountReasonItem
 	{
 		private decimal _count;
 		private decimal _price;
@@ -71,16 +71,6 @@ namespace VodovozBusiness.Domain.Sale
 			get => _promoSet;
 			set => SetField(ref _promoSet, value);
 		}
-		
-		/// <summary>
-		/// Основания скидок на товар
-		/// </summary>
-		[Display(Name = "Основания скидок на товар")]
-		public virtual IObservableList<DiscountReasonBase> DiscountReasons
-		{
-			get => _discountReasons;
-			set => SetField(ref _discountReasons, value);
-		}
 
 		/// <summary>
 		/// Персональная скидка
@@ -102,7 +92,7 @@ namespace VodovozBusiness.Domain.Sale
 		/// </summary>
 		[PropertyChangedAlso(nameof(Price))]
 		[PropertyChangedAlso(nameof(Count))]
-		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
+		public override decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
 
 		/// <inheritdoc/>
 		public virtual decimal CurrentRawPrice => PromoSet?.SumWithoutDiscount() ?? 0m;
@@ -112,7 +102,6 @@ namespace VodovozBusiness.Domain.Sale
 
 		#region IApplyDiscountReasonItem implementation
 
-		public virtual bool IsFixedPrice => false;
 		public virtual Nomenclature Nomenclature => null;
 
 		public virtual decimal CurrentCount => Count;
@@ -164,6 +153,16 @@ namespace VodovozBusiness.Domain.Sale
 		/// <inheritdoc/>
 		public override decimal CalculatedSum => Math.Round(CalculatedPrice * Count - MoneyDiscount, 2);
 
-		public override bool CanEditPrice { get; set; }
+		public override bool CanEditPrice { get; set; } = true;
+
+		#region ISaleItem
+		
+		decimal ISetCount.Count
+		{
+			get => Count;
+			set => Count = value;
+		}
+
+		#endregion
 	}
 }

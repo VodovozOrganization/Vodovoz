@@ -28,7 +28,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Client
 
 			if(filterConfig != null)
 			{
-				filterConfig.Invoke(filterViewModel);
+				filterViewModel.ConfigureWithoutFiltering(filterConfig);
 			}
 
 			UpdateOnChanges(typeof(Phone));

@@ -46,6 +46,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private IObservableList<int> _freeRentPackages = new ObservableList<int>();
 		private TemplateDeliveryScheduleData _schedule;
 		private OnlineOrderTemplateStatus _status;
+		private bool _hasDiscrepancies;
 		private OnlineRecurrentPayment _recurrentPayment;
 		private LogisticsRequirements _logisticsRequirements;
 
@@ -68,7 +69,9 @@ namespace Vodovoz.Core.Domain.Sale
 			string contactPhone,
 			string comment,
 			TemplateDeliveryScheduleData schedule,
-			int? trifle)
+			int? trifle,
+			int? sourceOnlineOrderId = null
+			)
 		{
 			Source = source;
 			AuthorId = authorId;
@@ -88,8 +91,8 @@ namespace Vodovoz.Core.Domain.Sale
 			Comment = comment;
 			Schedule = schedule;
 			Trifle = trifle;
-			
-			UpdateStateByPaymentType();
+			SourceOnlineOrderId = sourceOnlineOrderId;
+			Status = OnlineOrderTemplateStatus.New;
 		}
 
 		/// <summary>
@@ -126,6 +129,18 @@ namespace Vodovoz.Core.Domain.Sale
 			get => _source;
 			set => SetField(ref _source, value);
 		}
+
+		/// <summary>
+		/// Идентификатор онлайн заказа из которого был создан шаблон автозаказа
+		/// </summary>
+		[Display(Name = "Идентификатор онлайн заказа(источника шаблона)")]
+		public virtual int? SourceOnlineOrderId { get; set; }
+		
+		/// <summary>
+		/// Идентификатор последнего созданного онлайн заказа
+		/// </summary>
+		[Display(Name = "Идентификатор последнего созданного онлайн заказа")]
+		public virtual int? LastOnlineOrderId { get; set; }
 		
 		/// <summary>
 		/// Внешний Id пользователя
@@ -338,19 +353,23 @@ namespace Vodovoz.Core.Domain.Sale
 		}
 
 		/// <summary>
-		/// Обновление состояния шаблона
+		/// Статус
 		/// </summary>
-		public virtual void UpdateStateByPaymentType()
-		{
-			Status = PostPayments.Contains(PaymentType)
-				? OnlineOrderTemplateStatus.Active
-				: OnlineOrderTemplateStatus.AwaitingPayment;
-		}
-
+		[Display(Name = "Статус")]
 		public virtual OnlineOrderTemplateStatus Status
 		{
 			get => _status;
 			set => SetField(ref _status, value);
+		}
+		
+		/// <summary>
+		/// Есть расхождения
+		/// </summary>
+		[Display(Name = "Есть расхождения")]
+		public virtual bool HasDiscrepancies
+		{
+			get => _hasDiscrepancies;
+			set => SetField(ref _hasDiscrepancies, value);
 		}
 
 		public virtual bool CanPause =>
@@ -364,6 +383,14 @@ namespace Vodovoz.Core.Domain.Sale
 
 		public virtual bool IsArchive => Status == OnlineOrderTemplateStatus.Archived;
 
+		public virtual bool CanMoveToPay =>
+			NeedAdvancePayment()
+			&& HasPaymentProblem()
+			&& (Status == OnlineOrderTemplateStatus.New
+				|| Status == OnlineOrderTemplateStatus.PaymentProblem
+				|| Status == OnlineOrderTemplateStatus.ManualProcessing);
+		
+		
 		public override string ToString()
 		{
 			if(Id == 0)
@@ -372,6 +399,12 @@ namespace Vodovoz.Core.Domain.Sale
 			}
 
 			return $"{TemplateTitle} №{Id}";
+		}
+		
+		public virtual void ToManualProcessing()
+		{
+			HasDiscrepancies = true;
+			Status = OnlineOrderTemplateStatus.ManualProcessing;
 		}
 
 		public virtual void Resume(DateTime nextDeliveryDate)
@@ -387,7 +420,7 @@ namespace Vodovoz.Core.Domain.Sale
 		
 		public virtual bool NeedAdvancePayment()
 		{
-			return !PostPayments.Contains(PaymentType);
+			return !PostPaymentTypes.Contains(PaymentType);
 		}
 
 		public virtual bool HasPaymentProblem()
@@ -402,18 +435,13 @@ namespace Vodovoz.Core.Domain.Sale
 			return false;
 		}
 
-		public virtual void Archive()
-		{
-			Status = OnlineOrderTemplateStatus.Archived;
-		}
-
-		public static OnlineOrderTemplatePaymentType[] PostPayments => new OnlineOrderTemplatePaymentType[]
+		public static OnlineOrderTemplatePaymentType[] PostPaymentTypes => new OnlineOrderTemplatePaymentType[]
 		{
 			OnlineOrderTemplatePaymentType.Cash,
 			OnlineOrderTemplatePaymentType.Terminal
 		};
 
-		public static OnlineOrderTemplateStatus[] CanArchive { get; } =
+		public static OnlineOrderTemplateStatus[] CanArchiveStatuses { get; } =
 		{
 			OnlineOrderTemplateStatus.Active,
 			OnlineOrderTemplateStatus.Paused,
@@ -437,7 +465,8 @@ namespace Vodovoz.Core.Domain.Sale
 			string contactPhone,
 			string comment,
 			TemplateDeliveryScheduleData schedule,
-			int? trifle
+			int? trifle,
+			int? sourceOnlineOrderId = null
 			) => new OnlineOrderTemplate(
 				source,
 				authorId,
@@ -455,7 +484,9 @@ namespace Vodovoz.Core.Domain.Sale
 				contactPhone,
 				comment,
 				schedule,
-				trifle);
+				trifle,
+				sourceOnlineOrderId
+				);
 
 		public static OnlineRecurrentPayment CreateRecurrentPayment(
 			Source source,

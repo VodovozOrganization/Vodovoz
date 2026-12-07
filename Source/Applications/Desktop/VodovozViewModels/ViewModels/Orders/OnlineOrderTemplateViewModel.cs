@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using System.Windows.Input;
 using Autofac;
 using Core.Infrastructure;
 using Microsoft.Extensions.Logging;
+using MoreLinq.Extensions;
 using QS.Commands;
 using QS.Dialog;
 using QS.DomainModel.Entity;
@@ -16,6 +18,7 @@ using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
 using QS.Project.Journal;
 using QS.Services;
+using QS.Utilities;
 using QS.ViewModels;
 using QS.ViewModels.Control.EEVM;
 using Vodovoz.Core.Application.Sale;
@@ -26,13 +29,13 @@ using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Contacts;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Goods.Rent;
 using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Sale;
-using Vodovoz.Domain.Service;
 using Vodovoz.Filters.ViewModels;
 using Vodovoz.Journals.Nodes.Rent;
 using Vodovoz.Presentation.ViewModels.PaymentTypes;
@@ -41,13 +44,16 @@ using Vodovoz.Settings.Nomenclature;
 using Vodovoz.Settings.Sale;
 using Vodovoz.ViewModels.Dialogs.Counterparties;
 using Vodovoz.ViewModels.Dialogs.Logistic;
+using Vodovoz.ViewModels.Journals.FilterViewModels.Counterparties;
 using Vodovoz.ViewModels.Journals.FilterViewModels.Goods;
 using Vodovoz.ViewModels.Journals.JournalNodes.Goods;
+using Vodovoz.ViewModels.Journals.JournalNodes.Sales;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Client;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Goods;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Logistic;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Nomenclatures;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Rent;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Sale;
 using Vodovoz.ViewModels.ViewModels.Logistic;
 using Vodovoz.ViewModels.Widgets.Orders;
 using VodovozBusiness.Controllers;
@@ -57,15 +63,16 @@ using VodovozBusiness.EntityRepositories.Sale;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Nodes;
 using VodovozBusiness.Services.Logistics;
+using VodovozBusiness.Services.Orders;
 using VodovozBusiness.Services.Sale;
-using VodovozBusiness.Validation;
+using PhoneViewModel = Vodovoz.ViewModels.ViewModels.Counterparty.PhoneViewModel;
 
 namespace Vodovoz.ViewModels.ViewModels.Orders
 {
 	public class OnlineOrderTemplateViewModel : DialogTabViewModelBase
 	{
 		private readonly ICommonServices _commonServices;
-		private readonly IGoodsPriceCalculator _goodsPriceCalculator;
+		private readonly ITemplateItemPriceCalculator _templateItemPriceCalculator;
 		private readonly IAddNomenclatureToSaleValidatorFactory _addNomenclatureToSaleValidatorFactory;
 		private readonly IOnlineOrderTemplateSettings _templateSettings;
 		private readonly IRepeatEveryWeeksConverter _repeatEveryWeeksConverter;
@@ -76,16 +83,16 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private readonly IOnlineOrderTemplateStatusHandler _templateStatusHandler;
 		private readonly ViewModelEEVMBuilder<DeliveryPoint> _deliveryPointViewModelBuilder;
 		private readonly ViewModelEEVMBuilder<DeliverySchedule> _deliveryScheduleViewModelBuilder;
+		private readonly ViewModelEEVMBuilder<Phone> _contactPhoneViewModelBuilder;
 		private readonly DeliveryPointJournalFilterViewModel _deliveryPointJournalFilterViewModel;
 		private readonly Employee _currentEmployee;
 		private DateTime? _createdAt;
 		private bool _isSelfDelivery;
 		private bool _dontArriveBeforeInterval;
 		private int? _callBeforeArrivalMinutes;
-		private int? _lastOnlineOrderIdFromThisTemplate;
 		private string _comment;
 		private int? _bottlesReturn;
-		private string _contactPhone;
+		private Phone _contactPhone;
 		private decimal? _trifle;
 		private OnlineOrderTemplateStatus _status;
 		private bool _canSelectPaymentType;
@@ -103,11 +110,12 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private bool _isMonthlySchedule;
 		private TemplateDeliveryScheduleType _deliveryScheduleType;
 		private DateTime? _firstDeliveryDate;
-		private int _selectedDayOfMonth;
+		private int? _selectedDayOfMonth;
 		private SavedOnlineOrderTemplateData _templateData;
 		private OnlineOrderTemplateSaleItem _selectedSaleItem;
 		private OnlineOrderTemplatePromoSet _selectedPromoSet;
 		private OnlineOrderTemplateFreeRentPackage _selectedFreeRentPackage;
+		private IPermissionResult _permissionResult;
 
 		public OnlineOrderTemplateViewModel(
 			ILogger<OnlineOrderTemplateViewModel> logger,
@@ -116,7 +124,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			ILifetimeScope lifetimeScope,
 			ICommonServices commonServices,
 			IEmployeeService employeeService,
-			IGoodsPriceCalculator goodsPriceCalculator,
+			ITemplateItemPriceCalculator templateItemPriceCalculator,
 			ITemplateSaleHandler saleHandler,
 			IAddNomenclatureToSaleValidatorFactory addNomenclatureToSaleValidatorFactory,
 			ISaleDiscountController discountsController,
@@ -130,6 +138,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			IOnlineOrderTemplateStatusHandler templateStatusHandler,
 			ViewModelEEVMBuilder<DeliveryPoint> deliveryPointViewModelBuilder,
 			ViewModelEEVMBuilder<DeliverySchedule> deliveryScheduleViewModelBuilder,
+			ViewModelEEVMBuilder<Phone> contactPhoneViewModelBuilder,
 			DeliveryPointJournalFilterViewModel deliveryPointJournalFilterViewModel,
 			SelectPaymentTypeViewModel selectPaymentTypeViewModel
 			) : base(viewModelContext.UowFactory, commonServices?.InteractiveService, navigationManager)
@@ -140,7 +149,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			}
 
 			_commonServices = commonServices ?? throw new ArgumentNullException(nameof(commonServices));
-			_goodsPriceCalculator = goodsPriceCalculator ?? throw new ArgumentNullException(nameof(goodsPriceCalculator));
+			_templateItemPriceCalculator = templateItemPriceCalculator ?? throw new ArgumentNullException(nameof(templateItemPriceCalculator));
 			SaleHandler = saleHandler ?? throw new ArgumentNullException(nameof(saleHandler));
 			_addNomenclatureToSaleValidatorFactory =
 				addNomenclatureToSaleValidatorFactory ?? throw new ArgumentNullException(nameof(addNomenclatureToSaleValidatorFactory));
@@ -155,10 +164,13 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			_deliveryPointViewModelBuilder = deliveryPointViewModelBuilder ?? throw new ArgumentNullException(nameof(deliveryPointViewModelBuilder));
 			_deliveryScheduleViewModelBuilder =
 				deliveryScheduleViewModelBuilder ?? throw new ArgumentNullException(nameof(deliveryScheduleViewModelBuilder));
+			_contactPhoneViewModelBuilder = contactPhoneViewModelBuilder ?? throw new ArgumentNullException(nameof(contactPhoneViewModelBuilder));
 			_deliveryPointJournalFilterViewModel =
 				deliveryPointJournalFilterViewModel ?? throw new ArgumentNullException(nameof(deliveryPointJournalFilterViewModel));
 			SelectPaymentTypeViewModel = selectPaymentTypeViewModel ?? throw new ArgumentNullException(nameof(selectPaymentTypeViewModel));
 			LifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
+			_permissionResult = _commonServices.CurrentPermissionService.ValidateEntityPermission(typeof(OnlineOrderTemplate));
+
 			InitializeEntity(viewModelContext);
 
 			_currentEmployee =
@@ -201,17 +213,21 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		public ISaleDiscountController DiscountsController { get; }
 		
 		public bool IsNewEntity => Entity.Id == 0;
-		public bool CanEdit => IsNewEntity;
-		public bool CanPause => Entity.CanPause;
-		public bool CanResume => Entity.CanResume;
-		public bool CanArchive => OnlineOrderTemplate.CanArchive.Contains(Entity.Status);
+		public bool CanEditOnlyFromNew => IsNewEntity && _permissionResult.CanCreate;
+		public bool CanEdit => CanEditOnlyFromNew || (!IsNewEntity && _permissionResult.CanUpdate);
+		public bool CanPause => Entity.CanPause && CanEdit;
+		public bool CanResume => Entity.CanResume && CanEdit;
+		public bool CanArchive => OnlineOrderTemplate.CanArchiveStatuses.Contains(Entity.Status) && CanEdit;
 		
 		public bool HasPermissionsForAlternativePrice { get; private set; }
 		
 		public IEntityEntryViewModel DeliveryPointEntryViewModel { get; private set; }
 		public IEntityEntryViewModel DeliveryScheduleEntryViewModel { get; private set; }
+		public IEntityEntryViewModel ContactPhoneEntryViewModel { get; private set; }
 		public LogisticsRequirementsViewModel LogisticsRequirementsViewModel { get; private set; }
-		public OrderItemDiscountReasonsViewModel DiscountReasonsViewModel { get; private set; }
+		public OrderItemDiscountReasonsViewModel SaleItemsDiscountReasonsViewModel { get; private set; }
+		public OrderItemDiscountReasonsViewModel PromoSetsDiscountReasonsViewModel { get; private set; }
+		public OrderItemDiscountReasonsViewModel FreeRentPackagesDiscountReasonsViewModel { get; private set; }
 		public SelectPaymentTypeViewModel SelectPaymentTypeViewModel { get; private set; }
 
 		/// <summary>
@@ -278,6 +294,16 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _isSelfDelivery, value);
 		}
 
+		public string SourceOnlineOrderIdText => Entity.SourceOnlineOrderId.HasValue
+			? Entity.SourceOnlineOrderId.ToString()
+			: "Не из онлайн заказа";
+
+		public string LastOnlineOrderIdText => LastOnlineOrderId != null
+			? LastOnlineOrderId.ToString()
+			: "Еще не выставлялось заказов";
+		
+		public int? LastOnlineOrderId { get; private set; }
+
 		public TemplateDeliveryScheduleType DeliveryScheduleType
 		{
 			get => _deliveryScheduleType;
@@ -309,7 +335,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _isWeeklySchedule, value);
 		}
 		
-		public int SelectedDayOfMonth
+		public int? SelectedDayOfMonth
 		{
 			get => _selectedDayOfMonth;
 			set => SetField(ref _selectedDayOfMonth, value);
@@ -345,7 +371,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			set => SetField(ref _bottlesReturn, value);
 		}
 		
-		public string ContactPhone
+		public Phone ContactPhone
 		{
 			get => _contactPhone;
 			set => SetField(ref _contactPhone, value);
@@ -402,15 +428,27 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		public Domain.Client.Counterparty Counterparty
 		{
 			get => _counterparty;
-			set => SetField(ref _counterparty, value);
+			set
+			{
+				if(SetField(ref _counterparty, value))
+				{
+					ContactPhone = null;
+				}
+			}
 		}
-		
+
 		public Domain.Client.DeliveryPoint DeliveryPoint
 		{
 			get => _deliveryPoint;
-			set => SetField(ref _deliveryPoint, value);
+			set
+			{
+				if(SetField(ref _deliveryPoint, value))
+				{
+					ContactPhone = null;
+				}
+			}
 		}
-		
+
 		public DeliverySchedule DeliverySchedule
 		{
 			get => _deliverySchedule;
@@ -424,12 +462,6 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		}
 
 		public string AuthorName => Author?.GetPersonNameWithInitials();
-		
-		public int? LastOnlineOrderIdFromThisTemplate
-		{
-			get => _lastOnlineOrderIdFromThisTemplate;
-			set => SetField(ref _lastOnlineOrderIdFromThisTemplate, value);
-		}
 
 		public OnlineOrderTemplateSaleItem SelectedSaleItem
 		{
@@ -438,7 +470,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				if(SetField(ref _selectedSaleItem, value))
 				{
-					UpdateItemDiscountReasonsViewModel(value);
+					UpdateItemDiscountReasonsViewModel(value, SaleItemsDiscountReasonsViewModel);
 				}
 			}
 		}
@@ -450,7 +482,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				if(SetField(ref _selectedPromoSet, value))
 				{
-					UpdateItemDiscountReasonsViewModel(value);
+					UpdateItemDiscountReasonsViewModel(value, PromoSetsDiscountReasonsViewModel);
 				}
 			}
 		}
@@ -462,19 +494,27 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				if(SetField(ref _selectedFreeRentPackage, value))
 				{
-					UpdateItemDiscountReasonsViewModel(value);
+					UpdateItemDiscountReasonsViewModel(value, FreeRentPackagesDiscountReasonsViewModel);
 				}
 			}
 		}
 
+		public decimal TemplateSum { get; private set; }
+		public string TemplateSumText => CurrencyWorks.GetShortCurrencyString(TemplateSum);
+		public decimal TemplateCashSum { get; private set; }
+		public string TemplateCashSumText => CurrencyWorks.GetShortCurrencyString(TemplateCashSum);
+
 		public bool CanExpandSaleItems { get; set; }
+		public bool CanEditCountSaleItem => CanEditOnlyFromNew;
 		public IObservableList<OnlineOrderTemplateSaleItem> SaleItems { get; private set; }
 		public bool CanExpandPromoSets { get; set; }
+		public bool CanEditCountPromoSet => CanEditOnlyFromNew;
 		public IObservableList<OnlineOrderTemplatePromoSet> PromoSets { get; private set; }
 		public bool CanExpandFreeRentPackages { get; set; }
+		public bool CanEditCountFreeRentPackage => CanEditOnlyFromNew;
 		public IObservableList<OnlineOrderTemplateFreeRentPackage> FreeRentPackages { get; private set; }
 		public IEnumerable GeoGroups { get; set; }
-		public IDictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged> _statusChangedEvents { get; private set; }
+		public IDictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged> StatusChangedEvents { get; private set; }
 
 		public ICommand SaveCommand { get; private set; }
 		public ICommand CancelCommand { get; private set; }
@@ -487,6 +527,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		
 		
 		public ICommand AddForSaleCommand { get; private set; }
+		public ICommand AddMasterItemCommand { get; private set; }
 		public ICommand RemoveSaleItemCommand { get; private set; }
 
 
@@ -496,32 +537,66 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		public ICommand AddFreeRentPackageCommand { get; private set; }
 		public ICommand RemoveFreeRentPackageCommand { get; private set; }
 
-		public void UpdateItemDiscountReasonsViewModel(IApplyDiscountReasonItem discountItem)
+		public void UpdateItemDiscountReasonsViewModel(
+			IApplyDiscountReasonItem discountItem,
+			OrderItemDiscountReasonsViewModel viewModel
+			)
 		{
-			if(DiscountReasonsViewModel is null)
+			if(viewModel is null)
 			{
 				throw new InvalidOperationException("Виджет выбора основания скидки не инициализирован");
 			}
 
 			if(discountItem != null)
 			{
-				DiscountReasonsViewModel.SetSaleItem(discountItem);
+				viewModel.SetSaleItem(discountItem);
 			}
 			else
 			{
-				DiscountReasonsViewModel.ResetSaleItem();
+				viewModel.ResetSaleItem();
 			}
 		}
 
 		public override bool Save(bool needClose)
 		{
+			var validator = OnlineOrderTemplateEntityValidator.Create();
+			var validationResult = validator.Validate(
+				new ValidationContext(OnlineOrderTemplateValidationEntity
+					.Create(
+						Entity.Id,
+						Counterparty,
+						DeliveryPoint,
+						DeliverySchedule,
+						ContactPhone,
+						PaymentType,
+						DeliveryScheduleType,
+						CallBeforeArrivalMinutes,
+						BottlesReturn,
+						SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
+						SelectedWeekday,
+						FirstDeliveryDate,
+						SelectedDayOfMonth,
+						Trifle,
+						SaleItems,
+						PromoSets,
+						FreeRentPackages
+						)));
+			
+			if(validationResult != null && validationResult.Any())
+			{
+				ShowWarningMessage(GetErrors(validationResult));
+				return false;
+			}
+
+			UpdateEntity();
+			
 			if(UoW.HasChanges)
 			{
 				// Удаление токена рекуррентного платежа
 				if(Entity.RecurrentPayment != null
 					&& Entity.IsArchive)
 				{
-					//TODO-6121 удалить его из сервиса, чтобы не было списаний
+					//TODO-6121 удалить его из сервиса оплат, чтобы не было списаний
 					var payment = UoW.GetById<OnlineRecurrentPayment>(Entity.RecurrentPayment.Id);
 				
 					if(payment != null)
@@ -534,16 +609,74 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				
 				UoW.Save(Entity);
 
-				foreach(var keyPairValue in _statusChangedEvents)
+				foreach(var keyPairValue in StatusChangedEvents)
 				{
 					UoW.Save(keyPairValue.Value);
 				}
+
+				foreach(var saleItem in SaleItems)
+				{
+					UoW.Save(saleItem);
+				}
+				
+				foreach(var promoSet in PromoSets)
+				{
+					UoW.Save(promoSet);
+				}
+				
+				foreach(var freeRentPackage in FreeRentPackages)
+				{
+					UoW.Save(freeRentPackage);
+				}
+				
+				UoW.Commit();
 			}
 			
-			UoW.Commit();
 			Close(false, CloseSource.Save);
-
 			return true;
+		}
+
+		private void UpdateEntity()
+		{
+			Entity.DeliveryPointId = DeliveryPoint.Id;
+			Entity.CounterpartyId = Counterparty.Id;
+			Entity.PaymentType = PaymentType;
+			Entity.CallBeforeArrivalMinutes = CallBeforeArrivalMinutes;
+			Entity.DontArriveBeforeInterval = DontArriveBeforeInterval;
+			//TODO уточнить по поводу этого пункта. Нужен ли он?
+			//Entity.IsNeedConfirmationByCall = ;
+			Entity.IsFastDelivery = false;
+			Entity.IsSelfDelivery = IsSelfDelivery;
+			Entity.SelfDeliveryGeoGroupId = null;
+			Entity.ExternalCounterpartyId = null;
+			Entity.LogisticsRequirements = null;
+			
+			Entity.Schedule = TemplateDeliveryScheduleData.Create(
+				DeliveryScheduleType,
+				DeliverySchedule.Id,
+				SelectedWeekday,
+				SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
+				FirstDeliveryDate,
+				SelectedDayOfMonth);
+			Entity.Comment = Comment;
+			Entity.Trifle = Trifle;
+			Entity.BottlesReturn = BottlesReturn;
+		}
+
+		private string GetErrors(IEnumerable<ValidationResult> validationResult)
+		{
+			var sb = new StringBuilder();
+			var i = 1;
+			
+			foreach(var error in validationResult)
+			{
+				sb.Append($"{i}. ");
+				sb.AppendLine(error.ErrorMessage);
+				sb.AppendLine();
+				i++;
+			}
+			
+			return sb.ToString();
 		}
 
 		private void Initialize(INomenclatureSettings nomenclatureSettings)
@@ -564,27 +697,31 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			InitializeProperties();
 			SetPermissions();
 			CreateCommands();
-			//CreatePropertyChangeRelations();
 			ConfigureEntryViewModels();
 			ConfigureSelectPaymentTypeViewModel();
 			ConfigureLogisticsRequirementsViewModel();
-			ConfigureDiscountReasonsViewModel();
+			ConfigureDiscountReasonsViewModels();
 		}
 
-		private void ConfigureDiscountReasonsViewModel()
+		private void ConfigureDiscountReasonsViewModels()
 		{
-			DiscountReasonsViewModel = LifetimeScope.Resolve<OrderItemDiscountReasonsViewModel>();
-			DiscountReasonsViewModel.Initialize(UoW, DiscountsController);
+			SaleItemsDiscountReasonsViewModel = LifetimeScope.Resolve<OrderItemDiscountReasonsViewModel>();
+			SaleItemsDiscountReasonsViewModel.Initialize(UoW, DiscountsController);
+			PromoSetsDiscountReasonsViewModel = LifetimeScope.Resolve<OrderItemDiscountReasonsViewModel>();
+			PromoSetsDiscountReasonsViewModel.Initialize(UoW, DiscountsController);
+			FreeRentPackagesDiscountReasonsViewModel = LifetimeScope.Resolve<OrderItemDiscountReasonsViewModel>();
+			FreeRentPackagesDiscountReasonsViewModel.Initialize(UoW, DiscountsController);
 			UpdateDiscountReasonSensitive();
 		}
 		
 		//TODO-5698 может стоит перенести инициализацию, т.к. мы здесь также получаем шаблон. Получается двойное обращение
 		private void InitializeProperties()
 		{
-			_statusChangedEvents = new Dictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged>();
+			StatusChangedEvents = new Dictionary<OnlineOrderTemplateStatusChangedType, OnlineOrderTemplateStatusChanged>();
 			
 			if(Entity.Id == 0)
 			{
+				Author = _currentEmployee;
 				SaleItems = new ObservableList<OnlineOrderTemplateSaleItem>();
 				PromoSets = new ObservableList<OnlineOrderTemplatePromoSet>();
 				FreeRentPackages = new ObservableList<OnlineOrderTemplateFreeRentPackage>();
@@ -592,6 +729,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				CanExpandPromoSets = true;
 				CanExpandFreeRentPackages = true;
 				PaymentType = OnlineOrderTemplatePaymentType.Cash;
+				DeliveryScheduleType = TemplateDeliveryScheduleType.Weekly;
 			}
 			else if(_templateData != null)
 			{
@@ -628,6 +766,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			SaleItems = new ObservableList<OnlineOrderTemplateSaleItem>(_templateData.SaleItems);
 			PromoSets = new ObservableList<OnlineOrderTemplatePromoSet>(_templateData.PromoSets);
 			FreeRentPackages = new ObservableList<OnlineOrderTemplateFreeRentPackage>(_templateData.FreeRentPackages);
+			UpdateSum();
 
 			Counterparty = _templateData.Counterparty;
 			DeliveryPoint = _templateData.DeliveryPoint;
@@ -635,6 +774,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			Author = _templateData.Author;
 			CreatedAt = Entity.CreatedAt;
 			Status = Entity.Status;
+			LastOnlineOrderId = Entity.LastOnlineOrderId;
 
 			DeliveryScheduleType = Entity.Schedule.ScheduleType;
 			SelectedRepeatEveryWeeks = Entity.Schedule.RepeatEveryWeeks != null
@@ -691,6 +831,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			ResumeCommand = new DelegateCommand(Resume);
 			ArchiveCommand = new DelegateCommand(Archive);
 			AddForSaleCommand = new DelegateCommand(AddForSale);
+			AddMasterItemCommand = new DelegateCommand(AddMasterItem);
 			RemoveSaleItemCommand = new DelegateCommand<IEnumerable<ISaleItem>>(RemoveSaleItem);
 			SelectPaymentTypeCommand = new DelegateCommand(SelectPaymentType);
 			AddPromoSetCommand = new DelegateCommand(AddPromoSet);
@@ -711,21 +852,11 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				return;
 			}
 
-			var archiveResult = _templateStatusHandler.ArchiveTemplate(UoW, Entity, null, _currentEmployee.Id);
-
-			if(archiveResult.IsFailure)
-			{
-				ShowWarningMessage(archiveResult.GetErrorsString(), "Не удалось заархивировать шаблон автозаказа");
-			}
-			
-			//т.к. мы ничего заранее не сохраняем в сессии, то если вдруг выполняли какие-либо действия с шаблоном
-			//просто очищаем его
-
-			if(archiveResult.Value != null)
-			{
-				_statusChangedEvents.Clear();
-				_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToArchive, archiveResult.Value);
-			}
+			NavigationManager.OpenViewModel<OnlineOrdersTemplatesArchivingReasonsJournalViewModel>(
+				this,
+				OpenPageOptions.AsSlave,
+				conf => conf.OnSelectResult += OnArchivingReasonSelectResult
+				);
 		}
 
 		private void Resume()
@@ -777,8 +908,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 
 				if(resumeResult.Value != null)
 				{
-					_statusChangedEvents.Clear();
-					_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToResume, resumeResult.Value);
+					StatusChangedEvents.Clear();
+					StatusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToResume, resumeResult.Value);
 				}
 			}
 		}
@@ -806,18 +937,24 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			//просто очищаем его
 			if(pauseResult.Value != null)
 			{
-				_statusChangedEvents.Clear();
-				_statusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToPause, pauseResult.Value);
+				StatusChangedEvents.Clear();
+				StatusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToPause, pauseResult.Value);
 			}
 		}
 
 		private void RemovePromoSet(IEnumerable<OnlineOrderTemplatePromoSet> templatePromoSets)
 		{
 			SaleHandler.TryRemovePromoSets(UoW, GetSaleSource(), templatePromoSets);
+			UpdateSum();
 		}
 		
 		private void AddFreeRentPackage()
 		{
+			if(!IsValidEntityForItemAdding())
+			{
+				return;
+			}
+			
 			NavigationManager.OpenViewModel<FreeRentPackagesJournalViewModel, Action<FreeRentPackagesFilterViewModel>>(
 				this,
 				f =>
@@ -848,7 +985,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 
 			if(selectedNodes.Length == 1)
 			{
-				SaleHandler.TryAddFreeRentPackage(saleSource, UoW.GetById<FreeRentPackage>(selectedNodes[0].Id));
+				var newPackage = SaleHandler.TryAddFreeRentPackage(saleSource, UoW.GetById<FreeRentPackage>(selectedNodes[0].Id));
+				UpdateDiscrepancy(newPackage);
 			}
 			else
 			{
@@ -860,13 +998,16 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 					.Where(x => rentPackageIds.Contains(x.Id))
 					.ToList();
 				
-				SaleHandler.TryAddFreeRentPackages(saleSource, rentPackages);
+				var packages = SaleHandler.TryAddFreeRentPackages(saleSource, rentPackages);
+				packages.ForEach(UpdateDiscrepancy);
 			}
+			UpdateSum();
 		}
 
 		private void RemoveFreeRentPackage(IEnumerable<OnlineOrderTemplateFreeRentPackage> rentPackages)
 		{
 			SaleHandler.TryRemoveFreeRentPackages(GetSaleSource(), rentPackages);
+			UpdateSum();
 		}
 
 		private void ConfigureEntryViewModels()
@@ -886,7 +1027,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				.Finish();
 
 			deliveryPointViewModel.CanViewEntity = false;
-			deliveryPointViewModel.IsEditable = CanEdit;
+			deliveryPointViewModel.IsEditable = CanEditOnlyFromNew;
 			DeliveryPointEntryViewModel = deliveryPointViewModel;
 
 			var deliveryScheduleViewModel =  _deliveryScheduleViewModelBuilder
@@ -900,6 +1041,22 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			deliveryScheduleViewModel.CanViewEntity = false;
 			deliveryScheduleViewModel.IsEditable = CanEdit;
 			DeliveryScheduleEntryViewModel = deliveryScheduleViewModel;
+			
+			var contactPhoneEntryViewModel =  _contactPhoneViewModelBuilder
+				.SetUnitOfWork(UoW)
+				.SetViewModel(this)
+				.ForProperty(this, x => x.ContactPhone)
+				.UseViewModelJournalAndAutocompleter<PhonesJournalViewModel, PhonesJournalFilterViewModel>(f =>
+					{
+						f.Counterparty = Counterparty;
+						f.DeliveryPoint = DeliveryPoint;
+					})
+				.UseViewModelDialog<PhoneViewModel>()
+				.Finish();
+
+			deliveryScheduleViewModel.CanViewEntity = false;
+			deliveryScheduleViewModel.IsEditable = CanEdit;
+			ContactPhoneEntryViewModel = contactPhoneEntryViewModel;
 		}
 		
 		private void ConfigureSelectPaymentTypeViewModel()
@@ -929,16 +1086,23 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				IsMonthlySchedule = false;
 				IsWeeklySchedule = true;
+				SelectedDayOfMonth = null;
 			}
 			else
 			{
 				IsMonthlySchedule = true;
 				IsWeeklySchedule = false;
+				SelectedWeekday = null;
 			}
 		}
 
 		private void AddForSale()
 		{
+			if(!IsValidEntityForItemAdding())
+			{
+				return;
+			}
+
 			var canAddNomenclatureResult = _addNomenclatureToSaleValidatorFactory
 				.Create()
 				.CanAddNomenclature(GetSaleSource());
@@ -978,7 +1142,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 					vm.OnSelectResult += OnSelectSaleItemsNomenclatures;
 				});
 		}
-		
+
 		private void OnSelectSaleItemsNomenclatures(object sender, JournalSelectedEventArgs args)
 		{
 			(sender as JournalViewModelBase).OnSelectResult -= OnSelectSaleItemsNomenclatures;
@@ -991,6 +1155,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			}
 			
 			var sb = new StringBuilder();
+			var addedItems = new List<ISaleItem>();
 
 			foreach(var node in selectedNodes)
 			{
@@ -1004,16 +1169,89 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				{
 					sb.AppendLine(addingResult.GetErrorsString());
 				}
+				else
+				{
+					addedItems.AddRange(addingResult.Value);
+				}
 			}
 
 			if(sb.Length > 0)
 			{
 				ShowWarningMessage(sb.ToString(), "Нет возможности добавить все выбранные позиции");
 			}
+
+			if(addedItems.Any())
+			{
+				addedItems.ForEach(UpdateDiscrepancy);
+				UpdateSum();
+			}
+		}
+		
+		private void AddMasterItem()
+		{
+			if(!IsValidEntityForItemAdding())
+			{
+				return;
+			}
+			
+			NavigationManager.OpenViewModel<NomenclaturesJournalViewModel, Action<NomenclatureFilterViewModel>>(
+				this,
+				f =>
+				{
+					f.AvailableCategories = new[] { NomenclatureCategory.master };
+					f.RestrictCategory = NomenclatureCategory.master;
+					f.RestrictArchive = false;
+					f.CanChangeOnlyOnlineNomenclatures = false;
+					f.OnlyOnlineNomenclatures = true;
+				},
+				OpenPageOptions.AsSlave,
+				vm =>
+				{
+					vm.SelectionMode = JournalSelectionMode.Single;
+					vm.AdditionalJournalRestriction = new NomenclaturesForOrderJournalRestriction(_commonServices);
+					vm.TabName = "Сервисное обслуживание";
+					vm.CalculateQuantityOnStock = true;
+					vm.OnSelectResult += OnSelectServiceNomenclatures;
+				});
+		}
+
+		private void OnSelectServiceNomenclatures(object sender, JournalSelectedEventArgs e)
+		{
+			(sender as JournalViewModelBase).OnSelectResult -= OnSelectServiceNomenclatures;
+			var selectedNode = e.SelectedObjects
+				.Cast<NomenclatureJournalNode>()
+				.FirstOrDefault();
+
+			if(selectedNode == null)
+			{
+				return;
+			}
+
+			var newItemsResult = SaleHandler.TryAddNomenclature(
+				UoW,
+				GetSaleSource(),
+				UoW.Session.Get<Nomenclature>(selectedNode.Id)
+				);
+
+			if(newItemsResult.IsFailure)
+			{
+				ShowWarningMessage(newItemsResult.GetErrorsString(), "Нет возможности добавить все выбранные позиции");
+			}
+			else
+			{
+				newItemsResult.Value.ForEach(UpdateDiscrepancy);
+				UpdateDeliveryCost();
+				UpdateSum();
+			}
 		}
 		
 		private void AddPromoSet()
 		{
+			if(!IsValidEntityForItemAdding())
+			{
+				return;
+			}
+			
 			NavigationManager.OpenViewModel<PromotionalSetsJournalViewModel, Action<PromotionalSetsJournalFilterViewModel>>(
 				this,
 				f =>
@@ -1050,6 +1288,11 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				{
 					_commonServices.InteractiveService.ShowMessage(ImportanceLevel.Warning, addPromoResult.GetErrorsString());
 				}
+				else
+				{
+					UpdateDiscrepancy(addPromoResult.Value);
+					UpdateSum();
+				}
 			}
 		}
 		
@@ -1059,6 +1302,9 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				SaleHandler.TryRemoveSaleItem(UoW, GetSaleSource(), saleItem);
 			}
+			
+			UpdateDeliveryCost();
+			UpdateSum();
 		}
 
 		private void SelectPaymentType()
@@ -1067,40 +1313,29 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		}
 
 		public void SetPrice(
-			OnlineOrderTemplateSaleItem saleItem,
+			ISaleItem saleItem,
 			decimal newPrice
 			)
 		{
 			SaleHandler.SetPrice(GetSaleSource(), saleItem, (SaleItemPriceType.User, newPrice));
+			UpdateDiscrepancy(saleItem);
+			UpdateSum();
 		}
 
 		public void UpdateDeliveryCost()
 		{
 			SaleHandler.UpdateDeliveryCost(UoW, GetSaleSource());
+			UpdateSum();
 		}
 
 		public void SetCount(
-			OnlineOrderTemplateSaleItem saleItem,
+			ISaleItem saleItem,
 			decimal newCount
 			)
 		{
 			SaleHandler.SetCount(GetSaleSource(), saleItem, newCount);
-		}
-		
-		public void SetCount(
-			OnlineOrderTemplatePromoSet templatePromoSet,
-			decimal newCount
-		)
-		{
-			//SaleHandler.SetCount(GetSaleSource(), templatePromoSet, newCount);
-		}
-		
-		public void SetCount(
-			OnlineOrderTemplateFreeRentPackage templateRentPackage,
-			decimal newCount
-		)
-		{
-			//SaleHandler.SetCount(GetSaleSource(), templateRentPackage, newCount);
+			UpdateDiscrepancy(saleItem);
+			UpdateSum();
 		}
 
 		public void SetCustomDiscount(
@@ -1109,16 +1344,18 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		)
 		{
 			DiscountsController.SetCustomDiscount(UoW, discountItem, discountValue);
+			UpdateDiscrepancy(discountItem);
+			UpdateSum();
 		}
 
 		private OnlineOrderTemplateSaleSource GetSaleSource() =>
 			OnlineOrderTemplateSaleSource.Create(
 				Entity,
 				_templateDeliveryDateGenerator.GetNextDeliveryDate(
-					Entity.Schedule.ScheduleType,
-					Entity.Schedule.FirstDeliveryDate,
-					Entity.Schedule.RepeatEveryWeeks,
-					Entity.Schedule.DayOfMonth),
+					DeliveryScheduleType,
+					FirstDeliveryDate,
+					SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
+					SelectedDayOfMonth),
 				Author,
 				Counterparty,
 				DeliveryPoint,
@@ -1129,14 +1366,162 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		
 		private void UpdateDiscountReasonSensitive()
 		{
-			var sensitive = true;
-				//(Entity.CanEditByStatus && CanEditByPermission)
-				//|| (IsStatusForEditGoodsInRouteList && _canEditGoodsInRouteList);
+			var sensitive = CanEdit;
 
-			if(DiscountReasonsViewModel != null)
+			if(SaleItemsDiscountReasonsViewModel != null)
 			{
-				DiscountReasonsViewModel.IsEditEnabled = sensitive;
+				SaleItemsDiscountReasonsViewModel.IsEditEnabled = sensitive;
 			}
+			
+			if(PromoSetsDiscountReasonsViewModel != null)
+			{
+				PromoSetsDiscountReasonsViewModel.IsEditEnabled = sensitive;
+			}
+			
+			if(FreeRentPackagesDiscountReasonsViewModel != null)
+			{
+				FreeRentPackagesDiscountReasonsViewModel.IsEditEnabled = false;
+			}
+		}
+		
+		private void UpdateDiscrepancy(object saleItem)
+		{
+			if(saleItem is null)
+			{
+				return;
+			}
+			
+			if(saleItem is OnlineOrderTemplateSaleItem templateSaleItem)
+			{
+				_templateDiscrepancyHandler.AnalyzeSaleItem(
+					UoW,
+					Entity.Source,
+					SaleItems,
+					templateSaleItem,
+					DeliveryPoint,
+					Counterparty,
+					false
+				);
+			}
+			else if(saleItem is OnlineOrderTemplatePromoSet templatePromoSet)
+			{
+				_templateDiscrepancyHandler.AnalyzePromoSet(
+					UoW,
+					Entity.Source,
+					templatePromoSet
+				);
+			}
+			else if(saleItem is OnlineOrderTemplateFreeRentPackage templateRentPackage)
+			{
+				_templateDiscrepancyHandler.AnalyzeFreeRentPackage(
+					UoW,
+					Entity.Source,
+					templateRentPackage
+				);
+			}
+			else
+			{
+				throw new InvalidOperationException(
+					$"Для позиции {saleItem.GetType()} не реализован пересчет расхождений! Проверь ${nameof(UpdateDiscrepancy)}");
+			}
+		}
+		
+		private void UpdateSum()
+		{
+			TemplateSum = 0m;
+			TemplateCashSum = 0m;
+			
+			foreach(var saleItem in SaleItems)
+			{
+				CalculateSum(saleItem);
+			}
+			
+			foreach(var promoSet in PromoSets)
+			{
+				CalculateSum(promoSet);
+			}
+			
+			foreach(var rentPackage in FreeRentPackages)
+			{
+				CalculateSum(rentPackage);
+			}
+			
+			OnPropertyChanged(nameof(TemplateSumText));
+			OnPropertyChanged(nameof(TemplateCashSumText));
+		}
+		
+		private void CalculateSum(OnlineOrderTemplateItemBase item)
+		{
+			TemplateSum += item.Sum;
+
+			if(PaymentType == OnlineOrderTemplatePaymentType.Cash)
+			{
+				TemplateCashSum += item.Sum;
+			}
+		}
+		
+		private void OnArchivingReasonSelectResult(object sender, JournalSelectedEventArgs e)
+		{
+			(sender as JournalViewModelBase).OnSelectResult -= OnArchivingReasonSelectResult;
+			
+			var firstSelectedNode = e
+				.GetSelectedObjects<OnlineOrdersTemplatesArchivingReasonsJournalNode>()
+				.FirstOrDefault();
+
+			if(firstSelectedNode is null)
+			{
+				return;
+			}
+			
+			var archiveResult = _templateStatusHandler.ArchiveTemplate(UoW, Entity, null, _currentEmployee.Id, firstSelectedNode.Id);
+
+			if(archiveResult.IsFailure)
+			{
+				ShowWarningMessage(archiveResult.GetErrorsString(), "Не удалось заархивировать шаблон автозаказа");
+			}
+			
+			//т.к. мы ничего заранее не сохраняем в сессии, то если вдруг выполняли какие-либо действия с шаблоном
+			//просто очищаем его
+
+			if(archiveResult.Value != null)
+			{
+				StatusChangedEvents.Clear();
+				StatusChangedEvents.Add(OnlineOrderTemplateStatusChangedType.ToArchive, archiveResult.Value);
+			}
+		}
+		
+		private bool IsValidEntityForItemAdding()
+		{
+			var validator = OnlineOrderTemplateEntityValidator.Create();
+			var validationResult = validator.ValidateForItemAdding(
+				new ValidationContext(OnlineOrderTemplateValidationEntity
+					.Create(
+						Entity.Id,
+						Counterparty,
+						DeliveryPoint,
+						DeliverySchedule,
+						ContactPhone,
+						PaymentType,
+						DeliveryScheduleType,
+						CallBeforeArrivalMinutes,
+						BottlesReturn,
+						SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
+						SelectedWeekday,
+						FirstDeliveryDate,
+						SelectedDayOfMonth,
+						Trifle,
+						SaleItems,
+						PromoSets,
+						FreeRentPackages
+					)));
+			
+			if(validationResult != null && validationResult.Any())
+			{
+				ShowWarningMessage(GetErrors(validationResult));
+				return false;
+			}
+
+			return true;
 		}
 	}
 }

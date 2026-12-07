@@ -446,6 +446,7 @@
     <Compile Include="Infrastructure\Converters\ValueToLeadingDigitsConverter.cs" />
     <Compile Include="Infrastructure\Converters\TextToBoldTextConverter.cs" />
     <Compile Include="Infrastructure\Converters\TextToColoredTextConverter.cs" />
+    <Compile Include="Infrastructure\Converters\ZeroToNullableIntConverter.cs" />
     <Compile Include="Infrastructure\Services\GtkYesNoCancelQuestionInteractive.cs" />
     <Compile Include="JournalColumnsConfigs\AccountJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\BankAccountsMovementsJournalRegistrar.cs" />

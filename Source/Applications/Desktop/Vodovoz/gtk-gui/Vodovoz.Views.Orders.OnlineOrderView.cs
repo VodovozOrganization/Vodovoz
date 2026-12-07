@@ -258,7 +258,7 @@ namespace Vodovoz.Views.Orders
 			this.btnToOrderTemplate.CanFocus = true;
 			this.btnToOrderTemplate.Name = "btnToOrderTemplate";
 			this.btnToOrderTemplate.UseUnderline = true;
-			this.btnToOrderTemplate.Label = global::Mono.Unix.Catalog.GetString("Перейти в автозаказ");
+			this.btnToOrderTemplate.Label = global::Mono.Unix.Catalog.GetString("Перейти в шаблон автозаказа");
 			this.hboxHandleButtons.Add(this.btnToOrderTemplate);
 			global::Gtk.Box.BoxChild w6 = ((global::Gtk.Box.BoxChild)(this.hboxHandleButtons[this.btnToOrderTemplate]));
 			w6.Position = 5;

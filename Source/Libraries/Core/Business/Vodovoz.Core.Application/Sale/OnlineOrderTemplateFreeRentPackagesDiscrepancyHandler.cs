@@ -40,17 +40,36 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			foreach(var templateFreeRentPackage in freeRentPackages)
 			{
-				var priceChanged = false;
-				var discountChanged = false;
-				var discountReasonArchived = false;
-				var positionUnavailable = false;
-				
-				priceChanged = AnalyzePrice(templateFreeRentPackage);
-				(discountChanged, discountReasonArchived) = AnalyzeDiscounts(templateFreeRentPackage);
-				positionUnavailable = AnalyzeFreeRentPackage(uow, source, templateFreeRentPackage.FreeRentPackage);
-
-				templateFreeRentPackage.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, positionUnavailable);
+				AnalyzeItem(uow, source, templateFreeRentPackage);
 			}
+		}
+
+		/// <inheritdoc/>
+		public void Analyze(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplateFreeRentPackage templateFreeRentPackage
+		)
+		{
+			AnalyzeItem(uow, source, templateFreeRentPackage);
+		}
+
+		private void AnalyzeItem(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplateFreeRentPackage templateFreeRentPackage
+		)
+		{
+			var priceChanged = false;
+			var discountChanged = false;
+			var	discountReasonArchived = false;
+			var positionUnavailable = false;
+			
+			priceChanged = AnalyzePrice(templateFreeRentPackage);
+			(discountChanged, discountReasonArchived) = AnalyzeDiscounts(templateFreeRentPackage);
+			positionUnavailable = AnalyzeFreeRentPackage(uow, source, templateFreeRentPackage.FreeRentPackage);
+
+			templateFreeRentPackage.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, positionUnavailable);
 		}
 
 		private bool AnalyzePrice(OnlineOrderTemplateFreeRentPackage templateFreeRentPackage)
@@ -108,11 +127,23 @@ namespace Vodovoz.Core.Application.Sale
 		/// </summary>
 		/// <param name="uow">unit of work</param>
 		/// <param name="source">Источник шаблона</param>
-		/// <param name="freeRentPackages">Промонаборы</param>
+		/// <param name="freeRentPackages">Бесплатные пакеты аренды</param>
 		void Analyze(
 			IUnitOfWork uow,
 			Source source,
 			IEnumerable<OnlineOrderTemplateFreeRentPackage> freeRentPackages
+		);
+		
+		/// <summary>
+		/// Анализ расхождений в позициц на продажу шаблона автозаказа
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="source">Источник шаблона</param>
+		/// <param name="freeRentPackage">Бесплатный пакет аренды</param>
+		void Analyze(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplateFreeRentPackage freeRentPackage
 		);
 	}
 }

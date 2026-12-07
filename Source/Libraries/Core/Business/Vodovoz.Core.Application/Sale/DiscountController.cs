@@ -335,7 +335,7 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			if(saleItem.Nomenclature is null && saleItem.PromoSet is null)
 			{
-				throw new InvalidOperationException("Что-то пошло не так! При применении скидки должна быть заполнена номенклатура или промонабор");
+				return Result.Failure(DiscountErrors.DiscountForItemNotAllowed);
 			}
 
 			if(saleItem.CurrentRawPrice == 0)
@@ -343,20 +343,16 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Failure(DiscountErrors.ZeroSaleItemSum);
 			}
 
-			if(addingDiscount.DiscountReasonType != DiscountReasonType.Discount)
+			if(saleItem.PromoSet != null)
 			{
-				if(saleItem.PromoSet != null)
-				{
-					return CanApplyToPromoSet(saleItem.PromoSet.Id, addingDiscount.PromoSets.Select(x => x.Id).ToArray())
-						.ToResult(DiscountErrors.DiscountForItemNotAllowed);
-				}
+				return CanApplyToPromoSet(saleItem.PromoSet.Id, addingDiscount.PromoSets.Select(x => x.Id).ToArray())
+					.ToResult(DiscountErrors.DiscountForItemNotAllowed);
 			}
 
 			if(saleItem.Nomenclature is null)
 			{
 				throw new InvalidOperationException(
-					"Что-то пошло не так или в онлайн заказе на промонабор прилетела обычная скидка!" +
-					" При применении скидки должна быть заполнена номенклатура, если это не промонабор");
+					"Что-то пошло не так, при применении скидки должна быть заполнена номенклатура, если это не промонабор");
 			}
 
 			return (

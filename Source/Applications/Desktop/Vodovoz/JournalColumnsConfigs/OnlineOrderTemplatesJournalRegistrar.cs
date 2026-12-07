@@ -41,7 +41,7 @@ namespace Vodovoz.JournalColumnsConfigs
 				.AddColumn("Автор")
 					.AddTextRenderer(node => node.Author)
 				.AddColumn("Дата изменения")
-					.AddTextRenderer(node => node.LastChangesDate)
+					.AddTextRenderer(node => node.LastChangesDate.ToShortDateString())
 				.AddColumn("")
 				.Finish();
 	}

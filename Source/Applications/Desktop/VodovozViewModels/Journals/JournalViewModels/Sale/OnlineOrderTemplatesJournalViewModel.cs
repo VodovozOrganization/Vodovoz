@@ -7,6 +7,7 @@ using QS.Dialog;
 using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
 using QS.Navigation;
+using QS.Project.DB;
 using QS.Project.Domain;
 using QS.Project.Journal;
 using QS.Services;
@@ -17,6 +18,7 @@ using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using Vodovoz.NHibernateProjections.Employees;
+using Vodovoz.Settings.Employee;
 using Vodovoz.ViewModels.Journals.FilterViewModels.Sales;
 using Vodovoz.ViewModels.Journals.JournalNodes.Sales;
 using Vodovoz.ViewModels.ViewModels.Common;
@@ -30,6 +32,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Sale
 		private readonly OnlineOrderTemplatesJournalFilterViewModel _filterViewModel;
 		private readonly IInteractiveService _interactiveService;
 		private IPermissionResult _permissionResult;
+		private readonly int[] _employeeFromSourceIds;
 
 		public OnlineOrderTemplatesJournalViewModel(
 			OnlineOrderTemplatesJournalFilterViewModel filterViewModel,
@@ -37,11 +40,19 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Sale
 			IInteractiveService interactiveService,
 			INavigationManager navigationManager,
 			ICurrentPermissionService currentPermissionService,
+			IEmployeeSettings employeeSettings,
 			Action<OnlineOrderTemplatesJournalFilterViewModel> filterParams = null
 			) : base(unitOfWorkFactory, interactiveService, navigationManager, currentPermissionService: currentPermissionService)
 		{
 			_filterViewModel = filterViewModel ?? throw new ArgumentNullException(nameof(filterViewModel));
 			_interactiveService = interactiveService;
+			_employeeFromSourceIds = new[]
+			{
+				employeeSettings.VodovozWebSiteEmployee,
+				employeeSettings.MobileAppEmployee,
+				employeeSettings.KulerSaleWebSiteEmployee,
+				employeeSettings.AiBotEmployee
+			};
 			
 			ConfigureFilter(filterParams);
 			SearchEnabled = false;
@@ -63,11 +74,14 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Sale
 				.JoinEntityAlias(() => deliveryScheduleAlias, () => templateAlias.Schedule.DeliveryScheduleId == deliveryScheduleAlias.Id)
 			;
 
-			var lastOnlineOrderFromTemplate = QueryOver.Of<OnlineOrder>()
-				.Where(o => o.Template.Id == templateAlias.Id)
-				.OrderBy(o => o.DeliveryDate).Desc
-				.Select(o => o.Id)
-				.Take(1);
+			var employeeProjection = Projections.Conditional(
+				Restrictions.In(Projections.Property(() => employeeAlias.Id), _employeeFromSourceIds),
+				CustomProjections.Concat_WS(
+					" ",
+					() => employeeAlias.LastName,
+					() => employeeAlias.Name,
+					() => employeeAlias.Patronymic),
+				EmployeeProjections.EmployeeLastNameWithInitials);
 
 			if(_filterViewModel != null)
 			{
@@ -112,8 +126,9 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Sale
 				.Select(t => t.IsSelfDelivery).WithAlias(() => resultAlias.IsSelfDelivery)
 				.Select(t => t.ContactPhone).WithAlias(() => resultAlias.ContactPhone)
 				.Select(t => t.PaymentType).WithAlias(() => resultAlias.PaymentType)
-				.Select(EmployeeProjections.EmployeeLastNameWithInitials).WithAlias(() => resultAlias.Author)
-				.SelectSubQuery(lastOnlineOrderFromTemplate).WithAlias(() => resultAlias.LastOnlineOrderIdFromTemplate)
+				.Select(t => t.LastOnlineOrderId).WithAlias(() => resultAlias.LastOnlineOrderIdFromTemplate)
+				.Select(t => t.Version).WithAlias(() => resultAlias.LastChangesDate)
+				.Select(employeeProjection).WithAlias(() => resultAlias.Author)
 			)
 			.TransformUsing(Transformers.AliasToBean<OnlineOrderTemplatesJournalNode>());
 

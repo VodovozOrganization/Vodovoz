@@ -60,6 +60,28 @@ namespace Vodovoz.Core.Application.Sale
 				saleItem.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, nomenclatureUnavailable);
 			}
 		}
+		
+		public void Analyze(
+			IUnitOfWork uow,
+			Source source,
+			IEnumerable<OnlineOrderTemplateSaleItem> allSaleItems,
+			OnlineOrderTemplateSaleItem saleItem,
+			DeliveryPoint deliveryPoint,
+			Counterparty counterparty,
+			bool hasPermissionsForAlternativePrice = false
+		)
+		{
+			var priceChanged = false;
+			var discountChanged = false;
+			var discountReasonArchived = false;
+			var nomenclatureUnavailable = false;
+			
+			priceChanged = AnalyzePrice(allSaleItems, saleItem, deliveryPoint, counterparty, hasPermissionsForAlternativePrice);
+			(discountChanged, discountReasonArchived) = AnalyzeDiscounts(saleItem);
+			nomenclatureUnavailable = AnalyzeNomenclature(uow, source, saleItem.Nomenclature);
+
+			saleItem.Status = GetItemStatus(priceChanged, discountChanged, discountReasonArchived, nomenclatureUnavailable);
+		}
 
 		private bool AnalyzePrice(
 			IEnumerable<OnlineOrderTemplateSaleItem> saleItems,

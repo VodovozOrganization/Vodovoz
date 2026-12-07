@@ -95,6 +95,8 @@ namespace Vodovoz.Core.Application.Sale
 					templatesWithItems.PromoSetsLookup[template.Id],
 					templatesWithItems.RentPackagesLookup[template.Id]
 					);
+				
+				_onlineOrderStateHandler.NewFromTemplate(onlineOrder);
 
 				var validator = _onlineOrderValidatorCreator.Create(onlineOrder);
 
@@ -106,17 +108,9 @@ namespace Vodovoz.Core.Application.Sale
 						"Автозаказ {OnlineOrderId} не прошел проверки, отправляем на ручное...",
 						onlineOrder.Id);
 					
-					_onlineOrderStateHandler.AutoOrderToManualProcessing(onlineOrder);
+					_onlineOrderStateHandler.AutoOrderToManualProcessing(uow, onlineOrder);
 				}
-				else if(onlineOrder.Template.NeedAdvancePayment())
-				{
-					_logger.LogInformation(
-						"Автозаказ {OnlineOrderId} прошел проверки. Это онлайн оплата, на списание средств...",
-						onlineOrder.Id);
-					
-					onlineOrder.OnlineOrderStatus = OnlineOrderStatus.AutoOrderDeductionFunds;
-				}
-				else
+				else if(!onlineOrder.Template.NeedAdvancePayment())
 				{
 					_logger.LogInformation("Проводим заказ на основе онлайн заказа {OnlineOrderId}", onlineOrder.Id);
 					await _orderService.TryCreateOrderFromOnlineOrderAndAcceptAsync(
@@ -128,6 +122,10 @@ namespace Vodovoz.Core.Application.Sale
 				}
 				
 				await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+				
+				template.LastOnlineOrderId = onlineOrder.Id;
+				await uow.SaveAsync(template, cancellationToken: cancellationToken);
+				
 				await uow.CommitAsync(cancellationToken);
 			}
 		}

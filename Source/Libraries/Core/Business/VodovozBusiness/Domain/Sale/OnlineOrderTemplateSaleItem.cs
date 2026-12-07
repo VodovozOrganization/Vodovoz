@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using QS.DomainModel.Entity;
-using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces;
@@ -27,8 +26,6 @@ namespace VodovozBusiness.Domain.Sale
 		private decimal _count;
 		private Nomenclature _nomenclature;
 		private PersonalDiscount _personalDiscount;
-		private bool _isUserPrice;
-		private bool _isFixedPrice;
 
 		protected OnlineOrderTemplateSaleItem()
 		{
@@ -99,37 +96,11 @@ namespace VodovozBusiness.Domain.Sale
 		public virtual IDiscountValue DiscountData => DiscountValue.Create(IsDiscountInMoney, PercentDiscount, MoneyDiscount);
 
 		/// <summary>
-		/// Пользовательская цена
-		/// </summary>
-		[Display(Name = "Пользовательская цена")]
-		public virtual bool IsUserPrice
-		{
-			get => _isUserPrice;
-			set => SetField(ref _isUserPrice, value);
-		}
-
-		/// <summary>
-		/// Фикса
-		/// </summary>
-		[Display(Name = "Фикса")]
-		public virtual bool IsFixedPrice
-		{
-			get => _isFixedPrice;
-			set => SetField(ref _isFixedPrice, value);
-		}
-
-		/// <summary>
-		/// Альтернативная цена
-		/// </summary>
-		[Display(Name = "Альтернативная цена")]
-		public virtual bool IsAlternativePrice { get; set; }
-
-		/// <summary>
 		/// Сумма по сохраненным параметрам
 		/// </summary>
 		[PropertyChangedAlso(nameof(Price))]
 		[PropertyChangedAlso(nameof(Count))]
-		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
+		public override decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
 
 		public virtual PromotionalSet PromoSet => null;
 
@@ -161,7 +132,7 @@ namespace VodovozBusiness.Domain.Sale
 			return templateSaleItem;
 		}
 
-		public virtual bool IsMasterNomenclature => Nomenclature != null && Nomenclature.Category == NomenclatureCategory.master;
+		public override bool IsMasterNomenclature => Nomenclature != null && Nomenclature.Category == NomenclatureCategory.master;
 
 		decimal ISetCount.Count
 		{
@@ -175,11 +146,11 @@ namespace VodovozBusiness.Domain.Sale
 		[PropertyChangedAlso(nameof(CalculatedPrice))]
 		[PropertyChangedAlso(nameof(Count))]
 		public override decimal CalculatedSum => Math.Round(CalculatedPrice * Count - MoneyDiscount, 2);
-		
+
 		/// <summary>
 		/// Можно менять цену
 		/// </summary>
-		public override bool CanEditPrice { get; set; }
+		public override bool CanEditPrice { get; set; } = true;
 
 		public virtual string NomenclatureString => Nomenclature != null
 			? Nomenclature.Name

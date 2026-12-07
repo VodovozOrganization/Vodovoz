@@ -31,6 +31,37 @@ namespace Vodovoz.Core.Application.Sale
 			Counterparty counterparty,
 			bool hasPermissionsForAlternativePrice = false
 		);
+
+		/// <summary>
+		/// Проверка расхождений в позиции на продажу шаблона автозаказа
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="source">Источник шаблона</param>
+		/// <param name="allSaleItems">Все позиции на продажу</param>
+		/// <param name="saleItem">Проверяемая позиция</param>
+		/// <param name="deliveryPoint">Точка доставки</param>
+		/// <param name="counterparty">Клиент</param>
+		/// <param name="hasPermissionsForAlternativePrice">Права на альтернативную цену</param>
+		void AnalyzeSaleItem(
+			IUnitOfWork uow,
+			Source source,
+			IEnumerable<OnlineOrderTemplateSaleItem> allSaleItems,
+			OnlineOrderTemplateSaleItem saleItem,
+			DeliveryPoint deliveryPoint,
+			Counterparty counterparty,
+			bool hasPermissionsForAlternativePrice);
+
+		void AnalyzePromoSet(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplatePromoSet promoSet
+		);
+
+		void AnalyzeFreeRentPackage(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplateFreeRentPackage rentPackage
+		);
 	}
 
 	public class OnlineOrderTemplateDiscrepancyHandler : IOnlineOrderTemplateDiscrepancyHandler
@@ -67,13 +98,53 @@ namespace Vodovoz.Core.Application.Sale
 			AnalyzeRentPackages(uow, source, rentPackages);
 		}
 
+		public void AnalyzeSaleItem(
+			IUnitOfWork uow,
+			Source source,
+			IEnumerable<OnlineOrderTemplateSaleItem> allSaleItems,
+			OnlineOrderTemplateSaleItem saleItem,
+			DeliveryPoint deliveryPoint,
+			Counterparty counterparty,
+			bool hasPermissionsForAlternativePrice
+			)
+		{
+			_saleItemsDiscrepancyHandler.Analyze(
+				uow,
+				source,
+				allSaleItems,
+				saleItem,
+				deliveryPoint,
+				counterparty,
+				hasPermissionsForAlternativePrice
+				);
+		}
+		
+		public void AnalyzePromoSet(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplatePromoSet promoSet
+		)
+		{
+			_promoSetsDiscrepancyHandler.Analyze(uow, source, promoSet);
+		}
+		
+		public void AnalyzeFreeRentPackage(
+			IUnitOfWork uow,
+			Source source,
+			OnlineOrderTemplateFreeRentPackage rentPackage
+		)
+		{
+			_freeRentPackagesDiscrepancyHandler.Analyze(uow, source, rentPackage);
+		}
+
 		private void AnalyzeSaleItems(
 			IUnitOfWork uow,
 			Source source,
 			IEnumerable<OnlineOrderTemplateSaleItem> saleItems,
 			DeliveryPoint deliveryPoint,
 			Counterparty counterparty,
-			bool hasPermissionsForAlternativePrice = false)
+			bool hasPermissionsForAlternativePrice = false
+			)
 		{
 			_saleItemsDiscrepancyHandler.Analyze(uow, source, saleItems, deliveryPoint, counterparty, hasPermissionsForAlternativePrice);
 		}

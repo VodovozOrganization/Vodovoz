@@ -19,18 +19,25 @@ namespace VodovozBusiness.Domain.Sale
 		private decimal _calculatedPercentDiscount;
 		private decimal _calculatedMoneyDiscount;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
+		private decimal _calculatedPrice;
+		private bool _isUserPrice;
+		private bool _isFixedPrice;
 
 		/// <summary>
 		/// Статус
 		/// </summary>
 		public virtual OnlineOrderTemplateItemStatus Status { get; set; }
-		
+
 		/// <summary>
 		/// Рассчитанная цена
 		/// </summary>
 		[Display(Name = "Рассчитанная цена")]
-		public virtual decimal CalculatedPrice { get; set; }
-		
+		public virtual decimal CalculatedPrice
+		{
+			get => _calculatedPrice;
+			set => SetField(ref _calculatedPrice, value);
+		}
+
 		/// <summary>
 		/// Сумма по рассчитанным параметрам
 		/// </summary>
@@ -112,6 +119,34 @@ namespace VodovozBusiness.Domain.Sale
 		}
 		
 		/// <summary>
+		/// Пользовательская цена
+		/// </summary>
+		[Display(Name = "Пользовательская цена")]
+		public virtual bool IsUserPrice
+		{
+			get => _isUserPrice;
+			set => SetField(ref _isUserPrice, value);
+		}
+
+		/// <summary>
+		/// Фикса
+		/// </summary>
+		[Display(Name = "Фикса")]
+		public virtual bool IsFixedPrice
+		{
+			get => _isFixedPrice;
+			set => SetField(ref _isFixedPrice, value);
+		}
+
+		/// <summary>
+		/// Альтернативная цена
+		/// </summary>
+		[Display(Name = "Альтернативная цена")]
+		public virtual bool IsAlternativePrice { get; set; }
+		
+		public abstract decimal Sum { get; }
+		
+		/// <summary>
 		/// Получение сохраненного значения скидки
 		/// </summary>
 		public virtual decimal GetSavedDiscount =>
@@ -123,6 +158,8 @@ namespace VodovozBusiness.Domain.Sale
 		/// Рассчитанная скидка
 		/// </summary>
 		public virtual IDiscountValue CalculatedDiscountValue { get; set; } = new DiscountValue();
+
+		public virtual bool IsMasterNomenclature => false;
 		
 		/// <summary>
 		/// Получение сохраненного значения скидки

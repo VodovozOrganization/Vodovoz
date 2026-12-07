@@ -100,12 +100,14 @@ namespace Vodovoz.Core.Domain.Sale
 		/// <param name="template">Шаблон автозаказа</param>
 		/// <param name="customerId">Идентификатор клиента, если действие совершил клиент. Иначе null</param>
 		/// <param name="employeeId">Идентификатор сотрудника, если действие совершил сотрудник. Иначе null</param>
+		/// <param name="archivingReasonId">Идентификатор причины архивации шаблона, может быть null, если архивирует сам клиент</param>
 		/// <returns></returns>
 		Result<OnlineOrderTemplateStatusChanged> ArchiveTemplate(
 			IUnitOfWork uow,
 			OnlineOrderTemplate template,
 			int? customerId,
-			int? employeeId
+			int? employeeId,
+			int? archivingReasonId = null
 		);
 	}
 }

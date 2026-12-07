@@ -18,7 +18,7 @@ namespace VodovozBusiness.Domain.Sale
 		PrepositionalPlural = "Пакетах бесплатной аренды шаблонов автозаказов"
 	)]
 	[HistoryTrace]
-	public class OnlineOrderTemplateFreeRentPackage : OnlineOrderTemplateItemBase, IDomainObject, IApplyDiscountReasonItem
+	public class OnlineOrderTemplateFreeRentPackage : OnlineOrderTemplateItemBase, IDomainObject, ISaleItem, IApplyDiscountReasonItem
 	{
 		private FreeRentPackage _freeRentPackage;
 		private int _count;
@@ -82,9 +82,6 @@ namespace VodovozBusiness.Domain.Sale
 			get => _personalDiscount;
 			set => SetField(ref _personalDiscount, value);
 		}
-		
-		[Display(Name = "Цена аренды из ДВ")]
-		public virtual decimal FreeRentPackagePriceFromProgram { get; set; }
 
 		public virtual decimal CurrentRawPrice => Count * Price;
 		
@@ -93,13 +90,12 @@ namespace VodovozBusiness.Domain.Sale
 		/// </summary>
 		[PropertyChangedAlso(nameof(Price))]
 		[PropertyChangedAlso(nameof(Count))]
-		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
+		public override decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
 
 		public virtual string FreeRentPackageName => FreeRentPackage?.Name;
 		
 		#region IApplyDiscountReasonItem implementation
 
-		public virtual bool IsFixedPrice => false;
 		public virtual Nomenclature Nomenclature => null;
 		public virtual PromotionalSet PromoSet => null;
 		public virtual decimal CurrentCount => Count;
@@ -135,6 +131,16 @@ namespace VodovozBusiness.Domain.Sale
 		/// <inheritdoc/>
 		public override decimal CalculatedSum => Math.Round(CalculatedPrice * Count - MoneyDiscount, 2);
 
-		public override bool CanEditPrice { get; set; }
+		public override bool CanEditPrice { get; set; } = true;
+		
+		#region ISaleItem
+		
+		decimal ISetCount.Count
+		{
+			get => Count;
+			set => Count = (int)value;
+		}
+
+		#endregion
 	}
 }

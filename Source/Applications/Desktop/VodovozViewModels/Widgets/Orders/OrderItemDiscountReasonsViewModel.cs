@@ -149,17 +149,17 @@ namespace Vodovoz.ViewModels.Widgets.Orders
 
 		private void UpdateSaleItem(IApplyDiscountReasonItem saleItem = null)
 		{
-			UnSubscribeOrderItemDiscountReasons();
+			UnSubscribeSaleItemDiscountReasons();
 
 			SaleItem = saleItem;
 
-			SubscribeOrderItemDiscountReasons();
+			SubscribeSaleItemDiscountReasons();
 
-			UpdateOrderItemDiscountReasons();
+			UpdateSaleItemDiscountReasons();
 			UpdateApplicableDiscountReasons();
 		}
 
-		private void SubscribeOrderItemDiscountReasons()
+		private void SubscribeSaleItemDiscountReasons()
 		{
 			if(SaleItem?.DiscountReasons is INotifyCollectionChanged newObservable)
 			{
@@ -167,7 +167,7 @@ namespace Vodovoz.ViewModels.Widgets.Orders
 			}
 		}
 
-		private void UnSubscribeOrderItemDiscountReasons()
+		private void UnSubscribeSaleItemDiscountReasons()
 		{
 			if(_saleItem?.DiscountReasons is INotifyCollectionChanged oldObservable)
 			{
@@ -210,7 +210,7 @@ namespace Vodovoz.ViewModels.Widgets.Orders
 				_discountReasonRepository.GetActiveDiscountReasonsFetchReferences(_uow, _isUserCanChoosePremiumDiscount);
 		}
 
-		private void UpdateOrderItemDiscountReasons()
+		private void UpdateSaleItemDiscountReasons()
 		{
 			SaleItemDiscountReasons.Clear();
 
@@ -268,12 +268,12 @@ namespace Vodovoz.ViewModels.Widgets.Orders
 
 		protected virtual void OnDiscountReasonsChanged()
 		{
-			UpdateOrderItemDiscountReasons();
+			UpdateSaleItemDiscountReasons();
 		}
 
 		public void Dispose()
 		{
-			UnSubscribeOrderItemDiscountReasons();
+			UnSubscribeSaleItemDiscountReasons();
 		}
 	}
 }

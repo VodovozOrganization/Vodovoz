@@ -44,7 +44,7 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.Widgets.yEnumComboBox enumCmbWeekDay;
 
-		private global::QS.Widgets.GtkUI.EntityViewModelEntry evmeContactPhone;
+		private global::QS.Views.Control.EntityEntry evmeContactPhone;
 
 		private global::QS.Widgets.GtkUI.DatePicker FirstDeliveryDatePicker;
 
@@ -140,7 +140,7 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gtk.Expander saleItemsExpander;
 
-		private global::Gamma.GtkWidgets.yVBox vboxPromoSets2;
+		private global::Gamma.GtkWidgets.yVBox vboxSaleItems;
 
 		private global::Gtk.ScrolledWindow SaleItemsGtkScrolledWindow;
 
@@ -148,9 +148,17 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yHBox yhboxSaleItemsManageBtns;
 
+		private global::Gamma.GtkWidgets.yVBox yvboxSaleItemsManageButtons;
+
+		private global::Gamma.GtkWidgets.yHBox yhboxSaleItemsManage;
+
 		private global::Gamma.GtkWidgets.yButton btnAddGoods;
 
 		private global::Gamma.GtkWidgets.yButton btnAddMaster;
+
+		private global::Gamma.GtkWidgets.yButton btnSaleItemRemove;
+
+		private global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView saleItemsDiscountReasonsView;
 
 		private global::Gtk.Label SaleItemsExpanderTitle;
 
@@ -164,15 +172,21 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yHBox yhboxPromoSetsManageBtns;
 
+		private global::Gamma.GtkWidgets.yVBox yvboxPromoSetsManageBtns;
+
+		private global::Gamma.GtkWidgets.yHBox yhboxPromoSetsManage;
+
 		private global::Gamma.GtkWidgets.yButton btnPromoSetAdd;
 
 		private global::Gamma.GtkWidgets.yButton btnPromoSetRemove;
+
+		private global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView promoSetsDiscountReasonsView;
 
 		private global::Gtk.Label PromoSetsExpanderTitle;
 
 		private global::Gtk.Expander freeRentPackagesExpander;
 
-		private global::Gamma.GtkWidgets.yVBox vboxPromoSets1;
+		private global::Gamma.GtkWidgets.yVBox vboxRentPackages;
 
 		private global::Gtk.ScrolledWindow FreeRentPackagesGtkScrolledWindow;
 
@@ -180,9 +194,15 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yHBox yhboxFreeRentPackagesManageBtns;
 
+		private global::Gamma.GtkWidgets.yVBox yvboxFreeRentPackagesManageBtns;
+
+		private global::Gamma.GtkWidgets.yHBox yhboxFreePromoSetsManage;
+
 		private global::Gamma.GtkWidgets.yButton btnFreeRentAdd;
 
 		private global::Gamma.GtkWidgets.yButton btnFreeRentRemove;
+
+		private global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView freeRentPackagesDiscountReasonsView;
 
 		private global::Gtk.Label FreeRentPackagesExpanderTitle;
 
@@ -197,8 +217,6 @@ namespace Vodovoz.Views.Orders
 		private global::Gamma.GtkWidgets.yLabel lblBottlesReturnTitle;
 
 		private global::Gamma.Widgets.yValidatedEntry entryBottlesToReturn;
-
-		private global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView orderitemdiscountreasonsview1;
 
 		private global::Gtk.HBox hboxTotal;
 
@@ -216,7 +234,7 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yLabel lblTrifleTitle;
 
-		private global::Gamma.GtkWidgets.ySpinButton spinBtnTrifle;
+		private global::QS.Widgets.ValidatedEntry entryTrifle;
 
 		private global::Gtk.Label lblPageGoods;
 
@@ -298,9 +316,10 @@ namespace Vodovoz.Views.Orders
 			this.hboxTabBtns.Name = "hboxTabBtns";
 			this.hboxTabBtns.Spacing = 6;
 			// Container child hboxTabBtns.Gtk.Box+BoxChild
-			this.radioInformation = new global::Gamma.GtkWidgets.yRadioButton(global::Mono.Unix.Catalog.GetString("Информация"));
+			this.radioInformation = new global::Gamma.GtkWidgets.yRadioButton();
 			this.radioInformation.CanFocus = true;
 			this.radioInformation.Name = "radioInformation";
+			this.radioInformation.Label = global::Mono.Unix.Catalog.GetString("Информация");
 			this.radioInformation.DrawIndicator = false;
 			this.radioInformation.UseUnderline = true;
 			this.radioInformation.Group = new global::GLib.SList(global::System.IntPtr.Zero);
@@ -309,9 +328,10 @@ namespace Vodovoz.Views.Orders
 			w8.Position = 0;
 			w8.Expand = false;
 			// Container child hboxTabBtns.Gtk.Box+BoxChild
-			this.radioGoods = new global::Gamma.GtkWidgets.yRadioButton(global::Mono.Unix.Catalog.GetString("Товары"));
+			this.radioGoods = new global::Gamma.GtkWidgets.yRadioButton();
 			this.radioGoods.CanFocus = true;
 			this.radioGoods.Name = "radioGoods";
+			this.radioGoods.Label = global::Mono.Unix.Catalog.GetString("Товары");
 			this.radioGoods.DrawIndicator = false;
 			this.radioGoods.UseUnderline = true;
 			this.radioGoods.Group = this.radioInformation.Group;
@@ -426,12 +446,9 @@ namespace Vodovoz.Views.Orders
 			w17.XOptions = ((global::Gtk.AttachOptions)(4));
 			w17.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableInformation.Gtk.Table+TableChild
-			this.evmeContactPhone = new global::QS.Widgets.GtkUI.EntityViewModelEntry();
+			this.evmeContactPhone = new global::QS.Views.Control.EntityEntry();
 			this.evmeContactPhone.Events = ((global::Gdk.EventMask)(256));
-			this.evmeContactPhone.Name = "evmeContactPhone";
-			this.evmeContactPhone.CanEditReference = false;
-			this.evmeContactPhone.CanDisposeEntitySelectorFactory = false;
-			this.evmeContactPhone.CanOpenWithoutTabParent = false;
+			this.evmeContactPhone.Name = "entryContactPhone";
 			this.tableInformation.Add(this.evmeContactPhone);
 			global::Gtk.Table.TableChild w18 = ((global::Gtk.Table.TableChild)(this.tableInformation[this.evmeContactPhone]));
 			w18.TopAttach = ((uint)(12));
@@ -472,7 +489,7 @@ namespace Vodovoz.Views.Orders
 			w21.TopAttach = ((uint)(15));
 			w21.BottomAttach = ((uint)(16));
 			w21.LeftAttach = ((uint)(1));
-			w21.RightAttach = ((uint)(6));
+			w21.RightAttach = ((uint)(4));
 			w21.XOptions = ((global::Gtk.AttachOptions)(4));
 			w21.YOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableInformation.Gtk.Table+TableChild
@@ -635,6 +652,7 @@ namespace Vodovoz.Views.Orders
 			w36.LeftAttach = ((uint)(5));
 			w36.RightAttach = ((uint)(6));
 			w36.YOptions = ((global::Gtk.AttachOptions)(4));
+			w36.XOptions = ((global::Gtk.AttachOptions)(4));
 			// Container child tableInformation.Gtk.Table+TableChild
 			this.lblAuthorTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblAuthorTitle.Name = "lblAuthorTitle";
@@ -950,7 +968,7 @@ namespace Vodovoz.Views.Orders
 			// Container child scrolledWindowGoods.Gtk.Container+ContainerChild
 			global::Gtk.Viewport w64 = new global::Gtk.Viewport();
 			w64.ShadowType = ((global::Gtk.ShadowType)(0));
-			// Container child GtkViewport1.Gtk.Container+ContainerChild
+			// Container child GtkViewport2.Gtk.Container+ContainerChild
 			this.vboxGoods = new global::Gtk.VBox();
 			this.vboxGoods.Name = "vboxGoods";
 			this.vboxGoods.Spacing = 6;
@@ -959,10 +977,10 @@ namespace Vodovoz.Views.Orders
 			this.saleItemsExpander.CanFocus = true;
 			this.saleItemsExpander.Name = "saleItemsExpander";
 			// Container child saleItemsExpander.Gtk.Container+ContainerChild
-			this.vboxPromoSets2 = new global::Gamma.GtkWidgets.yVBox();
-			this.vboxPromoSets2.Name = "vboxPromoSets2";
-			this.vboxPromoSets2.Spacing = 6;
-			// Container child vboxPromoSets2.Gtk.Box+BoxChild
+			this.vboxSaleItems = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxSaleItems.Name = "vboxSaleItems";
+			this.vboxSaleItems.Spacing = 6;
+			// Container child vboxSaleItems.Gtk.Box+BoxChild
 			this.SaleItemsGtkScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.SaleItemsGtkScrolledWindow.Name = "SaleItemsGtkScrolledWindow";
 			this.SaleItemsGtkScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
@@ -971,41 +989,80 @@ namespace Vodovoz.Views.Orders
 			this.treeViewSaleItems.CanFocus = true;
 			this.treeViewSaleItems.Name = "treeViewSaleItems";
 			this.SaleItemsGtkScrolledWindow.Add(this.treeViewSaleItems);
-			this.vboxPromoSets2.Add(this.SaleItemsGtkScrolledWindow);
-			global::Gtk.Box.BoxChild w66 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets2[this.SaleItemsGtkScrolledWindow]));
+			this.vboxSaleItems.Add(this.SaleItemsGtkScrolledWindow);
+			global::Gtk.Box.BoxChild w66 = ((global::Gtk.Box.BoxChild)(this.vboxSaleItems[this.SaleItemsGtkScrolledWindow]));
 			w66.Position = 0;
-			// Container child vboxPromoSets2.Gtk.Box+BoxChild
+			// Container child vboxSaleItems.Gtk.Box+BoxChild
 			this.yhboxSaleItemsManageBtns = new global::Gamma.GtkWidgets.yHBox();
 			this.yhboxSaleItemsManageBtns.Name = "yhboxSaleItemsManageBtns";
 			this.yhboxSaleItemsManageBtns.Spacing = 6;
 			// Container child yhboxSaleItemsManageBtns.Gtk.Box+BoxChild
+			this.yvboxSaleItemsManageButtons = new global::Gamma.GtkWidgets.yVBox();
+			this.yvboxSaleItemsManageButtons.Name = "yvboxSaleItemsManageButtons";
+			this.yvboxSaleItemsManageButtons.Spacing = 6;
+			// Container child yvboxSaleItemsManageButtons.Gtk.Box+BoxChild
+			this.yhboxSaleItemsManage = new global::Gamma.GtkWidgets.yHBox();
+			this.yhboxSaleItemsManage.Name = "yhboxSaleItemsManage";
+			this.yhboxSaleItemsManage.Spacing = 6;
+			// Container child yhboxSaleItemsManage.Gtk.Box+BoxChild
 			this.btnAddGoods = new global::Gamma.GtkWidgets.yButton();
 			this.btnAddGoods.CanFocus = true;
 			this.btnAddGoods.Name = "btnAddGoods";
 			this.btnAddGoods.UseUnderline = true;
 			this.btnAddGoods.Label = global::Mono.Unix.Catalog.GetString("На продажу");
-			this.yhboxSaleItemsManageBtns.Add(this.btnAddGoods);
-			global::Gtk.Box.BoxChild w67 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManageBtns[this.btnAddGoods]));
+			this.yhboxSaleItemsManage.Add(this.btnAddGoods);
+			global::Gtk.Box.BoxChild w67 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManage[this.btnAddGoods]));
 			w67.Position = 0;
 			w67.Expand = false;
 			w67.Fill = false;
-			// Container child yhboxSaleItemsManageBtns.Gtk.Box+BoxChild
+			// Container child yhboxSaleItemsManage.Gtk.Box+BoxChild
 			this.btnAddMaster = new global::Gamma.GtkWidgets.yButton();
 			this.btnAddMaster.CanFocus = true;
 			this.btnAddMaster.Name = "btnAddMaster";
 			this.btnAddMaster.UseUnderline = true;
 			this.btnAddMaster.Label = global::Mono.Unix.Catalog.GetString("Выезд мастера");
-			this.yhboxSaleItemsManageBtns.Add(this.btnAddMaster);
-			global::Gtk.Box.BoxChild w68 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManageBtns[this.btnAddMaster]));
+			this.yhboxSaleItemsManage.Add(this.btnAddMaster);
+			global::Gtk.Box.BoxChild w68 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManage[this.btnAddMaster]));
 			w68.Position = 1;
 			w68.Expand = false;
 			w68.Fill = false;
-			this.vboxPromoSets2.Add(this.yhboxSaleItemsManageBtns);
-			global::Gtk.Box.BoxChild w69 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets2[this.yhboxSaleItemsManageBtns]));
-			w69.Position = 1;
+			// Container child yhboxSaleItemsManage.Gtk.Box+BoxChild
+			this.btnSaleItemRemove = new global::Gamma.GtkWidgets.yButton();
+			this.btnSaleItemRemove.CanFocus = true;
+			this.btnSaleItemRemove.Name = "btnSaleItemRemove";
+			this.btnSaleItemRemove.UseUnderline = true;
+			this.btnSaleItemRemove.Label = global::Mono.Unix.Catalog.GetString("Удалить");
+			this.yhboxSaleItemsManage.Add(this.btnSaleItemRemove);
+			global::Gtk.Box.BoxChild w69 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManage[this.btnSaleItemRemove]));
+			w69.Position = 2;
 			w69.Expand = false;
 			w69.Fill = false;
-			this.saleItemsExpander.Add(this.vboxPromoSets2);
+			this.yvboxSaleItemsManageButtons.Add(this.yhboxSaleItemsManage);
+			global::Gtk.Box.BoxChild w70 = ((global::Gtk.Box.BoxChild)(this.yvboxSaleItemsManageButtons[this.yhboxSaleItemsManage]));
+			w70.Position = 0;
+			w70.Expand = false;
+			w70.Fill = false;
+			this.yhboxSaleItemsManageBtns.Add(this.yvboxSaleItemsManageButtons);
+			global::Gtk.Box.BoxChild w71 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManageBtns[this.yvboxSaleItemsManageButtons]));
+			w71.Position = 0;
+			w71.Expand = false;
+			w71.Fill = false;
+			// Container child yhboxSaleItemsManageBtns.Gtk.Box+BoxChild
+			this.saleItemsDiscountReasonsView = new global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView();
+			this.saleItemsDiscountReasonsView.Events = ((global::Gdk.EventMask)(256));
+			this.saleItemsDiscountReasonsView.Name = "saleItemsDiscountReasonsView";
+			this.yhboxSaleItemsManageBtns.Add(this.saleItemsDiscountReasonsView);
+			global::Gtk.Box.BoxChild w72 = ((global::Gtk.Box.BoxChild)(this.yhboxSaleItemsManageBtns[this.saleItemsDiscountReasonsView]));
+			w72.PackType = ((global::Gtk.PackType)(1));
+			w72.Position = 2;
+			w72.Expand = false;
+			w72.Fill = false;
+			this.vboxSaleItems.Add(this.yhboxSaleItemsManageBtns);
+			global::Gtk.Box.BoxChild w73 = ((global::Gtk.Box.BoxChild)(this.vboxSaleItems[this.yhboxSaleItemsManageBtns]));
+			w73.Position = 1;
+			w73.Expand = false;
+			w73.Fill = false;
+			this.saleItemsExpander.Add(this.vboxSaleItems);
 			this.SaleItemsExpanderTitle = new global::Gtk.Label();
 			this.SaleItemsExpanderTitle.Name = "SaleItemsExpanderTitle";
 			this.SaleItemsExpanderTitle.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Товары</b>");
@@ -1013,8 +1070,8 @@ namespace Vodovoz.Views.Orders
 			this.SaleItemsExpanderTitle.UseUnderline = true;
 			this.saleItemsExpander.LabelWidget = this.SaleItemsExpanderTitle;
 			this.vboxGoods.Add(this.saleItemsExpander);
-			global::Gtk.Box.BoxChild w71 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.saleItemsExpander]));
-			w71.Position = 0;
+			global::Gtk.Box.BoxChild w75 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.saleItemsExpander]));
+			w75.Position = 0;
 			// Container child vboxGoods.Gtk.Box+BoxChild
 			this.promoSetsExpander = new global::Gtk.Expander(null);
 			this.promoSetsExpander.CanFocus = true;
@@ -1033,39 +1090,65 @@ namespace Vodovoz.Views.Orders
 			this.treeViewPromoSets.Name = "treeViewPromoSets";
 			this.PromoSetsGtkScrolledWindow.Add(this.treeViewPromoSets);
 			this.vboxPromoSets.Add(this.PromoSetsGtkScrolledWindow);
-			global::Gtk.Box.BoxChild w73 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets[this.PromoSetsGtkScrolledWindow]));
-			w73.Position = 0;
+			global::Gtk.Box.BoxChild w77 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets[this.PromoSetsGtkScrolledWindow]));
+			w77.Position = 0;
 			// Container child vboxPromoSets.Gtk.Box+BoxChild
 			this.yhboxPromoSetsManageBtns = new global::Gamma.GtkWidgets.yHBox();
 			this.yhboxPromoSetsManageBtns.Name = "yhboxPromoSetsManageBtns";
 			this.yhboxPromoSetsManageBtns.Spacing = 6;
 			// Container child yhboxPromoSetsManageBtns.Gtk.Box+BoxChild
+			this.yvboxPromoSetsManageBtns = new global::Gamma.GtkWidgets.yVBox();
+			this.yvboxPromoSetsManageBtns.Name = "yvboxPromoSetsManageBtns";
+			this.yvboxPromoSetsManageBtns.Spacing = 6;
+			// Container child yvboxPromoSetsManageBtns.Gtk.Box+BoxChild
+			this.yhboxPromoSetsManage = new global::Gamma.GtkWidgets.yHBox();
+			this.yhboxPromoSetsManage.Name = "yhboxPromoSetsManage";
+			this.yhboxPromoSetsManage.Spacing = 6;
+			// Container child yhboxPromoSetsManage.Gtk.Box+BoxChild
 			this.btnPromoSetAdd = new global::Gamma.GtkWidgets.yButton();
 			this.btnPromoSetAdd.CanFocus = true;
 			this.btnPromoSetAdd.Name = "btnPromoSetAdd";
 			this.btnPromoSetAdd.UseUnderline = true;
 			this.btnPromoSetAdd.Label = global::Mono.Unix.Catalog.GetString("Добавить");
-			this.yhboxPromoSetsManageBtns.Add(this.btnPromoSetAdd);
-			global::Gtk.Box.BoxChild w74 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManageBtns[this.btnPromoSetAdd]));
-			w74.Position = 0;
-			w74.Expand = false;
-			w74.Fill = false;
-			// Container child yhboxPromoSetsManageBtns.Gtk.Box+BoxChild
+			this.yhboxPromoSetsManage.Add(this.btnPromoSetAdd);
+			global::Gtk.Box.BoxChild w78 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManage[this.btnPromoSetAdd]));
+			w78.Position = 0;
+			w78.Expand = false;
+			w78.Fill = false;
+			// Container child yhboxPromoSetsManage.Gtk.Box+BoxChild
 			this.btnPromoSetRemove = new global::Gamma.GtkWidgets.yButton();
 			this.btnPromoSetRemove.CanFocus = true;
 			this.btnPromoSetRemove.Name = "btnPromoSetRemove";
 			this.btnPromoSetRemove.UseUnderline = true;
 			this.btnPromoSetRemove.Label = global::Mono.Unix.Catalog.GetString("Удалить");
-			this.yhboxPromoSetsManageBtns.Add(this.btnPromoSetRemove);
-			global::Gtk.Box.BoxChild w75 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManageBtns[this.btnPromoSetRemove]));
-			w75.Position = 1;
-			w75.Expand = false;
-			w75.Fill = false;
+			this.yhboxPromoSetsManage.Add(this.btnPromoSetRemove);
+			global::Gtk.Box.BoxChild w79 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManage[this.btnPromoSetRemove]));
+			w79.Position = 1;
+			w79.Expand = false;
+			w79.Fill = false;
+			this.yvboxPromoSetsManageBtns.Add(this.yhboxPromoSetsManage);
+			global::Gtk.Box.BoxChild w80 = ((global::Gtk.Box.BoxChild)(this.yvboxPromoSetsManageBtns[this.yhboxPromoSetsManage]));
+			w80.Position = 0;
+			w80.Expand = false;
+			w80.Fill = false;
+			this.yhboxPromoSetsManageBtns.Add(this.yvboxPromoSetsManageBtns);
+			global::Gtk.Box.BoxChild w81 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManageBtns[this.yvboxPromoSetsManageBtns]));
+			w81.Position = 0;
+			// Container child yhboxPromoSetsManageBtns.Gtk.Box+BoxChild
+			this.promoSetsDiscountReasonsView = new global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView();
+			this.promoSetsDiscountReasonsView.Events = ((global::Gdk.EventMask)(256));
+			this.promoSetsDiscountReasonsView.Name = "promoSetsDiscountReasonsView";
+			this.yhboxPromoSetsManageBtns.Add(this.promoSetsDiscountReasonsView);
+			global::Gtk.Box.BoxChild w82 = ((global::Gtk.Box.BoxChild)(this.yhboxPromoSetsManageBtns[this.promoSetsDiscountReasonsView]));
+			w82.PackType = ((global::Gtk.PackType)(1));
+			w82.Position = 1;
+			w82.Expand = false;
+			w82.Fill = false;
 			this.vboxPromoSets.Add(this.yhboxPromoSetsManageBtns);
-			global::Gtk.Box.BoxChild w76 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets[this.yhboxPromoSetsManageBtns]));
-			w76.Position = 1;
-			w76.Expand = false;
-			w76.Fill = false;
+			global::Gtk.Box.BoxChild w83 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets[this.yhboxPromoSetsManageBtns]));
+			w83.Position = 1;
+			w83.Expand = false;
+			w83.Fill = false;
 			this.promoSetsExpander.Add(this.vboxPromoSets);
 			this.PromoSetsExpanderTitle = new global::Gtk.Label();
 			this.PromoSetsExpanderTitle.Name = "PromoSetsExpanderTitle";
@@ -1074,17 +1157,17 @@ namespace Vodovoz.Views.Orders
 			this.PromoSetsExpanderTitle.UseUnderline = true;
 			this.promoSetsExpander.LabelWidget = this.PromoSetsExpanderTitle;
 			this.vboxGoods.Add(this.promoSetsExpander);
-			global::Gtk.Box.BoxChild w78 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.promoSetsExpander]));
-			w78.Position = 1;
+			global::Gtk.Box.BoxChild w85 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.promoSetsExpander]));
+			w85.Position = 1;
 			// Container child vboxGoods.Gtk.Box+BoxChild
 			this.freeRentPackagesExpander = new global::Gtk.Expander(null);
 			this.freeRentPackagesExpander.CanFocus = true;
 			this.freeRentPackagesExpander.Name = "freeRentPackagesExpander";
 			// Container child freeRentPackagesExpander.Gtk.Container+ContainerChild
-			this.vboxPromoSets1 = new global::Gamma.GtkWidgets.yVBox();
-			this.vboxPromoSets1.Name = "vboxPromoSets1";
-			this.vboxPromoSets1.Spacing = 6;
-			// Container child vboxPromoSets1.Gtk.Box+BoxChild
+			this.vboxRentPackages = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxRentPackages.Name = "vboxRentPackages";
+			this.vboxRentPackages.Spacing = 6;
+			// Container child vboxRentPackages.Gtk.Box+BoxChild
 			this.FreeRentPackagesGtkScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.FreeRentPackagesGtkScrolledWindow.Name = "FreeRentPackagesGtkScrolledWindow";
 			this.FreeRentPackagesGtkScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
@@ -1093,41 +1176,66 @@ namespace Vodovoz.Views.Orders
 			this.treeViewFreeRentPackages.CanFocus = true;
 			this.treeViewFreeRentPackages.Name = "treeViewFreeRentPackages";
 			this.FreeRentPackagesGtkScrolledWindow.Add(this.treeViewFreeRentPackages);
-			this.vboxPromoSets1.Add(this.FreeRentPackagesGtkScrolledWindow);
-			global::Gtk.Box.BoxChild w80 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets1[this.FreeRentPackagesGtkScrolledWindow]));
-			w80.Position = 0;
-			// Container child vboxPromoSets1.Gtk.Box+BoxChild
+			this.vboxRentPackages.Add(this.FreeRentPackagesGtkScrolledWindow);
+			global::Gtk.Box.BoxChild w87 = ((global::Gtk.Box.BoxChild)(this.vboxRentPackages[this.FreeRentPackagesGtkScrolledWindow]));
+			w87.Position = 0;
+			// Container child vboxRentPackages.Gtk.Box+BoxChild
 			this.yhboxFreeRentPackagesManageBtns = new global::Gamma.GtkWidgets.yHBox();
 			this.yhboxFreeRentPackagesManageBtns.Name = "yhboxFreeRentPackagesManageBtns";
 			this.yhboxFreeRentPackagesManageBtns.Spacing = 6;
 			// Container child yhboxFreeRentPackagesManageBtns.Gtk.Box+BoxChild
+			this.yvboxFreeRentPackagesManageBtns = new global::Gamma.GtkWidgets.yVBox();
+			this.yvboxFreeRentPackagesManageBtns.Name = "yvboxFreeRentPackagesManageBtns";
+			this.yvboxFreeRentPackagesManageBtns.Spacing = 6;
+			// Container child yvboxFreeRentPackagesManageBtns.Gtk.Box+BoxChild
+			this.yhboxFreePromoSetsManage = new global::Gamma.GtkWidgets.yHBox();
+			this.yhboxFreePromoSetsManage.Name = "yhboxFreePromoSetsManage";
+			this.yhboxFreePromoSetsManage.Spacing = 6;
+			// Container child yhboxFreePromoSetsManage.Gtk.Box+BoxChild
 			this.btnFreeRentAdd = new global::Gamma.GtkWidgets.yButton();
 			this.btnFreeRentAdd.CanFocus = true;
 			this.btnFreeRentAdd.Name = "btnFreeRentAdd";
 			this.btnFreeRentAdd.UseUnderline = true;
 			this.btnFreeRentAdd.Label = global::Mono.Unix.Catalog.GetString("Добавить");
-			this.yhboxFreeRentPackagesManageBtns.Add(this.btnFreeRentAdd);
-			global::Gtk.Box.BoxChild w81 = ((global::Gtk.Box.BoxChild)(this.yhboxFreeRentPackagesManageBtns[this.btnFreeRentAdd]));
-			w81.Position = 0;
-			w81.Expand = false;
-			w81.Fill = false;
-			// Container child yhboxFreeRentPackagesManageBtns.Gtk.Box+BoxChild
+			this.yhboxFreePromoSetsManage.Add(this.btnFreeRentAdd);
+			global::Gtk.Box.BoxChild w88 = ((global::Gtk.Box.BoxChild)(this.yhboxFreePromoSetsManage[this.btnFreeRentAdd]));
+			w88.Position = 0;
+			w88.Expand = false;
+			w88.Fill = false;
+			// Container child yhboxFreePromoSetsManage.Gtk.Box+BoxChild
 			this.btnFreeRentRemove = new global::Gamma.GtkWidgets.yButton();
 			this.btnFreeRentRemove.CanFocus = true;
 			this.btnFreeRentRemove.Name = "btnFreeRentRemove";
 			this.btnFreeRentRemove.UseUnderline = true;
 			this.btnFreeRentRemove.Label = global::Mono.Unix.Catalog.GetString("Удалить");
-			this.yhboxFreeRentPackagesManageBtns.Add(this.btnFreeRentRemove);
-			global::Gtk.Box.BoxChild w82 = ((global::Gtk.Box.BoxChild)(this.yhboxFreeRentPackagesManageBtns[this.btnFreeRentRemove]));
-			w82.Position = 1;
-			w82.Expand = false;
-			w82.Fill = false;
-			this.vboxPromoSets1.Add(this.yhboxFreeRentPackagesManageBtns);
-			global::Gtk.Box.BoxChild w83 = ((global::Gtk.Box.BoxChild)(this.vboxPromoSets1[this.yhboxFreeRentPackagesManageBtns]));
-			w83.Position = 1;
-			w83.Expand = false;
-			w83.Fill = false;
-			this.freeRentPackagesExpander.Add(this.vboxPromoSets1);
+			this.yhboxFreePromoSetsManage.Add(this.btnFreeRentRemove);
+			global::Gtk.Box.BoxChild w89 = ((global::Gtk.Box.BoxChild)(this.yhboxFreePromoSetsManage[this.btnFreeRentRemove]));
+			w89.Position = 1;
+			w89.Expand = false;
+			w89.Fill = false;
+			this.yvboxFreeRentPackagesManageBtns.Add(this.yhboxFreePromoSetsManage);
+			global::Gtk.Box.BoxChild w90 = ((global::Gtk.Box.BoxChild)(this.yvboxFreeRentPackagesManageBtns[this.yhboxFreePromoSetsManage]));
+			w90.Position = 0;
+			w90.Expand = false;
+			w90.Fill = false;
+			this.yhboxFreeRentPackagesManageBtns.Add(this.yvboxFreeRentPackagesManageBtns);
+			global::Gtk.Box.BoxChild w91 = ((global::Gtk.Box.BoxChild)(this.yhboxFreeRentPackagesManageBtns[this.yvboxFreeRentPackagesManageBtns]));
+			w91.Position = 0;
+			// Container child yhboxFreeRentPackagesManageBtns.Gtk.Box+BoxChild
+			this.freeRentPackagesDiscountReasonsView = new global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView();
+			this.freeRentPackagesDiscountReasonsView.Events = ((global::Gdk.EventMask)(256));
+			this.freeRentPackagesDiscountReasonsView.Name = "freeRentPackagesDiscountReasonsView";
+			this.yhboxFreeRentPackagesManageBtns.Add(this.freeRentPackagesDiscountReasonsView);
+			global::Gtk.Box.BoxChild w92 = ((global::Gtk.Box.BoxChild)(this.yhboxFreeRentPackagesManageBtns[this.freeRentPackagesDiscountReasonsView]));
+			w92.Position = 1;
+			w92.Expand = false;
+			w92.Fill = false;
+			this.vboxRentPackages.Add(this.yhboxFreeRentPackagesManageBtns);
+			global::Gtk.Box.BoxChild w93 = ((global::Gtk.Box.BoxChild)(this.vboxRentPackages[this.yhboxFreeRentPackagesManageBtns]));
+			w93.Position = 1;
+			w93.Expand = false;
+			w93.Fill = false;
+			this.freeRentPackagesExpander.Add(this.vboxRentPackages);
 			this.FreeRentPackagesExpanderTitle = new global::Gtk.Label();
 			this.FreeRentPackagesExpanderTitle.Name = "FreeRentPackagesExpanderTitle";
 			this.FreeRentPackagesExpanderTitle.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Пакеты бесплатной аренды</b>");
@@ -1135,17 +1243,17 @@ namespace Vodovoz.Views.Orders
 			this.FreeRentPackagesExpanderTitle.UseUnderline = true;
 			this.freeRentPackagesExpander.LabelWidget = this.FreeRentPackagesExpanderTitle;
 			this.vboxGoods.Add(this.freeRentPackagesExpander);
-			global::Gtk.Box.BoxChild w85 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.freeRentPackagesExpander]));
-			w85.Position = 2;
+			global::Gtk.Box.BoxChild w95 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.freeRentPackagesExpander]));
+			w95.Position = 2;
 			// Container child vboxGoods.Gtk.Box+BoxChild
 			this.fixed1 = new global::Gtk.Fixed();
 			this.fixed1.Name = "fixed1";
 			this.fixed1.HasWindow = false;
 			this.vboxGoods.Add(this.fixed1);
-			global::Gtk.Box.BoxChild w86 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.fixed1]));
-			w86.Position = 3;
-			w86.Expand = false;
-			w86.Fill = false;
+			global::Gtk.Box.BoxChild w96 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.fixed1]));
+			w96.Position = 3;
+			w96.Expand = false;
+			w96.Fill = false;
 			// Container child vboxGoods.Gtk.Box+BoxChild
 			this.hboxPlannedTareAndDiscounts = new global::Gamma.GtkWidgets.yHBox();
 			this.hboxPlannedTareAndDiscounts.Name = "hboxPlannedTareAndDiscounts";
@@ -1164,10 +1272,10 @@ namespace Vodovoz.Views.Orders
 			this.lblBottlesReturnTitle.Xalign = 1F;
 			this.lblBottlesReturnTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Планируемая тара:");
 			this.hboxPlannedTare.Add(this.lblBottlesReturnTitle);
-			global::Gtk.Box.BoxChild w87 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTare[this.lblBottlesReturnTitle]));
-			w87.Position = 0;
-			w87.Expand = false;
-			w87.Fill = false;
+			global::Gtk.Box.BoxChild w97 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTare[this.lblBottlesReturnTitle]));
+			w97.Position = 0;
+			w97.Expand = false;
+			w97.Fill = false;
 			// Container child hboxPlannedTare.Gtk.Box+BoxChild
 			this.entryBottlesToReturn = new global::Gamma.Widgets.yValidatedEntry();
 			this.entryBottlesToReturn.CanFocus = true;
@@ -1176,37 +1284,26 @@ namespace Vodovoz.Views.Orders
 			this.entryBottlesToReturn.WidthChars = 4;
 			this.entryBottlesToReturn.InvisibleChar = '●';
 			this.hboxPlannedTare.Add(this.entryBottlesToReturn);
-			global::Gtk.Box.BoxChild w88 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTare[this.entryBottlesToReturn]));
-			w88.Position = 1;
-			w88.Expand = false;
-			w88.Fill = false;
+			global::Gtk.Box.BoxChild w98 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTare[this.entryBottlesToReturn]));
+			w98.Position = 1;
+			w98.Expand = false;
+			w98.Fill = false;
 			this.yvbox3.Add(this.hboxPlannedTare);
-			global::Gtk.Box.BoxChild w89 = ((global::Gtk.Box.BoxChild)(this.yvbox3[this.hboxPlannedTare]));
-			w89.Position = 0;
-			w89.Expand = false;
-			w89.Fill = false;
+			global::Gtk.Box.BoxChild w99 = ((global::Gtk.Box.BoxChild)(this.yvbox3[this.hboxPlannedTare]));
+			w99.Position = 0;
+			w99.Expand = false;
+			w99.Fill = false;
 			this.hboxPlannedTareAndDiscounts.Add(this.yvbox3);
-			global::Gtk.Box.BoxChild w90 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTareAndDiscounts[this.yvbox3]));
-			w90.Position = 0;
-			// Container child hboxPlannedTareAndDiscounts.Gtk.Box+BoxChild
-			this.orderitemdiscountreasonsview1 = new global::Vodovoz.ViewWidgets.Orders.OrderItemDiscountReasonsView();
-			this.orderitemdiscountreasonsview1.Events = ((global::Gdk.EventMask)(256));
-			this.orderitemdiscountreasonsview1.Name = "orderitemdiscountreasonsview1";
-			this.hboxPlannedTareAndDiscounts.Add(this.orderitemdiscountreasonsview1);
-			global::Gtk.Box.BoxChild w91 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTareAndDiscounts[this.orderitemdiscountreasonsview1]));
-			w91.Position = 4;
-			w91.Expand = false;
-			w91.Fill = false;
+			global::Gtk.Box.BoxChild w100 = ((global::Gtk.Box.BoxChild)(this.hboxPlannedTareAndDiscounts[this.yvbox3]));
+			w100.Position = 0;
 			this.vboxGoods.Add(this.hboxPlannedTareAndDiscounts);
-			global::Gtk.Box.BoxChild w92 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.hboxPlannedTareAndDiscounts]));
-			w92.Position = 4;
-			w92.Expand = false;
-			w92.Fill = false;
+			global::Gtk.Box.BoxChild w101 = ((global::Gtk.Box.BoxChild)(this.vboxGoods[this.hboxPlannedTareAndDiscounts]));
+			w101.Position = 4;
 			w64.Add(this.vboxGoods);
 			this.scrolledWindowGoods.Add(w64);
 			this.vboxGoodsTab.Add(this.scrolledWindowGoods);
-			global::Gtk.Box.BoxChild w95 = ((global::Gtk.Box.BoxChild)(this.vboxGoodsTab[this.scrolledWindowGoods]));
-			w95.Position = 0;
+			global::Gtk.Box.BoxChild w104 = ((global::Gtk.Box.BoxChild)(this.vboxGoodsTab[this.scrolledWindowGoods]));
+			w104.Position = 0;
 			// Container child vboxGoodsTab.Gtk.Box+BoxChild
 			this.hboxTotal = new global::Gtk.HBox();
 			this.hboxTotal.Name = "hboxTotal";
@@ -1217,86 +1314,83 @@ namespace Vodovoz.Views.Orders
 			this.lblOrderCashSumTitle.Xalign = 1F;
 			this.lblOrderCashSumTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Наличных к получению:");
 			this.hboxTotal.Add(this.lblOrderCashSumTitle);
-			global::Gtk.Box.BoxChild w96 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblOrderCashSumTitle]));
-			w96.Position = 0;
-			w96.Expand = false;
-			w96.Fill = false;
+			global::Gtk.Box.BoxChild w105 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblOrderCashSumTitle]));
+			w105.Position = 0;
+			w105.Expand = false;
+			w105.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.lblOrderCashSum = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOrderCashSum.Name = "lblOrderCashSum";
 			this.lblOrderCashSum.LabelProp = global::Mono.Unix.Catalog.GetString("0.00Р");
 			this.hboxTotal.Add(this.lblOrderCashSum);
-			global::Gtk.Box.BoxChild w97 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblOrderCashSum]));
-			w97.Position = 1;
-			w97.Expand = false;
-			w97.Fill = false;
+			global::Gtk.Box.BoxChild w106 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblOrderCashSum]));
+			w106.Position = 1;
+			w106.Expand = false;
+			w106.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.vseparator1 = new global::Gtk.VSeparator();
 			this.vseparator1.Name = "vseparator1";
 			this.hboxTotal.Add(this.vseparator1);
-			global::Gtk.Box.BoxChild w98 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.vseparator1]));
-			w98.Position = 2;
-			w98.Expand = false;
-			w98.Fill = false;
+			global::Gtk.Box.BoxChild w107 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.vseparator1]));
+			w107.Position = 2;
+			w107.Expand = false;
+			w107.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.lblTotalSumTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblTotalSumTitle.Name = "lblTotalSumTitle";
 			this.lblTotalSumTitle.Xalign = 1F;
 			this.lblTotalSumTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Итого:");
 			this.hboxTotal.Add(this.lblTotalSumTitle);
-			global::Gtk.Box.BoxChild w99 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTotalSumTitle]));
-			w99.Position = 3;
-			w99.Expand = false;
-			w99.Fill = false;
+			global::Gtk.Box.BoxChild w108 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTotalSumTitle]));
+			w108.Position = 3;
+			w108.Expand = false;
+			w108.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.lblTotalSum = new global::Gamma.GtkWidgets.yLabel();
 			this.lblTotalSum.Name = "lblTotalSum";
 			this.lblTotalSum.LabelProp = global::Mono.Unix.Catalog.GetString("0.00Р");
 			this.hboxTotal.Add(this.lblTotalSum);
-			global::Gtk.Box.BoxChild w100 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTotalSum]));
-			w100.Position = 4;
-			w100.Expand = false;
-			w100.Fill = false;
+			global::Gtk.Box.BoxChild w109 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTotalSum]));
+			w109.Position = 4;
+			w109.Expand = false;
+			w109.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.vseparator3 = new global::Gtk.VSeparator();
 			this.vseparator3.Name = "vseparator3";
 			this.hboxTotal.Add(this.vseparator3);
-			global::Gtk.Box.BoxChild w101 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.vseparator3]));
-			w101.Position = 5;
-			w101.Expand = false;
-			w101.Fill = false;
+			global::Gtk.Box.BoxChild w110 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.vseparator3]));
+			w110.Position = 5;
+			w110.Expand = false;
+			w110.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
 			this.lblTrifleTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblTrifleTitle.Name = "lblTrifleTitle";
 			this.lblTrifleTitle.Xalign = 1F;
 			this.lblTrifleTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Сдача с:");
 			this.hboxTotal.Add(this.lblTrifleTitle);
-			global::Gtk.Box.BoxChild w102 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTrifleTitle]));
-			w102.Position = 6;
-			w102.Expand = false;
-			w102.Fill = false;
+			global::Gtk.Box.BoxChild w111 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.lblTrifleTitle]));
+			w111.Position = 6;
+			w111.Expand = false;
+			w111.Fill = false;
 			// Container child hboxTotal.Gtk.Box+BoxChild
-			this.spinBtnTrifle = new global::Gamma.GtkWidgets.ySpinButton(0D, 100D, 1D);
-			this.spinBtnTrifle.CanFocus = true;
-			this.spinBtnTrifle.Name = "spinBtnTrifle";
-			this.spinBtnTrifle.Adjustment.PageIncrement = 10D;
-			this.spinBtnTrifle.ClimbRate = 1D;
-			this.spinBtnTrifle.Numeric = true;
-			this.spinBtnTrifle.ValueAsDecimal = 0m;
-			this.spinBtnTrifle.ValueAsInt = 0;
-			this.hboxTotal.Add(this.spinBtnTrifle);
-			global::Gtk.Box.BoxChild w103 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.spinBtnTrifle]));
-			w103.Position = 7;
-			w103.Expand = false;
-			w103.Fill = false;
+			this.entryTrifle = new global::QS.Widgets.ValidatedEntry();
+			this.entryTrifle.CanFocus = true;
+			this.entryTrifle.Name = "entryTrifle";
+			this.entryTrifle.IsEditable = true;
+			this.entryTrifle.InvisibleChar = '•';
+			this.hboxTotal.Add(this.entryTrifle);
+			global::Gtk.Box.BoxChild w112 = ((global::Gtk.Box.BoxChild)(this.hboxTotal[this.entryTrifle]));
+			w112.Position = 7;
+			w112.Expand = false;
+			w112.Fill = false;
 			this.vboxGoodsTab.Add(this.hboxTotal);
-			global::Gtk.Box.BoxChild w104 = ((global::Gtk.Box.BoxChild)(this.vboxGoodsTab[this.hboxTotal]));
-			w104.Position = 1;
-			w104.Expand = false;
-			w104.Fill = false;
+			global::Gtk.Box.BoxChild w113 = ((global::Gtk.Box.BoxChild)(this.vboxGoodsTab[this.hboxTotal]));
+			w113.Position = 1;
+			w113.Expand = false;
+			w113.Fill = false;
 			this.ynotebook1.Add(this.vboxGoodsTab);
-			global::Gtk.Notebook.NotebookChild w105 = ((global::Gtk.Notebook.NotebookChild)(this.ynotebook1[this.vboxGoodsTab]));
-			w105.Position = 1;
+			global::Gtk.Notebook.NotebookChild w114 = ((global::Gtk.Notebook.NotebookChild)(this.ynotebook1[this.vboxGoodsTab]));
+			w114.Position = 1;
 			// Notebook tab
 			this.lblPageGoods = new global::Gtk.Label();
 			this.lblPageGoods.Name = "lblPageGoods";
@@ -1304,8 +1398,8 @@ namespace Vodovoz.Views.Orders
 			this.ynotebook1.SetTabLabel(this.vboxGoodsTab, this.lblPageGoods);
 			this.lblPageGoods.ShowAll();
 			this.yvboxMain.Add(this.ynotebook1);
-			global::Gtk.Box.BoxChild w106 = ((global::Gtk.Box.BoxChild)(this.yvboxMain[this.ynotebook1]));
-			w106.Position = 3;
+			global::Gtk.Box.BoxChild w115 = ((global::Gtk.Box.BoxChild)(this.yvboxMain[this.ynotebook1]));
+			w115.Position = 3;
 			this.Add(this.yvboxMain);
 			if ((this.Child != null))
 			{

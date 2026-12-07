@@ -8,6 +8,12 @@ namespace Vodovoz.Core.Domain.Sale
 	public enum OnlineOrderTemplateStatus
 	{
 		/// <summary>
+		/// Только что создан
+		/// </summary>
+		[Display(Name = "Новый")]
+		New,
+		
+		/// <summary>
 		/// Ожидание оплаты
 		/// </summary>
 		[Display(Name = "Ожидание оплаты")]

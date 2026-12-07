@@ -408,5 +408,25 @@ namespace Vodovoz.Errors.Orders
 				typeof(OnlineOrderErrors),
 				nameof(DeliveryScheduleUnavailable),
 				"Интервал доставки больше недоступен. Измените интервал в автозаказе");
+		
+		/// <summary>
+		/// Нельзя перевести онлайн заказ на оплату автозаказа в этом состоянии
+		/// </summary>
+		/// <returns></returns>
+		public static Error CantMoveToPayTemplate() =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(CantMoveToPayTemplate),
+				"Нельзя перевести онлайн заказ на оплату автозаказа в этом состоянии");
+		
+		/// <summary>
+		/// Нельзя перевести онлайн заказ в ожидание настройки автозаказа в этом состоянии
+		/// </summary>
+		/// <returns></returns>
+		public static Error CantMoveToPendingAutoOrderSettings() =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(CantMoveToPendingAutoOrderSettings),
+				"Нельзя перевести онлайн заказ в ожидание настройки автозаказа в этом состоянии");
 	}
 }

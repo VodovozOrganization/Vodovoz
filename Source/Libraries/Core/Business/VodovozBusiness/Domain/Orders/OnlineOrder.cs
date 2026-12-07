@@ -401,6 +401,7 @@ namespace Vodovoz.Domain.Orders
 		/// <summary>
 		/// Метка времени для настройки автозаказа
 		/// </summary>
+		[Display(Name = "Метка времени для настройки автозаказа")]
 		public virtual OnlineOrderTimestamp TemplateSetupTimestamp
 		{
 			get => _templateSetupTimestamp;
@@ -410,6 +411,7 @@ namespace Vodovoz.Domain.Orders
 		/// <summary>
 		/// Метка времени для оплаты автозаказа(привязки рекуррентной ссылки)
 		/// </summary>
+		[Display(Name = "Метка времени для оплаты автозаказа(привязки рекуррентной ссылки)")]
 		public virtual OnlineOrderTimestamp TemplatePayTimestamp
 		{
 			get => _templatePayTimestamp;
@@ -424,6 +426,21 @@ namespace Vodovoz.Domain.Orders
 			get => _templateDeliveryDate;
 			set => SetField(ref _templateDeliveryDate, value);
 		}
+
+		/// <summary>
+		/// Можно ли перевести онлайн заказ в ожидание оплаты автозаказа
+		/// </summary>
+		public virtual bool CanMoveToPayTemplate =>
+			Template != null
+			&& OnlineOrderStatus == OnlineOrderStatus.New
+			&& Template.CanMoveToPay;
+
+		/// <summary>
+		/// Можно ли перевести онлайн заказ в ожидание настройки автозаказа
+		/// </summary>
+		public virtual bool CanMoveToPendingAutoOrderSettings =>
+			IsAutoOrderEnabled
+			&& OnlineOrderStatus == OnlineOrderStatus.New;
 
 		/// <summary>
 		/// Заказ не оплачен онлайн и время на оплату не истекло

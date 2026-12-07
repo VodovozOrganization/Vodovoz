@@ -29,7 +29,8 @@ namespace Vodovoz.Filters.GtkViews
 				.InitializeFromSource();
 
 			idArchiveChkBtn.Visible = false;
-			
+			lblIsArchive.Visible = false;
+
 			entryCounterparty.ViewModel = new LegacyEEVMBuilderFactory<OnlineOrderTemplatesJournalFilterViewModel>(
 					ViewModel.Journal, ViewModel, ViewModel.UoW, ViewModel.NavigationManager, ViewModel.LifetimeScope)
 				.ForProperty(x => x.Counterparty)

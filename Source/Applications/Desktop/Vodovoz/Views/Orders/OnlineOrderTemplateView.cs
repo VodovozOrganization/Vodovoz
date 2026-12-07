@@ -4,11 +4,13 @@ using System.Linq;
 using Autofac;
 using Gamma.ColumnConfig;
 using Gamma.GtkWidgets;
+using Gamma.GtkWidgets.Cells;
 using Gdk;
 using Gtk;
 using QS.Utilities;
 using QS.ViewModels.Control.EEVM;
 using QS.Views.GtkUI;
+using QS.Widgets;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
@@ -145,13 +147,15 @@ namespace Vodovoz.Views.Orders
 				.InitializeFromSource();
 
 			enumCmbRepeatOnlineOrder.ItemsEnum = typeof(TemplateDeliveryScheduleType);
-			enumCmbRepeatOnlineOrder.DefaultFirst = true;
 			enumCmbRepeatOnlineOrder.ShowSpecialStateNot = false;
 			enumCmbRepeatOnlineOrder.Binding
 				.AddBinding(ViewModel, vm => vm.DeliveryScheduleType, w => w.SelectedItem)
 				.InitializeFromSource();
 
 			deliveryScheduleEntry.ViewModel = ViewModel.DeliveryScheduleEntryViewModel;
+
+			lblOriginalOnlineOrder.LabelProp = ViewModel.SourceOnlineOrderIdText;
+			lblOriginalOnlineOrder.Selectable = true;
 			
 			ConfigureWeeklyWidgets();
 			ConfigureMonthlyWidgets();
@@ -166,12 +170,23 @@ namespace Vodovoz.Views.Orders
 				.AddBinding(vm => vm.CanEdit, w => w.Sensitive)
 				.InitializeFromSource();
 
-			//evmeContactPhone.;
+			lblLastOnlineOrderTitle.Binding
+				.AddFuncBinding(ViewModel, vm => !vm.IsNewEntity, w => w.Visible)
+				.InitializeFromSource();
 
+			lblLastOnlineOrder.LabelProp = ViewModel.LastOnlineOrderIdText;
+			lblLastOnlineOrder.Selectable = true;
+			lblLastOnlineOrder.Binding
+				.AddFuncBinding(ViewModel, vm => !vm.IsNewEntity, w => w.Visible)
+				.InitializeFromSource();
+
+			evmeContactPhone.ViewModel = ViewModel.ContactPhoneEntryViewModel;
+
+			lblLogisticRequirements.Visible = false;
 			logisticsRequirementsView.ViewModel = ViewModel.LogisticsRequirementsViewModel;
-			//UpdateEntityLogisticsRequirements();
+			logisticsRequirementsView.Visible = false;
 
-			textViewComment.Editable = ViewModel.CanEdit;
+			textViewComment.Editable = ViewModel.CanEditOnlyFromNew;
 			textViewComment.Binding
 				.AddSource(ViewModel)
 				.AddBinding( vm => vm.Comment, w => w.Buffer.Text)
@@ -216,11 +231,8 @@ namespace Vodovoz.Views.Orders
 				.AddBinding(vm => vm.SelectedRepeatEveryWeeks, w => w.SelectedItem)
 				.AddBinding(vm => vm.IsWeeklySchedule, w => w.Visible)
 				.InitializeFromSource();
-			
-			lblFirstDeliveryDateTitle.Binding
-				.AddBinding(ViewModel, vm => vm.IsWeeklySchedule, w => w.Visible)
-				.InitializeFromSource();
 
+			FirstDeliveryDatePicker.IsEditable = ViewModel.CanEdit;
 			FirstDeliveryDatePicker.Binding
 				.AddSource(ViewModel)
 				.AddBinding(vm => vm.FirstDeliveryDate, w => w.DateOrNull)
@@ -236,7 +248,7 @@ namespace Vodovoz.Views.Orders
 			
 			spinDayOfMonth.Binding
 				.AddSource(ViewModel)
-				.AddBinding(vm => vm.SelectedDayOfMonth, w => w.ValueAsInt)
+				.AddBinding(vm => vm.SelectedDayOfMonth, w => w.ValueAsInt, new ZeroToNullableIntConverter())
 				.AddBinding(vm => vm.IsMonthlySchedule, w => w.Visible)
 				.InitializeFromSource();
 		}
@@ -255,7 +267,8 @@ namespace Vodovoz.Views.Orders
 				.UseViewModelJournal<CounterpartyJournalViewModel>()
 				.Finish();
 
-			viewModel.IsEditable = ViewModel.CanEdit;
+			viewModel.IsEditable = ViewModel.CanEditOnlyFromNew;
+			viewModel.CanViewEntity = false;
 
 			return viewModel;
 		}
@@ -266,14 +279,26 @@ namespace Vodovoz.Views.Orders
 			ConfigurePromoSetsWidgets();
 			ConfigureFreeRentPackagesWidgets();
 			
-			orderitemdiscountreasonsview1.ViewModel = ViewModel.DiscountReasonsViewModel;
+			saleItemsDiscountReasonsView.ViewModel = ViewModel.SaleItemsDiscountReasonsViewModel;
+			promoSetsDiscountReasonsView.ViewModel = ViewModel.PromoSetsDiscountReasonsViewModel;
+			freeRentPackagesDiscountReasonsView.ViewModel = ViewModel.FreeRentPackagesDiscountReasonsViewModel;
+			freeRentPackagesDiscountReasonsView.Visible = false;
 			
 			entryBottlesToReturn.Binding
 				.AddBinding(ViewModel, vm => vm.BottlesReturn, w => w.Text, new NullableIntToStringConverter())
 				.InitializeFromSource();
 			
-			spinBtnTrifle.Binding
-				.AddBinding(ViewModel, vm => vm.Trifle, w => w.ValueAsDecimal)
+			lblOrderCashSum.Binding
+				.AddBinding(ViewModel, vm => vm.TemplateCashSumText, w => w.LabelProp)
+				.InitializeFromSource();
+			
+			lblTotalSum.Binding
+				.AddBinding(ViewModel, vm => vm.TemplateSumText, w => w.LabelProp)
+				.InitializeFromSource();
+			
+			entryTrifle.ValidationMode = ValidationType.Numeric;
+			entryTrifle.Binding
+				.AddBinding(ViewModel, vm => vm.Trifle, w => w.Text, new NullableIntToStringConverter())
 				.InitializeFromSource();
 		}
 
@@ -281,12 +306,13 @@ namespace Vodovoz.Views.Orders
 		{
 			ConfigureTreeSaleItems();
 			saleItemsExpander.Expanded = ViewModel.CanExpandSaleItems;
-			
+
 			btnAddGoods.BindCommand(ViewModel.AddForSaleCommand);
-			
-			/*btnRemoveGoods.BindCommand(
+			btnAddMaster.BindCommand(ViewModel.AddMasterItemCommand);
+
+			btnSaleItemRemove.BindCommand(
 				ViewModel.RemoveSaleItemCommand,
-				() => treeViewSaleItems.GetSelectedObjects<OnlineOrderTemplateSaleItem>());*/
+				() => treeViewSaleItems.GetSelectedObjects<OnlineOrderTemplateSaleItem>());
 		}
 
 		private void ConfigureTreeSaleItems()
@@ -303,59 +329,47 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Кол-во")
 					.HeaderAlignment(0.5f)
-					.AddNumericRenderer(node => node.Count, OnSaleItemCountEdited)
+					.AddNumericRenderer(node => node.Count, OnItemCountEdited)
 					.XAlign(0.5f)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0))
 					.AddSetter((cell, node) => cell.Digits = node.Nomenclature.Unit == null ? 0 : (uint)node.Nomenclature.Unit.Digits)
 					.AddSetter((cell, node) =>
 					{
-						cell.Editable = node.Nomenclature.Id != ViewModel.PaidDeliveryNomenclatureId
+						cell.Editable = ViewModel.CanEditCountSaleItem
+							&& node.Nomenclature.Id != ViewModel.PaidDeliveryNomenclatureId
 							&& node.Nomenclature.Id != ViewModel.FastDeliveryNomenclatureId;
-					}).WidthChars(10);
-				
-			if(!ViewModel.IsNewEntity)
-			{
-				config
-					.AddColumn("Цена")
-						.HeaderAlignment(0.5f)
-						.AddTextRenderer(node => node.Id == 0
-							? "-"
-							: CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
-						.XAlign(0.5f)
-						.AddSetter((cell, node) =>
+					}).WidthChars(10)
+				.AddColumn("Цена")
+					.HeaderAlignment(0.5f)
+					.AddTextRenderer(node => CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
+					.XAlign(0.5f)
+					.AddSetter((cell, node) =>
+					{
+						if(ViewModel.Entity.Status == OnlineOrderTemplateStatus.Active)
 						{
-							if(node.Id == 0)
+							cell.ForegroundGdk = _colorPrimaryText;
+							if(node.IsFixedPrice)
 							{
-								return;
+								cell.ForegroundGdk = _colorGreen;
 							}
-
-							if(ViewModel.Entity.Status == OnlineOrderTemplateStatus.Active)
+							else if(node.IsUserPrice
+								&& NomenclatureEntity.GetCategoriesWithEditablePrice()
+									.Contains(node.Nomenclature.Category))
 							{
-								cell.ForegroundGdk = _colorPrimaryText;
-								if(node.IsFixedPrice)
-								{
-									cell.ForegroundGdk = _colorGreen;
-								}
-								else if(node.IsUserPrice
-										&& NomenclatureEntity.GetCategoriesWithEditablePrice()
-											.Contains(node.Nomenclature.Category))
-								{
-									cell.ForegroundGdk = _colorBlue;
-								}
+								cell.ForegroundGdk = _colorBlue;
 							}
-						});
-			}
-					
-			config
-				.AddColumn("Сохр.\nцена")
+						}
+					})
+				.AddColumn("Сохр. цена")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.Price)
+					.WidthChars(12)
 					.XAlign(0.5f)
 					.Digits(2)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0))
 					.Editing(true)
 					.AddSetter((c, node) => c.Editable = node.CanEditPrice)
-					.EditedEvent(OnSaleItemSavedPriceEdited)
+					.EditedEvent(OnItemSavedPriceEdited)
 					.AddSetter((cell, node) =>
 					{
 						if(ViewModel.Entity.Status == OnlineOrderTemplateStatus.Active)
@@ -394,7 +408,7 @@ namespace Vodovoz.Views.Orders
 						false)
 				.AddColumn("Сохр.\nскидка")
 					.HeaderAlignment(0.5f)
-					.AddNumericRenderer(node => node.GetSavedDiscount, OnSaleItemSavedDiscountEdited)
+					.AddNumericRenderer(node => node.GetSavedDiscount, OnItemSavedDiscountEdited)
 					.XAlign(0.5f)
 					.AddSetter((c, n) => c.Editable = true/*_canChangeDiscountValue*/)
 					.AddSetter(
@@ -476,32 +490,25 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Кол-во")
 					.HeaderAlignment(0.5f)
-					.AddNumericRenderer(node => node.Count)
+					.AddNumericRenderer(node => node.Count, OnItemCountEdited)
+					.Editing(ViewModel.CanEditCountPromoSet)
 					.XAlign(0.5f)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0))
 					.Digits(0)
-					.WidthChars(10);
-
-			if(!ViewModel.IsNewEntity)
-			{
-				config
-					.AddColumn("Цена")
-						.HeaderAlignment(0.5f)
-						.AddTextRenderer(node => node.Id == 0
-							? "-"
-							: CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
-						.XAlign(0.5f);
-			}
-			
-			config
-				.AddColumn("Сохр.\nцена")
+					.WidthChars(10)
+				.AddColumn("Цена")
+					.HeaderAlignment(0.5f)
+					.AddTextRenderer(node => CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
+					.XAlign(0.5f)
+				.AddColumn("Сохр. цена")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.Price)
+					.WidthChars(12)
 					.XAlign(0.5f)
 					.Digits(2)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0)).Editing(true)
 					.AddSetter((c, node) => c.Editable = node.CanEditPrice)
-					.EditedEvent(OnPromoSetSavedPriceEdited)
+					.EditedEvent(OnItemSavedPriceEdited)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName, false)
 					.AddSetter((cell, node) =>
 					{
@@ -521,7 +528,7 @@ namespace Vodovoz.Views.Orders
 						false)
 				.AddColumn("Сохр.\nскидка")
 					.HeaderAlignment(0.5f)
-					.AddNumericRenderer(node => node.GetSavedDiscount, OnPromoSetSavedDiscountEdited)
+					.AddNumericRenderer(node => node.GetSavedDiscount, OnItemSavedDiscountEdited)
 					.XAlign(0.5f)
 					.AddSetter((c, n) => c.Editable = true/*_canChangeDiscountValue*/)
 					.AddSetter(
@@ -564,9 +571,9 @@ namespace Vodovoz.Views.Orders
 					.WrapWidth(350)
 					.AddSetter((cell, node) =>
 					{
-						cell.CellBackgroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
+						cell.ForegroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
 							? GdkColors.DangerBase
-							: GdkColors.DarkGreen;
+							: _colorGreen;
 					})
 				.AddColumn("")
 				;
@@ -605,30 +612,25 @@ namespace Vodovoz.Views.Orders
 				.AddColumn("Кол-во")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.Count)
+					.Editing(ViewModel.CanEditCountFreeRentPackage)
 					.XAlign(0.5f)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0))
 					.Digits(0)
-					.WidthChars(10);
-
-			if(!ViewModel.IsNewEntity)
-			{
-				config
-					.AddColumn("Цена")
-						.HeaderAlignment(0.5f)
-						.AddTextRenderer(node => node.Id == 0 ? "-" : CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
-						.XAlign(0.5f);
-			}
-					
-			config
-				.AddColumn("Сохр.\nцена")
+					.WidthChars(10)
+				.AddColumn("Цена")
+					.HeaderAlignment(0.5f)
+					.AddTextRenderer(node => CurrencyWorks.GetShortCurrencyString(node.CalculatedPrice))
+					.XAlign(0.5f)
+				.AddColumn("Сохр. цена")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.Price)
+					.WidthChars(12)
 					.XAlign(0.5f)
 					.Digits(2)
 					.Adjustment(new Adjustment(0, 0, 1000000, 1, 100, 0))
 					.Editing(true)
 					.AddSetter((c, node) => c.Editable = node.CanEditPrice)
-					.EditedEvent(OnRentPackageSavedPriceEdited)
+					.EditedEvent(OnItemSavedPriceEdited)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName, false)
 					.AddSetter((cell, node) =>
 					{
@@ -648,9 +650,9 @@ namespace Vodovoz.Views.Orders
 						false)
 				.AddColumn("Сохр.\nскидка")
 					.HeaderAlignment(0.5f)
-					.AddNumericRenderer(node => node.GetSavedDiscount, OnRentPackageSavedDiscountEdited, expand: false)
+					.AddNumericRenderer(node => node.GetSavedDiscount, OnItemSavedDiscountEdited, expand: false)
 					.XAlign(0.5f)
-					.AddSetter((c, n) => c.Editable = true/*_canChangeDiscountValue*/)
+					.Editing(false)
 					.AddSetter(
 						(c, n) => c.Adjustment = n.IsDiscountInMoney
 							? new Adjustment(0, 0, (double)(n.Price * n.Count), 1, 100, 1)
@@ -658,7 +660,6 @@ namespace Vodovoz.Views.Orders
 					)
 					.Digits(2)
 					.WidthChars(10)
-					
 					.AddTextRenderer(n => n.IsDiscountInMoney
 							? CurrencyWorks.CurrencyShortName
 							: "%",
@@ -666,7 +667,7 @@ namespace Vodovoz.Views.Orders
 				.AddColumn("Скидка \nв рублях?")
 					.HeaderAlignment(0.5f)
 					.AddToggleRenderer(x => x.IsDiscountInMoney)
-					.AddSetter((c, n) => c.Activatable = true/*_canChangeDiscountValue*/)
+					.Editing(false)
 				.AddColumn("Основания скидок")
 					.HeaderAlignment(0.5f)
 					.AddTextRenderer(x => x.DiscountReasonsNames)
@@ -691,9 +692,9 @@ namespace Vodovoz.Views.Orders
 					.WrapWidth(350)
 					.AddSetter((cell, node) =>
 					{
-						cell.CellBackgroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
+						cell.ForegroundGdk = node.Status != OnlineOrderTemplateItemStatus.Ok
 							? GdkColors.DangerBase
-							: GdkColors.DarkGreen;
+							: _colorGreen;
 					})
 				.AddColumn("")
 				;
@@ -705,71 +706,15 @@ namespace Vodovoz.Views.Orders
 				.AddBinding(vm => vm.FreeRentPackages, w => w.ItemsDataSource)
 				.InitializeFromSource();
 		}
-		
-		private void OnSaleItemSavedPriceEdited(object o, EditedArgs args)
-		{
-			var stringPrice = args.NewText.Replace(',', '.');
-			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newPrice);
-			var node = treeViewSaleItems.YTreeModel.NodeAtPath(new TreePath(args.Path));
 
-			if(newPrice < 0)
-			{
-				newPrice = 0;
-			}
-
-			if(!(node is OnlineOrderTemplateSaleItem saleItem))
-			{
-				return;
-			}
-			
-			ViewModel.SetPrice(saleItem, newPrice);
-		}
-
-		private void OnPromoSetSavedPriceEdited(object o, EditedArgs args)
-		{
-			var stringPrice = args.NewText.Replace(',', '.');
-			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newPrice);
-			var node = treeViewPromoSets.YTreeModel.NodeAtPath(new TreePath(args.Path));
-
-			if(newPrice < 0)
-			{
-				newPrice = 0;
-			}
-
-			if(!(node is OnlineOrderTemplatePromoSet templatePromoSet))
-			{
-				return;
-			}
-			
-			//ViewModel.SetPrice(templatePromoSet, newPrice);
-		}
-
-		private void OnRentPackageSavedPriceEdited(object o, EditedArgs args)
-		{
-			var stringPrice = args.NewText.Replace(',', '.');
-			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newPrice);
-			var node = treeViewFreeRentPackages.YTreeModel.NodeAtPath(new TreePath(args.Path));
-
-			if(newPrice < 0)
-			{
-				newPrice = 0;
-			}
-
-			if(!(node is OnlineOrderTemplateFreeRentPackage templateFreeRentPackage))
-			{
-				return;
-			}
-			
-			//ViewModel.SetPrice(templateFreeRentPackage, newPrice);
-		}
-
-		private void OnSaleItemCountEdited(object o, EditedArgs args)
+		private void OnItemCountEdited(object o, EditedArgs args)
 		{
 			var stringCount = args.NewText.Replace(',', '.');
 			decimal.TryParse(stringCount, NumberStyles.Any, CultureInfo.InvariantCulture, out var newCount);
-			var node = treeViewSaleItems.YTreeModel.NodeAtPath(new TreePath(args.Path));
 
-			if(!(node is OnlineOrderTemplateSaleItem saleItem))
+			var node = GetItemNode(o, args);
+
+			if(!(node is ISaleItem saleItem))
 			{
 				return;
 			}
@@ -779,48 +724,34 @@ namespace Vodovoz.Views.Orders
 			treeViewSaleItems.YTreeModel.GetIter(out var iter, path);
 			treeViewSaleItems.YTreeModel.Adapter.EmitRowChanged(path, iter);
 
-			OrderItemCountChanged(saleItem);
+			ItemCountChanged(saleItem);
 		}
-		
-		private void OnSaleItemSavedDiscountEdited(object o, EditedArgs args)
+
+		private void OnItemSavedPriceEdited(object o, EditedArgs args)
 		{
 			var stringPrice = args.NewText.Replace(',', '.');
-			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newDiscount);
-			var node = treeViewSaleItems.YTreeModel.NodeAtPath(new TreePath(args.Path));
+			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newPrice);
+
+			if(newPrice < 0)
+			{
+				newPrice = 0;
+			}
 			
-			if(!(node is IApplyDiscountReasonItem discountItem))
+			var node = GetItemNode(o, args);
+
+			if(!(node is ISaleItem saleItem))
 			{
 				return;
 			}
 			
-			ViewModel.SetCustomDiscount(
-				discountItem,
-				DiscountValue.Create(discountItem.DiscountData.IsDiscountMoney, newDiscount, newDiscount)
-			);
+			ViewModel.SetPrice(saleItem, newPrice);
 		}
-		
-		private void OnPromoSetSavedDiscountEdited(object o, EditedArgs args)
+
+		private void OnItemSavedDiscountEdited(object o, EditedArgs args)
 		{
 			var stringPrice = args.NewText.Replace(',', '.');
 			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newDiscount);
-			var node = treeViewPromoSets.YTreeModel.NodeAtPath(new TreePath(args.Path));
-			
-			if(!(node is IApplyDiscountReasonItem discountItem))
-			{
-				return;
-			}
-			
-			ViewModel.SetCustomDiscount(
-				discountItem,
-				DiscountValue.Create(discountItem.DiscountData.IsDiscountMoney, newDiscount, newDiscount)
-			);
-		}
-		
-		private void OnRentPackageSavedDiscountEdited(object o, EditedArgs args)
-		{
-			var stringPrice = args.NewText.Replace(',', '.');
-			decimal.TryParse(stringPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out var newDiscount);
-			var node = treeViewFreeRentPackages.YTreeModel.NodeAtPath(new TreePath(args.Path));
+			var node = GetItemNode(o, args);
 			
 			if(!(node is IApplyDiscountReasonItem discountItem))
 			{
@@ -833,14 +764,40 @@ namespace Vodovoz.Views.Orders
 			);
 		}
 
-		private void OrderItemCountChanged(OnlineOrderTemplateSaleItem saleItem)
+		private void ItemCountChanged(ISaleItem saleItem)
 		{
 			if(saleItem != null
+				&& (saleItem is OnlineOrderTemplatePromoSet || saleItem is OnlineOrderTemplateSaleItem)
 				//&& orderItem.Count > 0
 				&& ViewModel.DeliveryPoint != null)
 			{
 				ViewModel.UpdateDeliveryCost();
 			}
+		}
+		
+		private object GetItemNode(object o, EditedArgs args)
+		{
+			object node = null;
+
+			if(o is NodeCellRendererSpin<OnlineOrderTemplateSaleItem> spinSaleItem)
+			{
+				node = treeViewSaleItems.YTreeModel.NodeAtPath(new TreePath(args.Path));
+			}
+			else if(o is NodeCellRendererSpin<OnlineOrderTemplatePromoSet> promoSet)
+			{
+				node = treeViewPromoSets.YTreeModel.NodeAtPath(new TreePath(args.Path));
+			}
+			else if(o is NodeCellRendererSpin<OnlineOrderTemplateFreeRentPackage> freeRentPackage)
+			{
+				node = treeViewFreeRentPackages.YTreeModel.NodeAtPath(new TreePath(args.Path));
+			}
+			else
+			{
+				throw new NotImplementedException(
+					$"{o.GetType()} не поддерживается для установки цены в шаблоне. Проверь метод {nameof(GetItemNode)}");
+			}
+
+			return node;
 		}
 	}
 }
