@@ -786,7 +786,8 @@ namespace Receipt.Dispatcher.Tests
 			var handler = CreateForResaleDocumentEdoTaskHandler(repository, pool);
 			var method = typeof(Edo.Documents.ForResaleDocumentEdoTaskHandler).GetMethod("CreateUpdDocument",
 				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-			Func<Task> distribute = () => (Task)method.Invoke(handler, new object[] { task, CancellationToken.None });
+			var reconciliations = Array.Empty<Edo.Common.Aggregation.TrueMarkAggregateCodeReconciliation>();
+			Func<Task> distribute = () => (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None });
 			if(!completeGroup && string.IsNullOrEmpty(checkCode))
 			{
 				await Assert.ThrowsAsync<Edo.Problems.Exception.EdoExceptions.ResaleMissingCodesOnFillInventPositionsException>(distribute);
@@ -856,7 +857,8 @@ namespace Receipt.Dispatcher.Tests
 			var method = typeof(Edo.Documents.ForResaleDocumentEdoTaskHandler).GetMethod("CreateUpdDocument",
 				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
-			await (Task)method.Invoke(handler, new object[] { task, CancellationToken.None });
+			var reconciliations = Array.Empty<Edo.Common.Aggregation.TrueMarkAggregateCodeReconciliation>();
+			await (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None });
 
 			var codes = Assert.Single(task.Upd.InventPositions).Codes;
 			Assert.All(codes, x => Assert.Null(x.GroupCode));
@@ -1063,6 +1065,10 @@ namespace Receipt.Dispatcher.Tests
 				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
 				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
 				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
+			// Коды без родителей: корень кода - сам код
+			var transportHierarchyService = Substitute.For<ITrueMarkCodeHierarchyService>();
+			transportHierarchyService.GetParentGroupCode(Arg.Any<IUnitOfWork>(), Arg.Any<TrueMarkAnyCode>())
+				.Returns(call => call.ArgAt<TrueMarkAnyCode>(1));
 
 			return new Edo.Documents.ForResaleDocumentEdoTaskHandler(
 				Substitute.For<ILogger<Edo.Documents.ForResaleDocumentEdoTaskHandler>>(), _unitOfWork, repository,
@@ -1071,7 +1077,7 @@ namespace Receipt.Dispatcher.Tests
 				new UpdTransportCodeService(
 					Substitute.For<ILogger<UpdTransportCodeService>>(),
 					_unitOfWork,
-					Substitute.For<ITrueMarkCodeHierarchyService>()),
+					transportHierarchyService),
 				TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
 		}
 

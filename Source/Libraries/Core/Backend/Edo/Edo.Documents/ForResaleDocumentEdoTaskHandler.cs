@@ -106,9 +106,15 @@ namespace Edo.Documents
 				throw new EdoProblemException(new ResaleHasInvalidCodesException(), affectedCodes);
 			}
 
+			// До сборки документа и запроса на перенос: связи кодов здесь не меняются
+			var aggregateCodeReconciliations = await ReconcileAggregateCodesAsync(
+				documentEdoTask,
+				trueMarkCodesChecker,
+				cancellationToken);
+
 			if(taskValidationResult.ReadyToSell)
 			{
-				await CreateUpdDocument(documentEdoTask, cancellationToken);
+				await CreateUpdDocument(documentEdoTask, aggregateCodeReconciliations, cancellationToken);
 
 				var customerDocument = await SendDocument(documentEdoTask, cancellationToken);
 				documentEdoTask.Status = EdoTaskStatus.InProgress;
@@ -171,7 +177,12 @@ namespace Edo.Documents
 				return;
 			}
 
-			await CreateUpdDocument(documentEdoTask, cancellationToken);
+			var aggregateCodeReconciliations = await ReconcileAggregateCodesAsync(
+				documentEdoTask,
+				trueMarkCodesChecker,
+				cancellationToken);
+
+			await CreateUpdDocument(documentEdoTask, aggregateCodeReconciliations, cancellationToken);
 
 			var customerDocument = await SendDocument(documentEdoTask, cancellationToken);
 			documentEdoTask.Status = EdoTaskStatus.InProgress;
@@ -201,7 +212,38 @@ namespace Edo.Documents
 			return customerEdoDocument;
 		}
 
-		private async Task CreateUpdDocument(DocumentEdoTask documentEdoTask, CancellationToken cancellationToken)
+		/// <summary>
+		/// Сверка агрегатных кодов над кодами задачи с ЧЗ без изменения базы, конфликт - исключение
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
+			DocumentEdoTask documentEdoTask,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
+		{
+			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(
+				_uow,
+				documentEdoTask.Items.SelectMany(x => new[] { x.ProductCode?.SourceCode, x.ProductCode?.ResultCode }));
+
+			if(!aggregateCodes.Any())
+			{
+				return Array.Empty<TrueMarkAggregateCodeReconciliation>();
+			}
+
+			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
+				aggregateCodes,
+				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
+				documentEdoTask.FormalEdoRequest.Order.Contract.Organization.INN,
+				cancellationToken);
+
+			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, reconciliations, Array.Empty<int>());
+
+			return reconciliations;
+		}
+
+		private async Task CreateUpdDocument(
+			DocumentEdoTask documentEdoTask,
+			IReadOnlyList<TrueMarkAggregateCodeReconciliation> aggregateCodeReconciliations,
+			CancellationToken cancellationToken)
 		{
 			if(documentEdoTask.Upd != null)
 			{
@@ -219,6 +261,11 @@ namespace Edo.Documents
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
+			MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+				documentEdoTask,
+				aggregateCodeReconciliations,
+				groupCodesWithTaskItems,
+				unprocessedCodes);
 			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
 				_uow,
 				groupCodesWithTaskItems,
@@ -364,6 +411,40 @@ namespace Edo.Documents
 			updDocument.InventPositions = updInventPositions;
 
 			documentEdoTask.Upd = updDocument;
+
+			// Транспортный код, который нельзя указать целиком, - конфликт, только если документ указывает его целиком
+			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
+				_uow,
+				aggregateCodeReconciliations,
+				_updTransportCodeService.GetCompleteRootTransportCodeIds(documentEdoTask));
+		}
+
+		private void MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+			DocumentEdoTask documentEdoTask,
+			IReadOnlyList<TrueMarkAggregateCodeReconciliation> aggregateCodeReconciliations,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes)
+		{
+			var excludedGroupCodes = aggregateCodeReconciliations
+				.Where(x => x.IsExcludedFromDocument && x.Code.IsTrueMarkGroupCode)
+				.ToDictionary(x => x.Code.TrueMarkGroupCode.Id);
+
+			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				excludedGroupCodes.Keys,
+				unprocessedCodes);
+
+			foreach(var groupCode in movedGroupCodes)
+			{
+				var reconciliation = excludedGroupCodes[groupCode.Id];
+
+				_logger.LogInformation(
+					"Агрегатный код {AggregateCode} ({AggregateKind}) не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
+					reconciliation.DisplayCode,
+					reconciliation.Kind,
+					documentEdoTask.Id,
+					documentEdoTask.FormalEdoRequest.Order.Id,
+					reconciliation.ReasonsToString());
+			}
 		}
 
 		private async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
