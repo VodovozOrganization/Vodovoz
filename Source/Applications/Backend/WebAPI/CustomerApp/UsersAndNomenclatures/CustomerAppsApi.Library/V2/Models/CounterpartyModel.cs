@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using CustomerAppsApi.Library.V2.Converters;
 using CustomerAppsApi.Library.V2.Dto.Counterparties;
 using CustomerAppsApi.Library.V2.Factories;
@@ -6,6 +7,7 @@ using CustomerAppsApi.Library.V2.Repositories;
 using CustomerAppsApi.Library.V2.Validators;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Mindbox.Library.Services;
 using QS.DomainModel.UoW;
 using QS.Utilities.Numeric;
 using Vodovoz.Controllers;
@@ -39,6 +41,8 @@ namespace CustomerAppsApi.Library.V2.Models
 		private readonly ICounterpartyFactory _counterpartyFactory;
 		private readonly ICounterpartyEdoAccountController _counterpartyEdoAccountController;
 		private readonly IConfigurationSection _cacheExpirationSection;
+		private readonly IMindboxCounterpartySendService _mindboxCounterpartySendService;
+		private readonly IMindboxCounterpartyEnqueuer _mindboxCounterpartyEnqueuer;
 
 		public CounterpartyModel(
 			ILogger<CounterpartyModel> logger,
@@ -55,6 +59,8 @@ namespace CustomerAppsApi.Library.V2.Models
 			IContactManagerForExternalCounterparty contactManagerForExternalCounterparty,
 			ICounterpartyFactory counterpartyFactory,
 			ICounterpartyEdoAccountController counterpartyEdoAccountController,
+			IMindboxCounterpartySendService mindboxCounterpartySendService,
+			IMindboxCounterpartyEnqueuer mindboxCounterpartyEnqueuer,
 			IConfiguration configuration)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -75,6 +81,10 @@ namespace CustomerAppsApi.Library.V2.Models
 			_counterpartyFactory = counterpartyFactory ?? throw new ArgumentNullException(nameof(counterpartyFactory));
 			_counterpartyEdoAccountController =
 				counterpartyEdoAccountController ?? throw new ArgumentNullException(nameof(counterpartyEdoAccountController));
+			_mindboxCounterpartySendService =
+				mindboxCounterpartySendService ?? throw new ArgumentNullException(nameof(mindboxCounterpartySendService));
+			_mindboxCounterpartyEnqueuer =
+				mindboxCounterpartyEnqueuer ?? throw new ArgumentNullException(nameof(mindboxCounterpartyEnqueuer));
 			_cacheExpirationSection =
 				(configuration ?? throw new ArgumentNullException(nameof(configuration)))
 				.GetSection("CacheExpirationTime");
@@ -265,6 +275,8 @@ namespace CustomerAppsApi.Library.V2.Models
 				_uow.Save(counterparty);
 				_uow.Save(externalCounterparty);
 				_uow.Commit();
+
+				SendCounterpartyToMindbox(counterparty.Id);
 			}
 
 			_logger.LogInformation(
@@ -274,6 +286,41 @@ namespace CustomerAppsApi.Library.V2.Models
 				counterparty.Id);
 			
 			return _counterpartyModelFactory.CreateRegisteredCounterpartyRegistrationDto(counterparty.Id);
+		}
+
+		private void SendCounterpartyToMindbox(int counterpartyId)
+		{
+			try
+			{
+				_mindboxCounterpartySendService
+					.SendAsync(counterpartyId, Guid.NewGuid(), 0, CancellationToken.None)
+					.GetAwaiter()
+					.GetResult();
+			}
+			catch(Exception ex)
+			{
+				_logger.LogWarning(
+					ex,
+					"Не удалось синхронно отправить контрагента {CounterpartyId} в Mindbox, он будет поставлен в очередь",
+					counterpartyId);
+			}
+
+			// Если отправка не удалась, переводим контрагента в очередь на повторную отправку.
+			// Для успешно отправленного контрагента EnqueueCounterpartyAsync ничего не делает.
+			try
+			{
+				_mindboxCounterpartyEnqueuer
+					.EnqueueCounterpartyAsync(counterpartyId, CancellationToken.None)
+					.GetAwaiter()
+					.GetResult();
+			}
+			catch(Exception ex)
+			{
+				_logger.LogWarning(
+					ex,
+					"Не удалось поставить контрагента {CounterpartyId} в очередь Mindbox после регистрации",
+					counterpartyId);
+			}
 		}
 
 		public CounterpartyUpdateDto UpdateCounterpartyInfo(CounterpartyDto counterpartyDto, bool isDryRun = false)
