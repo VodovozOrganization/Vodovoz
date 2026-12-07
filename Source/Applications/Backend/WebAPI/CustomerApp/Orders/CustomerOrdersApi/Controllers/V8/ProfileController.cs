@@ -31,7 +31,7 @@ namespace CustomerOrdersApi.Controllers.V8
 		/// <param name="getProfileInfoDto">Данные для получения профиля</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Профиль клиента <see cref="ProfileInfoDto"/></returns>
-		[HttpGet]
+		[HttpPost]
 		[Consumes(MediaTypeNames.Application.Json)]
 		[Produces(MediaTypeNames.Application.Json)]
 		[ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ProfileInfoDto))]
