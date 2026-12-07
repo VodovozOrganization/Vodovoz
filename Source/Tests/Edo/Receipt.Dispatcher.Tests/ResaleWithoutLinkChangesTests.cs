@@ -1,4 +1,6 @@
-﻿using Edo.Common;
+﻿using Edo.Admin;
+using Edo.Admin.Aggregation;
+using Edo.Common;
 using Edo.Common.Aggregation;
 using Edo.Common.Services;
 using Edo.Documents;
@@ -6,18 +8,25 @@ using Edo.Documents.Services;
 using Edo.Problems;
 using Edo.Problems.Custom;
 using Edo.Problems.Exception;
+using Edo.Problems.Validation;
+using Edo.Tender;
 using EdoNotifications.Contracts;
 using MassTransit;
+using NHibernate;
+using NHibernate.Criterion;
 using Microsoft.Extensions.Logging;
 using Notifications.Infrastructure;
 using NSubstitute;
+using NSubstitute.Extensions;
 using QS.DomainModel.UoW;
+using QS.Extensions.Observable.Collections.List;
 using Receipt.Dispatcher.Tests.Fixtures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using TransactionalOutbox.MassTransit;
 using TrueMark.Codes.Pool;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Responses;
@@ -31,12 +40,13 @@ using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
+using Vodovoz.Settings.Edo;
 using Xunit;
 
 namespace Receipt.Dispatcher.Tests
 {
 	/// <summary>
-	/// Перепродажа без изменения связей кодов: код задачи из другого заказа, упаковка с бутылкой другого заказа
+	/// Перепродажа и тендер без изменения связей кодов: код задачи из другого заказа, упаковка с бутылкой другого заказа
 	/// и агрегатные коды, которые по сверке с ЧЗ нельзя использовать, - проблема
 	/// </summary>
 	public class ResaleWithoutLinkChangesTests
@@ -61,6 +71,7 @@ namespace Receipt.Dispatcher.Tests
 		private readonly DocumentEdoTask _task;
 		private readonly EdoTaskItemTrueMarkStatusProvider _statusProvider;
 		private readonly ForResaleDocumentEdoTaskHandler _handler;
+		private readonly TenderEdoTaskHandler _tenderHandler;
 
 		public ResaleWithoutLinkChangesTests()
 		{
@@ -164,6 +175,31 @@ namespace Receipt.Dispatcher.Tests
 				registrar,
 				Substitute.For<IPublishEndpoint>(),
 				transportCodeService,
+				hierarchyService);
+
+			_tenderHandler = new TenderEdoTaskHandler(
+				Substitute.For<ILogger<TenderEdoTaskHandler>>(),
+				_uow,
+				new EdoTaskValidator(
+					Substitute.For<ILogger<EdoTaskValidator>>(),
+					new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(uowFactory, Array.Empty<IEdoTaskValidator>())),
+					Substitute.For<IServiceProvider>(),
+					registrar),
+				new EdoTaskItemTrueMarkStatusProviderFactory(_itemsTrueMarkApi),
+				registrar,
+				_repository,
+				_codesValidator,
+				new TransferRequestCreator(edoRepository),
+				Substitute.For<IPublishEndpoint>(),
+				new EdoCancellationService(
+					Substitute.For<ILogger<EdoCancellationService>>(),
+					_uow,
+					Substitute.For<IEdoCancellationValidator>(),
+					registrar,
+					hierarchyService,
+					Substitute.For<IUnitOfWorkOutbox<IBus>>(),
+					edoRepository,
+					new TrueMarkPassageCheckService(Substitute.For<IEdoSettings>())),
 				hierarchyService);
 		}
 
@@ -399,6 +435,126 @@ namespace Receipt.Dispatcher.Tests
 			await AssertGroupGoesAsBottles(_groups[0]);
 		}
 
+		[Theory]
+		[InlineData(_sellerInn)]
+		[InlineData(_otherOurOrganizationInn)]
+		public async Task Tender_R1_13_UnfitGroup_Conflict_TransferNotCreated_CodesAndLinksKept(string groupOwnerInn)
+		{
+			var tenderTask = CreateTenderTask();
+			UseTrueMarkAnswers(
+				Answer(_transport),
+				Answer(_groups[0], ProductInstanceStatusEnum.Disaggregated, groupOwnerInn),
+				Answer(_groups[1]));
+
+			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
+				() => _tenderHandler.HandleNew(tenderTask.Id, default));
+
+			Assert.Contains($"{_groups[0].IdentificationCode}: в ЧЗ статус Disaggregated", exception.Message);
+			await AssertTransferNotCreated(tenderTask);
+			await AssertNotSavedAndLinksKept();
+		}
+
+		[Fact]
+		public async Task Tender_R2_3_GroupWithoutOwnCodes_Conflict_TransferNotCreated_CodesAndLinksKept()
+		{
+			var tenderTask = CreateTenderTask();
+			var groupAnswer = Answer(_groups[0]);
+			groupAnswer.Childs = new[] { "foreign-code" };
+			UseTrueMarkAnswers(Answer(_transport), groupAnswer, Answer(_groups[1]));
+
+			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
+				() => _tenderHandler.HandleNew(tenderTask.Id, default));
+
+			Assert.Contains(_groups[0].IdentificationCode, exception.Message);
+			await AssertTransferNotCreated(tenderTask);
+			await AssertNotSavedAndLinksKept();
+		}
+
+		[Theory]
+		[InlineData(_sellerInn)]
+		[InlineData(_otherOurOrganizationInn)]
+		public async Task Tender_R1_14_AggregateCodesAlive_TransferCreated(string groupOwnerInn)
+		{
+			var tenderTask = CreateTenderTask();
+			UseTrueMarkAnswers(Answer(_transport), Answer(_groups[0], ownerInn: groupOwnerInn), Answer(_groups[1]));
+
+			await _tenderHandler.HandleNew(tenderTask.Id, default);
+
+			await AssertTransferCreated(tenderTask);
+		}
+
+		[Fact]
+		public async Task Tender_PalletWithoutComposition_NoConflict_TransferCreated()
+		{
+			var tenderTask = CreateTenderTask();
+			var transportAnswer = Answer(_transport);
+			transportAnswer.Childs = Array.Empty<string>();
+			UseTrueMarkAnswers(transportAnswer, Answer(_groups[0]), Answer(_groups[1]));
+
+			await _tenderHandler.HandleNew(tenderTask.Id, default);
+
+			await AssertTransferCreated(tenderTask);
+		}
+
+		[Fact]
+		public async Task Tender_ResultCodesAssigned_AggregateCodesOverSourceCodesNotReconciled_TransferCreated()
+		{
+			var tenderTask = CreateTenderTask();
+			var groupItems = tenderTask.Items.Where(x => x.ProductCode.SourceCode.ParentGroupCodeId == _groups[0].Id).ToList();
+
+			foreach(var item in groupItems)
+			{
+				item.ProductCode.ResultCode = NewBottle();
+				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
+				_itemsTrueMarkAnswers.Add(new ProductInstanceStatus
+				{
+					IdentificationCode = item.ProductCode.ResultCode.IdentificationCode,
+					Status = ProductInstanceStatusEnum.Introduced,
+					OwnerInn = _otherOurOrganizationInn
+				});
+			}
+
+			UseTrueMarkAnswers(
+				Answer(_transport),
+				Answer(_groups[0], ProductInstanceStatusEnum.Disaggregated),
+				Answer(_groups[1]));
+
+			await _tenderHandler.HandleNew(tenderTask.Id, default);
+
+			await AssertTransferCreated(tenderTask);
+		}
+
+		[Fact]
+		public async Task Tender_R1_16_WithoutTransfer_NotReconciled_Sending()
+		{
+			var tenderTask = CreateTenderTask(readyToSell: true);
+			UseTrueMarkAnswers(
+				Answer(_transport),
+				Answer(_groups[0], ProductInstanceStatusEnum.Disaggregated),
+				Answer(_groups[1]));
+
+			await _tenderHandler.HandleNew(tenderTask.Id, default);
+
+			Assert.Equal(TenderEdoTaskStage.Sending, tenderTask.Stage);
+			await _trueMarkApi.DidNotReceive().GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>());
+			await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+		}
+
+		private async Task AssertTransferCreated(TenderEdoTask tenderTask)
+		{
+			Assert.Equal(TenderEdoTaskStage.Transfering, tenderTask.Stage);
+			await _uow.Received(1).SaveAsync(Arg.Any<TransferEdoRequestIteration>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+			await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+			Assert.False(IsDeleted());
+			AssertLinksKept();
+		}
+
+		private async Task AssertTransferNotCreated(TenderEdoTask tenderTask)
+		{
+			Assert.Equal(TenderEdoTaskStage.New, tenderTask.Stage);
+			await _uow.DidNotReceive().SaveAsync(Arg.Any<TransferEdoRequestIteration>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+		}
+
 		private async Task AssertGroupGoesAsBottles(TrueMarkGroupCode group)
 		{
 			var codes = _task.Upd.InventPositions.SelectMany(x => x.Codes).ToList();
@@ -443,6 +599,63 @@ namespace Receipt.Dispatcher.Tests
 				item.ProductCode.ResultCode = item.ProductCode.SourceCode;
 				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Accepted;
 			}
+		}
+
+		/// <summary>
+		/// Задача тендера на те же коды, коды в ЧЗ на другой нашей организации
+		/// </summary>
+		private TenderEdoTask CreateTenderTask(bool readyToSell = false)
+		{
+			var order = new OrderEntityFixture
+			{
+				Id = 2,
+				Contract = new CounterpartyContractEntity { Organization = new OrganizationEntity { INN = _sellerInn } }
+			};
+			order.SetClient(new CounterpartyEntity { ReasonForLeaving = ReasonForLeaving.Tender });
+			var orderItem = new OrderItemEntityFixture { Id = 2, Order = order, Nomenclature = _orderItem.Nomenclature };
+			orderItem.SetCount(4);
+			orderItem.SetPrice(100);
+			order.OrderItems.Add(orderItem);
+
+			var tenderTask = new TenderEdoTask
+			{
+				Id = 6,
+				Stage = TenderEdoTaskStage.New,
+				Problems = new ObservableList<EdoTaskProblem>(),
+				FormalEdoRequest = new PrimaryEdoRequest { Id = 21, Order = order }
+			};
+
+			foreach(var bottle in _bottles)
+			{
+				tenderTask.Items.Add(new EdoTaskItem
+				{
+					Id = 100 + bottle.Id,
+					CustomerEdoTask = tenderTask,
+					ProductCode = new AutoTrueMarkProductCode { Id = 100 + bottle.Id, SourceCode = bottle }
+				});
+			}
+
+			_itemsTrueMarkAnswers.AddRange(_bottles.Select(x => new ProductInstanceStatus
+			{
+				IdentificationCode = x.IdentificationCode,
+				Status = ProductInstanceStatusEnum.Introduced,
+				OwnerInn = _otherOurOrganizationInn
+			}));
+			_codesValidator.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+				.Returns(new TrueMarkTaskValidationResult(new[] { new TrueMarkCodeValidationResult { ReadyToSell = readyToSell } }));
+			_uow.Session.GetAsync<TenderEdoTask>(tenderTask.Id, Arg.Any<CancellationToken>()).Returns(tenderTask);
+			UsePreload<TrueMarkProductCode>();
+			UsePreload<EdoTaskItem>();
+
+			return tenderTask;
+		}
+
+		private void UsePreload<T>() where T : class
+		{
+			var query = Substitute.For<IQueryOver<T, T>, ISupportSelectModeQueryOver<T, T>>();
+			query.ReturnsForAll<IQueryOver<T, T>>(query);
+			query.ListAsync(Arg.Any<CancellationToken>()).Returns(new List<T>());
+			_uow.Session.QueryOver<T>().Returns(query);
 		}
 
 		/// <summary>

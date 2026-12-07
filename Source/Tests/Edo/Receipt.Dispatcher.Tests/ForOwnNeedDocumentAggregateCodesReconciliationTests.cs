@@ -187,6 +187,44 @@ namespace Receipt.Dispatcher.Tests
 			await _itemsTrueMarkApi.Received(1).GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>());
 		}
 
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task ReconciliationCandidates_ResultCodeIfAssignedOtherwiseSourceCode(bool afterTransfer)
+		{
+			var poolCode = new TrueMarkIdentificationCode { Id = 100, Gtin = "unit-gtin", SerialNumber = "pool", CheckCodeValue = "check" };
+			var scannedCode = new TrueMarkIdentificationCode { Id = 101, Gtin = "unit-gtin", SerialNumber = "scanned" };
+			_task.Items.Add(new EdoTaskItem
+			{
+				CustomerEdoTask = _task,
+				ProductCode = new AutoTrueMarkProductCode
+				{
+					SourceCode = _group.InnerIdentificationCodes.Single(),
+					ResultCode = poolCode,
+					SourceCodeStatus = SourceProductCodeStatus.Changed
+				}
+			});
+			_task.Items.Add(new EdoTaskItem { CustomerEdoTask = _task, ProductCode = new AutoTrueMarkProductCode { SourceCode = scannedCode } });
+			_statusProvider.ClearCache();
+			UseReconciliation(Fit());
+			UseApplyResult();
+
+			if(afterTransfer)
+			{
+				_task.Upd = CreateUpd(isGroupWhole: false);
+				_task.Stage = DocumentEdoTaskStage.Transfering;
+				await _handler.HandleTransferedForOwnNeedsFormalDocument(_task, _statusProvider, default);
+			}
+			else
+			{
+				await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
+			}
+
+			_hierarchyService.Received(1).GetAggregateCodesContaining(
+				_uow,
+				Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(x => x.SequenceEqual(new[] { poolCode, scannedCode })));
+		}
+
 		[Fact]
 		public async Task WithoutAggregateCodes_NoExtraTrueMarkRequest()
 		{
