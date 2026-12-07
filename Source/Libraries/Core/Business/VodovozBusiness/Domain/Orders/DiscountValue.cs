@@ -70,6 +70,6 @@ namespace VodovozBusiness.Domain.Orders
 			new DiscountValue(isDiscountMoney, discount, discountMoney);
 
 		public static IDiscountValue CreateZero(bool isDiscountMoney = false) =>
-			new DiscountValue(false, 0, 0);
+			new DiscountValue(isDiscountMoney, 0, 0);
 	}
 }
