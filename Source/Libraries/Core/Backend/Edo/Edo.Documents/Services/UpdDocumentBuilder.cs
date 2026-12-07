@@ -1037,7 +1037,7 @@ namespace Edo.Documents.Services
 
 			var codesUsage = await _trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				_uow,
-				productCodes.Select(x => x.ResultCode ?? x.SourceCode),
+				documentEdoTask.Items.GetCodesToSpecify(),
 				productCodes.Select(x => x.SourceCode),
 				new[] { order.Id },
 				cancellationToken);

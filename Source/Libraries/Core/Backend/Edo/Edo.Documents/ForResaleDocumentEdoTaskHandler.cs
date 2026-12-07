@@ -220,9 +220,7 @@ namespace Edo.Documents
 			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
 			CancellationToken cancellationToken)
 		{
-			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(
-				_uow,
-				documentEdoTask.Items.SelectMany(x => new[] { x.ProductCode?.SourceCode, x.ProductCode?.ResultCode }));
+			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(_uow, documentEdoTask.Items.GetCodesToSpecify());
 
 			if(!aggregateCodes.Any())
 			{

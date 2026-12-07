@@ -370,10 +370,7 @@ namespace Edo.Admin
 		/// </summary>
 		private void LogAggregateCodesKeptOnCancellation(OrderEdoTask orderTask, string reason)
 		{
-			var taskCodes = orderTask.Items
-				.Select(x => x.ProductCode?.ResultCode ?? x.ProductCode?.SourceCode)
-				.Where(x => x != null)
-				.ToArray();
+			var taskCodes = orderTask.Items.GetCodesToSpecify();
 
 			var groupCodeIds = taskCodes
 				.Where(x => x.ParentGroupCodeId.HasValue)

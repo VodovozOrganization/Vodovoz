@@ -46,7 +46,7 @@ namespace Edo.Common.Services
 
 			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				unitOfWork,
-				GetCodesToSpecify(taskItems),
+				taskItems.GetCodesToSpecify(),
 				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				new[] { orderId },
 				cancellationToken);
@@ -94,7 +94,7 @@ namespace Edo.Common.Services
 
 			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				unitOfWork,
-				GetCodesToSpecify(taskItemsList),
+				taskItemsList.GetCodesToSpecify(),
 				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				new[] { orderId },
 				cancellationToken);
@@ -299,7 +299,12 @@ namespace Edo.Common.Services
 				new[] { orderId },
 				cancellationToken);
 
-		private static IEnumerable<TrueMarkIdentificationCode> GetCodesToSpecify(IEnumerable<EdoTaskItem> taskItems) =>
+		/// <summary>
+		/// Коды, которые укажут элементы задачи: итоговый, если назначен, иначе отсканированный
+		/// </summary>
+		/// <param name="taskItems">Элементы задачи</param>
+		/// <returns>Коды элементов задачи</returns>
+		public static IReadOnlyList<TrueMarkIdentificationCode> GetCodesToSpecify(this IEnumerable<EdoTaskItem> taskItems) =>
 			taskItems
 				.Select(x => x.ProductCode)
 				.Where(x => x != null)

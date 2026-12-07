@@ -314,13 +314,11 @@ namespace Edo.Documents
 		}
 
 		/// <summary>
-		/// Агрегатные коды на всех уровнях над исходными и итоговыми кодами задачи по текущим связям
+		/// Агрегатные коды на всех уровнях над кодами, которые укажет задача, по текущим связям
 		/// </summary>
 		private List<TrueMarkAnyCode> GetTaskAggregateCodes(DocumentEdoTask documentEdoTask) =>
 			_trueMarkCodeHierarchyService
-				.GetAggregateCodesContaining(
-					_uow,
-					documentEdoTask.Items.SelectMany(x => new[] { x.ProductCode?.SourceCode, x.ProductCode?.ResultCode }))
+				.GetAggregateCodesContaining(_uow, documentEdoTask.Items.GetCodesToSpecify())
 				.ToList();
 
 		/// <summary>
