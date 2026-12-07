@@ -189,6 +189,11 @@ namespace Vodovoz.Settings.Notifications
 		DateTime PlannedOrdersLastOrdersCheckDate { get; }
 
 		/// <summary>
+		/// Идентификатор склада-получателя подразделения АХО, на перемещения по которым создаются сделки в битрикс
+		/// </summary>
+		int[] AhoMovementRequestTargetWarehouseIds { get; }
+
+		/// <summary>
 		/// Сохранение даты и времени, начиная с которых ищутся созданные клиентами заказы
 		/// для обновления сделок по плановым заказам
 		/// </summary>

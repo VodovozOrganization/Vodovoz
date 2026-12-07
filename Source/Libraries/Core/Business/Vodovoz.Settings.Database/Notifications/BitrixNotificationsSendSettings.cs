@@ -121,6 +121,10 @@ namespace Vodovoz.Settings.Database.Notifications
 		public DateTime PlannedOrdersLastOrdersCheckDate =>
 			_settingsController.GetDateTimeValue($"{_parametersPrefix}PlannedOrdersLastOrdersCheckDate");
 
+		public int[] AhoMovementRequestTargetWarehouseIds =>
+			_settingsController.GetStringValue($"{_parametersPrefix}AhoMovementRequestTargetWarehouseId")
+			.FromStringToIntArray();
+
 		public void UpdatePlannedOrdersLastOrdersCheckDate(DateTime lastOrdersCheckDate) =>
 			_settingsController.CreateOrUpdateSetting(
 				$"{_parametersPrefix}PlannedOrdersLastOrdersCheckDate",
