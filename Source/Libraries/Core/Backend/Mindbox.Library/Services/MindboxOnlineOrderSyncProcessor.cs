@@ -69,6 +69,19 @@ namespace Mindbox.Library.Services
 			var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
 				|| string.Equals(current.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase);
 
+			if(isCanceled
+				&& snapshot != null
+				&& string.Equals(snapshot.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase))
+			{
+				// Отмена уже применена в Mindbox. Повторно не отправляем.
+				onlineOrder.MindboxSyncRequestedAt = null;
+				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+				onlineOrder.MindboxLastAttemptAt = now;
+				Save(unitOfWork, onlineOrder);
+				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+				return;
+			}
+
 			if(snapshot is null && isCanceled)
 			{
 				if(onlineOrder.MindboxOrderId is null || onlineOrder.MindboxOrderId <= 0)
@@ -244,8 +257,11 @@ namespace Mindbox.Library.Services
 				.ConfigureAwait(false);
 
 			var now = DateTime.UtcNow;
+			var isSuccess = IsSuccess(result)
+				|| (string.Equals(newStatus, CanceledStatus, StringComparison.OrdinalIgnoreCase)
+					&& IsAlreadyCanceled(result));
 
-			if(IsSuccess(result))
+			if(isSuccess)
 			{
 				var resultState = snapshot ?? current;
 				ApplyStatuses(resultState, changedLines, newStatus, updateAll);
@@ -377,6 +393,15 @@ namespace Mindbox.Library.Services
 			return result.IsSuccess
 				|| string.Equals(result.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase)
 				|| string.Equals(result.Status, TransactionAlreadyProcessedStatus, StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static bool IsAlreadyCanceled(MindboxOperationResult result)
+		{
+			return result.HttpStatusCode == 400
+				&& !string.IsNullOrWhiteSpace(result.ErrorMessage)
+				&& result.ErrorMessage.IndexOf(
+					"уже были возвращены или отменены",
+					StringComparison.OrdinalIgnoreCase) >= 0;
 		}
 
 		private static bool IsTransient(int httpStatusCode)
