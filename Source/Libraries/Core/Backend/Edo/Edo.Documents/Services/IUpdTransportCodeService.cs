@@ -20,13 +20,15 @@ namespace Edo.Documents.Services
 		Task DisaggregateCodeAsync(TrueMarkAnyCode code, CancellationToken cancellationToken);
 
 		/// <summary>
-		/// Снимает связи с транспортниками, состав которых не соответствует позициям УПД.
-		///	<param name="documentEdoTask">Задача создания УПД.</param>
-		/// <param name="cancellationToken">Токен отмены.</param>
-		/// <returns>Задача проверки и сохранения изменённых кодов.</returns>
+		/// Снимает связи с транспортниками, не соответствующими позициям УПД, и с указанными корневыми транспортниками
 		/// </summary>
+		/// <param name="documentEdoTask">Задача создания УПД</param>
+		/// <param name="rootTransportCodeIdsToDetach">Id корневых транспортных кодов, которые нельзя указать в документе</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Задача проверки и сохранения изменённых кодов</returns>
 		Task DetachIncompleteTransportCodesAsync(
 			DocumentEdoTask documentEdoTask,
+			IReadOnlyCollection<int> rootTransportCodeIdsToDetach,
 			CancellationToken cancellationToken);
 
 		/// <summary>

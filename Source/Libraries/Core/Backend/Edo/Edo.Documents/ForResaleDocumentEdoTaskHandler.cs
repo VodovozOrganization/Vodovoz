@@ -185,7 +185,7 @@ namespace Edo.Documents
 
 		private async Task<OrderEdoDocument> SendDocument(DocumentEdoTask edoTask, CancellationToken cancellationToken)
 		{
-			await _updTransportCodeService.DetachIncompleteTransportCodesAsync(edoTask, cancellationToken);
+			await _updTransportCodeService.DetachIncompleteTransportCodesAsync(edoTask, Array.Empty<int>(), cancellationToken);
 			edoTask.Stage = DocumentEdoTaskStage.Sending;
 
 			var customerEdoDocument = new OrderEdoDocument

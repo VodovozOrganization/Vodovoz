@@ -599,7 +599,7 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ITrueMarkCodesPoolCodeProvider>(), Substitute.For<IUpdTransportCodeService>());
 			UpdDocumentBuilderFixture.PrepareForUpd(task);
 
-			await builder.BuildForOwnNeedUpdDocumentAsync(task, default);
+			await builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default);
 
 			Assert.Equal(scans, task.Items.ToArray());
 			Assert.Empty(task.Upd.InventPositions);
@@ -656,13 +656,14 @@ namespace Receipt.Dispatcher.Tests
 
 			if(poolEmpty)
 			{
-				await Assert.ThrowsAsync<EdoCodePoolMissingCodeException>(() => builder.BuildForOwnNeedUpdDocumentAsync(task, default));
+				await Assert.ThrowsAsync<EdoCodePoolMissingCodeException>(
+					() => builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default));
 				Assert.Equal(originalItems, task.Items.ToArray());
 				Assert.Same(source, originalItems[0].ProductCode.SourceCode);
 				Assert.Null(task.Upd);
 				return;
 			}
-			await builder.BuildForOwnNeedUpdDocumentAsync(task, default);
+			await builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default);
 
 			Assert.Equal(originalItems, task.Items.ToArray());
 			Assert.Same(source, originalItems[0].ProductCode.SourceCode);
@@ -1067,7 +1068,10 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ILogger<Edo.Documents.ForResaleDocumentEdoTaskHandler>>(), _unitOfWork, repository,
 				Substitute.For<ITrueMarkCodesValidator>(), new TransferRequestCreator(Substitute.For<IEdoRepository>()),
 				pool, CreateUpdDocumentBuilderForResale(), registrar, Substitute.For<IPublishEndpoint>(),
-				new UpdTransportCodeService(_unitOfWork, Substitute.For<ITrueMarkCodeHierarchyService>()),
+				new UpdTransportCodeService(
+					Substitute.For<ILogger<UpdTransportCodeService>>(),
+					_unitOfWork,
+					Substitute.For<ITrueMarkCodeHierarchyService>()),
 				TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
 		}
 

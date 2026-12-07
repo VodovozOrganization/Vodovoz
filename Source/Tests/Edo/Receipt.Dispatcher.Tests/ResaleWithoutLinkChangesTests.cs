@@ -123,7 +123,7 @@ namespace Receipt.Dispatcher.Tests
 				_repository,
 				Substitute.For<ITrueMarkApiClient>(),
 				Substitute.For<IEdoRepository>());
-			var transportCodeService = new UpdTransportCodeService(_uow, hierarchyService);
+			var transportCodeService = new UpdTransportCodeService(Substitute.For<ILogger<UpdTransportCodeService>>(), _uow, hierarchyService);
 			var pool = Substitute.For<ITrueMarkCodesPool>();
 			var builder = UpdDocumentBuilderFixture.CreateBuilder(
 				_uow, pool, _repository, Substitute.For<ITrueMarkCodesPoolCodeProvider>(), transportCodeService);

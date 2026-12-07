@@ -28,7 +28,8 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 			ITrueMarkCodeRepository codeRepository,
 			ITrueMarkCodesPoolCodeProvider codesPoolCodeProvider,
 			IUpdTransportCodeService updTransportCodeService,
-			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService = null)
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService = null,
+			ILogger<UpdDocumentBuilder> logger = null)
 		{
 			var counterpartyEdoAccountController = Substitute.For<ICounterpartyEdoAccountEntityController>();
 			counterpartyEdoAccountController
@@ -48,7 +49,7 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 				counterpartyEdoAccountController,
 				paymentRepository,
 				trueMarkCodeHierarchyService ?? TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders(),
-				Substitute.For<ILogger<UpdDocumentBuilder>>());
+				logger ?? Substitute.For<ILogger<UpdDocumentBuilder>>());
 		}
 
 		/// <summary>

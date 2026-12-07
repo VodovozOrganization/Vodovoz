@@ -60,6 +60,7 @@ namespace Edo.Documents.Services
 
 		public async Task BuildForOwnNeedUpdDocumentAsync(
 			DocumentEdoTask documentEdoTask,
+			IReadOnlyCollection<int> excludedGroupCodeIds,
 			CancellationToken cancellationToken
 		)
 		{
@@ -88,6 +89,9 @@ namespace Edo.Documents.Services
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
+			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)),
+				unprocessedCodes);
 			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(documentEdoTask, codesUsage, groupCodesWithTaskItems, unprocessedCodes);
 
 			// ---------------------------------------------------------------------
@@ -144,7 +148,7 @@ namespace Edo.Documents.Services
 			}
 
 			await RemoveUpdDocumentAsync(documentEdoTask, cancellationToken);
-			await BuildForOwnNeedUpdDocumentAsync(documentEdoTask, cancellationToken);
+			await BuildForOwnNeedUpdDocumentAsync(documentEdoTask, Array.Empty<int>(), cancellationToken);
 		}
 
 		private async Task RemoveUpdDocumentAsync(DocumentEdoTask documentEdoTask, CancellationToken cancellationToken)

@@ -370,6 +370,27 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
+		public IReadOnlyList<TrueMarkAnyCode> GetAggregateCodesContaining(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkIdentificationCode> codes)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			var codesInAggregateCodes = codes
+				.Where(x => x != null && (x.ParentGroupCodeId.HasValue || x.ParentTransportCodeId.HasValue))
+				.ToList();
+
+			var codeIds = codesInAggregateCodes.Select(x => x.Id).ToArray();
+
+			return GetRootAggregateCodes(unitOfWork, codesInAggregateCodes)
+				.SelectMany(x => x.GetAggregateCodesContaining(codeIds))
+				.ToList();
+		}
+
+		/// <inheritdoc/>
 		public async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
 			IEnumerable<TrueMarkAnyCode> aggregateCodes,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,

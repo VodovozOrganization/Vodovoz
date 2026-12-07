@@ -29,6 +29,14 @@ namespace Edo.Common.Services
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Агрегатные коды на всех уровнях над кодами по текущим связям в нашей базе, без повторов
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="codes">Экземплярные коды</param>
+		/// <returns>Групповые и транспортные коды, в составе которых есть хотя бы один из кодов</returns>
+		IReadOnlyList<TrueMarkAnyCode> GetAggregateCodesContaining(IUnitOfWork unitOfWork, IEnumerable<TrueMarkIdentificationCode> codes);
+
+		/// <summary>
 		/// Сверяет агрегатные коды с ЧЗ одним запросом: статус, состав и владелец. База не меняется
 		/// </summary>
 		/// <param name="aggregateCodes">Групповые и транспортные коды</param>
