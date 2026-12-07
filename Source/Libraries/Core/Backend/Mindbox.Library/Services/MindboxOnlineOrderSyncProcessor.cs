@@ -249,9 +249,36 @@ namespace Mindbox.Library.Services
 
 			var request = _stateBuilder.BuildStatusRequest(
 				onlineOrder, current, changedLines, newStatus, updateAll);
-			request.ExecutionDateTimeUtc = DateTime.SpecifyKind(
+			var executionDateTimeUtc = DateTime.SpecifyKind(
 				onlineOrder.MindboxLastChangeAt ?? DateTime.UtcNow,
 				DateTimeKind.Utc);
+
+			// Mindbox не должен получать изменение статуса раньше, чем заказ был создан.
+			if(onlineOrder.MindboxSnapshotUpdatedAt.HasValue)
+			{
+				var snapshotUpdatedAtUtc = DateTime.SpecifyKind(
+					onlineOrder.MindboxSnapshotUpdatedAt.Value,
+					DateTimeKind.Utc);
+
+				if(executionDateTimeUtc < snapshotUpdatedAtUtc)
+				{
+					executionDateTimeUtc = snapshotUpdatedAtUtc;
+				}
+			}
+
+			if(onlineOrder.MindboxLastAttemptAt.HasValue)
+			{
+				var lastAttemptAtUtc = DateTime.SpecifyKind(
+					onlineOrder.MindboxLastAttemptAt.Value,
+					DateTimeKind.Utc);
+
+				if(executionDateTimeUtc < lastAttemptAtUtc)
+				{
+					executionDateTimeUtc = lastAttemptAtUtc;
+				}
+			}
+
+			request.ExecutionDateTimeUtc = executionDateTimeUtc;
 
 			var result = await _client.UpdateOrderLinesStatusAsync(request, transactionId, cancellationToken)
 				.ConfigureAwait(false);
