@@ -208,7 +208,7 @@ namespace Edo.Receipt.Dispatcher
 		public async Task HandleCompleted(int receiptEdoTaskId, CancellationToken cancellationToken)
 		{
 			var edoTask = await _uow.Session.GetAsync<ReceiptEdoTask>(receiptEdoTaskId, cancellationToken);
-			if(edoTask == null)
+			if(edoTask == null || edoTask.Status == EdoTaskStatus.Cancelled)
 			{
 				return;
 			}
