@@ -85,7 +85,7 @@ namespace Edo.Receipt.Sender
 			var shownCount = 0;
 			foreach(var document in documents.Take(_maxDocumentsPerSection))
 			{
-				var line = FormatDocumentLine(document, tryGetRetailPointName, suffixSelector(document));
+				var line = FormatDocumentLine(shownCount + 1, document, tryGetRetailPointName, suffixSelector(document));
 				var remainingAfterLine = documents.Count - (shownCount + 1);
 				var tailLength = remainingAfterLine > 0
 					? Environment.NewLine.Length + FormatHiddenTail(remainingAfterLine).Length
@@ -110,6 +110,7 @@ namespace Edo.Receipt.Sender
 		private static string FormatHiddenTail(int hiddenCount) => $"... и ещё {hiddenCount} чеков";
 
 		private static string FormatDocumentLine(
+			int index,
 			ProblematicFiscalDocumentNode document,
 			Func<int, string> tryGetRetailPointName,
 			string suffix)
@@ -123,7 +124,7 @@ namespace Edo.Receipt.Sender
 			var statusDisplay = document.Status.GetEnumDisplayName();
 			var since = document.StatusChangeTime ?? document.CreationTime;
 
-			return $"- Чек №{docNumber} (Id: {document.DocumentId}), заказ №{orderId}, задача ЭДО №{taskId}, касса: {cashboxName}, статус: {statusDisplay}, с {since:dd.MM.yyyy HH:mm:ss}{suffix}";
+			return $"{index}. Чек №{docNumber} (Id: {document.DocumentId}), заказ №{orderId}, задача ЭДО №{taskId}, касса: {cashboxName}, статус: {statusDisplay}, с {since:dd.MM.yyyy HH:mm:ss}{suffix}";
 		}
 
 		private static string TruncateText(string text, int maxLength)
