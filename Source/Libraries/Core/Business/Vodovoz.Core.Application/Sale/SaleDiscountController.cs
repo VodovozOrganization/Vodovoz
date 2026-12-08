@@ -374,12 +374,21 @@ namespace Vodovoz.Core.Application.Sale
 		/// Удаление скидок из позиции на продажу
 		/// </summary>
 		/// <param name="saleItem">Продаваемая позиция</param>
-		/// <param name="needSetDiscount">Нужно установить скидку</param>
-		protected virtual void ClearDiscounts(IApplyDiscountReasonItem saleItem, bool needSetDiscount = true)
+		/// <param name="needResetIsDiscountInMoney">
+		/// Нужно сбросить флаг скидки в рублях.
+		/// При отмене заказа он не должен сбрасываться,
+		/// чтобы при восстановлении скидки возвращались к нужному типу и в дальнейшем при пересчетах не полезли лишние копейки.
+		/// А также, чтобы при повторе заказа устанавливался нужный флаг
+		/// </param>
+		protected virtual void ClearDiscounts(
+			IApplyDiscountReasonItem saleItem,
+			bool needResetIsDiscountInMoney = true)
 		{
 			saleItem.DiscountReasons.Clear();
 			saleItem.PersonalDiscount = null;
-			saleItem.SetDiscount(DiscountValue.CreateZero());
+			saleItem.SetDiscount(needResetIsDiscountInMoney
+				? DiscountValue.CreateZero()
+				: DiscountValue.CreateZero(saleItem.DiscountData.IsDiscountMoney));
 		}
 
 		/// <summary>

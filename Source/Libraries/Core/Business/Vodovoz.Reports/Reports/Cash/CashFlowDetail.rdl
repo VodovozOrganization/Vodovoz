@@ -164,7 +164,7 @@ GROUP BY route_lists.date</CommandText>
     cash_income.id as id,
     cash_income.date as Date,
     category.title AS Category,
-    cash_income.financial_expense_category_id as CategoryId,
+    COALESCE(cash_income.financial_expense_category_id, cash_income.financial_income_category_id) as CategoryId,
     cash_income.money as sum,
     cash_income.description,
     CASE WHEN cash_income.type_operation = 'Common' THEN "Прочий приход"
@@ -184,12 +184,12 @@ GROUP BY route_lists.date</CommandText>
 FROM
     cash_income
         LEFT JOIN
-    financial_categories_groups AS category ON category.id = cash_income.financial_expense_category_id
+    financial_categories_groups AS category ON category.id = COALESCE(cash_income.financial_expense_category_id, cash_income.financial_income_category_id)
         LEFT JOIN
     employees ON employees.id = cash_income.employee_id
 WHERE
     cash_income.type_operation = 'Return' AND cash_income.date &gt;= @startDate AND cash_income.date &lt; @endDate
-AND IF(@expenseCategoryUsed, cash_income.financial_expense_category_id IN (@expenseCategory), 1)
+AND IF(@expenseCategoryUsed, COALESCE(cash_income.financial_expense_category_id, cash_income.financial_income_category_id) IN (@expenseCategory), 1)
 AND (@Casher = -1 OR cash_income.casher_employee_id = @Casher)
 AND (@Employee = -1 OR cash_income.employee_id = @Employee)
 AND cash_income.related_to_subdivision_id in (@cash_subdivisions)

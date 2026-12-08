@@ -56,22 +56,106 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 		}
 
 		/// <inheritdoc/>
-		public Task<IList<int>> GetFiscalDocumentIdsForQueueNotification(
+		public Task<IList<int>> GetFiscalDocumentIdsForQueueStatusSync(
 			IUnitOfWork uow,
-			FiscalDocumentStatus status,
+			IReadOnlyCollection<FiscalDocumentStatus> statuses,
 			DateTime statusChangedBefore,
 			DateTime statusChangedNotBefore,
-			DateTime notifiedNotAfter,
 			CancellationToken cancellationToken)
 		{
-			return uow.Session.QueryOver<EdoFiscalDocument>()
-				.Where(x => x.Status == status)
-				.And(x => x.StatusChangeTime == null
-					|| (x.StatusChangeTime < statusChangedBefore
-						&& x.StatusChangeTime >= statusChangedNotBefore
-						&& (x.LastQueueNotificationTime == null || x.LastQueueNotificationTime <= notifiedNotAfter)))
-				.Select(x => x.Id)
+			if(statuses == null || statuses.Count == 0)
+			{
+				return Task.FromResult<IList<int>>(new List<int>());
+			}
+
+			ReceiptEdoTask taskAlias = null;
+			EdoFiscalDocument edoFiscalDocument = null;
+
+			return uow.Session.QueryOver(() => edoFiscalDocument)
+				.JoinAlias(x => x.ReceiptEdoTask, () => taskAlias)
+				.Where(Restrictions.On(() => edoFiscalDocument.Status).IsIn(statuses.ToArray()))
+				.And(() => taskAlias.Status != EdoTaskStatus.Completed)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(() =>
+					(edoFiscalDocument.StatusChangeTime < statusChangedBefore
+						&& edoFiscalDocument.StatusChangeTime >= statusChangedNotBefore)
+					|| (edoFiscalDocument.StatusChangeTime == null
+						&& edoFiscalDocument.CreationTime < statusChangedBefore
+						&& edoFiscalDocument.CreationTime >= statusChangedNotBefore))
+				.Select(Projections.Property(() => edoFiscalDocument.Id))
 				.ListAsync<int>(cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public Task<IList<ProblematicFiscalDocumentNode>> GetProblematicFiscalDocumentsForQueueSummary(
+			IUnitOfWork uow,
+			IReadOnlyCollection<FiscalDocumentStatus> stalledStatuses,
+			IReadOnlyCollection<FiscalDocumentStatus> failedStatuses,
+			DateTime stalledBefore,
+			DateTime lookbackFrom,
+			CancellationToken cancellationToken)
+		{
+			var hasStalledStatuses = stalledStatuses != null && stalledStatuses.Count > 0;
+			var hasFailedStatuses = failedStatuses != null && failedStatuses.Count > 0;
+
+			if(!hasStalledStatuses && !hasFailedStatuses)
+			{
+				return Task.FromResult<IList<ProblematicFiscalDocumentNode>>(new List<ProblematicFiscalDocumentNode>());
+			}
+
+			ReceiptEdoTask taskAlias = null;
+			FormalEdoRequest formalRequestAlias = null;
+			EdoFiscalDocument edoFiscalDocument = null;
+			ProblematicFiscalDocumentNode resultAlias = null;
+
+			var statusDisjunction = Restrictions.Disjunction();
+
+			if(hasStalledStatuses)
+			{
+				statusDisjunction.Add(
+					Restrictions.Conjunction()
+						.Add(Restrictions.On(() => edoFiscalDocument.Status).IsIn(stalledStatuses.ToArray()))
+						.Add(Restrictions.Disjunction()
+							.Add(Restrictions.Where(() =>
+								edoFiscalDocument.StatusChangeTime < stalledBefore
+								&& edoFiscalDocument.StatusChangeTime >= lookbackFrom))
+							.Add(Restrictions.Where(() =>
+								edoFiscalDocument.StatusChangeTime == null
+								&& edoFiscalDocument.CreationTime < stalledBefore
+								&& edoFiscalDocument.CreationTime >= lookbackFrom))));
+			}
+
+			if(hasFailedStatuses)
+			{
+				statusDisjunction.Add(
+					Restrictions.Conjunction()
+						.Add(Restrictions.On(() => edoFiscalDocument.Status).IsIn(failedStatuses.ToArray()))
+						.Add(Restrictions.Disjunction()
+							.Add(Restrictions.Where(() =>
+								edoFiscalDocument.StatusChangeTime >= lookbackFrom))
+							.Add(Restrictions.Where(() =>
+								edoFiscalDocument.StatusChangeTime == null
+								&& edoFiscalDocument.CreationTime >= lookbackFrom))));
+			}
+
+			return uow.Session.QueryOver(() => edoFiscalDocument)
+				.JoinAlias(x => x.ReceiptEdoTask, () => taskAlias)
+				.Left.JoinAlias(() => taskAlias.FormalEdoRequest, () => formalRequestAlias)
+				.Where(() => taskAlias.Status != EdoTaskStatus.Completed)
+				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
+				.And(statusDisjunction)
+				.SelectList(list => list
+					.Select(() => edoFiscalDocument.Id).WithAlias(() => resultAlias.DocumentId)
+					.Select(() => edoFiscalDocument.DocumentNumber).WithAlias(() => resultAlias.DocumentNumber)
+					.Select(() => edoFiscalDocument.Status).WithAlias(() => resultAlias.Status)
+					.Select(() => edoFiscalDocument.CreationTime).WithAlias(() => resultAlias.CreationTime)
+					.Select(() => edoFiscalDocument.StatusChangeTime).WithAlias(() => resultAlias.StatusChangeTime)
+					.Select(() => edoFiscalDocument.FailureMessage).WithAlias(() => resultAlias.FailureMessage)
+					.Select(() => taskAlias.Id).WithAlias(() => resultAlias.EdoTaskId)
+					.Select(() => taskAlias.CashboxId).WithAlias(() => resultAlias.CashboxId)
+					.Select(() => formalRequestAlias.Order.Id).WithAlias(() => resultAlias.OrderId))
+				.TransformUsing(Transformers.AliasToBean<ProblematicFiscalDocumentNode>())
+				.ListAsync<ProblematicFiscalDocumentNode>(cancellationToken);
 		}
 
 		/// <inheritdoc/>
@@ -1605,7 +1689,7 @@ and eod.id = :document_id
 
 			var gtins = uow.Session.QueryOver(() => gtinAlias)
 				.JoinAlias(() => gtinAlias.Nomenclature, () => nomenclatureAlias)
-				.JoinEntityAlias(() => orderItemAlias, () => orderItemAlias.Nomenclature == nomenclatureAlias)
+				.JoinEntityAlias(() => orderItemAlias, () => orderItemAlias.Nomenclature.Id == nomenclatureAlias.Id)
 				.Where(() => orderItemAlias.Order.Id == orderId)
 				.Select(x => x.GtinNumber)
 				.List<string>();

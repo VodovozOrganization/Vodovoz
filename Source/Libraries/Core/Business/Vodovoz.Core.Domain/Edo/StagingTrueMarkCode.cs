@@ -1,10 +1,12 @@
-﻿using QS.DomainModel.Entity;
+﻿using TrueMark.Contracts;
+using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using Vodovoz.Core.Domain.TrueMark;
 
 namespace Vodovoz.Core.Domain.Edo
 {
@@ -28,7 +30,11 @@ namespace Vodovoz.Core.Domain.Edo
 		private string _rawCode;
 		private string _gtin;
 		private string _serialNumber;
-		private string _checkCode;
+		private string _checkCodeKey;
+		private string _checkCodeValue;
+		private string _cryptoTailKey;
+		private string _cryptoTailValue;
+		private TrueMarkProductGroup? _productGroup;
 		private StagingTrueMarkCodeType _codeType;
 		private StagingTrueMarkCodeRelatedDocumentType _relatedDocumentType;
 		private int _relatedDocumentId;
@@ -83,14 +89,43 @@ namespace Vodovoz.Core.Domain.Edo
 			set => SetField(ref _serialNumber, value);
 		}
 
-		/// <summary>
-		/// Код проверки
-		/// </summary>
-		[Display(Name = "Код проверки")]
-		public virtual string CheckCode
+		[Display(Name = "Ключ кода проверки")]
+		public virtual string CheckCodeKey
 		{
-			get => _checkCode;
-			set => SetField(ref _checkCode, value);
+			get => _checkCodeKey;
+			set => SetField(ref _checkCodeKey, value);
+		}
+
+		[Display(Name = "Код проверки")]
+		public virtual string CheckCodeValue
+		{
+			get => _checkCodeValue;
+			set => SetField(ref _checkCodeValue, value);
+		}
+
+		[Display(Name = "Ключ криптографической части")]
+		public virtual string CryptoTailKey
+		{
+			get => _cryptoTailKey;
+			set => SetField(ref _cryptoTailKey, value);
+		}
+
+		[Display(Name = "Криптографическая часть")]
+		public virtual string CryptoTailValue
+		{
+			get => _cryptoTailValue;
+			set => SetField(ref _cryptoTailValue, value);
+		}
+
+		/// <summary>
+		/// Товарная группа маркировки (вода / корма для животных).
+		/// У транспортного кода (КИТУ) группы нет — он контейнер и может содержать коды любых групп.
+		/// </summary>
+		[Display(Name = "Товарная группа маркировки")]
+		public virtual TrueMarkProductGroup? ProductGroup
+		{
+			get => _productGroup;
+			set => SetField(ref _productGroup, value);
 		}
 
 		/// <summary>

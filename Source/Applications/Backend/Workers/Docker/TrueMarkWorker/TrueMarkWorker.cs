@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using TrueMark.Api.Extensions;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Documents;
 using TrueMarkWorker.Enums;
@@ -18,6 +19,7 @@ using TrueMarkWorker.Factories;
 using TrueMarkWorker.Options;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Organizations;
@@ -547,10 +549,9 @@ namespace TrueMarkWorker
 					{
 						_logger.LogInformation("Найдено изменение статуса регистрации клиента {CounterpartyId} в Честном Знаке, сохраняем изменение в базу.", counterparty.Id);
 
-						counterparty.RegistrationInChestnyZnakStatus =
-							registration.IsRegistered && registration.IsRegisteredForWater
-							? RegistrationInChestnyZnakStatus.Registered
-							: RegistrationInChestnyZnakStatus.RegisteredWithoutWater;
+						counterparty.RegistrationInChestnyZnakStatus = RegistrationInChestnyZnakStatus.Registered;
+						counterparty.UpdateRegisteredTrueMarkProductGroups(
+							registration.ProductGroups.ToProductGroupsEnum().ToList());
 
 						uow.Save(counterparty);
 
