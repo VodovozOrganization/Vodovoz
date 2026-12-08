@@ -125,6 +125,15 @@ namespace Vodovoz.Settings.Database.Notifications
 			_settingsController.GetStringValue($"{_parametersPrefix}AhoMovementRequestTargetWarehouseId")
 			.FromStringToIntArray();
 
+		public int MovementDocumentDealsEntityTypeId =>
+			_settingsController.GetIntValue($"{_parametersPrefix}MovementDocumentDealsEntityTypeId");
+
+		public int MovementDocumentDealsCategoryId =>
+			_settingsController.GetIntValue($"{_parametersPrefix}MovementDocumentDealsCategoryId");
+
+		public string MovementDocumentDealsStageId =>
+			_settingsController.GetStringValue($"{_parametersPrefix}MovementDocumentDealsStageId");
+
 		public void UpdatePlannedOrdersLastOrdersCheckDate(DateTime lastOrdersCheckDate) =>
 			_settingsController.CreateOrUpdateSetting(
 				$"{_parametersPrefix}PlannedOrdersLastOrdersCheckDate",

@@ -194,6 +194,21 @@ namespace Vodovoz.Settings.Notifications
 		int[] AhoMovementRequestTargetWarehouseIds { get; }
 
 		/// <summary>
+		/// Идентификатор смарт-процесса, в котором создаются сделки по документам перемещения в Битрикс24
+		/// </summary>
+		int MovementDocumentDealsEntityTypeId { get; }
+
+		/// <summary>
+		/// Идентификатор воронки смарт-процесса для сделок по документам перемещения в Битрикс24
+		/// </summary>
+		int MovementDocumentDealsCategoryId { get; }
+
+		/// <summary>
+		/// Идентификатор стадии, в которой создаются сделки по документам перемещения в Битрикс24
+		/// </summary>
+		string MovementDocumentDealsStageId { get; }
+
+		/// <summary>
 		/// Сохранение даты и времени, начиная с которых ищутся созданные клиентами заказы
 		/// для обновления сделок по плановым заказам
 		/// </summary>
