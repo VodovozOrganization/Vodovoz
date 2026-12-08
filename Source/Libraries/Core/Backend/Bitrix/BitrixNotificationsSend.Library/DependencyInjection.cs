@@ -16,6 +16,7 @@ namespace BitrixNotificationsSend.Library
 			services.ConfigureOptions<ConfigureLastServiceOrdersDealsCreateOptions>();
 			services.ConfigureOptions<ConfigureUndeliveredOrdersDealsCreateOptions>();
 			services.ConfigureOptions<ConfigureChainStoreDelayDealsCreateOptions>();
+			services.ConfigureOptions<ConfigureMovementDocumentBitrixDealsOptions>();
 
 			services.AddBitrixNotificationsSendClient();
 
@@ -28,6 +29,7 @@ namespace BitrixNotificationsSend.Library
 			services.AddTransient<ILastServiceOrderDtoFactory, LastServiceOrderDtoFactory>();
 			services.AddTransient<IChainStoreDelayBitrixDealFactory, ChainStoreDelayBitrixDealFactory>();
 			services.AddTransient<IChainStoreDelayDealsCreateService, ChainStoreDelayDealsCreateService>();
+			services.AddTransient<IMovementDocumentBitrixDealsService, MovementDocumentBitrixDealsService>();
 
 			return services;
 		}

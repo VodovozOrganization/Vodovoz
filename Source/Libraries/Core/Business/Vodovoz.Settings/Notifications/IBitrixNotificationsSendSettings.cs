@@ -209,6 +209,16 @@ namespace Vodovoz.Settings.Notifications
 		string MovementDocumentDealsStageId { get; }
 
 		/// <summary>
+		/// Интервал работы воркера создания сделок по документам перемещения в Битрикс24
+		/// </summary>
+		TimeSpan MovementDocumentDealsSendInterval { get; }
+
+		/// <summary>
+		/// Включено ли создание сделок по документам перемещения в Битрикс24
+		/// </summary>
+		bool MovementDocumentDealsSendEnabled { get; }
+
+		/// <summary>
 		/// Сохранение даты и времени, начиная с которых ищутся созданные клиентами заказы
 		/// для обновления сделок по плановым заказам
 		/// </summary>

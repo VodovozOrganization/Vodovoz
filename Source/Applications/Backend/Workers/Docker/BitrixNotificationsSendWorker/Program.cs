@@ -3,6 +3,7 @@ using BitrixNotificationsSend.Library;
 using BitrixNotificationsSendWorker.CashlessDebts;
 using BitrixNotificationsSendWorker.ChainStoreDelay;
 using BitrixNotificationsSendWorker.LastServiceOrders;
+using BitrixNotificationsSendWorker.MovementDocuments;
 using BitrixNotificationsSendWorker.PlannedOrders;
 using BitrixNotificationsSendWorker.UndeliveredOrders;
 using Microsoft.Extensions.Configuration;
@@ -78,6 +79,7 @@ namespace BitrixNotificationsSendWorker
 					services.AddHostedService<LastServiceOrdersDealsCreateWorker>();
 					services.AddHostedService<UndeliveredOrdersDealsCreateWorker>();
 					services.AddHostedService<ChainStoreDelayDealsCreateWorker>();
+					services.AddHostedService<MovementDocumentBitrixDealsWorker>();
 				});
 	}
 }

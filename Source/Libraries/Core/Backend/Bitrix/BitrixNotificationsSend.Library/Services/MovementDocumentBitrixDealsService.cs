@@ -1,4 +1,6 @@
-﻿using BitrixNotificationsSend.Contracts.Dto;
+﻿using BitrixNotificationsSend.Client;
+using BitrixNotificationsSend.Contracts.Dto;
+using BitrixNotificationsSend.Library.Services.Batches;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
@@ -8,19 +10,23 @@ using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Repositories;
+using Vodovoz.Settings.Notifications;
 
 namespace BitrixNotificationsSend.Library.Services
 {
-	/// <summary>
-	/// Сервис создания сделок в Битрикс24 по перемещениям
-	/// </summary>
-	public class MovementDocumentBitrixDealsService
+	/// <inheritdoc/>
+	public class MovementDocumentBitrixDealsService : IMovementDocumentBitrixDealsService
 	{
 		private const string _interruptedAttemptError = "Попытка прервана до сохранения результата";
+		private const string _invalidResponseError = "Ответ Битрикс24 не содержит действительного id сделки";
+		private const string _operatingLimitError = "OPERATION_TIME_LIMIT: Команда не выполнена из-за операционного лимита Битрикс24";
 
 		private readonly ILogger<MovementDocumentBitrixDealsService> _logger;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IGenericRepository<MovementDocumentBitrixDeal> _dealRepository;
+		private readonly IBitrixDealsClient _bitrixDealsClient;
+		private readonly IBitrixBatchesSendService _bitrixBatchesSendService;
+		private readonly IBitrixNotificationsSendSettings _bitrixNotificationsSendSettings;
 
 		/// <summary>
 		/// Создание сервиса сделок по перемещениям
@@ -28,14 +34,107 @@ namespace BitrixNotificationsSend.Library.Services
 		/// <param name="logger">Логгер</param>
 		/// <param name="unitOfWorkFactory">Фабрика UnitOfWork</param>
 		/// <param name="dealRepository">Репозиторий записей на создание сделок по перемещениям</param>
+		/// <param name="bitrixDealsClient">Клиент сделок Битрикс24</param>
+		/// <param name="bitrixBatchesSendService">Сервис пакетной отправки команд в Битрикс24</param>
+		/// <param name="bitrixNotificationsSendSettings">Настройки отправки уведомлений в Битрикс24</param>
 		public MovementDocumentBitrixDealsService(
 			ILogger<MovementDocumentBitrixDealsService> logger,
 			IUnitOfWorkFactory unitOfWorkFactory,
-			IGenericRepository<MovementDocumentBitrixDeal> dealRepository)
+			IGenericRepository<MovementDocumentBitrixDeal> dealRepository,
+			IBitrixDealsClient bitrixDealsClient,
+			IBitrixBatchesSendService bitrixBatchesSendService,
+			IBitrixNotificationsSendSettings bitrixNotificationsSendSettings)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_dealRepository = dealRepository ?? throw new ArgumentNullException(nameof(dealRepository));
+			_bitrixDealsClient = bitrixDealsClient ?? throw new ArgumentNullException(nameof(bitrixDealsClient));
+			_bitrixBatchesSendService = bitrixBatchesSendService ?? throw new ArgumentNullException(nameof(bitrixBatchesSendService));
+			_bitrixNotificationsSendSettings = bitrixNotificationsSendSettings
+				?? throw new ArgumentNullException(nameof(bitrixNotificationsSendSettings));
+		}
+
+		/// <inheritdoc/>
+		public async Task SendNotCreatedDeals(CancellationToken cancellationToken)
+		{
+			await FailInterruptedDeals(cancellationToken);
+
+			var entityTypeId = _bitrixNotificationsSendSettings.MovementDocumentDealsEntityTypeId;
+			var categoryId = _bitrixNotificationsSendSettings.MovementDocumentDealsCategoryId;
+			var stageId = _bitrixNotificationsSendSettings.MovementDocumentDealsStageId;
+
+			var capturedDeals = await CaptureNotCreatedDeals(cancellationToken);
+
+			if(capturedDeals.Count == 0)
+			{
+				_logger.LogInformation("Нет записей для создания сделок по перемещениям в Битрикс24");
+				return;
+			}
+
+			var dealDtos = capturedDeals
+				.Select(x => CreateDealDto(x, entityTypeId, categoryId, stageId))
+				.ToList();
+
+			_logger.LogInformation(
+				"Начало создания сделок по перемещениям в Битрикс24. Количество сделок: {DealsCount}",
+				dealDtos.Count);
+
+			var batchErrorsByDealId = new Dictionary<int, string>();
+			var isCreatedDealsSaveFailed = false;
+
+			var sendResult = await _bitrixBatchesSendService.SendAll(
+				dealDtos,
+				dealDto => dealDto.DealCommandKey,
+				async (batchDeals, batchCancellationToken) =>
+				{
+					var batchResult = await _bitrixDealsClient.SendMovementDocumentDeals(batchDeals, batchCancellationToken);
+
+					if(batchResult.IsFailure)
+					{
+						foreach(var batchDeal in batchDeals)
+						{
+							batchErrorsByDealId[batchDeal.MovementDocumentBitrixDealId] = batchResult.Errors.First().Message;
+						}
+					}
+
+					return batchResult;
+				},
+				async (succeededDeals, createdDealIdsByCommandKey, batchCancellationToken) =>
+				{
+					try
+					{
+						await MarkDealsCreated(succeededDeals, createdDealIdsByCommandKey, batchCancellationToken);
+					}
+					catch
+					{
+						isCreatedDealsSaveFailed = true;
+						throw;
+					}
+				},
+				cancellationToken);
+
+			if(isCreatedDealsSaveFailed)
+			{
+				throw new InvalidOperationException("Не удалось сохранить созданные сделки по перемещениям");
+			}
+
+			var commandErrorsByCommandKey = sendResult.Errors
+				.GroupBy(x => x.CommandKey)
+				.ToDictionary(x => x.Key, x => x.First());
+
+			var operatingLimitFailedDealIds = new HashSet<int>(sendResult.OperatingLimitFailedItems
+				.Select(x => x.MovementDocumentBitrixDealId));
+
+			var errorsByDealId = dealDtos.ToDictionary(
+				x => x.MovementDocumentBitrixDealId,
+				x => GetDealError(x, batchErrorsByDealId, commandErrorsByCommandKey, operatingLimitFailedDealIds));
+
+			await SaveDealErrors(errorsByDealId, CancellationToken.None);
+
+			_logger.LogInformation(
+				"Успешно создано {SuccessfulDealsCount} сделок по перемещениям из запланированных {PlannedDealsCount}",
+				sendResult.SuccessfulCount,
+				dealDtos.Count);
 		}
 
 		private async Task FailInterruptedDeals(CancellationToken cancellationToken)
@@ -196,6 +295,46 @@ namespace BitrixNotificationsSend.Library.Services
 
 				await uow.CommitAsync(cancellationToken);
 			}
+		}
+
+		private static MovementDocumentDealDto CreateDealDto(
+			MovementDocumentBitrixDeal deal,
+			int entityTypeId,
+			int categoryId,
+			string stageId) =>
+			new MovementDocumentDealDto
+			{
+				EntityTypeId = entityTypeId,
+				CategoryId = categoryId,
+				StageId = stageId,
+				MovementDocumentId = deal.MovementDocumentId,
+				MovementDocumentBitrixDealId = deal.Id
+			};
+
+		private static string GetDealError(
+			MovementDocumentDealDto dealDto,
+			IDictionary<int, string> batchErrorsByDealId,
+			IDictionary<string, BitrixBatchItemError> commandErrorsByCommandKey,
+			ISet<int> operatingLimitFailedDealIds)
+		{
+			if(batchErrorsByDealId.TryGetValue(dealDto.MovementDocumentBitrixDealId, out var batchError))
+			{
+				return batchError;
+			}
+
+			if(commandErrorsByCommandKey.TryGetValue(dealDto.DealCommandKey, out var commandError))
+			{
+				return string.IsNullOrWhiteSpace(commandError.ErrorCode)
+					? commandError.Message
+					: $"{commandError.ErrorCode}: {commandError.Message}";
+			}
+
+			if(operatingLimitFailedDealIds.Contains(dealDto.MovementDocumentBitrixDealId))
+			{
+				return _operatingLimitError;
+			}
+
+			return _invalidResponseError;
 		}
 	}
 }

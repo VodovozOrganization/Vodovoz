@@ -134,6 +134,12 @@ namespace Vodovoz.Settings.Database.Notifications
 		public string MovementDocumentDealsStageId =>
 			_settingsController.GetStringValue($"{_parametersPrefix}MovementDocumentDealsStageId");
 
+		public TimeSpan MovementDocumentDealsSendInterval =>
+			_settingsController.GetValue<TimeSpan>($"{_parametersPrefix}MovementDocumentDealsSendInterval");
+
+		public bool MovementDocumentDealsSendEnabled =>
+			_settingsController.GetBoolValue($"{_parametersPrefix}MovementDocumentDealsSendEnabled");
+
 		public void UpdatePlannedOrdersLastOrdersCheckDate(DateTime lastOrdersCheckDate) =>
 			_settingsController.CreateOrUpdateSetting(
 				$"{_parametersPrefix}PlannedOrdersLastOrdersCheckDate",
