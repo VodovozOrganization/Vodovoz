@@ -1,0 +1,201 @@
+﻿using BitrixNotificationsSend.Contracts.Dto;
+using Microsoft.Extensions.Logging;
+using QS.DomainModel.UoW;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Vodovoz.Core.Domain.Documents;
+using Vodovoz.Core.Domain.Repositories;
+
+namespace BitrixNotificationsSend.Library.Services
+{
+	/// <summary>
+	/// Сервис создания сделок в Битрикс24 по перемещениям
+	/// </summary>
+	public class MovementDocumentBitrixDealsService
+	{
+		private const string _interruptedAttemptError = "Попытка прервана до сохранения результата";
+
+		private readonly ILogger<MovementDocumentBitrixDealsService> _logger;
+		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
+		private readonly IGenericRepository<MovementDocumentBitrixDeal> _dealRepository;
+
+		/// <summary>
+		/// Создание сервиса сделок по перемещениям
+		/// </summary>
+		/// <param name="logger">Логгер</param>
+		/// <param name="unitOfWorkFactory">Фабрика UnitOfWork</param>
+		/// <param name="dealRepository">Репозиторий записей на создание сделок по перемещениям</param>
+		public MovementDocumentBitrixDealsService(
+			ILogger<MovementDocumentBitrixDealsService> logger,
+			IUnitOfWorkFactory unitOfWorkFactory,
+			IGenericRepository<MovementDocumentBitrixDeal> dealRepository)
+		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
+			_dealRepository = dealRepository ?? throw new ArgumentNullException(nameof(dealRepository));
+		}
+
+		private async Task FailInterruptedDeals(CancellationToken cancellationToken)
+		{
+			using(var uow = _unitOfWorkFactory.CreateWithoutRoot(
+				$"Сервис {nameof(MovementDocumentBitrixDealsService)}. Завершение прерванных попыток создания сделок по перемещениям"))
+			{
+				var interruptedDeals = _dealRepository
+					.Get(uow, x => x.Status == MovementDocumentBitrixRequestStatus.DealNotCreated && x.LastUpdateDate != null)
+					.ToList();
+
+				if(interruptedDeals.Count == 0)
+				{
+					return;
+				}
+
+				var now = DateTime.UtcNow;
+
+				foreach(var deal in interruptedDeals)
+				{
+					deal.Status = MovementDocumentBitrixRequestStatus.DealCreationFailed;
+					deal.LastError = _interruptedAttemptError;
+					deal.LastUpdateDate = now;
+
+					await uow.SaveAsync(deal, cancellationToken: cancellationToken);
+				}
+
+				await uow.CommitAsync(cancellationToken);
+
+				_logger.LogWarning(
+					"Попытки создания сделок по перемещениям прерваны до сохранения результата. Количество записей: {InterruptedDealsCount}",
+					interruptedDeals.Count);
+			}
+		}
+
+		private async Task<IReadOnlyList<MovementDocumentBitrixDeal>> CaptureNotCreatedDeals(CancellationToken cancellationToken)
+		{
+			using(var uow = _unitOfWorkFactory.CreateWithoutRoot(
+				$"Сервис {nameof(MovementDocumentBitrixDealsService)}. Захват не созданных сделок по перемещениям"))
+			{
+				var notCreatedDeals = _dealRepository
+					.Get(uow, x => x.Status == MovementDocumentBitrixRequestStatus.DealNotCreated && x.LastUpdateDate == null)
+					.OrderBy(x => x.Id)
+					.ToList();
+
+				if(notCreatedDeals.Count == 0)
+				{
+					return notCreatedDeals;
+				}
+
+				var movementDocumentIds = notCreatedDeals
+					.Select(x => x.MovementDocumentId)
+					.Distinct()
+					.ToArray();
+
+				var firstDealIdsByMovementDocumentId = _dealRepository
+					.Get(uow, x => movementDocumentIds.Contains(x.MovementDocumentId))
+					.GroupBy(x => x.MovementDocumentId)
+					.ToDictionary(x => x.Key, x => x.Min(deal => deal.Id));
+
+				var now = DateTime.UtcNow;
+				var capturedDeals = new List<MovementDocumentBitrixDeal>();
+
+				foreach(var deal in notCreatedDeals)
+				{
+					if(firstDealIdsByMovementDocumentId[deal.MovementDocumentId] < deal.Id)
+					{
+						deal.Status = MovementDocumentBitrixRequestStatus.Duplicate;
+						deal.BitrixItemId = null;
+						deal.LastError = null;
+					}
+					else
+					{
+						capturedDeals.Add(deal);
+					}
+
+					deal.LastUpdateDate = now;
+
+					await uow.SaveAsync(deal, cancellationToken: cancellationToken);
+				}
+
+				await uow.CommitAsync(cancellationToken);
+
+				_logger.LogInformation(
+					"Захвачено {CapturedDealsCount} записей для создания сделок по перемещениям, дублей {DuplicateDealsCount}",
+					capturedDeals.Count,
+					notCreatedDeals.Count - capturedDeals.Count);
+
+				return capturedDeals;
+			}
+		}
+
+		private async Task MarkDealsCreated(
+			IReadOnlyList<MovementDocumentDealDto> succeededDeals,
+			IDictionary<string, long> createdDealIdsByCommandKey,
+			CancellationToken cancellationToken)
+		{
+			var createdDealIdsByDealId = succeededDeals
+				.Where(x => createdDealIdsByCommandKey.TryGetValue(x.DealCommandKey, out var bitrixDealId) && bitrixDealId > 0)
+				.ToDictionary(x => x.MovementDocumentBitrixDealId, x => createdDealIdsByCommandKey[x.DealCommandKey]);
+
+			if(createdDealIdsByDealId.Count == 0)
+			{
+				return;
+			}
+
+			var dealIds = createdDealIdsByDealId.Keys.ToArray();
+
+			using(var uow = _unitOfWorkFactory.CreateWithoutRoot(
+				$"Сервис {nameof(MovementDocumentBitrixDealsService)}. Сохранение созданных сделок по перемещениям"))
+			{
+				var deals = _dealRepository
+					.Get(uow, x => dealIds.Contains(x.Id) && x.Status == MovementDocumentBitrixRequestStatus.DealNotCreated)
+					.ToList();
+
+				var now = DateTime.UtcNow;
+
+				foreach(var deal in deals)
+				{
+					deal.Status = MovementDocumentBitrixRequestStatus.DealCreated;
+					deal.BitrixItemId = createdDealIdsByDealId[deal.Id];
+					deal.LastError = null;
+					deal.LastUpdateDate = now;
+
+					await uow.SaveAsync(deal, cancellationToken: cancellationToken);
+				}
+
+				await uow.CommitAsync(cancellationToken);
+			}
+		}
+
+		private async Task SaveDealErrors(IDictionary<int, string> errorsByDealId, CancellationToken cancellationToken)
+		{
+			if(errorsByDealId.Count == 0)
+			{
+				return;
+			}
+
+			var dealIds = errorsByDealId.Keys.ToArray();
+
+			using(var uow = _unitOfWorkFactory.CreateWithoutRoot(
+				$"Сервис {nameof(MovementDocumentBitrixDealsService)}. Сохранение ошибок сделок по перемещениям"))
+			{
+				var deals = _dealRepository
+					.Get(uow, x => dealIds.Contains(x.Id) && x.Status == MovementDocumentBitrixRequestStatus.DealNotCreated)
+					.ToList();
+
+				var now = DateTime.UtcNow;
+
+				foreach(var deal in deals)
+				{
+					deal.Status = MovementDocumentBitrixRequestStatus.DealCreationFailed;
+					deal.LastError = errorsByDealId[deal.Id];
+					deal.LastUpdateDate = now;
+
+					await uow.SaveAsync(deal, cancellationToken: cancellationToken);
+				}
+
+				await uow.CommitAsync(cancellationToken);
+			}
+		}
+	}
+}
