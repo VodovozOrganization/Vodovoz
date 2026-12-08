@@ -44,9 +44,9 @@ namespace Vodovoz.Core.Domain.Documents
 		}
 
 		/// <summary>
-		/// Статус заявки
+		/// Статус сделки
 		/// </summary>
-		[Display(Name = "Статус заявки")]
+		[Display(Name = "Статус сделки")]
 		public virtual MovementDocumentBitrixRequestStatus Status
 		{
 			get => _status;
@@ -74,9 +74,9 @@ namespace Vodovoz.Core.Domain.Documents
 		}
 
 		/// <summary>
-		/// Идентификатор заявки в Битрикс24
+		/// Идентификатор сделки в Битрикс24
 		/// </summary>
-		[Display(Name = "Идентификатор заявки в Битрикс24")]
+		[Display(Name = "Идентификатор сделки в Битрикс24")]
 		public virtual long? BitrixItemId
 		{
 			get => _bitrixItemId;
@@ -84,7 +84,7 @@ namespace Vodovoz.Core.Domain.Documents
 		}
 
 		/// <summary>
-		/// Причина ошибки при обработке заявки
+		/// Причина ошибки при обработке сделки
 		/// </summary>
 		[Display(Name = "Ошибка")]
 		public virtual string LastError

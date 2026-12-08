@@ -4,12 +4,12 @@ using Vodovoz.Core.Domain.Documents;
 namespace Vodovoz.Core.Data.NHibernate.Mapping.Documents
 {
 	/// <summary>
-	/// Маппинг записи на создание заявки в Битрикс24 по перемещению
+	/// Маппинг записи на создание сделки в Битрикс24 по перемещению
 	/// </summary>
 	public class MovementDocumentBitrixDealMap : ClassMap<MovementDocumentBitrixDeal>
 	{
 		/// <summary>
-		/// Настройка хранения записи на создание заявки
+		/// Настройка хранения записи на создание сделки
 		/// </summary>
 		public MovementDocumentBitrixDealMap()
 		{

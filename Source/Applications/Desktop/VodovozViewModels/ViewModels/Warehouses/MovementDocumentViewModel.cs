@@ -17,7 +17,6 @@ using System.ComponentModel;
 using System.Linq;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Employees;
-using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Users.Settings;
 using Vodovoz.Core.Domain.Warehouses;
 using Vodovoz.Domain.Documents.MovementDocuments;
@@ -70,7 +69,6 @@ namespace Vodovoz.ViewModels.Warehouses
 		private readonly IFileDialogService _fileDialogService;
 		private readonly IMovementDocumentService _movementDocumentService;
 		private readonly IBitrixNotificationsSendSettings _bitrixNotificationsSendSettings;
-		private readonly IGenericRepository<MovementDocumentBitrixDeal> _movementDocumentBitrixDealRepository;
 		private UserSettings _currentUserSettings;
 		private Employee _currentEmployee;
 		private bool _canEditRectroactively;
@@ -109,7 +107,6 @@ namespace Vodovoz.ViewModels.Warehouses
 			IFileDialogService fileDialogService,
 			IMovementDocumentService movementDocumentService,
 			IBitrixNotificationsSendSettings bitrixNotificationsSendSettings,
-			IGenericRepository<MovementDocumentBitrixDeal> movementDocumentBitrixDealRepository,
 			ILifetimeScope scope)
 			: base(uowBuilder, unitOfWorkFactory, commonServices, navigationManager)
 		{
@@ -143,8 +140,6 @@ namespace Vodovoz.ViewModels.Warehouses
 			_movementDocumentService = movementDocumentService ?? throw new ArgumentNullException(nameof(movementDocumentService));
 			_bitrixNotificationsSendSettings = bitrixNotificationsSendSettings
 				?? throw new ArgumentNullException(nameof(bitrixNotificationsSendSettings));
-			_movementDocumentBitrixDealRepository =
-				movementDocumentBitrixDealRepository ?? throw new ArgumentNullException(nameof(movementDocumentBitrixDealRepository));
 			_scope = scope ?? throw new ArgumentNullException(nameof(scope));
 			
 			ResolveInnerDependencies();
@@ -620,12 +615,27 @@ namespace Vodovoz.ViewModels.Warehouses
 					_sendCommand = new DelegateCommand(
 						() =>
 						{
+							var isNewDocument = Entity.Status == MovementDocumentStatus.New;
+
 							if(!SendMovementDocument())
 							{
 								return;
 							}
 
-							SaveAndClose();
+							if(!isNewDocument || !NeedCreateMovementDocumentBitrixDeal())
+							{
+								SaveAndClose();
+								return;
+							}
+
+							if(!Save())
+							{
+								return;
+							}
+
+							CreateMovementDocumentBitrixDeal();
+
+							Close(false, CloseSource.Save);
 						},
 						() => CanSend
 					);
@@ -646,29 +656,20 @@ namespace Vodovoz.ViewModels.Warehouses
 			return true;
 		}
 
-		protected override bool BeforeSave()
+		private bool NeedCreateMovementDocumentBitrixDeal()
 		{
-			TryCreateMovementDocumentBitrixDeal();
-
-			return true;
-		}
-
-		private void TryCreateMovementDocumentBitrixDeal()
-		{
-			var targetWarehouseIds = _bitrixNotificationsSendSettings.AhoMovementRequestTargetWarehouseIds;
-
-			var isBitrixDealExistsOrNotValidStatus =
-				(Entity.Id != 0
-					&& _movementDocumentBitrixDealRepository.GetFirstOrDefault(UoW, x => x.MovementDocumentId == Entity.Id) != null)
-				|| Entity.Status != MovementDocumentStatus.Sended;
-
-			if(isBitrixDealExistsOrNotValidStatus || !targetWarehouseIds.Contains(Entity.ToWarehouse.Id))
+			if(Entity.Status != MovementDocumentStatus.Sended || Entity.ToWarehouse is null)
 			{
-				return;
+				return false;
 			}
 
-			UoW.Session.Flush();
+			var targetWarehouseIds = _bitrixNotificationsSendSettings.AhoMovementRequestTargetWarehouseIds;
 
+			return targetWarehouseIds.Contains(Entity.ToWarehouse.Id);
+		}
+
+		private void CreateMovementDocumentBitrixDeal()
+		{
 			var deal = new MovementDocumentBitrixDeal
 			{
 				MovementDocumentId = Entity.Id,
@@ -677,6 +678,7 @@ namespace Vodovoz.ViewModels.Warehouses
 			};
 
 			UoW.Save(deal);
+			UoW.Commit();
 		}
 
 		public bool CanReceive => CanEdit && Entity.CanReceive && HasAccessToStorageTo;
