@@ -1,4 +1,4 @@
-﻿using NHibernate;
+using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Linq;
 using NHibernate.SqlCommand;
@@ -879,8 +879,18 @@ select
 	(select GET_PERSON_NAME_WITH_INITIALS(e.last_name, e.name, e.patronymic) from employees e
 		where e.id = coalesce(eir.author_id, (select o.author_employee_id from orders o
 			where o.id = eir.order_id and eir.source = 'None'
-				and eir.order_document_type in ('Bill', 'SpecialBill')))) as :manual_request_author,
-	eir.order_document_type as :order_document_type,
+				and (case eir.source_document_type
+					when 'OrderDocument' then (select od.type from order_documents od where od.id = eir.source_document_id)
+					when 'OrderWithoutShipmentForDebt' then 'BillWSForDebt'
+					when 'OrderWithoutShipmentForAdvancePayment' then 'BillWSForAdvancePayment'
+					when 'OrderWithoutShipmentForPayment' then 'BillWSForPayment'
+					else eir.source_document_type end) in ('Bill', 'SpecialBill')))) as :manual_request_author,
+	(case eir.source_document_type
+		when 'OrderDocument' then (select od.type from order_documents od where od.id = eir.source_document_id)
+		when 'OrderWithoutShipmentForDebt' then 'BillWSForDebt'
+		when 'OrderWithoutShipmentForAdvancePayment' then 'BillWSForAdvancePayment'
+		when 'OrderWithoutShipmentForPayment' then 'BillWSForPayment'
+		else eir.source_document_type end) as :order_document_type,
 	et.id as :task_id,
 	coalesce(et.`type`, 'InformalOrderDocument') as :task_type,
 	et.document_type as :formal_document_type,
@@ -899,7 +909,12 @@ left join edo_tasks et on et.id = eir.order_document_task_id
 left join edo_outgoing_documents eod on eod.informal_document_task_id = et.id
 where eir.order_id = :order_id
 	and (et.`type` in ('Document', 'Receipt', 'Tender', 'InformalOrderDocument', 'SaveCode', 'Withdrawal')
-		or (et.id is null and eir.order_document_type in ('Bill', 'SpecialBill')))
+		or (et.id is null and (case eir.source_document_type
+			when 'OrderDocument' then (select od.type from order_documents od where od.id = eir.source_document_id)
+			when 'OrderWithoutShipmentForDebt' then 'BillWSForDebt'
+			when 'OrderWithoutShipmentForAdvancePayment' then 'BillWSForAdvancePayment'
+			when 'OrderWithoutShipmentForPayment' then 'BillWSForPayment'
+			else eir.source_document_type end) in ('Bill', 'SpecialBill')))
 ;
 ";
 

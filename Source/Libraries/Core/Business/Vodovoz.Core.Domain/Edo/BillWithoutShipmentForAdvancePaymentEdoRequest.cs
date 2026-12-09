@@ -1,5 +1,3 @@
-using Vodovoz.Core.Domain.Orders;
-
 namespace Vodovoz.Core.Domain.Edo
 {
 	/// <summary>
@@ -7,9 +5,5 @@ namespace Vodovoz.Core.Domain.Edo
 	/// </summary>
 	public class BillWithoutShipmentForAdvancePaymentEdoRequest : InformalEdoRequest
 	{
-		/// <summary>
-		/// Тип отправляемого счета
-		/// </summary>
-		public override OrderDocumentType OrderDocumentType => OrderDocumentType.BillWSForAdvancePayment;
 	}
 }

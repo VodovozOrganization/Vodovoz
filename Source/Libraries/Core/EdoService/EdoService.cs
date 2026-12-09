@@ -1,8 +1,9 @@
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using Edo.Admin;
 using Edo.Contracts.Messages.Events;
 using Edo.Transport;
 using EdoService.Library.Factories;
+using EdoService.Library.Services;
 using Gamma.Utilities;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -61,6 +62,7 @@ namespace EdoService.Library
 		private readonly IOrderEdoTaskCreatedEventPublisher _orderEdoTaskCreatedEventPublisher;
 		private readonly IEnumerable<IInformalEdoRequestFactory> _requestFactories;
 		private readonly IManualEdoRequestFactory _manualEdoRequestFactory;
+		private readonly IBillEdoDocumentFactory _billEdoDocumentFactory;
 		// UoW передаётся параметром: класс вызывается и с десктопа, где у диалогов свои UoW.
 		// GetPublishEndpoint(uow) пишет сообщение в таблицы outbox в транзакции этого UoW.
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
@@ -120,6 +122,7 @@ namespace EdoService.Library
 			IOrderEdoTaskCreatedEventPublisher orderEdoTaskCreatedEventPublisher,
 			IEnumerable<IInformalEdoRequestFactory> requestFactories,
 			IManualEdoRequestFactory manualEdoRequestFactory,
+			IBillEdoDocumentFactory billEdoDocumentFactory,
 			IUnitOfWorkOutbox<IBus> outbox
 			)
 		{
@@ -142,6 +145,7 @@ namespace EdoService.Library
 				?? throw new ArgumentNullException(nameof(orderEdoTaskCreatedEventPublisher));
 			_requestFactories = requestFactories ?? throw new ArgumentNullException(nameof(requestFactories));
 			_manualEdoRequestFactory = manualEdoRequestFactory ?? throw new ArgumentNullException(nameof(manualEdoRequestFactory));
+			_billEdoDocumentFactory = billEdoDocumentFactory ?? throw new ArgumentNullException(nameof(billEdoDocumentFactory));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 		}
 
@@ -387,22 +391,109 @@ namespace EdoService.Library
 		}
 
 		/// <inheritdoc />
+		public Result<string> CreateBillEdoRequest(Order order, OrderDocumentType type)
+		{
+			if(order == null)
+			{
+				return Result.Failure<string>(new Error("EdoBillOrderNotFound", "Заказ счета не найден"));
+			}
+
+			using(var uow = _uowFactory.CreateWithoutRoot("Создание заявки на отправку счета по ЭДО"))
+			{
+				var result = CreateBillEdoRequest(uow, order, type);
+				if(result.IsFailure)
+				{
+					return result;
+				}
+
+				uow.Commit();
+				return result;
+			}
+		}
+
+		/// <inheritdoc />
+		public Result<string> CreateBillEdoRequest(IUnitOfWork uow, Order order, OrderDocumentType type)
+		{
+			if(uow == null)
+			{
+				throw new ArgumentNullException(nameof(uow));
+			}
+			if(order == null)
+			{
+				return Result.Failure<string>(new Error("EdoBillOrderNotFound", "Заказ счета не найден"));
+			}
+
+			var document = order.OrderDocuments.FirstOrDefault(x => x.Type == type);
+			if(document == null)
+			{
+				return Result.Failure<string>(new Error("EdoBillDocumentNotFound", "В заказе отсутствует счет для отправки"));
+			}
+
+			var existingRequest = uow.GetAll<InformalEdoRequest>()
+				.FirstOrDefault(x => x.SourceDocumentId == document.Id
+					&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled));
+
+			if(existingRequest != null)
+			{
+				if(existingRequest.Task == null)
+				{
+					_outbox.GetPublishEndpoint(uow)
+						.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = existingRequest.Id })
+						.GetAwaiter()
+						.GetResult();
+				}
+
+				return Result.Success("Заявка на отправку счета уже создана");
+			}
+
+			var request = BillEdoRequestFactory.CreatePending(type, document.Id, order);
+			request.Source = EdoRequestSource.Manual;
+			request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
+
+			uow.Save(request);
+			_outbox.GetPublishEndpoint(uow)
+				.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = request.Id })
+				.GetAwaiter()
+				.GetResult();
+
+			return Result.Success("Заявка на отправку счета создана");
+		}
+
+		/// <inheritdoc />
 		public Result<string> ResendBillEdoDocument(int taskId)
 		{
 			using(var uow = _uowFactory.CreateWithoutRoot("Повторная отправка счета через ЭДО"))
 			{
-				var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId
-					&& (x.OrderDocumentType == OrderDocumentType.Bill || x.OrderDocumentType == OrderDocumentType.SpecialBill));
-				if(request?.Order == null)
+				var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId);
+				if(request?.Task == null || !request.IsBill)
 				{
 					return Result.Failure<string>(new Error("EdoBillRequestNotFound", "Заявка счета заказа не найдена"));
 				}
 
-				if(request.Task.Status == EdoTaskStatus.New)
+				request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
+				request.Source = EdoRequestSource.Manual;
+
+				var document = uow.GetAll<OutgoingInformalEdoDocument>()
+					.Where(x => x.InformalDocumentTaskId == taskId)
+					.OrderByDescending(x => x.Id)
+					.FirstOrDefault();
+
+				// Зависший счет проталкиваем дальше по стадиям
+				var isStuck = request.Task.Status != EdoTaskStatus.Cancelled
+					&& (request.Task.Status == EdoTaskStatus.New
+						|| request.Task.Status == EdoTaskStatus.Problem
+						|| request.Task.Status == EdoTaskStatus.Waiting
+						|| document == null
+						|| document.Status == EdoDocumentStatus.NotStarted
+						|| document.Status == EdoDocumentStatus.Error
+						|| document.Status == EdoDocumentStatus.Cancelled);
+
+				if(isStuck)
 				{
-					request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
-					request.Source = EdoRequestSource.Manual;
+					request.Task.Status = EdoTaskStatus.New;
 					uow.Save(request);
+					uow.Save(request.Task);
+
 					_outbox.GetPublishEndpoint(uow)
 						.Publish(new InformalOrderDocumenTaskCreatedEvent { InformalOrderDocumentTaskId = taskId })
 						.GetAwaiter()
@@ -411,34 +502,52 @@ namespace EdoService.Library
 					return Result.Success("Задача счета отправлена на повторную обработку");
 				}
 
-				var document = uow.GetAll<OutgoingInformalEdoDocument>()
-					.Where(x => x.InformalDocumentTaskId == taskId)
+				var savedBillDocument = uow.GetAll<BillEdoDocument>()
+					.Where(x => x.OrderDocumentTaskId == taskId)
 					.OrderByDescending(x => x.Id)
 					.FirstOrDefault();
-				if(!CanResendBillEdoDocument(request.Task.Status, document?.Status))
+
+				BillEdoDocument currentBillDocument;
+				try
 				{
-					return Result.Failure<string>(new Error("EdoBillCannotBeResent", "Повторная отправка доступна для счета с ошибкой или аннулированного счета"));
+					currentBillDocument = _billEdoDocumentFactory.CreateMetadata(uow, request);
+				}
+				catch(Exception exception)
+				{
+					return Result.Failure<string>(new Error("EdoBillCannotBeResent", exception.Message));
 				}
 
-				var order = uow.GetById<Order>(request.Order.Id);
-				if(order == null)
+				if(!_billEdoDocumentFactory.HasChanges(savedBillDocument, currentBillDocument))
 				{
-					return Result.Failure<string>(new Error("EdoBillOrderNotFound", "Заказ счета не найден"));
+					return Result.Failure<string>(new Error(
+						"EdoBillHasNoChanges",
+						"Данные счета не изменились, повторная отправка не требуется"));
 				}
 
-				if(!QueueBillRequest(uow, order, DocumentContainerType.Bill, request.OrderDocumentType))
+				var order = request.Order == null ? null : uow.GetById<Order>(request.Order.Id);
+				if(request.SourceDocumentId == null || request.SourceDocumentId <= 0)
 				{
-					return Result.Success("Счет уже ожидает подготовки к повторной отправке");
+					return Result.Failure<string>(new Error("EdoBillDocumentNotFound", "В заявке не указан документ счета"));
 				}
 
-				if(request.Task.Status != EdoTaskStatus.Cancelled)
-				{
-					request.Task.ProcessTaskCancellation(EdoTaskStatus.Cancelled,
-						$"Новая ручная переотправка пользователем {_userService.GetCurrentUser().Name}");
-					uow.Save(request.Task);
-				}
+				var newRequest = BillEdoRequestFactory.CreatePending(
+					request.OrderDocumentType,
+					request.SourceDocumentId.Value,
+					order);
+				newRequest.Author = _employeeService.GetEmployeeForCurrentUser(uow);
+				newRequest.Source = EdoRequestSource.Manual;
+				uow.Save(newRequest);
 
+				request.Task.ProcessTaskCancellation(EdoTaskStatus.Cancelled,
+					$"Новая ручная переотправка пользователем {_userService.GetCurrentUser().Name}");
+				uow.Save(request.Task);
+
+				_outbox.GetPublishEndpoint(uow)
+					.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = newRequest.Id })
+					.GetAwaiter()
+					.GetResult();
 				uow.Commit();
+
 				return Result.Success("Счет поставлен на повторную отправку через ЭДО");
 			}
 		}
@@ -936,10 +1045,98 @@ namespace EdoService.Library
 			&& _resendableEdoDocumentStatuses.Contains(status.Value);
 
 		/// <inheritdoc />
-		public bool CanResendBillEdoDocument(EdoTaskStatus taskStatus, EdoDocumentStatus? documentStatus) =>
-			taskStatus == EdoTaskStatus.New
-			|| CanResendEdoDocument(documentStatus)
-			|| (taskStatus == EdoTaskStatus.Problem && documentStatus == EdoDocumentStatus.NotStarted);
+		public bool CanResendBillEdoDocument(int taskId)
+		{
+			using(var uow = _uowFactory.CreateWithoutRoot())
+			{
+				var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId);
+				if(request?.Task == null || !request.IsBill)
+				{
+					return false;
+				}
+
+				if(request.Task.Status == EdoTaskStatus.New
+					|| request.Task.Status == EdoTaskStatus.Problem
+					|| request.Task.Status == EdoTaskStatus.Waiting)
+				{
+					return true;
+				}
+
+				var document = uow.GetAll<OutgoingInformalEdoDocument>()
+					.Where(x => x.InformalDocumentTaskId == taskId)
+					.OrderByDescending(x => x.Id)
+					.FirstOrDefault();
+
+				if(document == null
+					|| document.Status == EdoDocumentStatus.Error
+					|| document.Status == EdoDocumentStatus.Cancelled)
+				{
+					return true;
+				}
+
+				if(document.Status != EdoDocumentStatus.InProgress
+					&& document.Status != EdoDocumentStatus.Sent
+					&& document.Status != EdoDocumentStatus.Succeed)
+				{
+					return false;
+				}
+
+				var savedBillDocument = uow.GetAll<BillEdoDocument>()
+					.Where(x => x.OrderDocumentTaskId == taskId)
+					.OrderByDescending(x => x.Id)
+					.FirstOrDefault();
+
+				try
+				{
+					var currentBillDocument = _billEdoDocumentFactory.CreateMetadata(uow, request);
+					return _billEdoDocumentFactory.HasChanges(savedBillDocument, currentBillDocument);
+				}
+				catch(Exception exception)
+				{
+					_logger.LogWarning(exception, "Не удалось проверить изменения счета по задаче ЭДО №{TaskId}", taskId);
+					return false;
+				}
+			}
+		}
+
+		/// <inheritdoc />
+		public bool CanResendBillEdoRequest(int requestId)
+		{
+			using(var uow = _uowFactory.CreateWithoutRoot())
+			{
+				var request = uow.GetById<InformalEdoRequest>(requestId);
+				return request != null && request.IsBill;
+			}
+		}
+
+		/// <inheritdoc />
+		public Result<string> ResendBillEdoRequest(int requestId)
+		{
+			using(var uow = _uowFactory.CreateWithoutRoot("Проталкивание заявки счета через ЭДО"))
+			{
+				var request = uow.GetById<InformalEdoRequest>(requestId);
+				if(request == null || !request.IsBill)
+				{
+					return Result.Failure<string>(new Error("EdoBillRequestNotFound", "Заявка счета заказа не найдена"));
+				}
+
+				if(request.Task != null)
+				{
+					return ResendBillEdoDocument(request.Task.Id);
+				}
+
+				request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
+				request.Source = EdoRequestSource.Manual;
+				uow.Save(request);
+				_outbox.GetPublishEndpoint(uow)
+					.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = request.Id })
+					.GetAwaiter()
+					.GetResult();
+				uow.Commit();
+
+				return Result.Success("Заявка счета отправлена на обработку");
+			}
+		}
 
 		private static int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int taskId)
 		{
@@ -1087,16 +1284,29 @@ namespace EdoService.Library
 					throw new NotImplementedException($"Не поддерживаемый тип {type.GetEnumDisplayName()}");
 			}
 
-			if(uow.GetAll<InformalEdoRequest>().Any(x => x.SourceDocumentId == request.SourceDocumentId
-				&& x.OrderDocumentType == request.OrderDocumentType && x.DocumentSnapshot == null
-				&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled)))
+			var existingRequest = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.SourceDocumentId == request.SourceDocumentId
+				&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled));
+
+			if(existingRequest != null)
 			{
+				if(existingRequest.Task == null)
+				{
+					_outbox.GetPublishEndpoint(uow)
+						.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = existingRequest.Id })
+						.GetAwaiter()
+						.GetResult();
+				}
+
 				return false;
 			}
 
 			request.Source = request.Order == null ? EdoRequestSource.OrderWithoutShipment : EdoRequestSource.Manual;
 			request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
 			uow.Save(request);
+			_outbox.GetPublishEndpoint(uow)
+				.Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = request.Id })
+				.GetAwaiter()
+				.GetResult();
 			return true;
 		}
 
@@ -1299,7 +1509,12 @@ namespace EdoService.Library
 					var factory = _requestFactories.FirstOrDefault(f => f.CanCreateFor(type))
 						?? throw new NotSupportedException($"Не найден фабричный метод для типа документа {type}");
 
+					var document = order.OrderDocuments.FirstOrDefault(x => x.Type == type)
+						?? throw new InvalidOperationException($"В заказе отсутствует документ для отправки {type}");
+
 					informalRequest = factory.Create(order);
+					informalRequest.SourceDocumentId = document.Id;
+					informalRequest.OrderDocumentType = type;
 					uow.Save(informalRequest);
 				}
 

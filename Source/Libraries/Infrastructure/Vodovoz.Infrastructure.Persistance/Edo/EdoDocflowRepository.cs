@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -193,12 +193,18 @@ select
 	eod.document_type as :edo_document_type,
 	et.status as :edo_task_status,
 	eod.status as :edo_document_status,
-	eir.order_document_type as :order_document_type
+	(case eir.source_document_type
+		when 'OrderDocument' then (select od.type from order_documents od where od.id = eir.source_document_id)
+		when 'OrderWithoutShipmentForDebt' then 'BillWSForDebt'
+		when 'OrderWithoutShipmentForAdvancePayment' then 'BillWSForAdvancePayment'
+		when 'OrderWithoutShipmentForPayment' then 'BillWSForPayment'
+		else eir.source_document_type end) as :order_document_type
 from (
 	select
 		eir.order_id,
 		eir.order_document_task_id,
-		eir.order_document_type,
+		eir.source_document_type,
+		eir.source_document_id,
 		eir.`time`
 	from edo_informal_requests eir
 	join orders o on o.id = eir.order_id

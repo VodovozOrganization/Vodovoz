@@ -1,4 +1,4 @@
-﻿using EdoService.Library.Services;
+using EdoService.Library.Services;
 using EdoService.Library.Factories;
 using Microsoft.Extensions.DependencyInjection;
 using QS.Report;
@@ -13,7 +13,6 @@ namespace EdoDocumentsPreparer
 		{
 			services
 				.AddScoped<PrintableDocumentSaver>()
-				.AddScoped<IBillEdoRequestFactory, BillEdoRequestFactory>()
 				.AddScoped<IBillEdoRequestSender, BillEdoRequestSender>()
 				.AddScoped<IReportInfoFactory, DefaultReportInfoFactory>()
 				.AddScoped<ICounterpartyEdoAccountController, CounterpartyEdoAccountController>();

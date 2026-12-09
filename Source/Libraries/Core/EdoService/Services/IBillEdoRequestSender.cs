@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Edo;
@@ -8,9 +8,9 @@ namespace EdoService.Library.Services
 	public interface IBillEdoRequestSender
 	{
 		/// <summary>
-		/// Сохраняет подготовленную заявку счета и событие её создания в одной транзакции
+		/// Сохраняет заявку на отправку счета и публикует событие её создания
 		/// </summary>
-		/// <param name="request">Заявка со снимком счета без созданной задачи</param>
+		/// <param name="request">Заявка без созданной задачи</param>
 		/// <param name="source">Источник запуска отправки</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Идентификатор сохраненной заявки</returns>
@@ -21,7 +21,7 @@ namespace EdoService.Library.Services
 		/// Сохраняет заявку, событие её создания и изменения инициатора в одной транзакции
 		/// </summary>
 		/// <param name="uow">Единица работы инициатора отправки</param>
-		/// <param name="request">Заявка со снимком счета без созданной задачи</param>
+		/// <param name="request">Заявка без созданной задачи</param>
 		/// <param name="source">Источник запуска отправки</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Идентификатор сохраненной заявки</returns>

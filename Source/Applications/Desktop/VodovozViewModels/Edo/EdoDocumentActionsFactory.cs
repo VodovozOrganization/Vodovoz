@@ -1,4 +1,4 @@
-﻿using EdoService.Library;
+using EdoService.Library;
 using Gamma.Binding.Core;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -88,20 +88,26 @@ namespace Vodovoz.ViewModels.Edo
 
 		private void CreateBillActions(List<BusyCommand> actions, EdoInOrderDocumentNode document, Action onActionCompleted)
 		{
-			if(document.TaskId <= 0 || !_currentPermissionService.ValidatePresetPermission("can_resend_edo_documents")
-				|| !_edoService.CanResendBillEdoDocument(document.TaskStatus, document.EdoDocumentStatus))
+			var canResend = document.TaskId > 0
+				? _edoService.CanResendBillEdoDocument(document.TaskId)
+				: _edoService.CanResendBillEdoRequest(document.RequestId);
+
+			if(!_currentPermissionService.ValidatePresetPermission("can_resend_edo_documents") || !canResend)
 			{
 				return;
 			}
 
 			actions.Add(new BusyCommand("Переотправить", () =>
 			{
-				if(IsResendBlockedByClosedPeriod(document.TaskId))
+				if(document.TaskId > 0 && IsResendBlockedByClosedPeriod(document.TaskId))
 				{
 					return;
 				}
 
-				var result = _edoService.ResendBillEdoDocument(document.TaskId);
+				var result = document.TaskId > 0
+					? _edoService.ResendBillEdoDocument(document.TaskId)
+					: _edoService.ResendBillEdoRequest(document.RequestId);
+
 				ShowResult(result);
 				if(result.IsSuccess)
 				{

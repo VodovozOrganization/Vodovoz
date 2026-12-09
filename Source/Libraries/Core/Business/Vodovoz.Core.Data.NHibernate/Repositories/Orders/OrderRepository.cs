@@ -1,4 +1,4 @@
-﻿using NHibernate.Linq;
+using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -32,7 +32,9 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Orders
 						   on order.Contract.Id equals contract.Id
 					   join organization in uow.Session.Query<OrganizationEntity>()
 						   on contract.Organization.Id equals organization.Id
-					   join er in uow.Session.Query<EquipmentTransferEdoRequest>() on order.Id equals er.Order.Id into edoRequests
+					   join er in uow.Session.Query<OrderDocumentEdoRequest>()
+						   .Where(x => x.OrderDocumentType == OrderDocumentType.EquipmentTransfer)
+						   on order.Id equals er.Order.Id into edoRequests
 					   from edoRequest in edoRequests.DefaultIfEmpty()
 					   join defaultEdoAccount in uow.Session.Query<CounterpartyEdoAccountEntity>()
 						   on new { a = client.Id, b = (int?)contract.Organization.Id, c = true }

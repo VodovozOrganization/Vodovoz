@@ -1,4 +1,4 @@
-﻿using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Edo;
 
 namespace Edo.Scheduler
 {
@@ -12,7 +12,7 @@ namespace Edo.Scheduler
 		/// </summary>
 		/// <param name="edoRequest"></param>
 		/// <returns></returns>
-		public EdoTask CreateTask(EquipmentTransferEdoRequest edoRequest)
+		public EdoTask CreateTask(InformalEdoRequest edoRequest)
 		{
 			var task = new OrderDocumentEdoTask
 			{

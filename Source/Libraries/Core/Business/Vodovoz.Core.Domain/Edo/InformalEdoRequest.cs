@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Vodovoz.Core.Domain.Orders;
 
 namespace Vodovoz.Core.Domain.Edo
@@ -12,7 +12,6 @@ namespace Vodovoz.Core.Domain.Edo
 		private OrderDocumentEdoTask _task;
 		private OrderDocumentType _orderDocumentType;
 		private int? _sourceDocumentId;
-		private string _documentSnapshot;
 
 		/// <summary>
 		/// Заявка относится к счету на оплату
@@ -24,21 +23,13 @@ namespace Vodovoz.Core.Domain.Edo
 			|| OrderDocumentType == OrderDocumentType.BillWSForPayment;
 
 		/// <summary>
-		/// Идентификатор исходного счета в таблице, определяемой типом документа
+		/// Идентификатор исходного документа, который отправляется по ЭДО.
+		/// Тип документа определяется по ссылке на документ.
 		/// </summary>
 		public virtual int? SourceDocumentId
 		{
 			get => _sourceDocumentId;
 			set => SetField(ref _sourceDocumentId, value);
-		}
-
-		/// <summary>
-		/// Сохраненные реквизиты отправки счета в формате JSON; MainDocumentId определяет ключ PDF в хранилище
-		/// </summary>
-		public virtual string DocumentSnapshot
-		{
-			get => _documentSnapshot;
-			set => SetField(ref _documentSnapshot, value);
 		}
 
 		/// <summary>
@@ -60,16 +51,17 @@ namespace Vodovoz.Core.Domain.Edo
 			get => _task;
 			set => SetField(ref _task, value);
 		}
+
 		public override EdoDocumentType DocumentType => EdoDocumentType.InformalOrderDocument;
 
 		/// <summary>
-		/// Тип документа заказа
+		/// Тип документа заказа. Читается из документа, на который ссылается заявка.
 		/// </summary>
 		[Display(Name = "Тип документа заказа")]
 		public virtual OrderDocumentType OrderDocumentType
 		{
 			get => _orderDocumentType;
-			protected set => SetField(ref _orderDocumentType, value);
+			set => SetField(ref _orderDocumentType, value);
 		}
 	}
 }
