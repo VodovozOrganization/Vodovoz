@@ -163,6 +163,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 			IUnitOfWork uow,
 			DateTime startDate,
 			DateTime endDate,
+			DateTime closedPeriodDate,
 			CancellationToken cancellationToken)
 		{
 			ReceiptEdoTask taskAlias = null;
@@ -177,14 +178,13 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 				.Where(() => edoFiscalDocument.Status == FiscalDocumentStatus.Failed)
 				.And(() => (edoFiscalDocument.StatusChangeTime <= endDate && edoFiscalDocument.StatusChangeTime >= startDate)
 					|| (edoFiscalDocument.StatusChangeTime == null && edoFiscalDocument.CreationTime <= endDate && edoFiscalDocument.CreationTime >= startDate))
-				.And(() => edoFiscalDocument.CheckoutTime >= startDate)
 				.And(() => taskAlias.Status != EdoTaskStatus.Completed)
 				.And(() => taskAlias.Status != EdoTaskStatus.Cancelled)
 				.And(Restrictions.Disjunction()
-					.Add(Restrictions.Where(() => orderAlias.DeliveryDate >= startDate.Date))
+					.Add(Restrictions.Where(() => orderAlias.DeliveryDate >= closedPeriodDate.Date))
 					.Add(Restrictions.And(
 						Restrictions.IsNull(Projections.Property(() => orderAlias.DeliveryDate)),
-						Restrictions.Where(() => edoFiscalDocument.CheckoutTime >= startDate.Date))))
+						Restrictions.Where(() => edoFiscalDocument.CheckoutTime >= closedPeriodDate.Date))))
 				.Select(Projections.Property(() => edoFiscalDocument.Id))
 				.ListAsync<int>(cancellationToken);
 		}

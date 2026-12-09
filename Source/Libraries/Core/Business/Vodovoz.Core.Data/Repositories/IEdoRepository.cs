@@ -54,14 +54,16 @@ namespace Vodovoz.Core.Data.Repositories
 		/// подлежащих повторной обработке за указанный период времени
 		/// </summary>
 		/// <param name="uow">Сессия базы данных (Unit of Work)</param>
-		/// <param name="startDate">Начальная дата периода выборки (нижняя граница: за последние N дней с учетом закрытого бухгалтерского периода)</param>
-		/// <param name="endDate">Конечная дата периода выборки (верхняя граница: чеки с ошибкой старше X часов для исключения свежих документов)</param>
+		/// <param name="startDate">Нижняя граница даты падения/создания чека (за последние N дней)</param>
+		/// <param name="endDate">Верхняя граница даты падения/создания чека (чеки с ошибкой старше X часов для исключения свежих документов)</param>
+		/// <param name="closedPeriodDate">Нижняя граница открытого бухгалтерского периода (для даты доставки заказа / CheckoutTime)</param>
 		/// <param name="cancellationToken">Токен отмены операции</param>
 		/// <returns>Список идентификаторов фискальных документов</returns>
 		Task<IList<int>> GetFailedFiscalDocumentIdsForReprocessing(
 			IUnitOfWork uow,
 			DateTime startDate,
 			DateTime endDate,
+			DateTime closedPeriodDate,
 			CancellationToken cancellationToken);
 
 		/// <summary>
