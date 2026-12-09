@@ -36,6 +36,7 @@ namespace EdoServices.Tests
 		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 		private readonly IEdoRepository _edoRepository = Substitute.For<IEdoRepository>();
+		private readonly ILogger<EdoCancellationService> _logger = Substitute.For<ILogger<EdoCancellationService>>();
 		private readonly EdoCancellationService _service;
 
 		public EdoCancellationServiceAggregateCodesTests()
@@ -52,7 +53,7 @@ namespace EdoServices.Tests
 				Substitute.For<Notifications.Infrastructure.INotificationPublisher<EdoNotifications.Contracts.EdoNotificationMessage>>());
 
 			_service = new EdoCancellationService(
-				Substitute.For<ILogger<EdoCancellationService>>(),
+				_logger,
 				_uow,
 				validator,
 				problemRegistrar,
@@ -74,6 +75,30 @@ namespace EdoServices.Tests
 
 			await AssertAggregatesNotDeletedAsync();
 			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+		}
+
+		[Fact]
+		public async Task CancelReceiptTask_KeptAggregateCodesLoggedUpToPallet()
+		{
+			var task = new ReceiptEdoTask { Id = _taskId, FormalEdoRequest = Request(ReasonForLeaving.ForOwnNeeds) };
+			AddItem(task);
+			var group = Group();
+			var pallet = new TrueMarkTransportCode { Id = _nextId++, RawCode = "pallet-raw-code" };
+			pallet.AddInnerGroupCode(group);
+			_trueMarkCodeService.GetAggregateCodesContaining(_uow, Arg.Any<IEnumerable<TrueMarkIdentificationCode>>())
+				.Returns(new TrueMarkAnyCode[] { group, pallet });
+
+			await CancelAsync(task);
+
+			var messages = _logger.ReceivedCalls()
+				.Where(x => x.GetMethodInfo().Name == nameof(ILogger.Log))
+				.Select(x => x.GetArguments()[2]?.ToString() ?? string.Empty)
+				.Where(x => x.Contains("сохранён при отмене"))
+				.ToList();
+			Assert.Equal(2, messages.Count);
+			Assert.Contains(messages, x => x.Contains(group.IdentificationCode));
+			Assert.Contains(messages, x => x.Contains(pallet.RawCode));
+			Assert.All(messages, x => Assert.Contains("документ задачи - не УПД клиенту", x));
 		}
 
 		[Fact]

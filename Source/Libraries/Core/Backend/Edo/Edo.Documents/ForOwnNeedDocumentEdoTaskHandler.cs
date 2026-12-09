@@ -342,11 +342,21 @@ namespace Edo.Documents
 			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
 				aggregateCodes,
 				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
-				GetOrderOrganizationInn(documentEdoTask),
 				cancellationToken);
 
 			// Упаковки документа берутся до применения: удаление упаковки снимает ссылки документа на неё
 			var documentGroupCodeIds = GetDocumentGroupCodeIds(documentEdoTask);
+
+			// Паллеты, которые документ указывает целиком, тоже определяются до применения: оно меняет связи
+			var wholeDocumentRootTransportCodeIds = documentEdoTask.Upd == null
+				? Array.Empty<int>()
+				: _updTransportCodeService.GetCompleteRootTransportCodeIds(documentEdoTask);
+
+			var isWholeDocumentTransportCodeAffected = wholeDocumentRootTransportCodeIds.Any()
+				&& reconciliations.Any(x => x.Code.IsTrueMarkTransportCode
+					&& (x.IsUnfit || x.ChildrenToUnlink.Any())
+					&& wholeDocumentRootTransportCodeIds.Contains(
+						_trueMarkCodeHierarchyService.GetParentGroupCode(_uow, x.Code).TrueMarkTransportCode.Id));
 
 			var applyResult = await _trueMarkCodeHierarchyService.ApplyAggregateCodesReconciliationAsync(
 				_uow,
@@ -358,7 +368,7 @@ namespace Edo.Documents
 			excludedGroupCodeIds.UnionWith(applyResult.ExcludedGroupCodeIds);
 			rootTransportCodeIdsToDetach.UnionWith(applyResult.RootTransportCodeIdsToDetach);
 
-			return reconciliations
+			return isWholeDocumentTransportCodeAffected || reconciliations
 				.Where(x => x.Code.IsTrueMarkGroupCode && (x.IsUnfit || x.ChildrenToUnlink.Any()))
 				.Select(x => x.Code.TrueMarkGroupCode.Id)
 				.Concat(applyResult.ExcludedGroupCodeIds)

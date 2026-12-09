@@ -15,6 +15,7 @@ using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Errors;
 using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Xunit;
 
 namespace Receipt.Dispatcher.Tests
@@ -213,6 +214,55 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Same(pallet, busyPallet.Code.TrueMarkTransportCode);
 			Assert.Equal(TrueMarkAggregateCodeKind.Transport, busyPallet.Kind);
 			Assert.Equal(pallet.RawCode, busyPallet.DisplayCode);
+		}
+
+		[Fact]
+		public async Task ThrowIfTaskCodesUsedInOtherOrdersAsync_ManyCodes_MessageFitsLimit()
+		{
+			var bottles = Enumerable.Range(0, 100).Select(_ => Bottle()).ToArray();
+
+			foreach(var bottle in bottles)
+			{
+				UseAsResultCode(bottle, _otherOrderId);
+			}
+
+			var taskItems = bottles.Select(x => new EdoTaskItem { ProductCode = new AutoTrueMarkProductCode { SourceCode = x } });
+
+			var exception = await Assert.ThrowsAsync<Edo.Common.CodeDuplicatedException>(() =>
+				_service.ThrowIfTaskCodesUsedInOtherOrdersAsync(_uow, taskItems, _ownOrderId, CancellationToken.None));
+
+			AssertFitsLimitWithNotShownCount(exception.Message, bottles.Length);
+		}
+
+		[Fact]
+		public async Task ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync_ManyGroupCodes_MessageFitsLimit()
+		{
+			var groups = Enumerable.Range(0, 50).Select(_ => Group()).ToArray();
+
+			foreach(var group in groups)
+			{
+				UseAsResultCode(group.InnerIdentificationCodes.Last(), _otherOrderId);
+			}
+
+			var groupCodesWithTaskItems = groups.ToDictionary(
+				x => x,
+				x => (IEnumerable<EdoTaskItem>)new[]
+				{
+					new EdoTaskItem { ProductCode = new AutoTrueMarkProductCode { SourceCode = x.InnerIdentificationCodes.First() } }
+				});
+
+			var exception = await Assert.ThrowsAsync<Edo.Common.CodeDuplicatedException>(() =>
+				_service.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(_uow, groupCodesWithTaskItems, _ownOrderId, CancellationToken.None));
+
+			AssertFitsLimitWithNotShownCount(exception.Message, groups.Length);
+		}
+
+		private static void AssertFitsLimitWithNotShownCount(string message, int reasonsCount)
+		{
+			Assert.True(message.Length <= Edo.Common.TrueMarkAggregateCodeConflictException.MaxMessageLength);
+
+			var parts = message.Split("; ");
+			Assert.StartsWith($"и ещё {reasonsCount - (parts.Length - 1)} код", parts.Last());
 		}
 
 		private static string ProblemMessage(TrueMarkCodeUsageInOtherOrder usage) =>

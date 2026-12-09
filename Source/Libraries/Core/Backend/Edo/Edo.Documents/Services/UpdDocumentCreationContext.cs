@@ -54,6 +54,11 @@ namespace Edo.Documents.Services
 			/// </summary>
 			public IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> AggregateCodesWithBottlesInOtherOrders { get; set; } =
 				new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
+
+			/// <summary>
+			/// Id групповых кодов, связи которых при подборе не меняются
+			/// </summary>
+			public ISet<int> GroupCodeIdsWithKeptLinks { get; set; } = new HashSet<int>();
 		}
 	}
 }

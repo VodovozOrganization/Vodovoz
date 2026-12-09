@@ -117,7 +117,6 @@ namespace Receipt.Dispatcher.Tests
 			await _hierarchyService.Received(1).ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 				Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
-				_sellerInn,
 				Arg.Any<CancellationToken>());
 			Assert.Equal(1, PublishedCount<OrderDocumentSendEvent>());
 		}
@@ -159,7 +158,6 @@ namespace Receipt.Dispatcher.Tests
 			await _hierarchyService.Received(1).ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 				Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
-				Arg.Any<string>(),
 				Arg.Any<CancellationToken>());
 		}
 
@@ -239,7 +237,6 @@ namespace Receipt.Dispatcher.Tests
 			await _hierarchyService.DidNotReceive().ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 				Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
-				Arg.Any<string>(),
 				Arg.Any<CancellationToken>());
 		}
 
@@ -308,6 +305,36 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
+		public async Task R1_5_AfterTransfer_UnfitWholePallet_TaskReturnsToFirstProcessing()
+		{
+			var pallet = UseUnfitPalletOverGroup();
+			_transportCodeService.GetCompleteRootTransportCodeIds(_task).Returns(new[] { pallet.Id });
+
+			await _handler.HandleTransferedForOwnNeedsFormalDocument(_task, _statusProvider, default);
+
+			Assert.Null(_task.Upd);
+			Assert.Equal(DocumentEdoTaskStage.New, _task.Stage);
+			Assert.Equal(EdoTaskStatus.New, _task.Status);
+			Assert.Equal(_task.Id, Assert.Single(Published<DocumentTaskCreatedEvent>()).Id);
+			await _transportCodeService.DidNotReceive().DetachIncompleteTransportCodesAsync(
+				Arg.Any<DocumentEdoTask>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
+		}
+
+		[Fact]
+		public async Task AfterTransfer_UnfitPalletNotWholeInUpd_DocumentSent()
+		{
+			UseUnfitPalletOverGroup();
+			_transportCodeService.GetCompleteRootTransportCodeIds(_task).Returns(Array.Empty<int>());
+
+			await _handler.HandleTransferedForOwnNeedsFormalDocument(_task, _statusProvider, default);
+
+			Assert.NotNull(_task.Upd);
+			Assert.Equal(DocumentEdoTaskStage.Sending, _task.Stage);
+			Assert.Empty(Published<DocumentTaskCreatedEvent>());
+			Assert.Equal(1, PublishedCount<OrderDocumentSendEvent>());
+		}
+
+		[Fact]
 		public async Task AfterTransfer_PartialGroupDeleted_TaskNotReturned_PoolCodesKept()
 		{
 			var poolCode = new TrueMarkIdentificationCode { Id = 100, Gtin = "unit-gtin", SerialNumber = "pool", CheckCodeValue = "check" };
@@ -348,6 +375,44 @@ namespace Receipt.Dispatcher.Tests
 			await _transportCodeService.Received(1).DetachIncompleteTransportCodesAsync(
 				_task, Arg.Is<IReadOnlyCollection<int>>(x => x.SequenceEqual(new[] { 100 })), Arg.Any<CancellationToken>());
 			Assert.Equal(1, PublishedCount<OrderDocumentSendEvent>());
+		}
+
+		/// <summary>
+		/// Задача после переноса, упаковка целиком в собранном документе и пригодна, паллета над ней по ЧЗ расформирована
+		/// </summary>
+		private TrueMarkTransportCode UseUnfitPalletOverGroup()
+		{
+			var pallet = new TrueMarkTransportCode { Id = 100, RawCode = "pallet" };
+			pallet.AddInnerGroupCode(_group);
+			_task.Upd = CreateUpd(isGroupWhole: true);
+			_task.Stage = DocumentEdoTaskStage.Transfering;
+			_task.Status = EdoTaskStatus.InProgress;
+			_hierarchyService.GetParentGroupCode(Arg.Any<IUnitOfWork>(), Arg.Any<TrueMarkAnyCode>()).Returns(pallet);
+			_hierarchyService.ReconcileAggregateCodesAsync(
+					Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
+					Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
+					Arg.Any<CancellationToken>())
+				.Returns(new[]
+				{
+					Fit(),
+					TrueMarkAggregateCodeReconciliation.Create(
+						pallet,
+						new Dictionary<string, ProductInstanceStatus>
+						{
+							[pallet.RawCode] = new ProductInstanceStatus
+							{
+								IdentificationCode = pallet.RawCode,
+								Status = ProductInstanceStatusEnum.Disaggregated,
+								Childs = new List<string> { _group.IdentificationCode },
+								OwnerInn = _sellerInn
+							}
+						},
+						new Dictionary<string, EdoTaskItemTrueMarkStatus>(),
+						new[] { _sellerInn })
+				});
+			UseApplyResult();
+
+			return pallet;
 		}
 
 		/// <summary>
@@ -403,7 +468,6 @@ namespace Receipt.Dispatcher.Tests
 			_hierarchyService.ReconcileAggregateCodesAsync(
 					Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 					Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
-					Arg.Any<string>(),
 					Arg.Any<CancellationToken>())
 				.Returns(call => call.ArgAt<IEnumerable<TrueMarkAnyCode>>(0).Any()
 					? new[] { reconciliation }
@@ -437,8 +501,7 @@ namespace Receipt.Dispatcher.Tests
 					}
 				},
 				new Dictionary<string, EdoTaskItemTrueMarkStatus>(),
-				new[] { _sellerInn },
-				_sellerInn);
+				new[] { _sellerInn });
 
 		private EdoUpdDocument CreateUpd(bool isGroupWhole)
 		{

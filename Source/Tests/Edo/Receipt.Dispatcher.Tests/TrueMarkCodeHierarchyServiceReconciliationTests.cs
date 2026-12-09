@@ -227,7 +227,7 @@ namespace Receipt.Dispatcher.Tests
 			FitAnswer(group);
 			FitAnswer(pallet);
 
-			var result = await _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[] { group, pallet }, Known(), _sellerInn, default);
+			var result = await _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[] { group, pallet }, Known(), default);
 
 			var request = Assert.Single(_requests);
 			Assert.Equal(new[] { group.IdentificationCode, pallet.RawCode }.OrderBy(x => x), request.OrderBy(x => x));
@@ -237,7 +237,7 @@ namespace Receipt.Dispatcher.Tests
 		[Fact]
 		public async Task Reconcile_NoAggregateCodes_NoRequest()
 		{
-			var result = await _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[0], Known(), _sellerInn, default);
+			var result = await _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[0], Known(), default);
 
 			Assert.Empty(_requests);
 			Assert.Empty(result);
@@ -252,7 +252,7 @@ namespace Receipt.Dispatcher.Tests
 				.Returns(new ProductInstancesInfoResponse { ErrorMessage = "404 Not Found", NoCodesFound = true });
 
 			await Assert.ThrowsAsync<EdoException>(
-				() => _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[] { group }, Known(), _sellerInn, default));
+				() => _service.ReconcileAggregateCodesAsync(new TrueMarkAnyCode[] { group }, Known(), default));
 		}
 
 		[Fact]
@@ -268,7 +268,6 @@ namespace Receipt.Dispatcher.Tests
 			var result = await _service.ReconcileAggregateCodesAsync(
 				new TrueMarkAnyCode[] { unfitGroup, excludedGroup, pallet },
 				Known(),
-				_sellerInn,
 				default);
 
 			var conflictsWithoutRoot = Assert.Throws<TrueMarkAggregateCodeConflictException>(
@@ -298,7 +297,7 @@ namespace Receipt.Dispatcher.Tests
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
 			params TrueMarkAnyCode[] aggregateCodes)
 		{
-			var reconciliations = await _service.ReconcileAggregateCodesAsync(aggregateCodes, itemsStatuses, _sellerInn, default);
+			var reconciliations = await _service.ReconcileAggregateCodesAsync(aggregateCodes, itemsStatuses, default);
 
 			return await _service.ApplyAggregateCodesReconciliationAsync(_uow, reconciliations, _edoTaskId, _orderId, default);
 		}

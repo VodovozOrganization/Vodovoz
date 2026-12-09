@@ -57,9 +57,10 @@ namespace Edo.Common.Services
 					.Select(x => TrueMarkCodeErrors.CreateTrueMarkCodeIsAlreadyUsedInOrder(
 						x.Code.IdentificationCode,
 						x.OrderId,
-						x.ProductCodeId).Message);
+						x.ProductCodeId).Message)
+					.ToList();
 
-				throw new CodeDuplicatedException(string.Join("; ", messages));
+				throw new CodeDuplicatedException(messages);
 			}
 		}
 
@@ -235,7 +236,7 @@ namespace Edo.Common.Services
 
 			if(messages.Any())
 			{
-				throw new CodeDuplicatedException(string.Join("; ", messages));
+				throw new CodeDuplicatedException(messages);
 			}
 		}
 

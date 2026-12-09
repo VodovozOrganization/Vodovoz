@@ -93,15 +93,57 @@ namespace Receipt.Dispatcher.Tests
 			AssertExcluded(result, "в ЧЗ принадлежит другой организации");
 		}
 
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void OtherOurOrganization_SameComposition_Fit(bool isPallet)
+		{
+			var aggregateCode = AggregateCode(isPallet);
+			Answer(aggregateCode, ProductInstanceStatusEnum.Introduced, InnerCodes(aggregateCode), _otherOurInn);
+
+			var result = Classify(aggregateCode);
+
+			Assert.False(result.IsUnfit);
+			Assert.False(result.IsExcludedFromDocument);
+			Assert.Empty(result.ChildrenToUnlink);
+			Assert.Empty(result.Reasons);
+		}
+
 		[Fact]
-		public void OtherOurOrganization_SameComposition_OnOtherOurOrganization()
+		public void OtherOurOrganization_ExtraCodeInComposition_ExcludedCompositionMismatch()
 		{
 			var group = Group(2);
-			Answer(group, ProductInstanceStatusEnum.Introduced, group.InnerIdentificationCodes.Select(x => x.IdentificationCode), _otherOurInn);
+			Answer(
+				group,
+				ProductInstanceStatusEnum.Introduced,
+				InnerCodes(group).Concat(new[] { "unknown-bottle" }),
+				_otherOurInn);
 
 			var result = Classify(group);
 
-			AssertExcluded(result, "в ЧЗ числится на другой нашей организации");
+			AssertExcluded(result, "в ЧЗ в составе есть код unknown-bottle, которого нет в нашей базе");
+		}
+
+		[Fact]
+		public void OtherOurOrganization_Disaggregated_Unfit()
+		{
+			var group = Group(2);
+			Answer(group, ProductInstanceStatusEnum.Disaggregated, InnerCodes(group), _otherOurInn);
+
+			var result = Classify(group);
+
+			Assert.True(result.IsUnfit);
+		}
+
+		[Fact]
+		public void OtherOurOrganization_UnconfirmedStatus_Excluded()
+		{
+			var group = Group(2);
+			Answer(group, ProductInstanceStatusEnum.Emitted, InnerCodes(group), _otherOurInn);
+
+			var result = Classify(group);
+
+			AssertExcluded(result);
 		}
 
 		[Fact]
@@ -254,8 +296,7 @@ namespace Receipt.Dispatcher.Tests
 				aggregateCode,
 				_aggregateCodeStatuses,
 				_itemsStatuses,
-				new[] { _sellerInn, _otherOurInn },
-				_sellerInn);
+				new[] { _sellerInn, _otherOurInn });
 
 		private static void AssertExcluded(TrueMarkAggregateCodeReconciliation result, string expectedReason = null)
 		{
@@ -320,6 +361,21 @@ namespace Receipt.Dispatcher.Tests
 
 			return group;
 		}
+
+		private TrueMarkAnyCode AggregateCode(bool isPallet)
+		{
+			if(!isPallet)
+			{
+				return Group(2);
+			}
+
+			var pallet = Pallet();
+			pallet.AddInnerGroupCode(Group(2));
+			return pallet;
+		}
+
+		private static IEnumerable<string> InnerCodes(TrueMarkAnyCode aggregateCode) =>
+			aggregateCode.GetInnerCodes().Select(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode);
 
 		private TrueMarkTransportCode Pallet() =>
 			new TrueMarkTransportCode { Id = _nextId++, RawCode = "pallet-" + _nextId };

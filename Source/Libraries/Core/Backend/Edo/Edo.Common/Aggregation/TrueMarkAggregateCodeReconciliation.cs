@@ -100,15 +100,13 @@ namespace Edo.Common.Aggregation
 		/// <param name="aggregateCode">Групповой или транспортный код</param>
 		/// <param name="aggregateCodeStatuses">Ответ ЧЗ по агрегатным кодам по коду</param>
 		/// <param name="itemsStatuses">Статусы кодов элементов задачи по коду; код без ответа ЧЗ доказательством не служит</param>
-		/// <param name="ourOrganizationInns">ИНН наших организаций</param>
-		/// <param name="sellerInn">ИНН организации-продавца документа</param>
+		/// <param name="ourOrganizationInns">ИНН наших организаций: владелец агрегатного кода - любая из них</param>
 		/// <returns>Результат сверки агрегатного кода</returns>
 		public static TrueMarkAggregateCodeReconciliation Create(
 			TrueMarkAnyCode aggregateCode,
 			IReadOnlyDictionary<string, ProductInstanceStatus> aggregateCodeStatuses,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
-			IReadOnlyCollection<string> ourOrganizationInns,
-			string sellerInn)
+			IReadOnlyCollection<string> ourOrganizationInns)
 		{
 			if(aggregateCode is null)
 			{
@@ -227,11 +225,6 @@ namespace Edo.Common.Aggregation
 				return Excluded(aggregateCode, TrueMarkAggregateCodeConflictItem.OfAnotherOrganization(key, kind));
 			}
 
-			if(answer.OwnerInn != sellerInn)
-			{
-				return Excluded(aggregateCode, TrueMarkAggregateCodeConflictItem.OnOtherOurOrganization(key, kind));
-			}
-
 			return new TrueMarkAggregateCodeReconciliation(
 				aggregateCode,
 				false,
@@ -240,7 +233,12 @@ namespace Edo.Common.Aggregation
 				Array.Empty<TrueMarkAggregateCodeConflictItem>());
 		}
 
-		private static TrueMarkAggregateCodeKind GetKind(TrueMarkAnyCode code) =>
+		/// <summary>
+		/// Вид агрегатного кода
+		/// </summary>
+		/// <param name="code">Групповой или транспортный код</param>
+		/// <returns>Вид агрегатного кода</returns>
+		public static TrueMarkAggregateCodeKind GetKind(TrueMarkAnyCode code) =>
 			code.IsTrueMarkTransportCode ? TrueMarkAggregateCodeKind.Transport : TrueMarkAggregateCodeKind.Group;
 
 		/// <summary>

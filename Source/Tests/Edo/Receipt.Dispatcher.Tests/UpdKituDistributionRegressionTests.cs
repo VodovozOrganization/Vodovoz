@@ -1,6 +1,7 @@
 ﻿using Edo.Common;
 using Edo.Common.Aggregation;
 using Edo.Common.Services;
+using Edo.Contracts.Messages.Events;
 using Edo.Documents;
 using Edo.Documents.Services;
 using Edo.Problems;
@@ -194,14 +195,20 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task GroupInActiveDocumentOfAnotherTaskGoesAsBottles()
+		public async Task GroupInActiveDocumentOfAnotherTask_BottlesReplacedFromPool_LinksKept()
 		{
 			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			f.UseReplacements(poolCodes);
 			f.UseGroupsInActiveDocuments(77, f.Groups[0]);
 			await f.BuildAndDetach();
 			Assert.Equal(4, f.Codes.Sum(x => x.Quantity));
 			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
-			Assert.Equal(new[] { f.Bottles[0], f.Bottles[1] }, f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode));
+			Assert.Equal(
+				poolCodes.Select(x => x.Id).OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.All(f.Groups[0].InnerIdentificationCodes, w => Assert.Equal(f.Groups[0].Id, w.ParentGroupCodeId));
+			Assert.False(f.IsDeleted(f.Groups[0]));
 			Assert.All(f.Groups, g => Assert.Null(g.ParentTransportCodeId));
 		}
 
@@ -336,16 +343,42 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R1_4b_ExcludedGroup_NotWhole_BottlesIndividually()
+		public async Task R1_4b_ExcludedGroup_NotWhole_BottlesReplacedFromPool_LinksKept()
 		{
 			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			f.UseReplacements(poolCodes);
 
 			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, new[] { f.Groups[0].Id }, default);
 
 			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
 			Assert.Equal(
-				f.Groups[0].InnerIdentificationCodes.Select(x => x.Id).OrderBy(x => x),
+				poolCodes.Select(x => x.Id).OrderBy(x => x),
 				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(f.Groups[0].Id, f.Bottles[0].ParentGroupCodeId);
+			Assert.Equal(f.Groups[0].Id, f.Bottles[1].ParentGroupCodeId);
+		}
+
+		[Fact]
+		public async Task R1_4b_GroupWithoutAnswer_FullOrderQuantity_LinksKept()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			f.UseReplacements(poolCodes);
+			f.UseTrueMarkAnswers(
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.False(f.IsDeleted(f.Groups[0]));
+			Assert.All(f.Groups[0].InnerIdentificationCodes, w => Assert.Equal(f.Groups[0].Id, w.ParentGroupCodeId));
+			Assert.Equal(new[] { f.Bottles[0], f.Bottles[1] }, f.Groups[0].InnerIdentificationCodes);
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				poolCodes.Select(x => x.Id).OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(DocumentEdoTaskStage.Sending, f.Task.Stage);
 		}
 
 		[Fact]
@@ -491,9 +524,99 @@ namespace Receipt.Dispatcher.Tests
 				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
 		}
 
+		[Fact]
+		public async Task Q75_GroupWithReplacedBottles_AfterUpdReset_NotWhole_ReplacementsKept()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			var replacedProductCodes = new[] { f.ProductCodeOf(f.Bottles[0]), f.ProductCodeOf(f.Bottles[1]) };
+			f.UseResultCode(f.Bottles[0], poolCodes[0]);
+			f.UseResultCode(f.Bottles[1], poolCodes[1]);
+			f.UseTrueMarkAnswers(
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				poolCodes.Select(x => x.Id).OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(poolCodes, replacedProductCodes.Select(x => x.ResultCode));
+			await f.TrueMarkApi.DidNotReceive().GetProductInstanceInfoAsync(
+				Arg.Is<IEnumerable<string>>(x => x.Contains(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode(f.Groups[0]))),
+				Arg.Any<CancellationToken>());
+			Assert.All(f.Groups[0].InnerIdentificationCodes, w => Assert.Equal(f.Groups[0].Id, w.ParentGroupCodeId));
+		}
+
+		[Fact]
+		public async Task Q75_RepeatAttemptAfterInvalidPoolCode_GroupWithReplacementNotWhole()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var invalidPoolCode = f.NewPoolCode(true);
+			var validPoolCode = f.NewPoolCode(true);
+			var replacedProductCode = f.ProductCodeOf(f.Bottles[0]);
+			f.UseResultCode(f.Bottles[0], invalidPoolCode);
+			f.UseInvalidCodeReplacements(validPoolCode);
+			f.UseInvalidResultCodeOnFirstValidation(invalidPoolCode);
+			f.UseTrueMarkAnswers(
+				(f.Groups[0], ProductInstanceStatusEnum.Introduced),
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.Same(validPoolCode, replacedProductCode.ResultCode);
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Contains(f.Codes, x => x.IndividualCode == validPoolCode);
+			Assert.DoesNotContain(f.Codes, x => x.IndividualCode == f.Bottles[0]);
+		}
+
+		[Fact]
+		public async Task Q79_GroupsOnOtherOurOrganization_WholeInUpd_TransferCreated_AfterTransferSent()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			f.UseTrueMarkAnswers(
+				Scenario.OtherOurOrganizationInn,
+				(f.Groups[0], ProductInstanceStatusEnum.Introduced),
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+			f.UseItemsOwner(Scenario.OtherOurOrganizationInn);
+			f.UseValidation(readyToSell: false);
+
+			await f.HandleNewAsync();
+
+			var upd = f.Task.Upd;
+			Assert.Equal(f.Groups, f.Codes.Where(x => x.GroupCode != null).Select(x => x.GroupCode));
+			Assert.Empty(f.Codes.Where(x => x.IndividualCode != null));
+			Assert.Equal(new[] { f.Transport.Id }, f.Service.GetCompleteRootTransportCodeIds(f.Task));
+			f.AssertLinksKept();
+			Assert.False(f.IsDeleted(f.Groups[0]) || f.IsDeleted(f.Groups[1]) || f.IsDeleted(f.Transport));
+			await f.PoolCodeProvider.DidNotReceive().TakeValidCodesBatchAsync(
+				Arg.Any<ITrueMarkCodesPool>(), Arg.Any<IDictionary<string, int>>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+			await f.Uow.Received(1).SaveAsync(Arg.Any<TransferEdoRequestIteration>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+			Assert.Equal(DocumentEdoTaskStage.Transfering, f.Task.Stage);
+
+			f.UseTrueMarkAnswers(
+				(f.Groups[0], ProductInstanceStatusEnum.Introduced),
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+			f.UseItemsOwner(Scenario.SellerInn);
+			f.UseValidation(readyToSell: true);
+
+			await f.HandleTransferedAsync();
+
+			Assert.Same(upd, f.Task.Upd);
+			await f.PublishEndpoint.DidNotReceive().Publish(Arg.Any<DocumentTaskCreatedEvent>(), Arg.Any<CancellationToken>());
+			Assert.Equal(DocumentEdoTaskStage.Sending, f.Task.Stage);
+			Assert.Equal(f.Groups, f.Codes.Where(x => x.GroupCode != null).Select(x => x.GroupCode));
+			f.AssertLinksKept();
+		}
+
 		private class Scenario
 		{
 			public const string SellerInn = "0000000000";
+			public const string OtherOurOrganizationInn = "1111111111";
 			public readonly TrueMarkTransportCode Transport = new TrueMarkTransportCode { Id = 1000, RawCode = "transport" };
 			public readonly List<TrueMarkGroupCode> Groups = new List<TrueMarkGroupCode>();
 			public readonly List<TrueMarkIdentificationCode> Bottles = new List<TrueMarkIdentificationCode>();
@@ -507,6 +630,9 @@ namespace Receipt.Dispatcher.Tests
 			private readonly ILogger<TrueMarkCodeHierarchyService> _hierarchyLogger = Substitute.For<ILogger<TrueMarkCodeHierarchyService>>();
 			private readonly ILogger<UpdDocumentBuilder> _builderLogger = Substitute.For<ILogger<UpdDocumentBuilder>>();
 			private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+			private readonly ITrueMarkApiClient _itemsTrueMarkApi = Substitute.For<ITrueMarkApiClient>();
+			private readonly IEdoRepository _edoRepository = Substitute.For<IEdoRepository>();
+			public readonly IPublishEndpoint PublishEndpoint = Substitute.For<IPublishEndpoint>();
 			private readonly ITrueMarkCodesPool _pool = Substitute.For<ITrueMarkCodesPool>();
 			private readonly ITrueMarkCodesPoolCodeProvider _provider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 			private readonly List<TrueMarkResultCodeUsageNode> _resultCodeUsages = new List<TrueMarkResultCodeUsageNode>();
@@ -514,11 +640,13 @@ namespace Receipt.Dispatcher.Tests
 			public UpdProductCode[] Codes => Task.Upd.InventPositions.SelectMany(x => x.Codes).ToArray();
 			public ITrueMarkCodesPool Pool => _pool;
 			public ITrueMarkCodesPoolCodeProvider PoolCodeProvider => _provider;
+			public IUnitOfWork Uow => _uow;
 
 			public Scenario(int groupCount, int directCount, IEnumerable<int> selectedIds, bool hasCheckCode)
 			{
 				var ids = selectedIds.ToArray();
 				var uow = _uow;
+				var seller = new OrganizationEntity { Id = 1, INN = SellerInn };
 				var nomenclature = new NomenclatureEntity { Id = 1, IsAccountableInTrueMark = true };
 				nomenclature.Gtins.Add(new GtinEntity { Id = 1, GtinNumber = "unit-gtin", Nomenclature = nomenclature });
 				nomenclature.GroupGtins.Add(new GroupGtinEntity { Id = 1, GtinNumber = "group-gtin", CodesCount = 2, Nomenclature = nomenclature });
@@ -526,7 +654,7 @@ namespace Receipt.Dispatcher.Tests
 				var order = new OrderEntityFixture
 				{
 					Id = 1,
-					Contract = new CounterpartyContractEntity { Organization = new OrganizationEntity { INN = SellerInn } }
+					Contract = new CounterpartyContractEntity { Organization = seller }
 				};
 				var item = new OrderItemEntityFixture { Id = 1, Order = order, Nomenclature = nomenclature };
 				item.SetCount(ids.Length);
@@ -549,9 +677,11 @@ namespace Receipt.Dispatcher.Tests
 				for(var i = 0; i < directCount; i++) Transport.AddInnerIdentificationCode(NewBottle(hasCheckCode));
 				foreach(var id in ids)
 					Task.Items.Add(new EdoTaskItem { Id = id, CustomerEdoTask = Task, ProductCode = new AutoTrueMarkProductCode { Id = id, SourceCode = Bottles[id - 1] } });
-				var edoRepository = Substitute.For<IEdoRepository>();
+				var edoRepository = _edoRepository;
 				edoRepository.GetEdoOrganizationsAsync(Arg.Any<CancellationToken>())
-					.Returns(new[] { new OrganizationEntity { INN = SellerInn } });
+					.Returns(new[] { seller, new OrganizationEntity { Id = 2, INN = OtherOurOrganizationInn } });
+				_itemsTrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+					.Returns(new ProductInstancesInfoResponse { InstanceStatuses = new List<ProductInstanceStatus>() });
 				var common = new TrueMarkCodeHierarchyService(_hierarchyLogger,
 					uow, groupRepo, transportRepo, new GenericRepositoryFixture<EdoUpdInventPositionCode>(),
 					new GenericRepositoryFixture<UpdProductCode>(), new GenericRepositoryFixture<FiscalInventPosition>(),
@@ -626,6 +756,35 @@ namespace Receipt.Dispatcher.Tests
 						new Dictionary<string, IList<TrueMarkIdentificationCode>> { [replacement.Gtin] = new[] { replacement } }));
 			}
 
+			public TrueMarkProductCode ProductCodeOf(TrueMarkIdentificationCode sourceCode) =>
+				Task.Items.Single(x => x.ProductCode.SourceCode == sourceCode).ProductCode;
+
+			/// <summary>
+			/// Итоговый код строки задачи назначен ранее заменой из пула
+			/// </summary>
+			public void UseResultCode(TrueMarkIdentificationCode sourceCode, TrueMarkIdentificationCode resultCode)
+			{
+				var productCode = ProductCodeOf(sourceCode);
+				productCode.ResultCode = resultCode;
+				productCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
+			}
+
+			/// <summary>
+			/// При первой проверке невалидна строка задачи с этим итоговым кодом, при следующих - все валидны
+			/// </summary>
+			public void UseInvalidResultCodeOnFirstValidation(TrueMarkIdentificationCode resultCode)
+			{
+				var validationsCount = 0;
+
+				Validator.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+					.Returns(call => new TrueMarkTaskValidationResult(validationsCount++ == 0
+						? Task.Items
+							.Where(x => x.ProductCode.ResultCode == resultCode)
+							.Select(x => new TrueMarkCodeValidationResult { EdoTaskItem = x, IsValid = false, ReadyToSell = false })
+							.ToList()
+						: new List<TrueMarkCodeValidationResult>()));
+			}
+
 			/// <summary>
 			/// Сверка агрегатных кодов над кодами задачи с подменённым ответом ЧЗ и её применение. Состав в ответе совпадает
 			/// с нашей базой, владелец - продавец
@@ -639,7 +798,6 @@ namespace Receipt.Dispatcher.Tests
 				var reconciliations = await Hierarchy.ReconcileAggregateCodesAsync(
 					aggregateCodes,
 					new Dictionary<string, EdoTaskItemTrueMarkStatus>(),
-					SellerInn,
 					default);
 
 				return await Hierarchy.ApplyAggregateCodesReconciliationAsync(
@@ -654,7 +812,13 @@ namespace Receipt.Dispatcher.Tests
 			/// Подменённый ответ ЧЗ по агрегатным кодам: состав совпадает с нашей базой на момент вызова, владелец - продавец.
 			/// Кода нет среди ответов - по нему нет строки в ответе
 			/// </summary>
-			public void UseTrueMarkAnswers(params (TrueMarkAnyCode Code, ProductInstanceStatusEnum Status)[] answers)
+			public void UseTrueMarkAnswers(params (TrueMarkAnyCode Code, ProductInstanceStatusEnum Status)[] answers) =>
+				UseTrueMarkAnswers(SellerInn, answers);
+
+			/// <summary>
+			/// Подменённый ответ ЧЗ по агрегатным кодам с владельцем: состав совпадает с нашей базой на момент вызова
+			/// </summary>
+			public void UseTrueMarkAnswers(string ownerInn, params (TrueMarkAnyCode Code, ProductInstanceStatusEnum Status)[] answers)
 			{
 				TrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
 					.Returns(new ProductInstancesInfoResponse
@@ -665,11 +829,38 @@ namespace Receipt.Dispatcher.Tests
 								IdentificationCode = TrueMarkAggregateCodeReconciliation.GetTrueMarkCode(x.Code),
 								Status = x.Status,
 								Childs = x.Code.GetInnerCodes().Select(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode).ToList(),
-								OwnerInn = SellerInn
+								OwnerInn = ownerInn
 							})
 							.ToList()
 					});
 			}
+
+			/// <summary>
+			/// Ответ ЧЗ по кодам задачи: все в обороте у владельца
+			/// </summary>
+			public void UseItemsOwner(string ownerInn) =>
+				_itemsTrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+					.Returns(call => new ProductInstancesInfoResponse
+					{
+						InstanceStatuses = ((IEnumerable<string>)call[0])
+							.Select(x => new ProductInstanceStatus
+							{
+								IdentificationCode = x,
+								Status = ProductInstanceStatusEnum.Introduced,
+								OwnerInn = ownerInn
+							})
+							.ToList()
+					});
+
+			/// <summary>
+			/// Проверка кодов задачи: все валидны, готовность к продаже задаётся
+			/// </summary>
+			public void UseValidation(bool readyToSell) =>
+				Validator.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+					.Returns(new TrueMarkTaskValidationResult(new[]
+					{
+						new TrueMarkCodeValidationResult { IsValid = true, ReadyToSell = readyToSell }
+					}));
 
 			/// <summary>
 			/// При первой проверке все бутылки задачи невалидны, при следующих - валидны
@@ -689,33 +880,44 @@ namespace Receipt.Dispatcher.Tests
 			/// <summary>
 			/// Первая обработка задачи обработчиком УПД на собственные нужды с настоящими сборщиком и сервисами кодов
 			/// </summary>
-			public async Task HandleNewAsync()
+			public async Task HandleNewAsync() =>
+				await CreateHandler().HandleNewForOwnNeedsFormalDocument(Task, new EdoTaskItemTrueMarkStatusProvider(Task, _itemsTrueMarkApi), default);
+
+			/// <summary>
+			/// Обработка задачи после переноса обработчиком УПД на собственные нужды с настоящими сборщиком и сервисами кодов
+			/// </summary>
+			public async Task HandleTransferedAsync() =>
+				await CreateHandler().HandleTransferedForOwnNeedsFormalDocument(
+					Task,
+					new EdoTaskItemTrueMarkStatusProvider(Task, _itemsTrueMarkApi),
+					default);
+
+			private ForOwnNeedDocumentEdoTaskHandler CreateHandler()
 			{
 				var uowFactory = Substitute.For<IUnitOfWorkFactory>();
 				var registrar = new EdoProblemRegistrar(_uow, uowFactory,
 					new EdoTaskCustomSourcesPersister(uowFactory, Array.Empty<EdoTaskProblemCustomSource>()),
 					new EdoTaskExceptionSourcesPersister(uowFactory, Array.Empty<EdoTaskProblemExceptionSource>()),
 					Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
-				var handler = new ForOwnNeedDocumentEdoTaskHandler(
+
+				return new ForOwnNeedDocumentEdoTaskHandler(
 					_uow,
 					Substitute.For<ILogger<ForOwnNeedDocumentEdoTaskHandler>>(),
 					Validator,
-					new TransferRequestCreator(Substitute.For<IEdoRepository>()),
+					new TransferRequestCreator(_edoRepository),
 					_pool,
 					_provider,
 					Builder,
 					registrar,
-					Substitute.For<IPublishEndpoint>(),
+					PublishEndpoint,
 					Service,
 					Hierarchy);
-				var itemsTrueMarkApi = Substitute.For<ITrueMarkApiClient>();
-				itemsTrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
-					.Returns(new ProductInstancesInfoResponse { InstanceStatuses = new List<ProductInstanceStatus>() });
+			}
 
-				await handler.HandleNewForOwnNeedsFormalDocument(
-					Task,
-					new EdoTaskItemTrueMarkStatusProvider(Task, itemsTrueMarkApi),
-					default);
+			public void AssertLinksKept()
+			{
+				Assert.All(Groups, g => Assert.Equal(Transport.Id, g.ParentTransportCodeId));
+				Assert.All(Groups, g => Assert.All(g.InnerIdentificationCodes, w => Assert.Equal(g.Id, w.ParentGroupCodeId)));
 			}
 
 			public bool IsDeleted(object entity) =>

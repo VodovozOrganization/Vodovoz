@@ -1,4 +1,4 @@
-using Edo.Common.Aggregation;
+﻿using Edo.Common.Aggregation;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
@@ -394,7 +394,6 @@ namespace Edo.Common.Services
 		public async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
 			IEnumerable<TrueMarkAnyCode> aggregateCodes,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
-			string sellerInn,
 			CancellationToken cancellationToken)
 		{
 			if(aggregateCodes is null)
@@ -438,8 +437,7 @@ namespace Edo.Common.Services
 					x,
 					aggregateCodeStatuses,
 					itemsStatuses,
-					ourOrganizationInns,
-					sellerInn))
+					ourOrganizationInns))
 				.ToList();
 		}
 

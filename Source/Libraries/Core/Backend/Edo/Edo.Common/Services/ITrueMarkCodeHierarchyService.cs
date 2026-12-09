@@ -1,4 +1,4 @@
-using Edo.Common.Aggregation;
+﻿using Edo.Common.Aggregation;
 using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using System.Threading;
@@ -37,18 +37,16 @@ namespace Edo.Common.Services
 		IReadOnlyList<TrueMarkAnyCode> GetAggregateCodesContaining(IUnitOfWork unitOfWork, IEnumerable<TrueMarkIdentificationCode> codes);
 
 		/// <summary>
-		/// Сверяет агрегатные коды с ЧЗ одним запросом: статус, состав и владелец. База не меняется
+		/// Сверяет агрегатные коды с ЧЗ одним запросом: статус, состав и владелец - любая из наших организаций. База не меняется
 		/// </summary>
 		/// <param name="aggregateCodes">Групповые и транспортные коды</param>
 		/// <param name="itemsStatuses">Уже полученные статусы кодов элементов задачи по коду</param>
-		/// <param name="sellerInn">ИНН организации-продавца документа</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Результаты сверки агрегатных кодов</returns>
 		/// <exception cref="EdoException">ЧЗ не ответил или вернул ошибку</exception>
 		Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
 			IEnumerable<TrueMarkAnyCode> aggregateCodes,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
-			string sellerInn,
 			CancellationToken cancellationToken);
 
 		/// <summary>

@@ -83,10 +83,11 @@ namespace Receipt.Dispatcher.Tests
 				StartDate = new DateTime(2000, 1, 1),
 				VatRate = new VatRate { VatRateValue = 0m }
 			});
+			var seller = new OrganizationEntity { Id = 1, INN = _sellerInn };
 			var order = new OrderEntityFixture
 			{
 				Id = 1,
-				Contract = new CounterpartyContractEntity { Organization = new OrganizationEntity { INN = _sellerInn } }
+				Contract = new CounterpartyContractEntity { Organization = seller }
 			};
 			_orderItem = new OrderItemEntityFixture { Id = 1, Order = order, Nomenclature = nomenclature };
 			_orderItem.SetCount(4);
@@ -135,7 +136,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var edoRepository = Substitute.For<IEdoRepository>();
 			edoRepository.GetEdoOrganizationsAsync(Arg.Any<CancellationToken>())
-				.Returns(new[] { new OrganizationEntity { INN = _sellerInn }, new OrganizationEntity { INN = _otherOurOrganizationInn } });
+				.Returns(new[] { seller, new OrganizationEntity { Id = 2, INN = _otherOurOrganizationInn } });
 			_itemsTrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
 				.Returns(call => new ProductInstancesInfoResponse { InstanceStatuses = _itemsTrueMarkAnswers.ToList() });
 			UseTrueMarkAnswers(Answer(_transport), Answer(_groups[0]), Answer(_groups[1]));
@@ -169,7 +170,7 @@ namespace Receipt.Dispatcher.Tests
 				_uow,
 				_repository,
 				_codesValidator,
-				new TransferRequestCreator(Substitute.For<IEdoRepository>()),
+				new TransferRequestCreator(edoRepository),
 				pool,
 				builder,
 				registrar,
@@ -345,7 +346,6 @@ namespace Receipt.Dispatcher.Tests
 
 		[Theory]
 		[InlineData(null)]
-		[InlineData(_otherOurOrganizationInn)]
 		[InlineData(_foreignInn)]
 		public async Task R1_4e_CompletePalletNotWhole_ConflictAfterBuild_CodesAndLinksKept(string transportOwnerInn)
 		{
@@ -408,7 +408,6 @@ namespace Receipt.Dispatcher.Tests
 
 		[Theory]
 		[InlineData(null)]
-		[InlineData(_otherOurOrganizationInn)]
 		[InlineData(_foreignInn)]
 		public async Task R1_4b_GroupNotWhole_NoConflict_BottlesIndividually_GroupLinksKept(string groupOwnerInn)
 		{
@@ -421,6 +420,81 @@ namespace Receipt.Dispatcher.Tests
 
 			await AssertGroupGoesAsBottles(_groups[0]);
 			Assert.True(IsLogged(_groups[0].IdentificationCode, "не идёт целиком"));
+		}
+
+		[Fact]
+		public async Task Q75_GroupWithReplacedBottle_NotWhole_ResultCodeKept()
+		{
+			var replacedProductCode = _task.Items.Single(x => x.ProductCode.SourceCode == _bottles[0]).ProductCode;
+			var replacement = NewBottle();
+			replacedProductCode.ResultCode = replacement;
+			replacedProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
+
+			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
+
+			var codes = _task.Upd.InventPositions.SelectMany(x => x.Codes).ToList();
+			Assert.Same(_groups[1], Assert.Single(codes, x => x.GroupCode != null).GroupCode);
+			Assert.Equal(
+				new[] { _bottles[1].Id, replacement.Id }.OrderBy(x => x),
+				codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Same(replacement, replacedProductCode.ResultCode);
+			Assert.All(_groups, g => Assert.All(g.InnerIdentificationCodes, w => Assert.Equal(g.Id, w.ParentGroupCodeId)));
+			Assert.False(IsDeleted());
+		}
+
+		[Fact]
+		public async Task Q79_GroupOnOtherOurOrganization_GoesWhole_LinksKept()
+		{
+			UseTrueMarkAnswers(Answer(_transport), Answer(_groups[0], ownerInn: _otherOurOrganizationInn), Answer(_groups[1]));
+
+			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
+
+			Assert.Equal(_groups, _task.Upd.InventPositions.SelectMany(x => x.Codes).Where(x => x.GroupCode != null).Select(x => x.GroupCode));
+			Assert.False(IsLogged(_groups[0].IdentificationCode, "не идёт целиком"));
+			await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+			Assert.False(IsDeleted());
+			AssertLinksKept();
+		}
+
+		[Fact]
+		public async Task Q79_CompletePalletOnOtherOurOrganization_NoConflict_PalletKept()
+		{
+			UseTrueMarkAnswers(Answer(_transport, ownerInn: _otherOurOrganizationInn), Answer(_groups[0]), Answer(_groups[1]));
+
+			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
+
+			Assert.Equal(_groups, _task.Upd.InventPositions.SelectMany(x => x.Codes).Where(x => x.GroupCode != null).Select(x => x.GroupCode));
+			await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+			Assert.False(IsDeleted());
+			AssertLinksKept();
+		}
+
+		[Fact]
+		public async Task Q79_AggregatesOnOtherOurOrganization_TransferCreated_AfterTransferWhole()
+		{
+			UseTrueMarkAnswers(
+				Answer(_transport, ownerInn: _otherOurOrganizationInn),
+				Answer(_groups[0], ownerInn: _otherOurOrganizationInn),
+				Answer(_groups[1], ownerInn: _otherOurOrganizationInn));
+			UseItemsOwner(_otherOurOrganizationInn);
+			UseReadyToSell(false);
+
+			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
+
+			Assert.Equal(DocumentEdoTaskStage.Transfering, _task.Stage);
+			Assert.Null(_task.Upd);
+			await _uow.Received(1).SaveAsync(Arg.Any<TransferEdoRequestIteration>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+
+			UseTrueMarkAnswers(Answer(_transport), Answer(_groups[0]), Answer(_groups[1]));
+			UseItemsOwner(_sellerInn);
+			UseReadyToSell(true);
+
+			await _handler.HandleTransferedForResaleFormalDocument(_task, _statusProvider, default);
+
+			Assert.Equal(DocumentEdoTaskStage.Sending, _task.Stage);
+			Assert.Equal(_groups, _task.Upd.InventPositions.SelectMany(x => x.Codes).Where(x => x.GroupCode != null).Select(x => x.GroupCode));
+			Assert.False(IsDeleted());
+			AssertLinksKept();
 		}
 
 		[Fact]
@@ -591,6 +665,24 @@ namespace Receipt.Dispatcher.Tests
 				.Where(x => x.GetMethodInfo().Name == nameof(ILogger.Log))
 				.Select(x => x.GetArguments()[2]?.ToString() ?? string.Empty)
 				.Any(x => x.Contains(aggregateCode) && x.Contains(decision));
+
+		/// <summary>
+		/// Ответ ЧЗ по бутылкам задачи: все в обороте у владельца
+		/// </summary>
+		private void UseItemsOwner(string ownerInn)
+		{
+			_itemsTrueMarkAnswers.Clear();
+			_itemsTrueMarkAnswers.AddRange(_bottles.Select(x => new ProductInstanceStatus
+			{
+				IdentificationCode = x.IdentificationCode,
+				Status = ProductInstanceStatusEnum.Introduced,
+				OwnerInn = ownerInn
+			}));
+		}
+
+		private void UseReadyToSell(bool readyToSell) =>
+			_codesValidator.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+				.Returns(new TrueMarkTaskValidationResult(new[] { new TrueMarkCodeValidationResult { IsValid = true, ReadyToSell = readyToSell } }));
 
 		private void UseResultCodes()
 		{

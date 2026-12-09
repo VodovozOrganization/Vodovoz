@@ -84,15 +84,21 @@ namespace Edo.Documents.Services
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var codesUsage = await ResetTaskCodesUsedInOtherOrdersAsync(documentEdoTask, cancellationToken);
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			var groupCodesInActiveDocuments = await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				documentEdoTask,
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
-			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+			var excludedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
 				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)),
 				unprocessedCodes);
 			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(documentEdoTask, codesUsage, groupCodesWithTaskItems, unprocessedCodes);
+
+			// Связи упаковок с бутылками других заказов снимаются после распределения, их бутылки идут своими кодами
+			var groupCodeIdsWithKeptLinks = new HashSet<int>(groupCodesInActiveDocuments.Concat(excludedGroupCodes).Select(x => x.Id));
+			groupCodeIdsWithKeptLinks.ExceptWith(codesUsage.AggregateCodesWithBottlesInOtherOrders
+				.Where(x => x.Code.IsTrueMarkGroupCode)
+				.Select(x => x.Code.TrueMarkGroupCode.Id));
 
 			// ---------------------------------------------------------------------
 			// алгоритм назначения кодов на товары в заказе
@@ -106,7 +112,8 @@ namespace Edo.Documents.Services
 				UnprocessedCodes = unprocessedCodes,
 				GroupCodesWithTaskItems = groupCodesWithTaskItems,
 				OrderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray(),
-				AggregateCodesWithBottlesInOtherOrders = codesUsage.AggregateCodesWithBottlesInOtherOrders
+				AggregateCodesWithBottlesInOtherOrders = codesUsage.AggregateCodesWithBottlesInOtherOrders,
+				GroupCodeIdsWithKeptLinks = groupCodeIdsWithKeptLinks
 			};
 
 			// 1. Создаем инвентарные позиции и собираем информацию о необходимых кодах
@@ -453,11 +460,12 @@ namespace Edo.Documents.Services
 					continue;
 				}
 
-				// Бутылка по нашей базе числится в упаковке, но упаковка в документ целиком не попала, и у бутылки нет
-				// криптохвоста (код получен из состава упаковки, а не отсканирован). Поштучно такую бутылку не указываем,
-				// заменяем кодом из пула. Бутылка, связь которой с упаковкой мы уже сняли, сюда не попадает и идёт поштучно.
+				// Бутылку, которая по нашей базе числится в упаковке, не попавшей в документ целиком, поштучно своим кодом
+				// не указываем, если у неё нет криптохвоста или связи упаковки при подборе не меняются, - заменяем кодом из пула
 				var sourceCode = availableCode.ProductCode.SourceCode;
-				if(sourceCode.ParentGroupCodeId != null && string.IsNullOrEmpty(sourceCode.CheckCodeValue)
+				if(sourceCode.ParentGroupCodeId != null
+					&& (string.IsNullOrEmpty(sourceCode.CheckCodeValue)
+						|| context.GroupCodeIdsWithKeptLinks.Contains(sourceCode.ParentGroupCodeId.Value))
 					&& (availableCode.ProductCode.ResultCode == null || availableCode.ProductCode.ResultCode.Id == sourceCode.Id))
 				{
 					AddCodeRequirement(context, availableGtin, orderItem, codeItemsToAssign, edoTaskItemForChange: availableCode);
@@ -1102,7 +1110,7 @@ namespace Edo.Documents.Services
 			}
 		}
 
-		private async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+		private async Task<IReadOnlyList<TrueMarkGroupCode>> MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 			DocumentEdoTask documentEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes,
@@ -1129,6 +1137,8 @@ namespace Edo.Documents.Services
 					documentEdoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
 			}
+
+			return movedGroupCodes;
 		}
 
 		private async Task<Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
@@ -1136,10 +1146,12 @@ namespace Edo.Documents.Services
 			CancellationToken cancellationToken)
 		{
 			// нашли все индивидуальные коды, которые содержатся в группах
+			// В целую упаковку берутся строки, которые укажут саму бутылку
 			var codesThatContainedInGroup = unprocessedTaskItems
 				.Where(x => x.ProductCode.SourceCode != null)
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
 				.Where(x => x.ProductCode.SourceCode.ParentGroupCodeId != null)
+				.Where(x => x.ProductCode.ResultCode == null || x.ProductCode.ResultCode.Id == x.ProductCode.SourceCode.Id)
 				.ToList();
 
 			// Сначала проверяем состав групп; неполные вернутся в индивидуальную обработку.

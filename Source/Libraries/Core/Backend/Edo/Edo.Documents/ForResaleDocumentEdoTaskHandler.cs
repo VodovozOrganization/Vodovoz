@@ -230,7 +230,6 @@ namespace Edo.Documents
 			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
 				aggregateCodes,
 				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
-				documentEdoTask.FormalEdoRequest.Order.Contract.Organization.INN,
 				cancellationToken);
 
 			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, reconciliations, Array.Empty<int>());
@@ -480,10 +479,12 @@ namespace Edo.Documents
 			)
 		{
 			// нашли все индивидуальные коды, которые содержатся в группах
+			// В целую упаковку берутся строки, которые укажут саму бутылку
 			var codesThatContainedInGroup = unprocessedTaskItems
 				.Where(x => x.ProductCode.SourceCode != null)
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
 				.Where(x => x.ProductCode.SourceCode.ParentGroupCodeId != null)
+				.Where(x => x.ProductCode.ResultCode == null || x.ProductCode.ResultCode.Id == x.ProductCode.SourceCode.Id)
 				.ToList()
 				;
 

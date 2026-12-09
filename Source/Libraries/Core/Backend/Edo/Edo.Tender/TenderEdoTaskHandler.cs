@@ -279,7 +279,6 @@ namespace Edo.Tender
 			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
 				aggregateCodes,
 				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
-				tenderEdoTask.FormalEdoRequest.Order.Contract.Organization.INN,
 				cancellationToken);
 
 			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, reconciliations, Array.Empty<int>());

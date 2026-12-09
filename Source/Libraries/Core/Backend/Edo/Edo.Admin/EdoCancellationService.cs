@@ -1,5 +1,6 @@
 ﻿using Core.Infrastructure;
 using Edo.Admin.Aggregation;
+using Edo.Common.Aggregation;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
@@ -296,7 +297,7 @@ namespace Edo.Admin
 		{
 			if(!(orderTask is DocumentEdoTask documentTask) || documentTask.DocumentType != EdoDocumentType.UPD)
 			{
-				LogAggregateCodesKeptOnCancellation(orderTask, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
+				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
 				return;
 			}
 
@@ -304,7 +305,7 @@ namespace Edo.Admin
 
 			if(order.IsOrderForResale)
 			{
-				LogAggregateCodesKeptOnCancellation(orderTask, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
+				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
 				return;
 			}
 
@@ -312,7 +313,7 @@ namespace Edo.Admin
 
 			if(documentCodes.Count == 0)
 			{
-				LogAggregateCodesKeptOnCancellation(orderTask, "в документе задачи нет кодов");
+				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "в документе задачи нет кодов");
 				return;
 			}
 
@@ -326,7 +327,7 @@ namespace Edo.Admin
 
 			if(!checkResult.CodesPassed)
 			{
-				LogAggregateCodesKeptOnCancellation(orderTask, checkResult.Basis.GetEnumTitle());
+				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, checkResult.Basis.GetEnumTitle());
 				return;
 			}
 
@@ -366,35 +367,21 @@ namespace Edo.Admin
 		}
 
 		/// <summary>
-		/// Берётся итоговый код строки задачи, а если он ещё не выбран - исходный
+		/// Агрегаты на всех уровнях над кодами, которые укажет задача, по текущим связям
 		/// </summary>
-		private void LogAggregateCodesKeptOnCancellation(OrderEdoTask orderTask, string reason)
+		private void LogAggregateCodesKeptOnCancellation(IUnitOfWork unitOfWork, OrderEdoTask orderTask, string reason)
 		{
-			var taskCodes = orderTask.Items.GetCodesToSpecify();
+			var aggregateCodes = _trueMarkCodeService.GetAggregateCodesContaining(unitOfWork, orderTask.Items.GetCodesToSpecify());
 
-			var groupCodeIds = taskCodes
-				.Where(x => x.ParentGroupCodeId.HasValue)
-				.Select(x => x.ParentGroupCodeId.Value)
-				.Distinct()
-				.ToArray();
-
-			var transportCodeIds = taskCodes
-				.Where(x => x.ParentTransportCodeId.HasValue)
-				.Select(x => x.ParentTransportCodeId.Value)
-				.Distinct()
-				.ToArray();
-
-			if(groupCodeIds.Length == 0 && transportCodeIds.Length == 0)
+			foreach(var aggregateCode in aggregateCodes)
 			{
-				return;
+				_logger.LogInformation(
+					"Агрегат {AggregateCode} ({AggregateKind}) над кодами задачи {EdoTaskId} сохранён при отмене: {Reason}",
+					TrueMarkAggregateCodeReconciliation.GetTrueMarkCode(aggregateCode),
+					TrueMarkAggregateCodeReconciliation.GetKind(aggregateCode),
+					orderTask.Id,
+					reason);
 			}
-
-			_logger.LogInformation(
-				"Агрегаты над кодами задачи {EdoTaskId} сохранены при отмене: {Reason}. Упаковки {GroupCodeIds}, паллеты {TransportCodeIds}",
-				orderTask.Id,
-				reason,
-				groupCodeIds,
-				transportCodeIds);
 		}
 	}
 }

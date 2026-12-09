@@ -77,15 +77,6 @@ namespace Edo.Common.Aggregation
 			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ принадлежит другой организации");
 
 		/// <summary>
-		/// Конфликт агрегатного кода: он принадлежит другой нашей организации
-		/// </summary>
-		/// <param name="aggregateCode">Агрегатный код</param>
-		/// <param name="kind">Вид агрегатного кода</param>
-		/// <returns>Конфликт агрегатного кода</returns>
-		public static TrueMarkAggregateCodeConflictItem OnOtherOurOrganization(string aggregateCode, TrueMarkAggregateCodeKind kind) =>
-			new TrueMarkAggregateCodeConflictItem(aggregateCode, kind, "в ЧЗ числится на другой нашей организации");
-
-		/// <summary>
 		/// Конфликт агрегатного кода: в ответе ЧЗ нет данных о нём
 		/// </summary>
 		/// <param name="aggregateCode">Агрегатный код</param>

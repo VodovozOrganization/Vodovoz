@@ -1,8 +1,7 @@
 ﻿using Edo.Common.Aggregation;
-using QS.Utilities;
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 
 namespace Edo.Common
 {
@@ -14,9 +13,7 @@ namespace Edo.Common
 		/// <summary>
 		/// Максимальная длина текста сообщения
 		/// </summary>
-		public const int MaxMessageLength = 1000;
-
-		private const string _separator = "; ";
+		public const int MaxMessageLength = LimitedLengthMessageBuilder.MaxMessageLength;
 
 		/// <summary>
 		/// Создание исключения по списку конфликтов агрегатных кодов
@@ -43,36 +40,9 @@ namespace Edo.Common
 		public IReadOnlyCollection<TrueMarkAggregateCodeConflictItem> Conflicts { get; }
 
 		/// <inheritdoc/>
-		public override string Message => BuildMessage();
-
-		private string BuildMessage()
-		{
-			var message = new StringBuilder($"Агрегатов с конфликтами: {Conflicts.Count}");
-			var maxConflictsLength = MaxMessageLength - GetNotShownSuffix(Conflicts.Count).Length;
-			var shownCount = 0;
-
-			foreach(var conflict in Conflicts)
-			{
-				var description = $"{_separator}{conflict}";
-
-				if(message.Length + description.Length > maxConflictsLength)
-				{
-					break;
-				}
-
-				message.Append(description);
-				shownCount++;
-			}
-
-			if(shownCount < Conflicts.Count)
-			{
-				message.Append(GetNotShownSuffix(Conflicts.Count - shownCount));
-			}
-
-			return message.ToString();
-		}
-
-		private static string GetNotShownSuffix(int notShownCount) =>
-			_separator + NumberToTextRus.FormatCase(notShownCount, "и ещё {0} код", "и ещё {0} кода", "и ещё {0} кодов");
+		public override string Message =>
+			LimitedLengthMessageBuilder.Build(
+				$"Агрегатов с конфликтами: {Conflicts.Count}",
+				Conflicts.Select(x => x.ToString()).ToList());
 	}
 }
