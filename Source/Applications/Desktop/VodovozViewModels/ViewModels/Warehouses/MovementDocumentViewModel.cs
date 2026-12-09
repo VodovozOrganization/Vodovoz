@@ -616,13 +616,14 @@ namespace Vodovoz.ViewModels.Warehouses
 						() =>
 						{
 							var isNewDocument = Entity.Status == MovementDocumentStatus.New;
+							var isNewDocumentToAhoTargetWarehouse = isNewDocument && IsAhoMovementRequestTargetWarehouse();
 
 							if(!SendMovementDocument())
 							{
 								return;
 							}
 
-							if(!isNewDocument || !NeedCreateMovementDocumentBitrixDeal())
+							if(!isNewDocumentToAhoTargetWarehouse || Entity.Status != MovementDocumentStatus.Sended)
 							{
 								SaveAndClose();
 								return;
@@ -656,9 +657,9 @@ namespace Vodovoz.ViewModels.Warehouses
 			return true;
 		}
 
-		private bool NeedCreateMovementDocumentBitrixDeal()
+		private bool IsAhoMovementRequestTargetWarehouse()
 		{
-			if(Entity.Status != MovementDocumentStatus.Sended || Entity.ToWarehouse is null)
+			if(Entity.ToWarehouse is null)
 			{
 				return false;
 			}

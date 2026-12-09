@@ -81,6 +81,7 @@ namespace BitrixNotificationsSend.Library.Services
 
 			var batchErrorsByDealId = new Dictionary<int, string>();
 			var isCreatedDealsSaveFailed = false;
+			var createdDealsCount = 0;
 
 			var sendResult = await _bitrixBatchesSendService.SendAll(
 				dealDtos,
@@ -103,7 +104,7 @@ namespace BitrixNotificationsSend.Library.Services
 				{
 					try
 					{
-						await MarkDealsCreated(succeededDeals, createdDealIdsByCommandKey, batchCancellationToken);
+						createdDealsCount += await MarkDealsCreated(succeededDeals, createdDealIdsByCommandKey, batchCancellationToken);
 					}
 					catch
 					{
@@ -133,7 +134,7 @@ namespace BitrixNotificationsSend.Library.Services
 
 			_logger.LogInformation(
 				"Успешно создано {SuccessfulDealsCount} сделок по перемещениям из запланированных {PlannedDealsCount}",
-				sendResult.SuccessfulCount,
+				createdDealsCount,
 				dealDtos.Count);
 		}
 
@@ -190,17 +191,25 @@ namespace BitrixNotificationsSend.Library.Services
 					.Distinct()
 					.ToArray();
 
+				// Первая запись перемещения - уже начатая или завершённая, иначе с наименьшим id
 				var firstDealIdsByMovementDocumentId = _dealRepository
-					.Get(uow, x => movementDocumentIds.Contains(x.MovementDocumentId))
+					.Get(uow, x => movementDocumentIds.Contains(x.MovementDocumentId)
+						&& x.Status != MovementDocumentBitrixRequestStatus.Duplicate)
 					.GroupBy(x => x.MovementDocumentId)
-					.ToDictionary(x => x.Key, x => x.Min(deal => deal.Id));
+					.ToDictionary(
+						x => x.Key,
+						x => x
+							.OrderBy(deal => deal.Status == MovementDocumentBitrixRequestStatus.DealNotCreated && deal.LastUpdateDate == null)
+							.ThenBy(deal => deal.Id)
+							.First()
+							.Id);
 
 				var now = DateTime.UtcNow;
 				var capturedDeals = new List<MovementDocumentBitrixDeal>();
 
 				foreach(var deal in notCreatedDeals)
 				{
-					if(firstDealIdsByMovementDocumentId[deal.MovementDocumentId] < deal.Id)
+					if(firstDealIdsByMovementDocumentId[deal.MovementDocumentId] != deal.Id)
 					{
 						deal.Status = MovementDocumentBitrixRequestStatus.Duplicate;
 						deal.BitrixItemId = null;
@@ -227,7 +236,7 @@ namespace BitrixNotificationsSend.Library.Services
 			}
 		}
 
-		private async Task MarkDealsCreated(
+		private async Task<int> MarkDealsCreated(
 			IReadOnlyList<MovementDocumentDealDto> succeededDeals,
 			IDictionary<string, long> createdDealIdsByCommandKey,
 			CancellationToken cancellationToken)
@@ -238,7 +247,7 @@ namespace BitrixNotificationsSend.Library.Services
 
 			if(createdDealIdsByDealId.Count == 0)
 			{
-				return;
+				return 0;
 			}
 
 			var dealIds = createdDealIdsByDealId.Keys.ToArray();
@@ -263,6 +272,8 @@ namespace BitrixNotificationsSend.Library.Services
 				}
 
 				await uow.CommitAsync(cancellationToken);
+
+				return deals.Count;
 			}
 		}
 
