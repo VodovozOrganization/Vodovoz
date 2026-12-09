@@ -36,12 +36,7 @@ namespace Vodovoz.Settings.Edo
 		TimeSpan ReceiptQueueNotificationMinQueueAge { get; }
 
 		/// <summary>
-		/// Интервал повторных уведомлений о чеке, зависшем в очереди.
-		/// </summary>
-		TimeSpan ReceiptQueueNotificationRepeatInterval { get; }
-
-		/// <summary>
-		/// Глубина выборки чеков по времени попадания в очередь, в календарных месяцах.
+		/// Глубина выборки чеков по времени попадания в очередь, в днях.
 		/// </summary>
 		int ReceiptQueueNotificationLookbackDays { get; }
 	}

@@ -151,7 +151,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				}
 			}
 			
-			ClearDiscounts(saleItem);
+			ClearDiscounts(saleItem, false);
 		}
 		
 		public void RecalculateDiscountWithPreserveOrRestoreDiscount(IPreserveDiscount saleItem)

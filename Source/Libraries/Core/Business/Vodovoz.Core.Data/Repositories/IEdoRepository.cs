@@ -15,21 +15,39 @@ namespace Vodovoz.Core.Data.Repositories
 	public interface IEdoRepository
 	{
 		/// <summary>
-		/// Получает документы в указанном статусе с истёкшими сроками либо без времени смены статуса.
+		/// Получает идентификаторы фискальных документов в незавершённых статусах (очередь/ожидание)
+		/// для актуализации их состояния в МодульКассе без учёта времени последнего уведомления.
 		/// </summary>
 		/// <param name="uow">Единица работы</param>
-		/// <param name="status">Статус фискального документа</param>
-		/// <param name="statusChangedBefore">Исключительная верхняя граница времени смены статуса</param>
-		/// <param name="statusChangedNotBefore">Включительная нижняя граница времени смены статуса; документы без времени выбираются для логирования</param>
-		/// <param name="notifiedNotAfter">Включительная верхняя граница предыдущего уведомления</param>
+		/// <param name="statuses">Незавершённые статусы фискальных документов</param>
+		/// <param name="statusChangedBefore">Исключительная верхняя граница времени смены статуса (или создания при отсутствии времени смены)</param>
+		/// <param name="statusChangedNotBefore">Включительная нижняя граница времени смены статуса (или создания при отсутствии времени смены)</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Идентификаторы фискальных документов</returns>
-		Task<IList<int>> GetFiscalDocumentIdsForQueueNotification(
+		Task<IList<int>> GetFiscalDocumentIdsForQueueStatusSync(
 			IUnitOfWork uow,
-			FiscalDocumentStatus status,
+			IReadOnlyCollection<FiscalDocumentStatus> statuses,
 			DateTime statusChangedBefore,
 			DateTime statusChangedNotBefore,
-			DateTime notifiedNotAfter,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Получает проекции всех актуальных проблемных фискальных документов
+		/// (зависших в очереди дольше порога и находящихся в статусе ошибки) для сводного уведомления.
+		/// </summary>
+		/// <param name="uow">Единица работы</param>
+		/// <param name="stalledStatuses">Статусы зависших в очереди/ожидании документов</param>
+		/// <param name="failedStatuses">Статусы документов с ошибкой</param>
+		/// <param name="stalledBefore">Исключительная верхняя граница времени для зависших документов</param>
+		/// <param name="lookbackFrom">Включительная нижняя граница глубины выборки</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Проекции проблемных фискальных документов</returns>
+		Task<IList<ProblematicFiscalDocumentNode>> GetProblematicFiscalDocumentsForQueueSummary(
+			IUnitOfWork uow,
+			IReadOnlyCollection<FiscalDocumentStatus> stalledStatuses,
+			IReadOnlyCollection<FiscalDocumentStatus> failedStatuses,
+			DateTime stalledBefore,
+			DateTime lookbackFrom,
 			CancellationToken cancellationToken);
 
 		/// <summary>
@@ -37,14 +55,16 @@ namespace Vodovoz.Core.Data.Repositories
 		/// подлежащих повторной обработке за указанный период времени
 		/// </summary>
 		/// <param name="uow">Сессия базы данных (Unit of Work)</param>
-		/// <param name="startDate">Начальная дата периода выборки (нижняя граница: за последние N дней с учетом закрытого бухгалтерского периода)</param>
-		/// <param name="endDate">Конечная дата периода выборки (верхняя граница: чеки с ошибкой старше X часов для исключения свежих документов)</param>
+		/// <param name="startDate">Нижняя граница даты падения/создания чека (за последние N дней)</param>
+		/// <param name="endDate">Верхняя граница даты падения/создания чека (чеки с ошибкой старше X часов для исключения свежих документов)</param>
+		/// <param name="closedPeriodDate">Нижняя граница открытого бухгалтерского периода (для даты доставки заказа / CheckoutTime)</param>
 		/// <param name="cancellationToken">Токен отмены операции</param>
 		/// <returns>Список идентификаторов фискальных документов</returns>
 		Task<IList<int>> GetFailedFiscalDocumentIdsForReprocessing(
 			IUnitOfWork uow,
 			DateTime startDate,
 			DateTime endDate,
+			DateTime closedPeriodDate,
 			CancellationToken cancellationToken);
 
 		/// <summary>

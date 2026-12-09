@@ -208,8 +208,18 @@ namespace Edo.Receipt.Dispatcher
 		public async Task HandleCompleted(int receiptEdoTaskId, CancellationToken cancellationToken)
 		{
 			var edoTask = await _uow.Session.GetAsync<ReceiptEdoTask>(receiptEdoTaskId, cancellationToken);
-			if(edoTask == null)
+			if(edoTask == null || edoTask.Status == EdoTaskStatus.Cancelled)
 			{
+				return;
+			}
+
+			if(edoTask.FiscalDocuments.Any(x =>
+				x.Stage != FiscalDocumentStage.Completed
+				|| (x.Status != FiscalDocumentStatus.Completed && x.Status != FiscalDocumentStatus.Printed)))
+			{
+				_logger.LogWarning(
+					"Задача ЭДО №{ReceiptEdoTaskId} не может быть завершена: не все фискальные документы находятся в статусе Completed/Printed",
+					receiptEdoTaskId);
 				return;
 			}
 
