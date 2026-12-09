@@ -26,15 +26,6 @@ namespace BitrixNotificationsSend.Client
 					client.Timeout = TimeSpan.FromSeconds(120);
 				});
 
-			services
-				.AddHttpClient<IMovementDocumentBitrixDealsClient, MovementDocumentBitrixDealsClient>((sp, client) =>
-				{
-					var bitrixSettings = sp.GetRequiredService<IBitrixNotificationsSendSettings>();
-					client.BaseAddress = new Uri(bitrixSettings.BitrixDealsBaseUrl);
-					client.DefaultRequestHeaders.Accept.Clear();
-					client.Timeout = TimeSpan.FromSeconds(120);
-				});
-
 			return services;
 		}
 	}
