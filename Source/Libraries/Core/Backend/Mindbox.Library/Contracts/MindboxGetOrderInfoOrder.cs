@@ -14,7 +14,7 @@ namespace Mindbox.Library.Contracts
 		[JsonPropertyName("lines")]
 		public List<MindboxGetOrderInfoLine> Lines { get; set; }
 
-		[JsonPropertyName("bonusPointsInfoPerBalanceType")]
+		[JsonPropertyName("bonusPointsInfoPerBalanceTypes")]
 		public List<MindboxGetOrderInfoBonusInfo> BonusPointsInfoPerBalanceType { get; set; }
 	}
 }
