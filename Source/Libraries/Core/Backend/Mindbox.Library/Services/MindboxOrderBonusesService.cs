@@ -47,8 +47,14 @@ namespace Mindbox.Library.Services
 		{
 			if(onlineOrder is null
 				|| onlineOrder.Source != Source.MobileApp
-				|| !_settings.IsEnabled
-				|| onlineOrder.MindboxStatus != MindboxCounterpartyOutboxStatus.Sent)
+				|| !_settings.IsEnabled)
+			{
+				return null;
+			}
+
+			var hasMindboxOrder = onlineOrder.MindboxOrderId.HasValue && onlineOrder.MindboxOrderId.Value > 0;
+
+			if(onlineOrder.MindboxStatus != MindboxCounterpartyOutboxStatus.Sent && !hasMindboxOrder)
 			{
 				return null;
 			}
