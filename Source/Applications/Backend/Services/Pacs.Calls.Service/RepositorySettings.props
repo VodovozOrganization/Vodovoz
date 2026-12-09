@@ -1,5 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
     <ContainerRepository>pacs.calls.service</ContainerRepository>
+    <ContainerBaseImage>docker.vod.qsolution.ru:5100/dotnet-5-new-ssl</ContainerBaseImage>
   </PropertyGroup>
 </Project>

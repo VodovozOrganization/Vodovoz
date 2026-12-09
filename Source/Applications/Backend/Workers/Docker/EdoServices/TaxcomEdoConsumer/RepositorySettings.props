@@ -4,5 +4,6 @@
     указанные в профилях Properties/PublishProfiles/registry-<окружение>-<организация>.pubxml
   -->
   <PropertyGroup>
+    <ContainerBaseImage>docker.vod.qsolution.ru:5100/dotnet-5-new-ssl</ContainerBaseImage>
   </PropertyGroup>
 </Project>
