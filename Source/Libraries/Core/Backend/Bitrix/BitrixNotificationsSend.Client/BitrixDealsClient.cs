@@ -19,7 +19,6 @@ namespace BitrixNotificationsSend.Client
 		private const string _dealAddMethod = "crm.deal.add";
 		private const string _dealUpdateMethod = "crm.deal.update";
 		private const string _dealGetMethod = "crm.deal.get";
-		private const string _itemAddMethod = "crm.item.add";
 		private const string _dealStageFieldName = "STAGE_ID";
 		private const string _dealStageCommandKeyPrefix = "deal_stage_";
 		private const string _notFoundMessage = "not found";
@@ -38,6 +37,16 @@ namespace BitrixNotificationsSend.Client
 			_bitrixNotificationsSendSettings = bitrixNotificationsSendSettings
 				?? throw new ArgumentNullException(nameof(bitrixNotificationsSendSettings));
 		}
+
+		/// <summary>
+		/// Id пользователя Битрикс24 для пакетных запросов
+		/// </summary>
+		protected virtual string DealsUser => _bitrixNotificationsSendSettings.BitrixDealsUser;
+
+		/// <summary>
+		/// Токен доступа Битрикс24 для пакетных запросов
+		/// </summary>
+		protected virtual string DealsToken => _bitrixNotificationsSendSettings.BitrixDealsToken;
 
 		public async Task<Result<BitrixBatchResult>> SendPlannedOrderDeals(
 			IEnumerable<PlannedOrderDto> plannedOrders,
@@ -159,25 +168,6 @@ namespace BitrixNotificationsSend.Client
 			return await SendBatch(commands, cancellationToken);
 		}
 
-		public async Task<Result<BitrixBatchResult>> SendMovementDocumentDeals(
-			IEnumerable<MovementDocumentDealDto> movementDocumentDeals,
-			CancellationToken cancellationToken)
-		{
-			var commands = new Dictionary<string, string>();
-
-			foreach(var movementDocumentDeal in movementDocumentDeals)
-			{
-				commands.Add(
-					movementDocumentDeal.DealCommandKey,
-					BitrixCommandBuilder.CreateCommand(
-						_itemAddMethod,
-						movementDocumentDeal,
-						$"entityTypeId={movementDocumentDeal.EntityTypeId}"));
-			}
-
-			return await SendBatch(commands, cancellationToken);
-		}
-
 		public async Task<Result<BitrixBatchResult>> UpdateUndeliveredOrderDeals(
 			IEnumerable<UndeliveredOrderDto> undeliveredOrders,
 			CancellationToken cancellationToken)
@@ -198,7 +188,13 @@ namespace BitrixNotificationsSend.Client
 			return await SendBatch(commands, cancellationToken);
 		}
 
-		private async Task<Result<BitrixBatchResult>> SendBatch(
+		/// <summary>
+		/// Отправка команд пакетным запросом batch.json в Битрикс24
+		/// </summary>
+		/// <param name="commands">Команды пакета: ключ команды - строка вызова метода</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результат отправки по ключам команд</returns>
+		protected async Task<Result<BitrixBatchResult>> SendBatch(
 			IDictionary<string, string> commands,
 			CancellationToken cancellationToken)
 		{
@@ -249,7 +245,7 @@ namespace BitrixNotificationsSend.Client
 					var httpContent = new StringContent(content, Encoding.UTF8, "application/json");
 
 					var response = await _httpClient.PostAsync(
-						$"rest/{_bitrixNotificationsSendSettings.BitrixDealsUser}/{_bitrixNotificationsSendSettings.BitrixDealsToken}/batch.json",
+						$"rest/{DealsUser}/{DealsToken}/batch.json",
 						httpContent,
 						innerCancellationToken);
 

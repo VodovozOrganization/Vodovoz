@@ -24,7 +24,7 @@ namespace BitrixNotificationsSend.Library.Services
 		private readonly ILogger<MovementDocumentBitrixDealsService> _logger;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IGenericRepository<MovementDocumentBitrixDeal> _dealRepository;
-		private readonly IBitrixDealsClient _bitrixDealsClient;
+		private readonly IMovementDocumentBitrixDealsClient _bitrixDealsClient;
 		private readonly IBitrixBatchesSendService _bitrixBatchesSendService;
 		private readonly IBitrixNotificationsSendSettings _bitrixNotificationsSendSettings;
 
@@ -34,14 +34,14 @@ namespace BitrixNotificationsSend.Library.Services
 		/// <param name="logger">Логгер</param>
 		/// <param name="unitOfWorkFactory">Фабрика UnitOfWork</param>
 		/// <param name="dealRepository">Репозиторий записей на создание сделок по перемещениям</param>
-		/// <param name="bitrixDealsClient">Клиент сделок Битрикс24</param>
+		/// <param name="bitrixDealsClient">Клиент сделок по документам перемещения в Битрикс24</param>
 		/// <param name="bitrixBatchesSendService">Сервис пакетной отправки команд в Битрикс24</param>
 		/// <param name="bitrixNotificationsSendSettings">Настройки отправки уведомлений в Битрикс24</param>
 		public MovementDocumentBitrixDealsService(
 			ILogger<MovementDocumentBitrixDealsService> logger,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			IGenericRepository<MovementDocumentBitrixDeal> dealRepository,
-			IBitrixDealsClient bitrixDealsClient,
+			IMovementDocumentBitrixDealsClient bitrixDealsClient,
 			IBitrixBatchesSendService bitrixBatchesSendService,
 			IBitrixNotificationsSendSettings bitrixNotificationsSendSettings)
 		{

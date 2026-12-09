@@ -219,6 +219,16 @@ namespace Vodovoz.Settings.Notifications
 		bool MovementDocumentDealsSendEnabled { get; }
 
 		/// <summary>
+		/// Id пользователя Битрикс24 для создания сделок по документам перемещения
+		/// </summary>
+		string MovementDocumentDealsUser { get; }
+
+		/// <summary>
+		/// Токен доступа Битрикс24 для создания сделок по документам перемещения
+		/// </summary>
+		string MovementDocumentDealsToken { get; }
+
+		/// <summary>
 		/// Сохранение даты и времени, начиная с которых ищутся созданные клиентами заказы
 		/// для обновления сделок по плановым заказам
 		/// </summary>
