@@ -1,4 +1,4 @@
-using Core.Infrastructure;
+﻿using Core.Infrastructure;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
@@ -18,7 +18,6 @@ using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
-using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Settings.Edo;
 
 namespace Edo.Admin
@@ -134,7 +133,7 @@ namespace Edo.Admin
 
 			if(orderDocument == null || orderDocument.Status.IsIn(EdoDocumentStatus.Cancelled, EdoDocumentStatus.Error))
 			{
-				await _trueMarkCodeService.RejectTaskProductCodesAsync(uow, edoTask, cancellationToken);
+				await RejectProductCodesAsync(uow, edoTask, cancellationToken);
 				edoTask.ProcessTaskCancellation(EdoTaskStatus.Cancelled, reason);
 				
 				await uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
@@ -264,7 +263,7 @@ namespace Edo.Admin
 			orderTask.Status = EdoTaskStatus.Cancelled;
 			orderTask.EndTime = DateTime.Now;
 
-			await _trueMarkCodeService.RejectTaskProductCodesAsync(_uow, orderTask, cancellationToken);
+			await RejectProductCodesAsync(_uow, orderTask, cancellationToken);
 
 			await _uow.SaveAsync(orderTask, cancellationToken: cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
@@ -276,12 +275,7 @@ namespace Edo.Admin
 			CancellationToken cancellationToken)
 		{
 			await ProcessAggregateCodesOnCancellationAsync(unitOfWork, orderTask, cancellationToken);
-
-			foreach(var item in orderTask.Items)
-			{
-				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Rejected;
-				item.ProductCode.ResultCode = null;
-			}
+			await _trueMarkCodeService.RejectTaskProductCodesAsync(unitOfWork, orderTask, cancellationToken);
 		}
 
 		/// <summary>

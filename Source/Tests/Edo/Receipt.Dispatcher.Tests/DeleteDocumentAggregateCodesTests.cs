@@ -13,6 +13,7 @@ using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Xunit;
 
 namespace Receipt.Dispatcher.Tests
@@ -164,6 +165,31 @@ namespace Receipt.Dispatcher.Tests
 			await DeleteAsync();
 
 			Assert.Empty(_deleted);
+		}
+
+		[Fact]
+		public async Task RejectTaskProductCodes_CodesRejected_AggregatesNotDeleted()
+		{
+			var pallet = Pallet();
+			var group = Group(pallet);
+			var bottle = group.InnerIdentificationCodes.First();
+			var productCode = new AutoTrueMarkProductCode
+			{
+				SourceCode = bottle,
+				ResultCode = bottle,
+				SourceCodeStatus = SourceProductCodeStatus.Accepted
+			};
+			var task = new ReceiptEdoTask();
+			task.Items.Add(new EdoTaskItem { ProductCode = productCode });
+			task.Items.Add(new EdoTaskItem());
+
+			await _service.RejectTaskProductCodesAsync(_uow, task, CancellationToken.None);
+
+			Assert.Equal(SourceProductCodeStatus.Rejected, productCode.SourceCodeStatus);
+			Assert.Null(productCode.ResultCode);
+			Assert.Empty(_deleted);
+			Assert.Equal(group.Id, bottle.ParentGroupCodeId);
+			Assert.Equal(pallet.Id, group.ParentTransportCodeId);
 		}
 
 		private Task DeleteAsync(

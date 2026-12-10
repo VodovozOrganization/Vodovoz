@@ -86,6 +86,7 @@ namespace EdoServices.Tests
 				$"Агрегаты задачи {_taskId} сохранены при отмене: документ задачи - не УПД клиенту (чек, тендер или счёт)",
 				Assert.Single(GetLogMessages()));
 			_trueMarkCodeService.DidNotReceiveWithAnyArgs().GetAggregateCodesContaining(default, default);
+			await _trueMarkCodeService.Received(1).RejectTaskProductCodesAsync(_uow, task, Arg.Any<CancellationToken>());
 		}
 
 		[Fact]
@@ -280,13 +281,11 @@ namespace EdoServices.Tests
 			var bottle = Bottle();
 			UseCurrentUpd(task, group, bottle);
 			UseOldUpd(task, Group(), Bottle());
-			var item = AddItem(task);
 
 			await CancelAsync(task);
 
 			await AssertAggregatesDeletedAsync(new[] { group }, new[] { bottle });
-			Assert.Equal(SourceProductCodeStatus.Rejected, item.ProductCode.SourceCodeStatus);
-			Assert.Null(item.ProductCode.ResultCode);
+			AssertCodesRejectedAfterAggregatesDeleted(task);
 		}
 
 		[Fact]
@@ -316,6 +315,7 @@ namespace EdoServices.Tests
 			await _service.AcceptOrderTaskCancellation(_orderDocumentId, CancellationToken.None);
 
 			await AssertAggregatesDeletedAsync(new[] { group }, Array.Empty<TrueMarkIdentificationCode>());
+			AssertCodesRejectedAfterAggregatesDeleted(task);
 			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
 		}
 
@@ -369,6 +369,20 @@ namespace EdoServices.Tests
 				Arg.Any<CancellationToken>());
 		}
 
+		private void AssertCodesRejectedAfterAggregatesDeleted(OrderEdoTask task)
+		{
+			Received.InOrder(() =>
+			{
+				_trueMarkCodeService.DeleteDocumentAggregateCodesAsync(
+					_uow,
+					_taskId,
+					Arg.Any<IEnumerable<TrueMarkGroupCode>>(),
+					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
+					Arg.Any<CancellationToken>());
+				_trueMarkCodeService.RejectTaskProductCodesAsync(_uow, task, Arg.Any<CancellationToken>());
+			});
+		}
+
 		private void UseSigns(OrderTaskCancellationSignsNode signs)
 		{
 			_edoRepository.GetOrderTaskCancellationSignsAsync(_uow, _taskId, _orderId, Arg.Any<CancellationToken>())
@@ -410,9 +424,9 @@ namespace EdoServices.Tests
 				FormalEdoRequest = Request(reasonForLeaving)
 			};
 
-		private static EdoTaskItem AddItem(OrderEdoTask task)
+		private static void AddItem(OrderEdoTask task)
 		{
-			var item = new EdoTaskItem
+			task.Items.Add(new EdoTaskItem
 			{
 				CustomerEdoTask = task,
 				ProductCode = new AutoTrueMarkProductCode
@@ -421,9 +435,7 @@ namespace EdoServices.Tests
 					ResultCode = Bottle(),
 					SourceCodeStatus = SourceProductCodeStatus.Accepted
 				}
-			};
-			task.Items.Add(item);
-			return item;
+			});
 		}
 
 		private static void UseCurrentUpd(

@@ -690,7 +690,7 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task RejectTaskProductCodesAsync(
+		public Task RejectTaskProductCodesAsync(
 			IUnitOfWork unitOfWork,
 			OrderEdoTask orderTask,
 			CancellationToken cancellationToken = default)
@@ -707,17 +707,11 @@ namespace Edo.Common.Services
 					continue;
 				}
 
-				if(item.ProductCode.SourceCode != null)
-				{
-					await DeleteRelatedGroupAndTransportCodesAsync(
-						unitOfWork,
-						item.ProductCode.SourceCode,
-						cancellationToken);
-				}
-
 				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Rejected;
 				item.ProductCode.ResultCode = null;
 			}
+
+			return Task.CompletedTask;
 		}
 
 		/// <inheritdoc/>

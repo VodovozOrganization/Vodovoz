@@ -77,7 +77,7 @@ namespace Edo.Common.Services
 		TrueMarkAnyCode GetParentGroupCode(IUnitOfWork unitOfWork, TrueMarkAnyCode trueMarkAnyCode);
 
 		/// <summary>
-		/// Отклоняет коды маркировки задачи ЭДО при её отмене и удаляет связанные групповые и транспортные коды
+		/// Отклоняет коды маркировки задачи ЭДО при её отмене и очищает итоговые коды
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>
 		/// <param name="orderTask">Задача ЭДО по заказу</param>
