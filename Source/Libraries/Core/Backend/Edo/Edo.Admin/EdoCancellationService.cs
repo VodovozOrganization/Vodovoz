@@ -1,11 +1,8 @@
 ﻿using Core.Infrastructure;
-using Edo.Admin.Aggregation;
-using Edo.Common.Aggregation;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
-using Gamma.Utilities;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using NHibernate.Criterion;
@@ -18,9 +15,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using TransactionalOutbox.MassTransit;
 using Vodovoz.Core.Data.Repositories;
+using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
+using Vodovoz.Settings.Edo;
 
 namespace Edo.Admin
 {
@@ -35,7 +34,7 @@ namespace Edo.Admin
 		// GetPublishEndpoint(uow) пишет сообщение в таблицы outbox в транзакции этого UoW.
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
 		private readonly IEdoRepository _edoRepository;
-		private readonly TrueMarkPassageCheckService _trueMarkPassageCheckService;
+		private readonly IEdoSettings _edoSettings;
 
 		public EdoCancellationService(
 			ILogger<EdoCancellationService> logger,
@@ -45,7 +44,7 @@ namespace Edo.Admin
 			ITrueMarkCodeHierarchyService trueMarkCodeService,
 			IUnitOfWorkOutbox<IBus> outbox,
 			IEdoRepository edoRepository,
-			TrueMarkPassageCheckService trueMarkPassageCheckService
+			IEdoSettings edoSettings
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -55,8 +54,7 @@ namespace Edo.Admin
 			_trueMarkCodeService = trueMarkCodeService ?? throw new ArgumentNullException(nameof(trueMarkCodeService));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 			_edoRepository = edoRepository ?? throw new ArgumentNullException(nameof(edoRepository));
-			_trueMarkPassageCheckService = trueMarkPassageCheckService
-				?? throw new ArgumentNullException(nameof(trueMarkPassageCheckService));
+			_edoSettings = edoSettings ?? throw new ArgumentNullException(nameof(edoSettings));
 		}
 
 		public async Task CancelTask(
@@ -297,7 +295,7 @@ namespace Edo.Admin
 		{
 			if(!(orderTask is DocumentEdoTask documentTask) || documentTask.DocumentType != EdoDocumentType.UPD)
 			{
-				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
+				LogAggregateCodesKeptOnCancellation(orderTask.Id, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
 				return;
 			}
 
@@ -305,7 +303,7 @@ namespace Edo.Admin
 
 			if(order.IsOrderForResale)
 			{
-				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
+				LogAggregateCodesKeptOnCancellation(documentTask.Id, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
 				return;
 			}
 
@@ -313,7 +311,7 @@ namespace Edo.Admin
 
 			if(documentCodes.Count == 0)
 			{
-				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, "в документе задачи нет кодов");
+				LogAggregateCodesKeptOnCancellation(documentTask.Id, "в документе задачи нет кодов");
 				return;
 			}
 
@@ -323,18 +321,10 @@ namespace Edo.Admin
 				order.Id,
 				cancellationToken);
 
-			var checkResult = _trueMarkPassageCheckService.Check(signs);
-
-			if(!checkResult.CodesPassed)
+			if(!AreCodesPassedThroughTrueMark(documentTask.Id, signs))
 			{
-				LogAggregateCodesKeptOnCancellation(unitOfWork, orderTask, checkResult.Basis.GetEnumTitle());
 				return;
 			}
-
-			_logger.LogInformation(
-				"Агрегаты документа задачи {EdoTaskId} удаляются при отмене, коды прошли через ЧЗ: {Basis}",
-				documentTask.Id,
-				checkResult.Basis.GetEnumTitle());
 
 			await _trueMarkCodeService.DeleteDocumentAggregateCodesAsync(
 				unitOfWork,
@@ -367,21 +357,58 @@ namespace Edo.Admin
 		}
 
 		/// <summary>
-		/// Агрегаты на всех уровнях над кодами, которые укажет задача, по текущим связям
+		/// Прошли ли коды документов задачи через ЧЗ, определяет первый сработавший признак
 		/// </summary>
-		private void LogAggregateCodesKeptOnCancellation(IUnitOfWork unitOfWork, OrderEdoTask orderTask, string reason)
+		private bool AreCodesPassedThroughTrueMark(int edoTaskId, OrderTaskCancellationSignsNode signs)
 		{
-			var aggregateCodes = _trueMarkCodeService.GetAggregateCodesContaining(unitOfWork, orderTask.Items.GetCodesToSpecify());
-
-			foreach(var aggregateCode in aggregateCodes)
+			if(signs.HasSuccessfulWithdrawal)
 			{
-				_logger.LogInformation(
-					"Агрегат {AggregateCode} ({AggregateKind}) над кодами задачи {EdoTaskId} сохранён при отмене: {Reason}",
-					TrueMarkAggregateCodeReconciliation.GetTrueMarkCode(aggregateCode),
-					TrueMarkAggregateCodeReconciliation.GetKind(aggregateCode),
-					orderTask.Id,
-					reason);
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "есть успешный вывод из оборота по задаче");
+				return true;
 			}
+
+			var traceabilityStatuses = signs.Docflows.Select(x => x.TrueMarkTraceabilityStatus).ToArray();
+
+			if(traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.Accepted)
+				|| traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.CancellationAccepted)
+				|| traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.CancellationRejected))
+			{
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "положительный статус прослеживаемости ЧЗ");
+				return true;
+			}
+
+			if(traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.Rejected))
+			{
+				LogAggregateCodesKeptOnCancellation(edoTaskId, "статус прослеживаемости «Не принято ЧЗ»");
+				return false;
+			}
+
+			if(signs.HasAcceptedDocument)
+			{
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "документ подписан клиентом");
+				return true;
+			}
+
+			if(signs.Docflows.Any(x => !x.TrueMarkTraceabilityStatus.HasValue
+				&& x.CreationTime < _edoSettings.TrueMarkTraceabilityStatusStorageStartDate))
+			{
+				LogAggregateCodesDeletedOnCancellation(
+					edoTaskId,
+					"документооборот создан до начала хранения статуса прослеживаемости ЧЗ, статуса нет");
+				return true;
+			}
+
+			LogAggregateCodesKeptOnCancellation(edoTaskId, "признаков прохождения через ЧЗ нет");
+			return false;
 		}
+
+		private void LogAggregateCodesDeletedOnCancellation(int edoTaskId, string basis) =>
+			_logger.LogInformation(
+				"Агрегаты документа задачи {EdoTaskId} удаляются при отмене, коды прошли через ЧЗ: {Basis}",
+				edoTaskId,
+				basis);
+
+		private void LogAggregateCodesKeptOnCancellation(int edoTaskId, string reason) =>
+			_logger.LogInformation("Агрегаты задачи {EdoTaskId} сохранены при отмене: {Reason}", edoTaskId, reason);
 	}
 }

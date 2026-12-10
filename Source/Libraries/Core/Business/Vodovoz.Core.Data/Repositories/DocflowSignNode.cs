@@ -9,16 +9,6 @@ namespace Vodovoz.Core.Data.Repositories
 	public class DocflowSignNode
 	{
 		/// <summary>
-		/// Id документооборота
-		/// </summary>
-		public int Id { get; set; }
-
-		/// <summary>
-		/// Id документа ЭДО
-		/// </summary>
-		public int EdoDocumentId { get; set; }
-
-		/// <summary>
 		/// Время создания документооборота
 		/// </summary>
 		public DateTime CreationTime { get; set; }

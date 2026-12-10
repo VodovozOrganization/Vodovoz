@@ -1,5 +1,4 @@
 ﻿using Edo.Admin;
-using Edo.Admin.Aggregation;
 using Edo.Common;
 using Edo.Common.Aggregation;
 using Edo.Common.Services;
@@ -200,7 +199,7 @@ namespace Receipt.Dispatcher.Tests
 					hierarchyService,
 					Substitute.For<IUnitOfWorkOutbox<IBus>>(),
 					edoRepository,
-					new TrueMarkPassageCheckService(Substitute.For<IEdoSettings>())),
+					Substitute.For<IEdoSettings>()),
 				hierarchyService);
 		}
 

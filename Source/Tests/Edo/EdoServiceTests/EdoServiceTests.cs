@@ -36,6 +36,7 @@ using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Services;
+using Vodovoz.Settings.Edo;
 using VodovozBusiness.Errors.Edo;
 using VodovozBusiness.Services.Edo;
 using Xunit;
@@ -127,7 +128,7 @@ namespace EdoServices.Tests
 				Substitute.For<ITrueMarkCodeHierarchyService>(),
 				cancellationOutbox,
 				_edoRepository,
-				new Edo.Admin.Aggregation.TrueMarkPassageCheckService(Substitute.For<Vodovoz.Settings.Edo.IEdoSettings>())
+				Substitute.For<IEdoSettings>()
 				);
 			_userService = Substitute.For<IUserService>();
 

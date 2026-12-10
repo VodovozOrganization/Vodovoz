@@ -13,8 +13,13 @@ namespace Vodovoz.Core.Data.Repositories
 		public bool HasSuccessfulWithdrawal { get; set; }
 
 		/// <summary>
-		/// Документы задачи
+		/// Есть документ задачи, подписанный клиентом
 		/// </summary>
-		public IList<EdoDocumentSignNode> Documents { get; set; } = new List<EdoDocumentSignNode>();
+		public bool HasAcceptedDocument { get; set; }
+
+		/// <summary>
+		/// Документообороты документов задачи, дошедшие до Такскома
+		/// </summary>
+		public IList<DocflowSignNode> Docflows { get; set; } = new List<DocflowSignNode>();
 	}
 }

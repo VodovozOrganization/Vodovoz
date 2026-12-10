@@ -42,7 +42,8 @@ namespace Edo.Common.Aggregation
 		/// <summary>
 		/// Вид агрегатного кода
 		/// </summary>
-		public TrueMarkAggregateCodeKind Kind => GetKind(Code);
+		public TrueMarkAggregateCodeKind Kind =>
+			Code.IsTrueMarkTransportCode ? TrueMarkAggregateCodeKind.Transport : TrueMarkAggregateCodeKind.Group;
 
 		/// <summary>
 		/// Код для журнала и текстов: у группового кода - IdentificationCode, у транспортного - RawCode
@@ -232,14 +233,6 @@ namespace Edo.Common.Aggregation
 				Array.Empty<TrueMarkAnyCode>(),
 				Array.Empty<string>());
 		}
-
-		/// <summary>
-		/// Вид агрегатного кода
-		/// </summary>
-		/// <param name="code">Групповой или транспортный код</param>
-		/// <returns>Вид агрегатного кода</returns>
-		public static TrueMarkAggregateCodeKind GetKind(TrueMarkAnyCode code) =>
-			code.IsTrueMarkTransportCode ? TrueMarkAggregateCodeKind.Transport : TrueMarkAggregateCodeKind.Group;
 
 		/// <summary>
 		/// Собственный ответ ЧЗ по вложенному коду: у экземплярного - из статусов элементов задачи, у агрегатного - из ответа

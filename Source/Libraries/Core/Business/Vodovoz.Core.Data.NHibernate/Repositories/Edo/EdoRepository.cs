@@ -624,13 +624,9 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			CancellationToken cancellationToken)
 		{
 			// Все запросы выполняются одним обращением к БД
-			var documentsQuery = uow.Session.Query<OrderEdoDocument>()
-				.Where(x => x.DocumentTaskId == documentTaskId)
-				.Select(x => new EdoDocumentSignNode
-				{
-					Id = x.Id,
-					AcceptTime = x.AcceptTime
-				})
+			var acceptedDocumentIdsQuery = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId && x.AcceptTime != null)
+				.Select(x => x.Id)
 				.ToFuture();
 
 			var documentIds = uow.Session.Query<OrderEdoDocument>()
@@ -641,8 +637,6 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
 				.Select(x => new DocflowSignNode
 				{
-					Id = x.Id,
-					EdoDocumentId = x.EdoDocumentId,
 					CreationTime = x.CreationTime,
 					TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
 				})
@@ -656,21 +650,16 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.Select(x => x.Id)
 				.ToFuture();
 
-			var documents = (await documentsQuery.GetEnumerableAsync(cancellationToken)).ToList();
+			var hasAcceptedDocument = (await acceptedDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
 			var docflows = (await docflowsQuery.GetEnumerableAsync(cancellationToken)).ToList();
-
-			foreach(var document in documents)
-			{
-				document.Docflows = docflows.Where(x => x.EdoDocumentId == document.Id).ToList();
-			}
-
 			var hasSuccessfulWithdrawal = (await taskWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any()
 				|| (await orderWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
 
 			return new OrderTaskCancellationSignsNode
 			{
 				HasSuccessfulWithdrawal = hasSuccessfulWithdrawal,
-				Documents = documents
+				HasAcceptedDocument = hasAcceptedDocument,
+				Docflows = docflows
 			};
 		}
 

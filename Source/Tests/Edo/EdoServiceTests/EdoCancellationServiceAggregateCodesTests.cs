@@ -5,7 +5,6 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
-using Edo.Admin.Aggregation;
 using Edo.Common.Services;
 using Edo.Problems;
 using Edo.Problems.Custom;
@@ -17,6 +16,7 @@ using QS.DomainModel.UoW;
 using TransactionalOutbox.MassTransit;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Orders;
@@ -32,6 +32,10 @@ namespace EdoServices.Tests
 		private const int _taskId = 5;
 		private const int _orderId = 10;
 		private const int _orderDocumentId = 20;
+
+		private static readonly DateTime _storageStartDate = new DateTime(2026, 10, 22);
+		private static readonly DateTime _beforeStorageStart = _storageStartDate.AddDays(-1);
+		private static readonly DateTime _afterStorageStart = _storageStartDate.AddDays(1);
 
 		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
@@ -52,6 +56,9 @@ namespace EdoServices.Tests
 				Substitute.For<EdoTaskExceptionSourcesPersister>(uowFactory, Enumerable.Empty<EdoTaskProblemExceptionSource>()),
 				Substitute.For<Notifications.Infrastructure.INotificationPublisher<EdoNotifications.Contracts.EdoNotificationMessage>>());
 
+			var edoSettings = Substitute.For<IEdoSettings>();
+			edoSettings.TrueMarkTraceabilityStatusStorageStartDate.Returns(_storageStartDate);
+
 			_service = new EdoCancellationService(
 				_logger,
 				_uow,
@@ -60,9 +67,9 @@ namespace EdoServices.Tests
 				_trueMarkCodeService,
 				Substitute.For<IUnitOfWorkOutbox<IBus>>(),
 				_edoRepository,
-				new TrueMarkPassageCheckService(Substitute.For<IEdoSettings>()));
+				edoSettings);
 
-			UseSigns(hasSuccessfulWithdrawal: true);
+			UseSigns(Signs(hasSuccessfulWithdrawal: true));
 		}
 
 		[Fact]
@@ -75,30 +82,10 @@ namespace EdoServices.Tests
 
 			await AssertAggregatesNotDeletedAsync();
 			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
-		}
-
-		[Fact]
-		public async Task CancelReceiptTask_KeptAggregateCodesLoggedUpToPallet()
-		{
-			var task = new ReceiptEdoTask { Id = _taskId, FormalEdoRequest = Request(ReasonForLeaving.ForOwnNeeds) };
-			AddItem(task);
-			var group = Group();
-			var pallet = new TrueMarkTransportCode { Id = _nextId++, RawCode = "pallet-raw-code" };
-			pallet.AddInnerGroupCode(group);
-			_trueMarkCodeService.GetAggregateCodesContaining(_uow, Arg.Any<IEnumerable<TrueMarkIdentificationCode>>())
-				.Returns(new TrueMarkAnyCode[] { group, pallet });
-
-			await CancelAsync(task);
-
-			var messages = _logger.ReceivedCalls()
-				.Where(x => x.GetMethodInfo().Name == nameof(ILogger.Log))
-				.Select(x => x.GetArguments()[2]?.ToString() ?? string.Empty)
-				.Where(x => x.Contains("сохранён при отмене"))
-				.ToList();
-			Assert.Equal(2, messages.Count);
-			Assert.Contains(messages, x => x.Contains(group.IdentificationCode));
-			Assert.Contains(messages, x => x.Contains(pallet.RawCode));
-			Assert.All(messages, x => Assert.Contains("документ задачи - не УПД клиенту", x));
+			Assert.Equal(
+				$"Агрегаты задачи {_taskId} сохранены при отмене: документ задачи - не УПД клиенту (чек, тендер или счёт)",
+				Assert.Single(GetLogMessages()));
+			_trueMarkCodeService.DidNotReceiveWithAnyArgs().GetAggregateCodesContaining(default, default);
 		}
 
 		[Fact]
@@ -148,7 +135,7 @@ namespace EdoServices.Tests
 		[Fact]
 		public async Task CancelOwnNeedsUpdTaskWithoutSigns_DoesNotDeleteAggregates()
 		{
-			UseSigns(hasSuccessfulWithdrawal: false);
+			UseSigns(Signs());
 			var task = DocumentTask();
 			UseCurrentUpd(task, Group());
 
@@ -156,6 +143,133 @@ namespace EdoServices.Tests
 
 			await AssertAggregatesNotDeletedAsync();
 			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+		}
+
+		public static TheoryData<string, OrderTaskCancellationSignsNode, bool, string> TrueMarkPassageCases =>
+			new TheoryData<string, OrderTaskCancellationSignsNode, bool, string>
+			{
+				{
+					"Документооборот без статуса после начала хранения",
+					Signs(docflows: Docflow(_afterStorageStart)),
+					false,
+					"признаков прохождения через ЧЗ нет"
+				},
+				{
+					"Документооборотов нет",
+					Signs(),
+					false,
+					"признаков прохождения через ЧЗ нет"
+				},
+				{
+					"Вывод из оборота",
+					Signs(hasSuccessfulWithdrawal: true, docflows: Docflow(_afterStorageStart)),
+					true,
+					"есть успешный вывод из оборота по задаче"
+				},
+				{
+					"Вывод из оборота и не принят ЧЗ",
+					Signs(hasSuccessfulWithdrawal: true, docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Rejected)),
+					true,
+					"есть успешный вывод из оборота по задаче"
+				},
+				{
+					"Принят ЧЗ",
+					Signs(docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Accepted)),
+					true,
+					"положительный статус прослеживаемости ЧЗ"
+				},
+				{
+					"Аннулирование принято ЧЗ",
+					Signs(docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.CancellationAccepted)),
+					true,
+					"положительный статус прослеживаемости ЧЗ"
+				},
+				{
+					"Аннулирование не принято ЧЗ",
+					Signs(docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.CancellationRejected)),
+					true,
+					"положительный статус прослеживаемости ЧЗ"
+				},
+				{
+					"Один документооборот не принят ЧЗ, другой принят",
+					Signs(docflows: new[]
+					{
+						Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Rejected),
+						Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Accepted)
+					}),
+					true,
+					"положительный статус прослеживаемости ЧЗ"
+				},
+				{
+					"Не принят ЧЗ",
+					Signs(docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Rejected)),
+					false,
+					"статус прослеживаемости «Не принято ЧЗ»"
+				},
+				{
+					"Не принят ЧЗ, но подписан клиентом",
+					Signs(hasAcceptedDocument: true, docflows: Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Rejected)),
+					false,
+					"статус прослеживаемости «Не принято ЧЗ»"
+				},
+				{
+					"Один документооборот не принят ЧЗ, другой без статуса до начала хранения",
+					Signs(docflows: new[]
+					{
+						Docflow(_beforeStorageStart),
+						Docflow(_afterStorageStart, TrueMarkTraceabilityStatus.Rejected)
+					}),
+					false,
+					"статус прослеживаемости «Не принято ЧЗ»"
+				},
+				{
+					"Подписан клиентом, статуса нет",
+					Signs(hasAcceptedDocument: true, docflows: Docflow(_afterStorageStart)),
+					true,
+					"документ подписан клиентом"
+				},
+				{
+					"Документооборот без статуса до начала хранения",
+					Signs(docflows: Docflow(_beforeStorageStart)),
+					true,
+					"документооборот создан до начала хранения статуса прослеживаемости ЧЗ, статуса нет"
+				},
+				{
+					"Документообороты без статуса до и после начала хранения",
+					Signs(docflows: new[] { Docflow(_afterStorageStart), Docflow(_beforeStorageStart) }),
+					true,
+					"документооборот создан до начала хранения статуса прослеживаемости ЧЗ, статуса нет"
+				},
+				{
+					"Документооборот без статуса в момент начала хранения",
+					Signs(docflows: Docflow(_storageStartDate)),
+					false,
+					"признаков прохождения через ЧЗ нет"
+				}
+			};
+
+		[Theory]
+		[MemberData(nameof(TrueMarkPassageCases))]
+		public async Task CancelOwnNeedsUpdTask_AggregatesDeletedOnlyIfCodesPassedThroughTrueMark(
+			string caseName,
+			OrderTaskCancellationSignsNode signs,
+			bool isDeleted,
+			string reason)
+		{
+			UseSigns(signs);
+			var task = DocumentTask();
+			UseCurrentUpd(task, Group());
+
+			await CancelAsync(task);
+
+			var deleteCallsCount = _trueMarkCodeService.ReceivedCalls()
+				.Count(x => x.GetMethodInfo().Name == nameof(ITrueMarkCodeHierarchyService.DeleteDocumentAggregateCodesAsync));
+			Assert.True(deleteCallsCount == (isDeleted ? 1 : 0), caseName);
+			Assert.Equal(
+				isDeleted
+					? $"Агрегаты документа задачи {_taskId} удаляются при отмене, коды прошли через ЧЗ: {reason}"
+					: $"Агрегаты задачи {_taskId} сохранены при отмене: {reason}",
+				Assert.Single(GetLogMessages()));
 		}
 
 		[Fact]
@@ -231,6 +345,12 @@ namespace EdoServices.Tests
 			await _service.CancelTask(task.Id, "Тест", needPublish: false, CancellationToken.None);
 		}
 
+		private IReadOnlyList<string> GetLogMessages() =>
+			_logger.ReceivedCalls()
+				.Where(x => x.GetMethodInfo().Name == nameof(ILogger.Log))
+				.Select(x => x.GetArguments()[2].ToString())
+				.ToList();
+
 		private async Task AssertAggregatesNotDeletedAsync()
 		{
 			await _trueMarkCodeService.DidNotReceiveWithAnyArgs()
@@ -249,11 +369,29 @@ namespace EdoServices.Tests
 				Arg.Any<CancellationToken>());
 		}
 
-		private void UseSigns(bool hasSuccessfulWithdrawal)
+		private void UseSigns(OrderTaskCancellationSignsNode signs)
 		{
 			_edoRepository.GetOrderTaskCancellationSignsAsync(_uow, _taskId, _orderId, Arg.Any<CancellationToken>())
-				.Returns(new OrderTaskCancellationSignsNode { HasSuccessfulWithdrawal = hasSuccessfulWithdrawal });
+				.Returns(signs);
 		}
+
+		private static OrderTaskCancellationSignsNode Signs(
+			bool hasSuccessfulWithdrawal = false,
+			bool hasAcceptedDocument = false,
+			params DocflowSignNode[] docflows) =>
+			new OrderTaskCancellationSignsNode
+			{
+				HasSuccessfulWithdrawal = hasSuccessfulWithdrawal,
+				HasAcceptedDocument = hasAcceptedDocument,
+				Docflows = docflows
+			};
+
+		private static DocflowSignNode Docflow(DateTime creationTime, TrueMarkTraceabilityStatus? traceabilityStatus = null) =>
+			new DocflowSignNode
+			{
+				CreationTime = creationTime,
+				TrueMarkTraceabilityStatus = traceabilityStatus
+			};
 
 		private static PrimaryEdoRequest Request(ReasonForLeaving reasonForLeaving) =>
 			new PrimaryEdoRequest

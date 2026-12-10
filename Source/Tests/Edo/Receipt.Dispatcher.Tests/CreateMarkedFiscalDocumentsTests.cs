@@ -1378,7 +1378,7 @@ namespace Receipt.Dispatcher.Tests
 				trueMarkCodeService,
 				Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>(),
 				Substitute.For<IEdoRepository>(),
-				new Edo.Admin.Aggregation.TrueMarkPassageCheckService(Substitute.For<IEdoSettings>()));
+				Substitute.For<IEdoSettings>());
 			_trueMarkCodesPool = Substitute.For<ReceiptTrueMarkCodesPool>(unitOfWork);
 			var saveCodesService = new SaveCodesService(
 				Substitute.For<ILogger<SaveCodesService>>(),

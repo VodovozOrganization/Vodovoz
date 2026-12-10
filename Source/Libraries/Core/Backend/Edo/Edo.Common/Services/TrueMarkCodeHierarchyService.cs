@@ -75,40 +75,24 @@ namespace Edo.Common.Services
 				.Distinct()
 				.ToArray();
 
-			var groupCodesToDelete = new List<TrueMarkGroupCode>();
+			var groupCodesToDelete = documentGroupCodes
+				.Concat(individualCodes
+					.Where(x => x.ParentGroupCodeId.HasValue)
+					.Select(x => GetGroupCode(unitOfWork, x.ParentGroupCodeId.Value)))
+				.Where(x => x != null)
+				.GroupBy(x => x.Id)
+				.Select(x => x.First())
+				.ToArray();
 
-			foreach(var groupCode in documentGroupCodes.Where(x => x != null))
-			{
-				AddWithInnerGroupCodes(groupCode, groupCodesToDelete);
-			}
-
-			foreach(var individualCode in individualCodes.Where(x => x.ParentGroupCodeId.HasValue))
-			{
-				var groupCode = GetGroupCode(unitOfWork, individualCode.ParentGroupCodeId.Value);
-
-				if(groupCode != null)
-				{
-					AddWithInnerGroupCodes(groupCode, groupCodesToDelete);
-				}
-			}
-
-			var transportCodesToDelete = new List<TrueMarkTransportCode>();
-
-			foreach(var groupCode in groupCodesToDelete)
-			{
-				AddWithParentTransportCodes(
-					unitOfWork,
-					FindParentTransportCode(unitOfWork, groupCode.ParentTransportCodeId, groupCode.ParentGroupCodeId),
-					transportCodesToDelete);
-			}
-
-			foreach(var individualCode in individualCodes)
-			{
-				AddWithParentTransportCodes(
-					unitOfWork,
-					FindParentTransportCode(unitOfWork, individualCode.ParentTransportCodeId, individualCode.ParentGroupCodeId),
-					transportCodesToDelete);
-			}
+			// Бутылка может лежать в паллете без упаковки
+			var transportCodesToDelete = groupCodesToDelete
+				.Select(x => x.ParentTransportCodeId)
+				.Concat(individualCodes.Select(x => x.ParentTransportCodeId))
+				.Where(x => x.HasValue)
+				.Distinct()
+				.Select(x => GetTransportCode(unitOfWork, x.Value))
+				.Where(x => x != null)
+				.ToArray();
 
 			await ClearEdoDocumentGroupCodeReferencesAsync(
 				unitOfWork,
@@ -116,27 +100,18 @@ namespace Edo.Common.Services
 				cancellationToken);
 
 			var deletedGroupCodeIds = new HashSet<int>(groupCodesToDelete.Select(x => x.Id));
-			var deletedTransportCodeIds = new HashSet<int>(transportCodesToDelete.Select(x => x.Id));
 
 			foreach(var groupCode in groupCodesToDelete)
 			{
 				await ReleaseInnerCodesAsync(unitOfWork, groupCode, cancellationToken);
-				await DetachFromKeptParentGroupCodeAsync(unitOfWork, groupCode, deletedGroupCodeIds, cancellationToken);
 			}
 
 			foreach(var transportCode in transportCodesToDelete)
 			{
-				await ReleaseInnerCodesAsync(
-					unitOfWork,
-					edoTaskId,
-					transportCode,
-					deletedGroupCodeIds,
-					deletedTransportCodeIds,
-					cancellationToken);
+				await ReleaseInnerCodesAsync(unitOfWork, edoTaskId, transportCode, deletedGroupCodeIds, cancellationToken);
 			}
 
-			// Вложенные упаковки идут в списке после внешних, поэтому удаление - с конца списка, снизу вверх
-			foreach(var groupCode in Enumerable.Reverse(groupCodesToDelete))
+			foreach(var groupCode in groupCodesToDelete)
 			{
 				await unitOfWork.DeleteAsync(groupCode, cancellationToken);
 
@@ -157,66 +132,6 @@ namespace Edo.Common.Services
 			}
 		}
 
-		/// <summary>
-		/// Добавляет упаковку и все вложенные в неё упаковки, внешние раньше вложенных
-		/// </summary>
-		private static void AddWithInnerGroupCodes(TrueMarkGroupCode groupCode, List<TrueMarkGroupCode> groupCodes)
-		{
-			var innerGroupCodes = groupCode.GetAllCodes()
-				.Where(x => x.IsTrueMarkGroupCode)
-				.Select(x => x.TrueMarkGroupCode);
-
-			foreach(var innerGroupCode in innerGroupCodes)
-			{
-				if(groupCodes.All(x => x.Id != innerGroupCode.Id))
-				{
-					groupCodes.Add(innerGroupCode);
-				}
-			}
-		}
-
-		/// <summary>
-		/// Добавляет паллету и все паллеты над ней, нижние раньше верхних
-		/// </summary>
-		private void AddWithParentTransportCodes(
-			IUnitOfWork unitOfWork,
-			TrueMarkTransportCode transportCode,
-			List<TrueMarkTransportCode> transportCodes)
-		{
-			while(transportCode != null && transportCodes.All(x => x.Id != transportCode.Id))
-			{
-				transportCodes.Add(transportCode);
-
-				transportCode = transportCode.ParentTransportCodeId.HasValue
-					? GetTransportCode(unitOfWork, transportCode.ParentTransportCodeId.Value)
-					: null;
-			}
-		}
-
-		/// <summary>
-		/// Ближайшая паллета над кодом: прямая или через цепочку упаковок
-		/// </summary>
-		private TrueMarkTransportCode FindParentTransportCode(
-			IUnitOfWork unitOfWork,
-			int? parentTransportCodeId,
-			int? parentGroupCodeId)
-		{
-			var visitedGroupCodeIds = new HashSet<int>();
-
-			while(!parentTransportCodeId.HasValue
-				&& parentGroupCodeId.HasValue
-				&& visitedGroupCodeIds.Add(parentGroupCodeId.Value))
-			{
-				var parentGroupCode = GetGroupCode(unitOfWork, parentGroupCodeId.Value);
-				parentTransportCodeId = parentGroupCode?.ParentTransportCodeId;
-				parentGroupCodeId = parentGroupCode?.ParentGroupCodeId;
-			}
-
-			return parentTransportCodeId.HasValue
-				? GetTransportCode(unitOfWork, parentTransportCodeId.Value)
-				: null;
-		}
-
 		private static async Task ReleaseInnerCodesAsync(
 			IUnitOfWork unitOfWork,
 			TrueMarkGroupCode groupCode,
@@ -227,38 +142,6 @@ namespace Edo.Common.Services
 				groupCode.RemoveCode(identificationCode);
 				await unitOfWork.SaveAsync(identificationCode, cancellationToken: cancellationToken);
 			}
-
-			foreach(var innerGroupCode in groupCode.InnerGroupCodes.ToArray())
-			{
-				groupCode.RemoveCode(innerGroupCode);
-			}
-		}
-
-		/// <summary>
-		/// Убирает удаляемую упаковку из сохраняемой внешней упаковки,
-		/// иначе каскад коллекции внешней упаковки вернёт её при сохранении
-		/// </summary>
-		private async Task DetachFromKeptParentGroupCodeAsync(
-			IUnitOfWork unitOfWork,
-			TrueMarkGroupCode groupCode,
-			HashSet<int> deletedGroupCodeIds,
-			CancellationToken cancellationToken)
-		{
-			if(!groupCode.ParentGroupCodeId.HasValue || deletedGroupCodeIds.Contains(groupCode.ParentGroupCodeId.Value))
-			{
-				return;
-			}
-
-			var parentGroupCode = GetGroupCode(unitOfWork, groupCode.ParentGroupCodeId.Value);
-
-			if(parentGroupCode is null)
-			{
-				groupCode.ParentGroupCodeId = null;
-				return;
-			}
-
-			parentGroupCode.RemoveCode(groupCode);
-			await unitOfWork.SaveAsync(parentGroupCode, cancellationToken: cancellationToken);
 		}
 
 		private async Task ReleaseInnerCodesAsync(
@@ -266,7 +149,6 @@ namespace Edo.Common.Services
 			int edoTaskId,
 			TrueMarkTransportCode transportCode,
 			HashSet<int> deletedGroupCodeIds,
-			HashSet<int> deletedTransportCodeIds,
 			CancellationToken cancellationToken)
 		{
 			foreach(var identificationCode in transportCode.InnerIdentificationCodes.ToArray())
@@ -289,24 +171,6 @@ namespace Edo.Common.Services
 				_logger.LogInformation(
 					"Упаковка {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при отмене задачи {EdoTaskId}",
 					groupCode.IdentificationCode,
-					transportCode.RawCode,
-					edoTaskId);
-			}
-
-			foreach(var innerTransportCode in transportCode.InnerTransportCodes.ToArray())
-			{
-				transportCode.RemoveCode(innerTransportCode);
-
-				if(deletedTransportCodeIds.Contains(innerTransportCode.Id))
-				{
-					continue;
-				}
-
-				await unitOfWork.SaveAsync(innerTransportCode, cancellationToken: cancellationToken);
-
-				_logger.LogInformation(
-					"Паллета {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при отмене задачи {EdoTaskId}",
-					innerTransportCode.RawCode,
 					transportCode.RawCode,
 					edoTaskId);
 			}

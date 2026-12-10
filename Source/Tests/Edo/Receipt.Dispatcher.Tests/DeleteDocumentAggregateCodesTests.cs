@@ -156,38 +156,6 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task NestedGroups_DeletedInnerFirst()
-		{
-			var outerGroup = Group(bottlesCount: 0);
-			var innerGroup = Group();
-			outerGroup.AddInnerGroupCode(innerGroup);
-			var innerBottles = innerGroup.InnerIdentificationCodes.ToArray();
-
-			await DeleteAsync(groups: new[] { outerGroup });
-
-			Assert.Equal(new object[] { innerGroup, outerGroup }, _deleted);
-			Assert.Null(innerGroup.ParentGroupCodeId);
-			Assert.All(innerBottles, x => Assert.Null(x.ParentGroupCodeId));
-		}
-
-		[Fact]
-		public async Task PalletChain_DeletesAllPalletsAboveBottomUp_DetachesNeighbourGroup()
-		{
-			var outerPallet = Pallet();
-			var innerPallet = Pallet();
-			outerPallet.AddInnerTransportCode(innerPallet);
-			var group = Group(innerPallet);
-			var neighbourGroup = Group(outerPallet);
-
-			await DeleteAsync(groups: new[] { group });
-
-			Assert.Equal(new object[] { group, innerPallet, outerPallet }, _deleted);
-			Assert.Null(innerPallet.ParentTransportCodeId);
-			Assert.Null(neighbourGroup.ParentTransportCodeId);
-			Assert.All(neighbourGroup.InnerIdentificationCodes, x => Assert.Equal(neighbourGroup.Id, x.ParentGroupCodeId));
-		}
-
-		[Fact]
 		public async Task NoCodesInDocument_DeletesNothing()
 		{
 			var pallet = Pallet();
