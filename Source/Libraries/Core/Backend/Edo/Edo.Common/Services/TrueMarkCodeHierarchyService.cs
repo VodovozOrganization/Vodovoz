@@ -1,4 +1,4 @@
-﻿using Edo.Common.Aggregation;
+using Edo.Common.Aggregation;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
@@ -13,6 +13,7 @@ using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Edo.Common.Services
 {
@@ -686,6 +687,37 @@ namespace Edo.Common.Services
 
 					return identificationCode;
 				});
+		}
+
+		/// <inheritdoc/>
+		public async Task RejectTaskProductCodesAsync(
+			IUnitOfWork unitOfWork,
+			OrderEdoTask orderTask,
+			CancellationToken cancellationToken = default)
+		{
+			if(orderTask == null)
+			{
+				throw new ArgumentNullException(nameof(orderTask));
+			}
+
+			foreach(var item in orderTask.Items)
+			{
+				if(item.ProductCode == null)
+				{
+					continue;
+				}
+
+				if(item.ProductCode.SourceCode != null)
+				{
+					await DeleteRelatedGroupAndTransportCodesAsync(
+						unitOfWork,
+						item.ProductCode.SourceCode,
+						cancellationToken);
+				}
+
+				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Rejected;
+				item.ProductCode.ResultCode = null;
+			}
 		}
 
 		/// <inheritdoc/>

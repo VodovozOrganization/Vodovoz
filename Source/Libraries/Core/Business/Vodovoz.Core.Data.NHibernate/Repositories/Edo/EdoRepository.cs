@@ -934,6 +934,33 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.Where(() => fiscalDocument.CreationTime >= minFiscalDocumentCreationTime)
 				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
 				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(EdoTaskStatuses.Inactive)
+				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
+				.Select(
+					Projections.Distinct(
+						Projections.Property(() => edoTask.Id)));
+
+			return await query.ListAsync<int>(cancellationToken);
+		}
+
+		public async Task<IList<int>> GetExpiredSendErrorFiscalDocumentsEdoTasksIds(
+			IUnitOfWork uow,
+			DateTime beforeFiscalDocumentCreationTime,
+			CancellationToken cancellationToken)
+		{
+			EdoFiscalDocument fiscalDocument = null;
+			ReceiptEdoTask edoTask = null;
+			FormalEdoRequest edoRequest = null;
+			OrderEntity orderAlias = null;
+
+			var query = uow.Session.QueryOver(() => fiscalDocument)
+				.JoinAlias(() => fiscalDocument.ReceiptEdoTask, () => edoTask)
+				.JoinAlias(() => edoTask.FormalEdoRequest, () => edoRequest)
+				.JoinAlias(() => edoRequest.Order, () => orderAlias)
+				.Where(() => fiscalDocument.CreationTime < beforeFiscalDocumentCreationTime)
+				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
+				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(EdoTaskStatuses.Inactive)
 				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
 				.Select(
 					Projections.Distinct(
@@ -1763,17 +1790,10 @@ and eod.id = :document_id
 			FormalEdoRequest formalEdoRequestAlias = null;
 			EdoTask edoTaskAlias = null;
 
-			var finishedStatuses = new EdoTaskStatus[]
-			{
-				EdoTaskStatus.Completed,
-				EdoTaskStatus.Cancelled,
-				EdoTaskStatus.InCancellation
-			};
-
 			var request = uow.Session.QueryOver(() => formalEdoRequestAlias)
 				.Left.JoinAlias(() => formalEdoRequestAlias.Task, () => edoTaskAlias)
 				.Where(() => formalEdoRequestAlias.Order.Id == orderId)
-				.WhereRestrictionOn(() => edoTaskAlias.Status).Not.IsIn(finishedStatuses)
+				.WhereRestrictionOn(() => edoTaskAlias.Status).Not.IsIn(EdoTaskStatuses.Inactive)
 				.OrderBy(() => formalEdoRequestAlias.Time).Desc
 				.Take(1)
 				.SingleOrDefault();

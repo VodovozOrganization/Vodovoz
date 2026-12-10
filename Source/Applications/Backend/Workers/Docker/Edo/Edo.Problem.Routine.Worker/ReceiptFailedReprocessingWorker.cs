@@ -4,8 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Infrastructure;
@@ -43,96 +41,9 @@ namespace Edo.Problem.Routine.Worker
 		}
 
 		/// <summary>
-		/// Интервал задержки до следующего планового запуска по расписанию
+		/// Интервал между запусками переобработки
 		/// </summary>
-		protected override TimeSpan Interval => GetDelayToNextScheduledRun();
-
-		/// <inheritdoc/>
-		protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-		{			
-			while(!stoppingToken.IsCancellationRequested)
-			{
-				var delay = Interval;
-				var targetTime = DateTime.UtcNow.Add(delay);
-
-				_logger.LogInformation(
-					"Ожидание до следующего планового запуска переобработки чеков со статусом Failed: через {Delay:hh\\:mm\\:ss}",
-					delay);
-
-				// Отправляем heartbeat Zabbix каждый час во время длительного ожидания планового запуска
-				while(DateTime.UtcNow < targetTime && !stoppingToken.IsCancellationRequested)
-				{
-					var remaining = targetTime - DateTime.UtcNow;
-					var sleepChunk = remaining > TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : remaining;
-
-					if(sleepChunk > TimeSpan.Zero)
-					{
-						await Task.Delay(sleepChunk, stoppingToken);
-					}
-
-					try
-					{
-						using var scope = _serviceScopeFactory.CreateScope();
-						var zabbixSender = scope.ServiceProvider.GetService<IZabbixSender>();
-						if(zabbixSender != null)
-						{
-							await zabbixSender.SendIsHealthyAsync(nameof(ReceiptFailedReprocessingWorker), stoppingToken);
-						}
-					}
-					catch(Exception ex)
-					{
-						_logger.LogTrace(ex, "Ошибка отправки heartbeat в Zabbix при ожидании");
-					}
-				}
-
-				if(!stoppingToken.IsCancellationRequested)
-				{
-					await DoWork(stoppingToken);
-				}
-			}
-		}
-
-		/// <summary>
-		/// Вычисляет время задержки до ближайшего планового запуска по московскому времени
-		/// </summary>
-		/// <returns>Временной интервал до следующего запуска</returns>
-		private TimeSpan GetDelayToNextScheduledRun()
-		{
-			var scheduleHours = _options.CurrentValue.ScheduleRunHours;
-			var validHours = scheduleHours?
-				.Where(hour => hour >= 0 && hour < 24)
-				.Distinct()
-				.OrderBy(hour => hour)
-				.ToList();
-
-			if(validHours == null || validHours.Count == 0)
-			{
-				_logger.LogError("В конфигурации ReceiptFailedReprocessing:ScheduleRunHours не заданы корректные часы планового запуска (от 0 до 23). Используются часы по умолчанию: 10:00 и 17:00 МСК");
-				validHours = new List<int> { 10, 17 };
-			}
-
-			var nowMoscow = DateTime.UtcNow.AddHours(3);
-
-			var nextRunTimes = validHours
-				.Select(hour => nowMoscow.Date.AddHours(hour))
-				.Where(runTime => runTime > nowMoscow)
-				.OrderBy(runTime => runTime)
-				.ToList();
-
-			DateTime nextRun;
-			if(nextRunTimes.Count > 0)
-			{
-				nextRun = nextRunTimes[0];
-			}
-			else
-			{
-				var firstHourTomorrow = validHours.Min();
-				nextRun = nowMoscow.Date.AddDays(1).AddHours(firstHourTomorrow);
-			}
-
-			var delay = nextRun - nowMoscow;
-			return delay > TimeSpan.Zero ? delay : TimeSpan.FromMinutes(1);
-		}
+		protected override TimeSpan Interval => _options.CurrentValue.RunInterval;
 
 		/// <inheritdoc/>
 		protected override async Task DoWork(CancellationToken stoppingToken)

@@ -533,7 +533,7 @@ namespace EdoService.Library
 			var checkOtherTasksResult = CheckOtherTasks(uow, edoTask, taskId);
 			if(checkOtherTasksResult.IsFailure)
 			{
-				return Result.Failure<string>(checkOtherRequestsResult.Errors);
+				return Result.Failure<string>(checkOtherTasksResult.Errors);
 			}
 
 			if(hasCancelledDocflow)
@@ -592,13 +592,19 @@ namespace EdoService.Library
 			if(includeRequestsWithoutTask)
 			{
 				otherRequestsExpression = x => x.Order.Id == request.Order.Id
-					&& (x.Task == null || x.Task.Id != taskId)
-					&& (x.Task == null || !ignoredTaskIdsArray.Contains(x.Task.Id));
+					&& (x.Task == null
+						|| (x.Task.Id != taskId
+							&& !ignoredTaskIdsArray.Contains(x.Task.Id)
+							&& x.Task.Status != EdoTaskStatus.Cancelled
+							&& !(x.Task is SaveCodesEdoTask)));
 			}
 			else
 			{
 				otherRequestsExpression = x => x.Order.Id == request.Order.Id
-					&& x.Task.Id != taskId;
+					&& x.Task != null
+					&& x.Task.Id != taskId
+					&& x.Task.Status != EdoTaskStatus.Cancelled
+					&& !(x.Task is SaveCodesEdoTask);
 			}
 
 			var hasOtherRequests = _edoRequestRepository.GetCount(uow, otherRequestsExpression) > 0;

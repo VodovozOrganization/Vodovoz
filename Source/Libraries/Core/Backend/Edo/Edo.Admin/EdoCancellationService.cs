@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
@@ -134,7 +134,7 @@ namespace Edo.Admin
 
 			if(orderDocument == null || orderDocument.Status.IsIn(EdoDocumentStatus.Cancelled, EdoDocumentStatus.Error))
 			{
-				await RejectProductCodesAsync(uow, edoTask, cancellationToken);
+				await _trueMarkCodeService.RejectTaskProductCodesAsync(uow, edoTask, cancellationToken);
 				edoTask.ProcessTaskCancellation(EdoTaskStatus.Cancelled, reason);
 				
 				await uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
@@ -264,7 +264,7 @@ namespace Edo.Admin
 			orderTask.Status = EdoTaskStatus.Cancelled;
 			orderTask.EndTime = DateTime.Now;
 
-			await RejectProductCodesAsync(_uow, orderTask, cancellationToken);
+			await _trueMarkCodeService.RejectTaskProductCodesAsync(_uow, orderTask, cancellationToken);
 
 			await _uow.SaveAsync(orderTask, cancellationToken: cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
