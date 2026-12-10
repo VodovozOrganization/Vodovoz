@@ -28,6 +28,7 @@ namespace Edo.Receipt.Sender
 		private readonly EdoCancellationService _edoCancellationService;
 		private readonly IEdoReceiptSettings _edoReceiptSettings;
 		private readonly ReceiptSendingFailedNotificationService _receiptSendingFailedNotificationService;
+		private readonly IEdoOrderContactProvider _edoOrderContactProvider;
 
 		public ReceiptSender(
 			ILogger<ReceiptSender> logger,
@@ -38,7 +39,8 @@ namespace Edo.Receipt.Sender
 			EdoTaskValidator edoTaskValidator,
 			EdoCancellationService edoCancellationService,
 			IEdoReceiptSettings edoReceiptSettings,
-			ReceiptSendingFailedNotificationService receiptSendingFailedNotificationService
+			ReceiptSendingFailedNotificationService receiptSendingFailedNotificationService,
+			IEdoOrderContactProvider edoOrderContactProvider
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -51,6 +53,8 @@ namespace Edo.Receipt.Sender
 			_edoReceiptSettings = edoReceiptSettings ?? throw new ArgumentNullException(nameof(edoReceiptSettings));
 			_receiptSendingFailedNotificationService = receiptSendingFailedNotificationService
 				?? throw new ArgumentNullException(nameof(receiptSendingFailedNotificationService));
+			_edoOrderContactProvider = edoOrderContactProvider
+				?? throw new ArgumentNullException(nameof(edoOrderContactProvider));
 		}
 
 		public async Task HandleReceiptSendEvent(int edoTaskId, CancellationToken cancellationToken)
@@ -144,6 +148,8 @@ namespace Edo.Receipt.Sender
 				return;
 			}
 
+			var actualContact = GetActualContact(edoTask);
+
 			try
 			{
 				var cashboxClient = await _cashboxClientProvider.GetCashboxAsync(edoTask.CashboxId.Value, cancellationToken);
@@ -151,12 +157,15 @@ namespace Edo.Receipt.Sender
 				// отправка чеков
 				foreach(var edoFiscalDocument in edoTask.FiscalDocuments)
 				{
-					var fiscalDocument =  _fiscalDocumentFactory.CreateFiscalDocument(edoFiscalDocument);
-					var result = await cashboxClient.CheckFiscalDocument(fiscalDocument, cancellationToken);
+					var result = await cashboxClient.CheckFiscalDocument(edoFiscalDocument.DocumentGuid.ToString(),cancellationToken);
+
 					if(result.SendStatus == SendStatus.Error)
 					{
+						ActualizeContact(edoFiscalDocument, actualContact, edoTask.Id);
+						var fiscalDocument = _fiscalDocumentFactory.CreateFiscalDocument(edoFiscalDocument);
 						result = await cashboxClient.SendFiscalDocument(fiscalDocument, cancellationToken);
 					}
+
 					if(result.SendStatus == SendStatus.Error)
 					{
 						edoFiscalDocument.FailureMessage = result.ErrorMessage;
@@ -277,6 +286,75 @@ namespace Edo.Receipt.Sender
 			await _uow.CommitAsync(cancellationToken);
 
 			_logger.LogInformation("Все чеки по задаче №{edoTaskId} отправлены успешно.", edoTask.Id);
+		}
+
+		/// <summary>
+		/// Актуальный контакт (email/телефон) из карточки клиента или точки доставки.
+		/// </summary>
+		/// <returns>Контакт или <see langword="null"/>, если заказа/контакта нет либо контакт невалиден.</returns>
+		private string GetActualContact(ReceiptEdoTask edoTask)
+		{
+			var order = edoTask.FormalEdoRequest?.Order;
+
+			if(order == null)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: в задаче отсутствует заказ.",
+					edoTask.Id);
+				return null;
+			}
+
+			EdoOrderAnyContact contact;
+
+			try
+			{
+				contact = _edoOrderContactProvider.GetContact(order);
+			}
+			catch(OrderContactMissingException)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: в заказе №{orderId} нет подходящего контакта.",
+					edoTask.Id,
+					order.Id);
+
+				return null;
+			}
+
+			if(!contact.IsValid)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: актуальный контакт заказа №{orderId} невалиден.",
+					edoTask.Id,
+					order.Id);
+
+				return null;
+			}
+
+			return contact.StringValue;
+		}
+
+		/// <summary>
+		/// Пишет актуальный контакт в документ, если он ещё не в кассе (None/SendError) и значение отличается.
+		/// </summary>
+		private void ActualizeContact(EdoFiscalDocument document, string actualContact, int edoTaskId)
+		{
+			if(actualContact == null
+				|| (document.Status != Vodovoz.Core.Domain.Edo.FiscalDocumentStatus.None
+					&& document.Status != Vodovoz.Core.Domain.Edo.FiscalDocumentStatus.SendError)
+				|| string.Equals(document.Contact, actualContact, StringComparison.Ordinal))
+			{
+				return;
+			}
+
+			_logger.LogInformation(
+				"Контакт фискального документа №{documentNumber} (Id {documentId}) задачи №{edoTaskId} обновлён: {oldContact} -> {newContact}.",
+				document.DocumentNumber,
+				document.Id,
+				edoTaskId,
+				document.Contact,
+				actualContact);
+
+			document.Contact = actualContact;
 		}
 
 		private async Task RegisterReceiptSendProblems(

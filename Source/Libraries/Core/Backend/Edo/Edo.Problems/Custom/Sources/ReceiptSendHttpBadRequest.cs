@@ -10,7 +10,7 @@ namespace Edo.Problems.Custom.Sources
 		public override string Name => "Custom.ReceiptSendHttpBadRequest";
 		public override string Message => "Касса отклонила чек (HTTP 400 Bad Request)";
 		public override string Description => "Возникает при отправке фискального документа, если МодульКасса отвечает HTTP 400 Bad Request";
-		public override string Recommendation => "Проверьте состав чека, маркировку и данные кассы. При необходимости обратитесь в техподдержку";
+		public override string Recommendation => "Проверьте состав чека, маркировку, email клиента и данные кассы. Если причина в email — исправьте его в карточке клиента, чек переотправится автоматически. При необходимости обратитесь в техподдержку";
 		public override EdoProblemImportance Importance => EdoProblemImportance.Problem;
 	}
 }
