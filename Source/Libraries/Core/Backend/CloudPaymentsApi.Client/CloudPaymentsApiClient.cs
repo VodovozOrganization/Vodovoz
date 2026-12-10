@@ -94,6 +94,94 @@ namespace CloudPaymentsApi.Client
 			}
 		}
 
+		public async Task<CloudPaymentsResponse<CloudPaymentsTokenChargeResult>> ChargeByTokenAsync(
+			CloudPaymentsTokenChargeRequest request,
+			string requestId,
+			CancellationToken cancellationToken)
+		{
+			_logger.LogInformation(
+				"Выполнение списания по токену: " +
+				"InvoiceId={InvoiceId}, Amount={Amount} {Currency}, AccountId={AccountId}, TokenTail=****{TokenTail}, RequestId={RequestId}",
+				request.InvoiceId,
+				request.Amount,
+				request.Currency,
+				request.AccountId,
+				MaskToken(request.Token),
+				requestId);
+
+			var response = await PostAsync<CloudPaymentsTokenChargeResult>(
+				"payments/tokens/charge", request, cancellationToken, requestId);
+
+			if(response?.Success is true)
+			{
+				_logger.LogInformation(
+					"Списание по токену выполнено: InvoiceId={InvoiceId}, TransactionId={TransactionId}, Status={Status}",
+					request.InvoiceId,
+					response.Model?.TransactionId,
+					response.Model?.Status);
+			}
+			else
+			{
+				_logger.LogWarning(
+					"Не удалось выполнить списание по токену: InvoiceId={InvoiceId}, Message={Message}, ErrorCode={ErrorCode}",
+					request.InvoiceId,
+					response?.Message,
+					response?.ErrorCode);
+			}
+
+			return response;
+		}
+
+		public async Task<CloudPaymentsResponse<CloudPaymentsTransaction>> FindPaymentAsync(
+			CloudPaymentsFindPaymentRequest request,
+			string requestId,
+			CancellationToken cancellationToken)
+		{
+			_logger.LogInformation(
+				"Поиск платежа: InvoiceId={InvoiceId}, AccountId={AccountId}, From={From}, To={To}, RequestId={RequestId}",
+				request.InvoiceId,
+				request.AccountId,
+				request.From,
+				request.To,
+				requestId);
+
+			var response = await PostAsync<CloudPaymentsTransaction>(
+				"v2/payments/find", request, cancellationToken, requestId);
+
+			if(response?.Success is true)
+			{
+				_logger.LogInformation(
+					"Платёж найден: InvoiceId={InvoiceId}, TransactionId={TransactionId}, Status={Status}",
+					request.InvoiceId,
+					response.Model?.TransactionId,
+					response.Model?.Status);
+			}
+			else
+			{
+				_logger.LogWarning(
+					"Не удалось найти платёж: InvoiceId={InvoiceId}, Message={Message}",
+					request.InvoiceId,
+					response?.Message);
+			}
+
+			return response;
+		}
+
+		/// <summary>
+		/// Маскирует токен карты для безопасного логирования: оставляет только последние 4 символа
+		/// </summary>
+		private static string MaskToken(string token)
+		{
+			if(string.IsNullOrEmpty(token))
+			{
+				return string.Empty;
+			}
+
+			var tailLength = Math.Min(4, token.Length);
+			var tail = token[^tailLength..];
+			return new string('*', token.Length - tailLength) + tail;
+		}
+
 		/// <summary>
 		/// Общий метод для POST запросов к API CloudPayments
 		/// </summary>
@@ -106,7 +194,7 @@ namespace CloudPaymentsApi.Client
 			try
 			{
 				var json = JsonSerializer.Serialize(data, _jsonOptions);
-				_logger.LogInformation("Отправка запроса на {Endpoint}: {Json}", endpoint, json);
+				_logger.LogDebug("Отправка запроса на {Endpoint}", endpoint);
 
 				using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
