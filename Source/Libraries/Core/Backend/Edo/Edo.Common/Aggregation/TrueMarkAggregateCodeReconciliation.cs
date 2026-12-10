@@ -134,91 +134,14 @@ namespace Edo.Common.Aggregation
 				throw new ArgumentNullException(nameof(ourOrganizationInns));
 			}
 
-			var key = GetTrueMarkCode(aggregateCode);
-			var kindNameGenitive = aggregateCode.IsTrueMarkTransportCode ? "паллеты" : "упаковки";
+			aggregateCodeStatuses.TryGetValue(GetTrueMarkCode(aggregateCode), out var answer);
 
-			if(!aggregateCodeStatuses.TryGetValue(key, out var answer) || answer is null)
+			var reconciliation = CreateIfAnswerIsUnsuitable(aggregateCode, answer)
+				?? CreateIfCompositionDiffers(aggregateCode, answer, aggregateCodeStatuses, itemsStatuses);
+
+			if(reconciliation != null)
 			{
-				return Excluded(aggregateCode, "в ЧЗ нет данных");
-			}
-
-			if(answer.Status.HasValue && _unfitStatuses.Contains(answer.Status.Value))
-			{
-				return Unfit(aggregateCode, $"в ЧЗ статус {answer.Status}");
-			}
-
-			if(answer.Status != ProductInstanceStatusEnum.Introduced)
-			{
-				var statusName = answer.Status?.ToString() ?? "не распознан";
-
-				return Excluded(aggregateCode, $"в ЧЗ статус {statusName}");
-			}
-
-			var composition = new HashSet<string>(answer.Childs ?? Enumerable.Empty<string>());
-			var answerReasons = new List<string>();
-
-			if(!composition.Any())
-			{
-				answerReasons.Add($"в ЧЗ нет состава {kindNameGenitive}");
-			}
-
-			if(string.IsNullOrWhiteSpace(answer.OwnerInn))
-			{
-				answerReasons.Add("в ЧЗ не указан владелец");
-			}
-
-			if(answerReasons.Any())
-			{
-				return Excluded(aggregateCode, answerReasons.ToArray());
-			}
-
-			var innerCodes = aggregateCode.GetInnerCodes();
-			var innerCodeKeys = new HashSet<string>(innerCodes.Select(GetTrueMarkCode));
-			var childrenToUnlink = new List<TrueMarkAnyCode>();
-			var outsideReasons = new List<string>();
-			var incompleteReasons = new List<string>();
-
-			foreach(var innerCode in innerCodes)
-			{
-				var innerKey = GetTrueMarkCode(innerCode);
-
-				if(composition.Contains(innerKey))
-				{
-					continue;
-				}
-
-				var innerAnswer = GetAnswer(innerCode, innerKey, aggregateCodeStatuses, itemsStatuses);
-
-				if(innerAnswer != null && innerAnswer.ParentId != key)
-				{
-					childrenToUnlink.Add(innerCode);
-					outsideReasons.Add($"в ЧЗ код {innerKey} числится вне {kindNameGenitive}");
-					continue;
-				}
-
-				incompleteReasons.Add($"в ЧЗ нет данных о вложенном коде {innerKey}");
-			}
-
-			var mismatchReasons = composition
-				.Where(x => !innerCodeKeys.Contains(x))
-				.Select(x => $"в ЧЗ в составе есть код {x}, которого нет в нашей базе")
-				.ToList();
-
-			if(innerCodes.Any() && childrenToUnlink.Count == innerCodes.Count)
-			{
-				return Unfit(
-					aggregateCode,
-					outsideReasons.Concat(mismatchReasons).Append("в ЧЗ в ней нет ни одного нашего кода").ToArray());
-			}
-
-			if(childrenToUnlink.Any() || incompleteReasons.Any() || mismatchReasons.Any())
-			{
-				return new TrueMarkAggregateCodeReconciliation(
-					aggregateCode,
-					false,
-					incompleteReasons.Any() || mismatchReasons.Any(),
-					childrenToUnlink,
-					outsideReasons.Concat(incompleteReasons).Concat(mismatchReasons));
+				return reconciliation;
 			}
 
 			if(!ourOrganizationInns.Contains(answer.OwnerInn))
@@ -235,22 +158,124 @@ namespace Edo.Common.Aggregation
 		}
 
 		/// <summary>
-		/// Собственный ответ ЧЗ по вложенному коду: у экземплярного - из статусов элементов задачи, у агрегатного - из ответа
-		/// по агрегатным кодам
+		/// Результат сверки, если статус агрегатного кода не подходит или ответ ЧЗ неполный, иначе null
 		/// </summary>
-		private static ProductInstanceStatus GetAnswer(
-			TrueMarkAnyCode innerCode,
-			string innerKey,
+		private static TrueMarkAggregateCodeReconciliation CreateIfAnswerIsUnsuitable(
+			TrueMarkAnyCode aggregateCode,
+			ProductInstanceStatus answer)
+		{
+			if(answer is null)
+			{
+				return Excluded(aggregateCode, "в ЧЗ нет данных");
+			}
+
+			if(answer.Status.HasValue && _unfitStatuses.Contains(answer.Status.Value))
+			{
+				return Unfit(aggregateCode, $"в ЧЗ статус {answer.Status}");
+			}
+
+			if(answer.Status != ProductInstanceStatusEnum.Introduced)
+			{
+				var statusName = answer.Status?.ToString() ?? "не распознан";
+
+				return Excluded(aggregateCode, $"в ЧЗ статус {statusName}");
+			}
+
+			var reasons = new List<string>();
+
+			if(answer.Childs is null || !answer.Childs.Any())
+			{
+				reasons.Add($"в ЧЗ нет состава {GetKindNameGenitive(aggregateCode)}");
+			}
+
+			if(string.IsNullOrWhiteSpace(answer.OwnerInn))
+			{
+				reasons.Add("в ЧЗ не указан владелец");
+			}
+
+			return reasons.Any() ? Excluded(aggregateCode, reasons.ToArray()) : null;
+		}
+
+		/// <summary>
+		/// Результат сверки, если состав агрегатного кода в нашей базе и в ЧЗ различается, иначе null
+		/// </summary>
+		private static TrueMarkAggregateCodeReconciliation CreateIfCompositionDiffers(
+			TrueMarkAnyCode aggregateCode,
+			ProductInstanceStatus answer,
 			IReadOnlyDictionary<string, ProductInstanceStatus> aggregateCodeStatuses,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses)
 		{
-			if(innerCode.IsTrueMarkIdentificationCode)
+			var composition = new HashSet<string>(answer.Childs);
+			var innerCodes = aggregateCode.GetInnerCodes();
+			var innerCodeKeys = new HashSet<string>(innerCodes.Select(GetTrueMarkCode));
+
+			var codesNotInComposition = innerCodes
+				.Where(x => !composition.Contains(GetTrueMarkCode(x)))
+				.ToLookup(x => IsOutsideAggregateCode(x, aggregateCode, aggregateCodeStatuses, itemsStatuses));
+
+			var childrenToUnlink = codesNotInComposition[true].ToList();
+
+			var outsideReasons = childrenToUnlink
+				.Select(x => $"в ЧЗ код {GetTrueMarkCode(x)} числится вне {GetKindNameGenitive(aggregateCode)}");
+
+			var incompleteReasons = codesNotInComposition[false]
+				.Select(x => $"в ЧЗ нет данных о вложенном коде {GetTrueMarkCode(x)}")
+				.ToList();
+
+			var mismatchReasons = composition
+				.Where(x => !innerCodeKeys.Contains(x))
+				.Select(x => $"в ЧЗ в составе есть код {x}, которого нет в нашей базе")
+				.ToList();
+
+			if(innerCodes.Any() && childrenToUnlink.Count == innerCodes.Count)
 			{
-				return itemsStatuses.TryGetValue(innerKey, out var itemStatus) ? itemStatus?.ProductInstanceStatus : null;
+				return Unfit(
+					aggregateCode,
+					outsideReasons.Concat(mismatchReasons).Append("в ЧЗ в ней нет ни одного нашего кода").ToArray());
 			}
 
-			return aggregateCodeStatuses.TryGetValue(innerKey, out var answer) ? answer : null;
+			var isExcludedFromDocument = incompleteReasons.Any() || mismatchReasons.Any();
+
+			if(!childrenToUnlink.Any() && !isExcludedFromDocument)
+			{
+				return null;
+			}
+
+			return new TrueMarkAggregateCodeReconciliation(
+				aggregateCode,
+				false,
+				isExcludedFromDocument,
+				childrenToUnlink,
+				outsideReasons.Concat(incompleteReasons).Concat(mismatchReasons));
 		}
+
+		/// <summary>
+		/// По ответу ЧЗ о самом вложенном коде он числится вне агрегатного кода
+		/// </summary>
+		private static bool IsOutsideAggregateCode(
+			TrueMarkAnyCode innerCode,
+			TrueMarkAnyCode aggregateCode,
+			IReadOnlyDictionary<string, ProductInstanceStatus> aggregateCodeStatuses,
+			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses)
+		{
+			var innerKey = GetTrueMarkCode(innerCode);
+			ProductInstanceStatus innerAnswer;
+
+			if(innerCode.IsTrueMarkIdentificationCode)
+			{
+				itemsStatuses.TryGetValue(innerKey, out var itemStatus);
+				innerAnswer = itemStatus?.ProductInstanceStatus;
+			}
+			else
+			{
+				aggregateCodeStatuses.TryGetValue(innerKey, out innerAnswer);
+			}
+
+			return innerAnswer != null && innerAnswer.ParentId != GetTrueMarkCode(aggregateCode);
+		}
+
+		private static string GetKindNameGenitive(TrueMarkAnyCode aggregateCode) =>
+			aggregateCode.IsTrueMarkTransportCode ? "паллеты" : "упаковки";
 
 		private static TrueMarkAggregateCodeReconciliation Unfit(TrueMarkAnyCode aggregateCode, params string[] reasons) =>
 			new TrueMarkAggregateCodeReconciliation(aggregateCode, true, false, Array.Empty<TrueMarkAnyCode>(), reasons);

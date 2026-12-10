@@ -364,17 +364,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 				(await requestOrderIdsQuery.GetEnumerableAsync(cancellationToken))
 					.Select(x => (x.ProductCodeId, x.OrderId)));
 
-			foreach(var usage in usages)
-			{
-				if(ownerOrderIds.TryGetValue(usage.ProductCodeId, out var ownerOrderId))
-				{
-					usage.OrderId = ownerOrderId;
-				}
-				else if(requestOrderIds.TryGetValue(usage.ProductCodeId, out var requestOrderId))
-				{
-					usage.OrderId = requestOrderId;
-				}
-			}
+			SetOrderIds(usages, ownerOrderIds, requestOrderIds);
 
 			return usages;
 		}
@@ -388,6 +378,24 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 				.Where(x => identificationCodeIds.Contains(x.ResultCode.Id)
 					&& (x.SourceCodeStatus == SourceProductCodeStatus.Accepted
 						|| x.SourceCodeStatus == SourceProductCodeStatus.Changed));
+
+		private static void SetOrderIds(
+			IEnumerable<TrueMarkResultCodeUsageNode> usages,
+			IReadOnlyDictionary<int, int> ownerOrderIds,
+			IReadOnlyDictionary<int, int> requestOrderIds)
+		{
+			foreach(var usage in usages)
+			{
+				if(ownerOrderIds.TryGetValue(usage.ProductCodeId, out var ownerOrderId))
+				{
+					usage.OrderId = ownerOrderId;
+				}
+				else if(requestOrderIds.TryGetValue(usage.ProductCodeId, out var requestOrderId))
+				{
+					usage.OrderId = requestOrderId;
+				}
+			}
+		}
 
 		private static Dictionary<int, int> ToOrderIdsByProductCodeId(IEnumerable<(int ProductCodeId, int? OrderId)> orderIds) =>
 			orderIds

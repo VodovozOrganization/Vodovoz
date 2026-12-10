@@ -75,24 +75,8 @@ namespace Edo.Common.Services
 				.Distinct()
 				.ToArray();
 
-			var groupCodesToDelete = documentGroupCodes
-				.Concat(individualCodes
-					.Where(x => x.ParentGroupCodeId.HasValue)
-					.Select(x => GetGroupCode(unitOfWork, x.ParentGroupCodeId.Value)))
-				.Where(x => x != null)
-				.GroupBy(x => x.Id)
-				.Select(x => x.First())
-				.ToArray();
-
-			// Бутылка может лежать в паллете без упаковки
-			var transportCodesToDelete = groupCodesToDelete
-				.Select(x => x.ParentTransportCodeId)
-				.Concat(individualCodes.Select(x => x.ParentTransportCodeId))
-				.Where(x => x.HasValue)
-				.Distinct()
-				.Select(x => GetTransportCode(unitOfWork, x.Value))
-				.Where(x => x != null)
-				.ToArray();
+			var groupCodesToDelete = GetGroupCodesToDelete(unitOfWork, documentGroupCodes, individualCodes);
+			var transportCodesToDelete = GetTransportCodesToDelete(unitOfWork, groupCodesToDelete, individualCodes);
 
 			await ClearEdoDocumentGroupCodeReferencesAsync(
 				unitOfWork,
@@ -131,6 +115,38 @@ namespace Edo.Common.Services
 					edoTaskId);
 			}
 		}
+
+		/// <summary>
+		/// Упаковки, указанные в документе, и упаковки указанных поштучно бутылок, без повторов
+		/// </summary>
+		private IReadOnlyCollection<TrueMarkGroupCode> GetGroupCodesToDelete(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkGroupCode> documentGroupCodes,
+			IEnumerable<TrueMarkIdentificationCode> documentIndividualCodes) =>
+			documentGroupCodes
+				.Concat(documentIndividualCodes
+					.Where(x => x.ParentGroupCodeId.HasValue)
+					.Select(x => GetGroupCode(unitOfWork, x.ParentGroupCodeId.Value)))
+				.Where(x => x != null)
+				.GroupBy(x => x.Id)
+				.Select(x => x.First())
+				.ToArray();
+
+		/// <summary>
+		/// Паллеты над удаляемыми упаковками и указанными поштучно бутылками, без повторов
+		/// </summary>
+		private IReadOnlyCollection<TrueMarkTransportCode> GetTransportCodesToDelete(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkGroupCode> groupCodesToDelete,
+			IEnumerable<TrueMarkIdentificationCode> documentIndividualCodes) =>
+			groupCodesToDelete
+				.Select(x => x.ParentTransportCodeId)
+				.Concat(documentIndividualCodes.Select(x => x.ParentTransportCodeId))
+				.Where(x => x.HasValue)
+				.Distinct()
+				.Select(x => GetTransportCode(unitOfWork, x.Value))
+				.Where(x => x != null)
+				.ToArray();
 
 		private static async Task ReleaseInnerCodesAsync(
 			IUnitOfWork unitOfWork,
@@ -287,20 +303,7 @@ namespace Edo.Common.Services
 				return Array.Empty<TrueMarkAggregateCodeReconciliation>();
 			}
 
-			var response = await _trueMarkApiClient.GetProductInstanceInfoAsync(
-				codes.Select(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode).ToArray(),
-				cancellationToken);
-
-			if(!string.IsNullOrWhiteSpace(response.ErrorMessage))
-			{
-				throw new EdoException(
-					$"Не удалось получить данные об агрегатных кодах из честного знака. Подробности: {response.ErrorMessage}");
-			}
-
-			var aggregateCodeStatuses = (response.InstanceStatuses ?? Enumerable.Empty<ProductInstanceStatus>())
-				.Where(x => x?.IdentificationCode != null)
-				.GroupBy(x => x.IdentificationCode)
-				.ToDictionary(x => x.Key, x => x.First());
+			var aggregateCodeStatuses = await GetAggregateCodeStatusesAsync(codes, cancellationToken);
 
 			var ourOrganizationInns = (await _edoRepository.GetEdoOrganizationsAsync(cancellationToken))
 				.Select(x => x.INN)
@@ -314,6 +317,29 @@ namespace Edo.Common.Services
 					itemsStatuses,
 					ourOrganizationInns))
 				.ToList();
+		}
+
+		/// <summary>
+		/// Ответ ЧЗ по агрегатным кодам
+		/// </summary>
+		private async Task<IReadOnlyDictionary<string, ProductInstanceStatus>> GetAggregateCodeStatusesAsync(
+			IEnumerable<TrueMarkAnyCode> aggregateCodes,
+			CancellationToken cancellationToken)
+		{
+			var response = await _trueMarkApiClient.GetProductInstanceInfoAsync(
+				aggregateCodes.Select(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode).ToArray(),
+				cancellationToken);
+
+			if(!string.IsNullOrWhiteSpace(response.ErrorMessage))
+			{
+				throw new EdoException(
+					$"Не удалось получить данные об агрегатных кодах из честного знака. Подробности: {response.ErrorMessage}");
+			}
+
+			return (response.InstanceStatuses ?? Enumerable.Empty<ProductInstanceStatus>())
+				.Where(x => x?.IdentificationCode != null)
+				.GroupBy(x => x.IdentificationCode)
+				.ToDictionary(x => x.Key, x => x.First());
 		}
 
 		/// <inheritdoc/>
@@ -330,22 +356,64 @@ namespace Edo.Common.Services
 			}
 
 			var reconciliationList = reconciliations.ToList();
-			var excludedGroupCodeIds = new HashSet<int>();
 
+			var keptGroupCodeIds = await DeleteUnfitAggregateCodesAsync(
+				unitOfWork,
+				reconciliationList,
+				requestingTaskId,
+				orderId,
+				cancellationToken);
+
+			await UnlinkInnerCodesOutsideAggregateCodesAsync(
+				unitOfWork,
+				reconciliationList,
+				requestingTaskId,
+				orderId,
+				cancellationToken);
+
+			var excludedCodes = reconciliationList
+				.Where(x => !x.IsUnfit && x.IsExcludedFromDocument)
+				.ToList();
+
+			foreach(var reconciliation in excludedCodes)
+			{
+				_logger.LogInformation(
+					"Агрегатный код {AggregateCode} ({AggregateKind}) не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
+					reconciliation.DisplayCode,
+					reconciliation.Kind,
+					requestingTaskId,
+					orderId,
+					reconciliation.ReasonsToString());
+			}
+
+			return new TrueMarkAggregateCodesReconciliationApplyResult(
+				keptGroupCodeIds.Concat(excludedCodes
+					.Where(x => x.Code.IsTrueMarkGroupCode)
+					.Select(x => x.Code.TrueMarkGroupCode.Id)),
+				excludedCodes
+					.Where(x => x.Code.IsTrueMarkTransportCode)
+					.Select(x => x.Code.TrueMarkTransportCode.Id));
+		}
+
+		/// <summary>
+		/// Удаляет непригодные агрегатные коды, кроме групповых кодов в действующих документах других задач
+		/// </summary>
+		/// <returns>Id неудалённых групповых кодов</returns>
+		private async Task<IReadOnlyCollection<int>> DeleteUnfitAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			int requestingTaskId,
+			int? orderId,
+			CancellationToken cancellationToken)
+		{
 			// Сначала групповые коды, затем транспортные
-			var unfitCodes = reconciliationList
+			var unfitCodes = reconciliations
 				.Where(x => x.IsUnfit)
 				.OrderBy(x => x.Code.IsTrueMarkTransportCode)
 				.ToList();
 
-			var unfitGroupCodeIds = unfitCodes
-				.Where(x => x.Code.IsTrueMarkGroupCode)
-				.Select(x => x.Code.TrueMarkGroupCode.Id)
-				.ToArray();
-
-			var groupCodesInActiveDocuments = unfitGroupCodeIds.Any()
-				? await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(unfitGroupCodeIds, requestingTaskId, cancellationToken)
-				: Array.Empty<GroupCodeInEdoDocumentNode>();
+			var groupCodesInActiveDocuments = await GetGroupCodesInActiveDocumentsAsync(unfitCodes, requestingTaskId, cancellationToken);
+			var keptGroupCodeIds = new List<int>();
 
 			foreach(var reconciliation in unfitCodes)
 			{
@@ -355,7 +423,7 @@ namespace Edo.Common.Services
 
 				if(groupCodeInActiveDocument != null)
 				{
-					excludedGroupCodeIds.Add(groupCodeInActiveDocument.GroupCodeId);
+					keptGroupCodeIds.Add(groupCodeInActiveDocument.GroupCodeId);
 
 					_logger.LogInformation(
 						"Агрегатный код {AggregateCode} ({AggregateKind}) не удалён и не идёт целиком в документ задачи {EdoTaskId} "
@@ -381,7 +449,35 @@ namespace Edo.Common.Services
 					reconciliation.ReasonsToString());
 			}
 
-			foreach(var reconciliation in reconciliationList.Where(x => !x.IsUnfit && x.ChildrenToUnlink.Any()))
+			return keptGroupCodeIds;
+		}
+
+		private async Task<IReadOnlyCollection<GroupCodeInEdoDocumentNode>> GetGroupCodesInActiveDocumentsAsync(
+			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			int requestingTaskId,
+			CancellationToken cancellationToken)
+		{
+			var groupCodeIds = reconciliations
+				.Where(x => x.Code.IsTrueMarkGroupCode)
+				.Select(x => x.Code.TrueMarkGroupCode.Id)
+				.ToArray();
+
+			return groupCodeIds.Any()
+				? await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(groupCodeIds, requestingTaskId, cancellationToken)
+				: Array.Empty<GroupCodeInEdoDocumentNode>();
+		}
+
+		/// <summary>
+		/// Снимает связи вложенных кодов, которые по ЧЗ числятся вне агрегатного кода
+		/// </summary>
+		private async Task UnlinkInnerCodesOutsideAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			int requestingTaskId,
+			int? orderId,
+			CancellationToken cancellationToken)
+		{
+			foreach(var reconciliation in reconciliations.Where(x => !x.IsUnfit && x.ChildrenToUnlink.Any()))
 			{
 				await UnlinkInnerCodesAsync(unitOfWork, reconciliation.Code, reconciliation.ChildrenToUnlink, cancellationToken);
 
@@ -394,30 +490,6 @@ namespace Edo.Common.Services
 					orderId,
 					reconciliation.ReasonsToString());
 			}
-
-			var rootTransportCodeIdsToDetach = new HashSet<int>();
-
-			foreach(var reconciliation in reconciliationList.Where(x => !x.IsUnfit && x.IsExcludedFromDocument))
-			{
-				if(reconciliation.Code.IsTrueMarkGroupCode)
-				{
-					excludedGroupCodeIds.Add(reconciliation.Code.TrueMarkGroupCode.Id);
-				}
-				else
-				{
-					rootTransportCodeIdsToDetach.Add(reconciliation.Code.TrueMarkTransportCode.Id);
-				}
-
-				_logger.LogInformation(
-					"Агрегатный код {AggregateCode} ({AggregateKind}) не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
-					reconciliation.DisplayCode,
-					reconciliation.Kind,
-					requestingTaskId,
-					orderId,
-					reconciliation.ReasonsToString());
-			}
-
-			return new TrueMarkAggregateCodesReconciliationApplyResult(excludedGroupCodeIds, rootTransportCodeIdsToDetach);
 		}
 
 		/// <summary>

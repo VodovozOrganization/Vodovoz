@@ -236,14 +236,7 @@ namespace Edo.Documents
 
 			if(isUpdOutdated)
 			{
-				// Собранный документ устарел: задача возвращается на первую обработку и собирает его по исправленным связям
-				documentEdoTask.Upd = null;
-				documentEdoTask.Stage = DocumentEdoTaskStage.New;
-				documentEdoTask.Status = EdoTaskStatus.New;
-
-				await _uow.SaveAsync(documentEdoTask, cancellationToken: cancellationToken);
-				await _publishEndpoint.Publish(new DocumentTaskCreatedEvent { Id = documentEdoTask.Id }, cancellationToken);
-				await _uow.CommitAsync(cancellationToken);
+				await ReturnToFirstProcessingAsync(documentEdoTask, cancellationToken);
 				return;
 			}
 
@@ -256,6 +249,20 @@ namespace Edo.Documents
 
 			await _uow.SaveAsync(documentEdoTask, cancellationToken: cancellationToken);
 			await _publishEndpoint.Publish(message, cancellationToken);
+			await _uow.CommitAsync(cancellationToken);
+		}
+
+		/// <summary>
+		/// Собранный документ устарел: задача возвращается на первую обработку и собирает его по исправленным связям
+		/// </summary>
+		private async Task ReturnToFirstProcessingAsync(DocumentEdoTask documentEdoTask, CancellationToken cancellationToken)
+		{
+			documentEdoTask.Upd = null;
+			documentEdoTask.Stage = DocumentEdoTaskStage.New;
+			documentEdoTask.Status = EdoTaskStatus.New;
+
+			await _uow.SaveAsync(documentEdoTask, cancellationToken: cancellationToken);
+			await _publishEndpoint.Publish(new DocumentTaskCreatedEvent { Id = documentEdoTask.Id }, cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
 		}
 

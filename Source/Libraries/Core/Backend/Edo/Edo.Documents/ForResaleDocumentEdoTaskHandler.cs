@@ -229,21 +229,11 @@ namespace Edo.Documents
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
-				documentEdoTask,
-				unprocessedCodes,
-				_trueMarkCodeRepository,
-				_logger,
-				cancellationToken);
-			MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+			await SelectWholeGroupCodesAsync(
 				documentEdoTask,
 				aggregateCodeReconciliations,
 				groupCodesWithTaskItems,
-				unprocessedCodes);
-			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
-				_uow,
-				groupCodesWithTaskItems,
-				order.Id,
+				unprocessedCodes,
 				cancellationToken);
 			var orderItemsByPriceDesc = order.OrderItems.OrderByDescending(x => x.Price).ToArray();
 			
@@ -389,6 +379,36 @@ namespace Edo.Documents
 			// Транспортный код, который нельзя указать целиком, - конфликт, только если документ указывает его целиком
 			aggregateCodeReconciliations.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
 				_updTransportCodeService.GetCompleteRootTransportCodeIds(documentEdoTask));
+		}
+
+		/// <summary>
+		/// Оставляет групповые коды, которые идут в документ целиком, остальные переносит в поштучный подбор
+		/// </summary>
+		private async Task SelectWholeGroupCodesAsync(
+			DocumentEdoTask documentEdoTask,
+			IReadOnlyList<TrueMarkAggregateCodeReconciliation> aggregateCodeReconciliations,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+				documentEdoTask,
+				unprocessedCodes,
+				_trueMarkCodeRepository,
+				_logger,
+				cancellationToken);
+
+			MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+				documentEdoTask,
+				aggregateCodeReconciliations,
+				groupCodesWithTaskItems,
+				unprocessedCodes);
+
+			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+				_uow,
+				groupCodesWithTaskItems,
+				documentEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
 		}
 
 		private void MoveGroupCodesExcludedFromDocumentToIndividualSelection(

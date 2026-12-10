@@ -82,38 +82,8 @@ namespace Edo.Documents.Services
 			}
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
-
-			// Целые упаковки отбираются до сброса занятых кодов, после него заменённые строки не отличить от не заменённых
-			var (groupCodesWithTaskItems, groupCodesWithReplacedBottles) = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			var aggregateCodesWithBottlesInOtherOrders = await _trueMarkCodeHierarchyService.GetAggregateCodesWithBottlesInOtherOrdersAsync(
-				_uow,
-				documentEdoTask.Items.Select(x => x.ProductCode?.SourceCode),
-				order.Id,
-				cancellationToken);
-			await ResetTaskCodesUsedInOtherOrdersAsync(documentEdoTask, cancellationToken);
-			var groupCodesInActiveDocuments = await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
-				documentEdoTask,
-				groupCodesWithTaskItems,
-				groupCodesWithReplacedBottles,
-				unprocessedCodes,
-				cancellationToken);
-			var excludedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
-				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)),
-				unprocessedCodes);
-			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
-				documentEdoTask,
-				aggregateCodesWithBottlesInOtherOrders,
-				groupCodesWithTaskItems,
-				unprocessedCodes);
-
-			// Связи упаковок с бутылками других заказов снимаются после распределения, их бутылки идут своими кодами
-			var groupCodeIdsWithKeptLinks = new HashSet<int>(groupCodesInActiveDocuments
-				.Concat(excludedGroupCodes)
-				.Concat(groupCodesWithReplacedBottles.Where(x => excludedGroupCodeIds.Contains(x.Id)))
-				.Select(x => x.Id));
-			groupCodeIdsWithKeptLinks.ExceptWith(aggregateCodesWithBottlesInOtherOrders
-				.Where(x => x.Code.IsTrueMarkGroupCode)
-				.Select(x => x.Code.TrueMarkGroupCode.Id));
+			var (groupCodesWithTaskItems, aggregateCodesWithBottlesInOtherOrders, groupCodeIdsWithKeptLinks) =
+				await SelectWholeGroupCodesAsync(documentEdoTask, excludedGroupCodeIds, unprocessedCodes, cancellationToken);
 
 			// ---------------------------------------------------------------------
 			// алгоритм назначения кодов на товары в заказе
@@ -1043,6 +1013,59 @@ namespace Edo.Documents.Services
 			}
 		}
 
+
+		/// <summary>
+		/// Отбирает упаковки, которые идут в документ целиком, остальные переносит в поштучный подбор
+		/// </summary>
+		private async Task<(
+			Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> GroupCodesWithTaskItems,
+			IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> AggregateCodesWithBottlesInOtherOrders,
+			ISet<int> GroupCodeIdsWithKeptLinks
+		)> SelectWholeGroupCodesAsync(
+			DocumentEdoTask documentEdoTask,
+			IReadOnlyCollection<int> excludedGroupCodeIds,
+			List<EdoTaskItem> unprocessedCodes,
+			CancellationToken cancellationToken)
+		{
+			// Целые упаковки отбираются до сброса занятых кодов, после него заменённые строки не отличить от не заменённых
+			var (groupCodesWithTaskItems, groupCodesWithReplacedBottles) = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+
+			var aggregateCodesWithBottlesInOtherOrders = await _trueMarkCodeHierarchyService.GetAggregateCodesWithBottlesInOtherOrdersAsync(
+				_uow,
+				documentEdoTask.Items.Select(x => x.ProductCode?.SourceCode),
+				documentEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
+			await ResetTaskCodesUsedInOtherOrdersAsync(documentEdoTask, cancellationToken);
+
+			var groupCodesInActiveDocuments = await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+				documentEdoTask,
+				groupCodesWithTaskItems,
+				groupCodesWithReplacedBottles,
+				unprocessedCodes,
+				cancellationToken);
+
+			var excludedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)),
+				unprocessedCodes);
+
+			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
+				documentEdoTask,
+				aggregateCodesWithBottlesInOtherOrders,
+				groupCodesWithTaskItems,
+				unprocessedCodes);
+
+			// Связи упаковок с бутылками других заказов снимаются после распределения, их бутылки идут своими кодами
+			var groupCodeIdsWithKeptLinks = new HashSet<int>(groupCodesInActiveDocuments
+				.Concat(excludedGroupCodes)
+				.Concat(groupCodesWithReplacedBottles.Where(x => excludedGroupCodeIds.Contains(x.Id)))
+				.Select(x => x.Id));
+			groupCodeIdsWithKeptLinks.ExceptWith(aggregateCodesWithBottlesInOtherOrders
+				.Where(x => x.Code.IsTrueMarkGroupCode)
+				.Select(x => x.Code.TrueMarkGroupCode.Id));
+
+			return (groupCodesWithTaskItems, aggregateCodesWithBottlesInOtherOrders, groupCodeIdsWithKeptLinks);
+		}
 
 		/// <summary>
 		/// Проверка кодов задачи на использование в других заказах.
