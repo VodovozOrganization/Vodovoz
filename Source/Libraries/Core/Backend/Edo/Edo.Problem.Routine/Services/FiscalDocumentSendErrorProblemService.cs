@@ -24,22 +24,6 @@ namespace Edo.Problem.Routine.Services
 		private const string _expiredTaskCancellationReason =
 			"Автоматическая отмена: истёк срок повторной отправки фискального документа с ошибкой";
 
-		private static readonly EdoTaskStatus[] _inactiveTaskStatuses =
-		{
-			EdoTaskStatus.Cancelled,
-			EdoTaskStatus.Completed,
-			EdoTaskStatus.InCancellation
-		};
-
-		private static readonly FiscalDocumentStatus[] _sentOrCompletedFiscalDocumentStatuses =
-		{
-			FiscalDocumentStatus.Queued,
-			FiscalDocumentStatus.Pending,
-			FiscalDocumentStatus.Printed,
-			FiscalDocumentStatus.WaitForCallback,
-			FiscalDocumentStatus.Completed
-		};
-
 		private readonly ILogger<FiscalDocumentSendErrorProblemService> _logger;
 		private readonly IUnitOfWork _unitOfWork;
 		private readonly IOptionsMonitor<FiscalDocumentSendErrorProblemWorkerOptions> _options;
@@ -118,14 +102,14 @@ namespace Edo.Problem.Routine.Services
 
 						var task = await uow.Session.GetAsync<ReceiptEdoTask>(taskId, cancellationToken);
 						if(task == null
-							|| _inactiveTaskStatuses.Contains(task.Status)
+							|| EdoTaskStatuses.Inactive.Contains(task.Status)
 							|| task.ReceiptStatus != EdoReceiptStatus.Sending)
 						{
 							continue;
 						}
 
 						var hasSentOrCompletedDocuments = task.FiscalDocuments.Any(
-							x => _sentOrCompletedFiscalDocumentStatuses.Contains(x.Status));
+							x => FiscalDocumentStatuses.SentOrCompleted.Contains(x.Status));
 
 						if(hasSentOrCompletedDocuments)
 						{
