@@ -1,3 +1,4 @@
+﻿using Vodovoz.Core.Application.Payments.RecurrentPayments;
 using DriverApi.Notifications.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -32,6 +33,7 @@ using Vodovoz.Core.Application.Validators;
 using Vodovoz.Core.Application.Warehouses;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Interfaces.Sale;
+using Vodovoz.Core.Domain.Payments.RecurrentPayments;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Core.Domain.Users;
@@ -54,6 +56,7 @@ using VodovozBusiness.Services.Clients;
 using VodovozBusiness.Services.Clients.DeliveryPoints;
 using VodovozBusiness.Services.Logistics;
 using VodovozBusiness.Services.Orders;
+using VodovozBusiness.Services.Payments.RecurrentPayments;
 using VodovozBusiness.Services.Receipts;
 using VodovozBusiness.Services.Sale;
 using VodovozBusiness.Services.Subdivisions;
@@ -147,6 +150,8 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOrderConfirmationService, OrderConfirmationService>()
 				.AddScoped<IPartitioningOrderService, PartitioningOrderService>()
 				.AddScoped<IUnPaidOnlineOrderHandler, UnPaidOnlineOrderHandler>()
+				.AddScoped<IRecurrentPaymentDataValidator, RecurrentPaymentDataValidator>()
+				.AddScoped<IRecurrentPaymentBindingService, RecurrentPaymentBindingService>()
 				.AddScoped<IPendingAutoOrderSettingsOnlineOrderHandler, PendingAutoOrderSettingsOnlineOrderHandler>()
 				.AddScoped<ICustomerOrderTransferService, CustomerOrderTransferService>()
 				.AddScoped<IOrderOnlinePaymentAcceptanceHandler, OrderOnlinePaymentAcceptanceHandler>()

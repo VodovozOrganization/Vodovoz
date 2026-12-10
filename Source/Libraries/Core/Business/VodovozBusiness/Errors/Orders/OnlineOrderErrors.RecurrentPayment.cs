@@ -23,6 +23,12 @@ namespace Vodovoz.Errors.Orders
 					typeof(OnlineOrderErrors),
 					nameof(IsEmptyAccountId),
 					"Id аккаунта рекуррентного платежа не заполнен");
+
+			public static Error AccountIdMismatch =>
+				new Error(
+					typeof(OnlineOrderErrors),
+					nameof(AccountIdMismatch),
+					"Id аккаунта рекуррентного платежа не совпадает с контрагентом автозаказа");
 		}
 	}
 }

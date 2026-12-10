@@ -100,7 +100,7 @@ namespace Vodovoz.Core.Domain.Payments
 			set => SetField(ref _cardType, value);
 		}
 
-		internal static OnlineRecurrentPayment Create(
+		public static OnlineRecurrentPayment Create(
 			Source source,
 			int templateId,
 			Guid? externalCounterpartyId,

@@ -45,7 +45,11 @@ namespace Vodovoz.Core.Domain.Repositories
 		/// <param name="limit"></param>
 		/// <param name="cancellationToken"></param>
 		/// <returns></returns>
-		Task<Result<IEnumerable<TEntity>>> GetAsync(IUnitOfWork unitOfWork, Expression<Func<TEntity, bool>> predicate = null, int limit = 0, CancellationToken cancellationToken = default);
+		Task<Result<IEnumerable<TEntity>>> GetAsync(
+			IUnitOfWork unitOfWork,
+			Expression<Func<TEntity, bool>> predicate = null,
+			int limit = 0,
+			CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Получение сущностей из базы данных и маппинг в другой тип.

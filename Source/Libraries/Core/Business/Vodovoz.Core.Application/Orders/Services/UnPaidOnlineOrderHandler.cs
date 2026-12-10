@@ -17,12 +17,14 @@ using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Orders;
 using Vodovoz.Errors.Orders;
+using Vodovoz.Core.Application.Payments.RecurrentPayments;
 using Vodovoz.Extensions;
 using Vodovoz.Services.Logistics;
 using Vodovoz.Settings.Orders;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Services.Orders;
+using VodovozBusiness.Services.Payments.RecurrentPayments;
 
 namespace Vodovoz.Core.Application.Orders.Services
 {
@@ -38,6 +40,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IRouteListService _routeListService;
 		private readonly ICustomerOrderTransferService _orderTransferLogicService;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _outboxNotificationPublisher;
+		private readonly IRecurrentPaymentBindingService _recurrentPaymentBindingService;
 
 		public UnPaidOnlineOrderHandler(
 			ILogger<UnPaidOnlineOrderHandler> logger,
@@ -49,7 +52,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IOrderService orderService,
 			IRouteListService routeListService,
 			ICustomerOrderTransferService orderTransferLogicService,
-			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher
+			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher,
+			IRecurrentPaymentBindingService recurrentPaymentBindingService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -63,6 +67,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
 			_orderTransferLogicService = orderTransferLogicService ?? throw new ArgumentNullException(nameof(orderTransferLogicService));
 			_outboxNotificationPublisher = outboxNotificationPublisher ?? throw new ArgumentNullException(nameof(outboxNotificationPublisher));
+			_recurrentPaymentBindingService = recurrentPaymentBindingService ?? throw new ArgumentNullException(nameof(recurrentPaymentBindingService));
 		}
 
 		public async Task TryMoveToManualProcessingWaitingForPaymentOnlineOrders(IUnitOfWork uow, CancellationToken cancellationToken)
@@ -263,6 +268,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 					cancellationToken
 				);
 			}			
+
+			await TryBindRecurrentPaymentAsync(uow, onlineOrder, data, cancellationToken);
 
 			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 			return Result.Success();
@@ -593,6 +600,33 @@ namespace Vodovoz.Core.Application.Orders.Services
 		{
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 			await uow.CommitAsync(cancellationToken);
+		}
+
+		/// <summary>
+		/// Привязка токена рекуррентного платежа к шаблону автозаказа.
+		/// Вызывается после успешного обновления заказа, перед сохранением.
+		/// Провал привязки не отменяет обработку заказа - только логирование.
+		/// </summary>
+		private async Task TryBindRecurrentPaymentAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			UpdateOnlineOrderFromChangeRequest data,
+			CancellationToken cancellationToken)
+		{
+			if(data.RecurrentPayment is null
+				|| onlineOrder.Template is null)
+			{
+				return;
+			}
+
+			try
+			{
+				await _recurrentPaymentBindingService.TryBindAsync(uow, onlineOrder, data.RecurrentPayment, cancellationToken);
+			}
+			catch(Exception ex)
+			{
+				_logger.LogError(ex, "Ошибка привязки рекуррентного платежа для заказа {OnlineOrderId}", onlineOrder.Id);
+			}
 		}
 
 		public async Task SendWaitingForPaymentNotificationsAsync(IUnitOfWork uow, CancellationToken cancellationToken)
