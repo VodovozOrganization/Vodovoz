@@ -108,6 +108,12 @@ namespace Edo.Receipt.Sender
 						"уже завершена.",
 						edoTaskId);
 					return;
+				case EdoTaskStatus.Cancelled:
+				case EdoTaskStatus.InCancellation:
+					_logger.LogWarning("Невозможно отправить чек. Задача №{edoTaskId} " +
+						"отменена или находится в процессе отмены ({Status}).",
+						edoTaskId, edoTask.Status);
+					return;
 				case EdoTaskStatus.InProgress:
 					// Корректный статус задачи, продолжаем выполнение
 					break;

@@ -32,6 +32,12 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 	public class EdoRepository : IEdoRepository
 	{
 		private static readonly Logger _logger = LogManager.GetCurrentClassLogger();
+		private static readonly EdoTaskStatus[] _inactiveEdoTaskStatuses =
+		{
+			EdoTaskStatus.Cancelled,
+			EdoTaskStatus.Completed,
+			EdoTaskStatus.InCancellation
+		};
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly CanProcessOrSendEdoByClosingAccountingDate _canProcessOrSendEdo;
 
@@ -835,6 +841,33 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.Where(() => fiscalDocument.CreationTime >= minFiscalDocumentCreationTime)
 				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
 				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(_inactiveEdoTaskStatuses)
+				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
+				.Select(
+					Projections.Distinct(
+						Projections.Property(() => edoTask.Id)));
+
+			return await query.ListAsync<int>(cancellationToken);
+		}
+
+		public async Task<IList<int>> GetExpiredSendErrorFiscalDocumentsEdoTasksIds(
+			IUnitOfWork uow,
+			DateTime beforeFiscalDocumentCreationTime,
+			CancellationToken cancellationToken)
+		{
+			EdoFiscalDocument fiscalDocument = null;
+			ReceiptEdoTask edoTask = null;
+			FormalEdoRequest edoRequest = null;
+			OrderEntity orderAlias = null;
+
+			var query = uow.Session.QueryOver(() => fiscalDocument)
+				.JoinAlias(() => fiscalDocument.ReceiptEdoTask, () => edoTask)
+				.JoinAlias(() => edoTask.FormalEdoRequest, () => edoRequest)
+				.JoinAlias(() => edoRequest.Order, () => orderAlias)
+				.Where(() => fiscalDocument.CreationTime < beforeFiscalDocumentCreationTime)
+				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
+				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(_inactiveEdoTaskStatuses)
 				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
 				.Select(
 					Projections.Distinct(
