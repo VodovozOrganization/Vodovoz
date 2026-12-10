@@ -2,6 +2,7 @@
 using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Edo.Common;
+using Edo.Common.Services;
 using Edo.Problem.Routine.Options;
 using Edo.Problem.Routine.Services;
 using Edo.Problem.Routine.Services.CodeDuplicatedProblem;
@@ -91,6 +92,7 @@ namespace Edo.Problem.Routine
 		private static IServiceCollection AddOrderFiscalDocumentSendErrorProblem(this IServiceCollection services)
 		{
 			services.ConfigureOptions<ConfigureFiscalDocumentSendErrorProblemWorkerOptions>();
+			services.TryAddScoped<ITrueMarkCodeHierarchyService, TrueMarkCodeHierarchyService>();
 			services.AddScoped<FiscalDocumentSendErrorProblemService>();
 
 			return services;

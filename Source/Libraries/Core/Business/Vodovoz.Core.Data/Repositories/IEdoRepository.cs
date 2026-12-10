@@ -211,6 +211,19 @@ namespace Vodovoz.Core.Data.Repositories
 		);
 
 		/// <summary>
+		/// Возвращает идентификаторы задач ЭДО чеков с ошибкой отправки, созданных строго до указанного времени (в незакрытом периоде)
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="beforeFiscalDocumentCreationTime">Граница времени создания фискального документа (выбираются документы строго раньше этой даты)</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Список идентификаторов задач ЭДО чеков для отмены</returns>
+		Task<IList<int>> GetExpiredSendErrorFiscalDocumentsEdoTasksIds(
+			IUnitOfWork uow,
+			DateTime beforeFiscalDocumentCreationTime,
+			CancellationToken cancellationToken
+		);
+
+		/// <summary>
 		/// Возвращает список активных задач ЭДО с указанной проблемой
 		/// </summary>
 		/// <param name="unitOfWork">UnitOfWork</param>
