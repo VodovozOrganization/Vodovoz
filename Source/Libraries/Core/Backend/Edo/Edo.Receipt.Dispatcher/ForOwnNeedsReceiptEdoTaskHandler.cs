@@ -897,9 +897,7 @@ namespace Edo.Receipt.Dispatcher
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 
 			var codesUsage = await _trueMarkCodeService.GetCodesUsageInOtherOrdersAsync(
-				_uow,
 				receiptEdoTask.Items.GetCodesToSpecify(),
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				order.Id,
 				cancellationToken);
 
@@ -927,15 +925,14 @@ namespace Edo.Receipt.Dispatcher
 		{
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 
-			var codesUsage = await _trueMarkCodeService.GetCodesUsageInOtherOrdersAsync(
+			var aggregateCodesWithBottles = await _trueMarkCodeService.GetAggregateCodesWithBottlesInOtherOrdersAsync(
 				_uow,
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
 				order.Id,
 				cancellationToken);
 
 			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
-				codesUsage,
+				aggregateCodesWithBottles,
 				unprocessedCodes);
 
 			foreach(var groupCode in movedGroupCodes)

@@ -1,5 +1,6 @@
 ﻿using Edo.Common.Aggregation;
 using System;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.TrueMark;
 
 namespace Edo.Common.Services
@@ -9,7 +10,7 @@ namespace Edo.Common.Services
 	/// </summary>
 	public class TrueMarkAggregateCodeWithBottleInOtherOrder
 	{
-		public TrueMarkAggregateCodeWithBottleInOtherOrder(TrueMarkAnyCode code, TrueMarkCodeUsageInOtherOrder usage)
+		public TrueMarkAggregateCodeWithBottleInOtherOrder(TrueMarkAnyCode code, TrueMarkResultCodeUsageNode usage)
 		{
 			Code = code ?? throw new ArgumentNullException(nameof(code));
 			Usage = usage ?? throw new ArgumentNullException(nameof(usage));
@@ -28,7 +29,7 @@ namespace Edo.Common.Services
 		/// <summary>
 		/// Первая найденная бутылка агрегатного кода, использованная в другом заказе
 		/// </summary>
-		public TrueMarkCodeUsageInOtherOrder Usage { get; }
+		public TrueMarkResultCodeUsageNode Usage { get; }
 
 		/// <summary>
 		/// Вид агрегатного кода

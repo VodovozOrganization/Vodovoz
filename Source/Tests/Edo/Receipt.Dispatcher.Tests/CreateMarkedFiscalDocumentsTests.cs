@@ -48,8 +48,7 @@ namespace Receipt.Dispatcher.Tests
 		private readonly ITrueMarkCodesPoolCodeProvider _codesPoolProvider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 		private readonly GenericRepositoryFixture<TrueMarkGroupCode> _groupCodeRepository;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository = Substitute.For<ITrueMarkCodeRepository>();
-		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService =
-			TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders();
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService = Substitute.For<ITrueMarkCodeHierarchyService>();
 		private readonly ForOwnNeedsReceiptEdoTaskHandler _forOwnNeedsReceiptEdoTaskHandler;
 		private ReceiptTrueMarkCodesPool _trueMarkCodesPool;
 		private ResaleReceiptEdoTaskHandler _resaleReceiptEdoTaskHandler;
@@ -995,31 +994,23 @@ namespace Receipt.Dispatcher.Tests
 		/// </summary>
 		private void UseCodeInOtherOrder(TrueMarkIdentificationCode bottle, TrueMarkGroupCode groupCode, int orderId)
 		{
-			var usage = new TrueMarkCodeUsageInOtherOrder(bottle, orderId, 500);
+			var usage = new TrueMarkResultCodeUsageNode { Code = bottle, OrderId = orderId, ProductCodeId = 500 };
 
+			// Коды сравниваются по Id: Equals кода сравнивает RawCode, а в тестовых кодах он не заполнен
 			_trueMarkCodeHierarchyService
 				.GetCodesUsageInOtherOrdersAsync(
-					Arg.Any<IUnitOfWork>(),
-					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
-					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
+					Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(codes => codes.Any(x => x.Id == bottle.Id)),
 					Arg.Any<int>(),
 					Arg.Any<CancellationToken>())
-				.Returns(call =>
-				{
-					var codes = call.ArgAt<IEnumerable<TrueMarkIdentificationCode>>(1).ToList();
-					var aggregatedCodes = call.ArgAt<IEnumerable<TrueMarkIdentificationCode>>(2).ToList();
+				.Returns(new Dictionary<int, TrueMarkResultCodeUsageNode> { { bottle.Id, usage } });
 
-					// Коды сравниваются по Id: Equals кода сравнивает RawCode, а в тестовых кодах он не заполнен
-					var codeUsages = codes.Any(x => x.Id == bottle.Id)
-						? new Dictionary<int, TrueMarkCodeUsageInOtherOrder> { { bottle.Id, usage } }
-						: new Dictionary<int, TrueMarkCodeUsageInOtherOrder>();
-
-					var aggregateCodes = aggregatedCodes.Any(x => x.ParentGroupCodeId == groupCode.Id)
-						? new List<TrueMarkAggregateCodeWithBottleInOtherOrder> { new TrueMarkAggregateCodeWithBottleInOtherOrder(groupCode, usage) }
-						: new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
-
-					return Task.FromResult(new TrueMarkCodesUsageInOtherOrders(codeUsages, aggregateCodes));
-				});
+			_trueMarkCodeHierarchyService
+				.GetAggregateCodesWithBottlesInOtherOrdersAsync(
+					Arg.Any<IUnitOfWork>(),
+					Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(codes => codes.Any(x => x.ParentGroupCodeId == groupCode.Id)),
+					Arg.Any<int>(),
+					Arg.Any<CancellationToken>())
+				.Returns(new[] { new TrueMarkAggregateCodeWithBottleInOtherOrder(groupCode, usage) });
 		}
 
 		/// <summary>
@@ -1078,7 +1069,7 @@ namespace Receipt.Dispatcher.Tests
 					Substitute.For<ILogger<UpdTransportCodeService>>(),
 					_unitOfWork,
 					transportHierarchyService),
-				TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
+				Substitute.For<ITrueMarkCodeHierarchyService>());
 		}
 
 		private static void UseGroupCodesInActiveDocuments(

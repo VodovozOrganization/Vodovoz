@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Errors;
 using Vodovoz.Core.Domain.TrueMark;
@@ -22,14 +23,12 @@ namespace Edo.Common.Services
 		/// Если хотя бы один использован в другом заказе - исключение с кодами и заказами
 		/// </summary>
 		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
-		/// <param name="unitOfWork">Единица работы</param>
 		/// <param name="taskItems">Элементы задачи</param>
 		/// <param name="orderId">Id заказа задачи</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <exception cref="CodeDuplicatedException">Код задачи использован в другом заказе</exception>
 		public static async Task ThrowIfTaskCodesUsedInOtherOrdersAsync(
 			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
-			IUnitOfWork unitOfWork,
 			IEnumerable<EdoTaskItem> taskItems,
 			int orderId,
 			CancellationToken cancellationToken)
@@ -44,22 +43,22 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(taskItems));
 			}
 
-			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
-				unitOfWork,
-				taskItems.GetCodesToSpecify(),
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
-				orderId,
-				cancellationToken);
+			var codes = taskItems.GetCodesToSpecify();
+			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(codes, orderId, cancellationToken);
 
-			if(codesUsage.CodeUsages.Any())
+			var messages = codes
+				.Select(x => x.Id)
+				.Distinct()
+				.Where(codesUsage.ContainsKey)
+				.Select(x => codesUsage[x])
+				.Select(x => TrueMarkCodeErrors.CreateTrueMarkCodeIsAlreadyUsedInOrder(
+					x.Code.IdentificationCode,
+					x.OrderId,
+					x.ProductCodeId).Message)
+				.ToList();
+
+			if(messages.Any())
 			{
-				var messages = codesUsage.CodeUsages.Values
-					.Select(x => TrueMarkCodeErrors.CreateTrueMarkCodeIsAlreadyUsedInOrder(
-						x.Code.IdentificationCode,
-						x.OrderId,
-						x.ProductCodeId).Message)
-					.ToList();
-
 				throw new CodeDuplicatedException(messages);
 			}
 		}
@@ -69,11 +68,11 @@ namespace Edo.Common.Services
 		/// строка кода помечается дублем, дальше её заменит код из пула
 		/// </summary>
 		/// <param name="taskItems">Элементы задачи</param>
-		/// <param name="codesUsage">Использование кодов в других заказах</param>
+		/// <param name="codesUsage">Использование кодов в других заказах по Id экземплярного кода</param>
 		/// <returns>Использование сброшенных кодов в других заказах</returns>
-		public static IReadOnlyList<TrueMarkCodeUsageInOtherOrder> ResetCodesUsedInOtherOrders(
+		public static IReadOnlyList<TrueMarkResultCodeUsageNode> ResetCodesUsedInOtherOrders(
 			this IEnumerable<EdoTaskItem> taskItems,
-			TrueMarkCodesUsageInOtherOrders codesUsage)
+			IReadOnlyDictionary<int, TrueMarkResultCodeUsageNode> codesUsage)
 		{
 			if(taskItems is null)
 			{
@@ -85,13 +84,13 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(codesUsage));
 			}
 
-			var resetCodesUsages = new List<TrueMarkCodeUsageInOtherOrder>();
+			var resetCodesUsages = new List<TrueMarkResultCodeUsageNode>();
 
 			foreach(var productCode in taskItems.Select(x => x.ProductCode).Where(x => x != null))
 			{
 				var code = productCode.ResultCode ?? productCode.SourceCode;
 
-				if(code is null || !codesUsage.CodeUsages.TryGetValue(code.Id, out var usage))
+				if(code is null || !codesUsage.TryGetValue(code.Id, out var usage))
 				{
 					continue;
 				}
@@ -138,17 +137,16 @@ namespace Edo.Common.Services
 				return;
 			}
 
-			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
+			var aggregateCodesWithBottles = await trueMarkCodeHierarchyService.GetAggregateCodesWithBottlesInOtherOrdersAsync(
 				unitOfWork,
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
 				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
 				orderId,
 				cancellationToken);
 
 			var groupCodeIds = new HashSet<int>(groupCodesWithTaskItems.Keys.Select(x => x.Id));
 
-			var messages = codesUsage.GroupCodesWithBottlesInOtherOrders
-				.Where(x => groupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
+			var messages = aggregateCodesWithBottles
+				.Where(x => x.Kind == TrueMarkAggregateCodeKind.Group && groupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
 				.Select(x => $"Упаковка {x.DisplayCode}: {x.Usage.ToReason()}")
 				.ToList();
 
@@ -159,26 +157,67 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Проверяет результаты сверки агрегатных кодов с ЧЗ для документооборота, в котором связи кодов не меняются.
-		/// Конфликт - непригодный агрегатный код, агрегатный код с вложенными кодами вне него и транспортный код, который
-		/// нельзя указать целиком, если его корень указан в документе целиком. База не меняется
+		/// Сверяет с ЧЗ агрегатные коды над кодами задачи для документооборота, в котором связи кодов не меняются.
+		/// Если агрегатных кодов нет, в ЧЗ не обращается
 		/// </summary>
 		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
 		/// <param name="unitOfWork">Единица работы</param>
-		/// <param name="reconciliations">Результаты сверки агрегатных кодов</param>
-		/// <param name="wholeDocumentRootTransportCodeIds">Id корневых транспортных кодов, указанных в документе целиком</param>
+		/// <param name="taskItems">Элементы задачи</param>
+		/// <param name="statusProvider">Статусы кодов элементов задачи в ЧЗ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результаты сверки агрегатных кодов</returns>
 		/// <exception cref="TrueMarkAggregateCodeConflictException">Есть конфликты агрегатных кодов</exception>
-		public static void ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
+		public static async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesWithoutLinkChangesAsync(
 			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
 			IUnitOfWork unitOfWork,
-			IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
-			IReadOnlyCollection<int> wholeDocumentRootTransportCodeIds)
+			IEnumerable<EdoTaskItem> taskItems,
+			EdoTaskItemTrueMarkStatusProvider statusProvider,
+			CancellationToken cancellationToken)
 		{
 			if(trueMarkCodeHierarchyService is null)
 			{
 				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 			}
 
+			if(taskItems is null)
+			{
+				throw new ArgumentNullException(nameof(taskItems));
+			}
+
+			if(statusProvider is null)
+			{
+				throw new ArgumentNullException(nameof(statusProvider));
+			}
+
+			var aggregateCodes = trueMarkCodeHierarchyService.GetAggregateCodesContaining(unitOfWork, taskItems.GetCodesToSpecify());
+
+			if(!aggregateCodes.Any())
+			{
+				return Array.Empty<TrueMarkAggregateCodeReconciliation>();
+			}
+
+			var reconciliations = await trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
+				aggregateCodes,
+				await statusProvider.GetItemsStatusesAsync(cancellationToken),
+				cancellationToken);
+
+			reconciliations.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(Array.Empty<int>());
+
+			return reconciliations;
+		}
+
+		/// <summary>
+		/// Проверяет результаты сверки агрегатных кодов с ЧЗ для документооборота, в котором связи кодов не меняются.
+		/// Конфликт - непригодный агрегатный код, агрегатный код с вложенными кодами вне него и транспортный код, который
+		/// нельзя указать целиком, если он указан в документе целиком. База не меняется
+		/// </summary>
+		/// <param name="reconciliations">Результаты сверки агрегатных кодов</param>
+		/// <param name="wholeDocumentRootTransportCodeIds">Id корневых транспортных кодов, указанных в документе целиком</param>
+		/// <exception cref="TrueMarkAggregateCodeConflictException">Есть конфликты агрегатных кодов</exception>
+		public static void ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
+			this IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations,
+			IReadOnlyCollection<int> wholeDocumentRootTransportCodeIds)
+		{
 			if(reconciliations is null)
 			{
 				throw new ArgumentNullException(nameof(reconciliations));
@@ -194,8 +233,7 @@ namespace Edo.Common.Services
 					|| x.ChildrenToUnlink.Any()
 					|| (x.IsExcludedFromDocument
 						&& x.Code.IsTrueMarkTransportCode
-						&& wholeDocumentRootTransportCodeIds.Contains(
-							trueMarkCodeHierarchyService.GetParentGroupCode(unitOfWork, x.Code).TrueMarkTransportCode.Id)))
+						&& wholeDocumentRootTransportCodeIds.Contains(x.Code.TrueMarkTransportCode.Id)))
 				.SelectMany(x =>
 				{
 					var kindName = x.Code.IsTrueMarkTransportCode ? "Паллета" : "Упаковка";

@@ -188,21 +188,18 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R1_4d_PalletWithoutComposition_RootDetached_RecordKept()
+		public async Task R1_4d_PalletWithoutComposition_Detached_RecordKept()
 		{
-			var outerPallet = Pallet();
-			var innerPallet = Pallet(outerPallet);
-			var group = Group(innerPallet);
+			var pallet = Pallet();
+			var group = Group(pallet);
 			FitAnswer(group);
-			Answer(innerPallet, ProductInstanceStatusEnum.Introduced, Enumerable.Empty<string>());
-			FitAnswer(outerPallet);
+			Answer(pallet, ProductInstanceStatusEnum.Introduced, Enumerable.Empty<string>());
 
-			var result = await ReconcileAndApplyAsync(group, innerPallet, outerPallet);
+			var result = await ReconcileAndApplyAsync(group, pallet);
 
 			Assert.Empty(_deleted);
-			Assert.Equal(new[] { outerPallet.Id }, result.RootTransportCodeIdsToDetach);
-			Assert.Equal(innerPallet.Id, group.ParentTransportCodeId);
-			Assert.Equal(outerPallet.Id, innerPallet.ParentTransportCodeId);
+			Assert.Equal(new[] { pallet.Id }, result.RootTransportCodeIdsToDetach);
+			Assert.Equal(pallet.Id, group.ParentTransportCodeId);
 			Assert.Empty(result.ExcludedGroupCodeIds);
 		}
 
@@ -271,9 +268,9 @@ namespace Receipt.Dispatcher.Tests
 				default);
 
 			var conflictsWithoutRoot = Assert.Throws<TrueMarkAggregateCodeConflictException>(
-				() => _service.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, result, new int[0]));
+				() => result.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(new int[0]));
 			var conflictsWithRoot = Assert.Throws<TrueMarkAggregateCodeConflictException>(
-				() => _service.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, result, new[] { pallet.Id }));
+				() => result.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(new[] { pallet.Id }));
 
 			Assert.Equal(
 				new[] { $"Упаковка {unfitGroup.IdentificationCode}: в ЧЗ статус Disaggregation" },
@@ -324,7 +321,6 @@ namespace Receipt.Dispatcher.Tests
 				pallet,
 				ProductInstanceStatusEnum.Introduced,
 				pallet.InnerGroupCodes.Select(x => x.IdentificationCode)
-					.Concat(pallet.InnerTransportCodes.Select(x => x.RawCode))
 					.Concat(pallet.InnerIdentificationCodes.Select(x => x.IdentificationCode)));
 
 		private void Answer(TrueMarkGroupCode group, ProductInstanceStatusEnum status) =>
@@ -343,10 +339,9 @@ namespace Receipt.Dispatcher.Tests
 			};
 		}
 
-		private TrueMarkTransportCode Pallet(TrueMarkTransportCode parent = null)
+		private TrueMarkTransportCode Pallet()
 		{
 			var pallet = new TrueMarkTransportCode { Id = _nextId++, RawCode = "pallet-" + _nextId };
-			parent?.AddInnerTransportCode(pallet);
 			_transportRepository.Data.Add(pallet);
 
 			return pallet;

@@ -25,7 +25,6 @@ using NSubstitute;
 using NSubstitute.Extensions;
 using QS.DomainModel.UoW;
 using QS.Extensions.Observable.Collections.List;
-using Receipt.Dispatcher.Tests.Fixtures;
 using TrueMark.Codes.Pool;
 using TrueMark.Contracts;
 using TrueMark.Contracts.Responses;
@@ -89,7 +88,7 @@ namespace Receipt.Dispatcher.Tests
 				new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(factory, Array.Empty<IEdoTaskValidator>())),
 				Substitute.For<IServiceProvider>(), registrar);
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
-			var identificationCodeService = TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders();
+			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
 				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus),
 				Substitute.For<IEdoRepository>(),
@@ -105,7 +104,7 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
-				_validator, new TransferRequestCreator(repository), _bus, cancellation, TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders());
+				_validator, new TransferRequestCreator(repository), _bus, cancellation, Substitute.For<ITrueMarkCodeHierarchyService>());
 		}
 
 		[Theory]

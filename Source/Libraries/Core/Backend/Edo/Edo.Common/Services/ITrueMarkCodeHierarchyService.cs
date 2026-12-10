@@ -3,6 +3,7 @@ using QS.DomainModel.UoW;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
 
@@ -76,20 +77,30 @@ namespace Edo.Common.Services
 		TrueMarkAnyCode GetParentGroupCode(IUnitOfWork unitOfWork, TrueMarkAnyCode trueMarkAnyCode);
 
 		/// <summary>
-		/// Использование кодов и бутылок агрегатных кодов над кодами в других заказах по нашей базе.
+		/// Использование кодов в других заказах по нашей базе.
 		/// Код использован, если он итоговый код принятой или заменённой строки кода товара другого заказа.
 		/// Код строки, заказ которой определить нельзя, считается использованным
 		/// </summary>
-		/// <param name="unitOfWork">Единица работы</param>
-		/// <param name="codes">Коды, которые проверяются сами</param>
-		/// <param name="aggregatedCodes">Коды, агрегатные коды над которыми проверяются на всех уровнях</param>
+		/// <param name="codes">Экземплярные коды</param>
 		/// <param name="orderId">Id заказа, строки кодов которого не учитываются</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Занятые коды из <paramref name="codes"/> и занятые агрегатные коды</returns>
-		Task<TrueMarkCodesUsageInOtherOrders> GetCodesUsageInOtherOrdersAsync(
+		/// <returns>Использование кодов в других заказах по Id экземплярного кода</returns>
+		Task<IReadOnlyDictionary<int, TrueMarkResultCodeUsageNode>> GetCodesUsageInOtherOrdersAsync(
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			int orderId,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Агрегатные коды на всех уровнях над кодами, бутылка которых использована в другом заказе по нашей базе
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="codes">Экземплярные коды</param>
+		/// <param name="orderId">Id заказа, строки кодов которого не учитываются</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Групповые и транспортные коды с первой найденной бутылкой другого заказа</returns>
+		Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>> GetAggregateCodesWithBottlesInOtherOrdersAsync(
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codes,
-			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
 			int orderId,
 			CancellationToken cancellationToken);
 	}

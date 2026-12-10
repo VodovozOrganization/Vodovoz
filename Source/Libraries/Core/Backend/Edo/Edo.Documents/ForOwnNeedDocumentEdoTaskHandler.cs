@@ -330,11 +330,10 @@ namespace Edo.Documents
 				? Array.Empty<int>()
 				: _updTransportCodeService.GetCompleteRootTransportCodeIds(documentEdoTask);
 
-			var isWholeDocumentTransportCodeAffected = wholeDocumentRootTransportCodeIds.Any()
-				&& reconciliations.Any(x => x.Code.IsTrueMarkTransportCode
+			var isWholeDocumentTransportCodeAffected = reconciliations
+				.Any(x => x.Code.IsTrueMarkTransportCode
 					&& (x.IsUnfit || x.ChildrenToUnlink.Any())
-					&& wholeDocumentRootTransportCodeIds.Contains(
-						_trueMarkCodeHierarchyService.GetParentGroupCode(_uow, x.Code).TrueMarkTransportCode.Id));
+					&& wholeDocumentRootTransportCodeIds.Contains(x.Code.TrueMarkTransportCode.Id));
 
 			var applyResult = await _trueMarkCodeHierarchyService.ApplyAggregateCodesReconciliationAsync(
 				_uow,
@@ -353,15 +352,13 @@ namespace Edo.Documents
 		}
 
 		/// <summary>
-		/// Id упаковок, указанных в собранном документе целиком, вместе с вложенными упаковками
+		/// Id упаковок, указанных в собранном документе целиком
 		/// </summary>
 		private static HashSet<int> GetDocumentGroupCodeIds(DocumentEdoTask documentEdoTask) =>
 			new HashSet<int>((documentEdoTask.Upd?.InventPositions ?? Enumerable.Empty<UpdInventPosition>())
 				.SelectMany(x => x.Codes)
 				.Where(x => x.GroupCode != null)
-				.SelectMany(x => x.GroupCode.GetAllCodes())
-				.Where(x => x.IsTrueMarkGroupCode)
-				.Select(x => x.TrueMarkGroupCode.Id));
+				.Select(x => x.GroupCode.Id));
 
 		private async Task<OrderEdoDocument> SendDocument(
 			DocumentEdoTask edoTask,

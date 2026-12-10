@@ -41,7 +41,7 @@ namespace Receipt.Dispatcher.Tests
 				{
 					var ids = new HashSet<int>((IEnumerable<int>)call[0]);
 					return Task.FromResult<IReadOnlyCollection<TrueMarkResultCodeUsageNode>>(
-						_resultCodeUsages.Where(x => ids.Contains(x.IdentificationCodeId)).ToList());
+						_resultCodeUsages.Where(x => ids.Contains(x.Code.Id)).ToList());
 				});
 
 			_service = new TrueMarkCodeHierarchyService(
@@ -66,14 +66,15 @@ namespace Receipt.Dispatcher.Tests
 			var bottles = group.InnerIdentificationCodes.ToArray();
 			UseAsResultCode(bottles[2], _otherOrderId);
 
-			var result = await CheckAsync(bottles.Take(2), bottles.Take(2));
+			var codeUsages = await GetCodeUsagesAsync(bottles.Take(2));
+			var aggregateCodes = await GetAggregateCodesAsync(bottles.Take(2));
 
-			Assert.Empty(result.CodeUsages);
-			Assert.Equal(new object[] { group, pallet }, result.AggregateCodesWithBottlesInOtherOrders.Select(x => ToEntity(x.Code)));
+			Assert.Empty(codeUsages);
+			Assert.Equal(new object[] { group, pallet }, aggregateCodes.Select(x => ToEntity(x.Code)));
 			Assert.Equal(
 				$"бутылка {bottles[2].IdentificationCode} использована в заказе {_otherOrderId}",
-				result.AggregateCodesWithBottlesInOtherOrders[0].Usage.ToReason());
-			Assert.Single(result.GroupCodesWithBottlesInOtherOrders);
+				aggregateCodes[0].Usage.ToReason());
+			Assert.Single(aggregateCodes, x => x.Kind == TrueMarkAggregateCodeKind.Group);
 		}
 
 		[Fact]
@@ -83,12 +84,13 @@ namespace Receipt.Dispatcher.Tests
 			var bottles = group.InnerIdentificationCodes.ToArray();
 			UseAsResultCode(bottles[0], _otherOrderId);
 
-			var result = await CheckAsync(bottles, bottles);
+			var codeUsages = await GetCodeUsagesAsync(bottles);
+			var aggregateCodes = await GetAggregateCodesAsync(bottles);
 
-			var usage = Assert.Single(result.CodeUsages).Value;
+			var usage = Assert.Single(codeUsages).Value;
 			Assert.Same(bottles[0], usage.Code);
 			Assert.Equal($"Код {bottles[0].IdentificationCode} уже использован в заказе {_otherOrderId}", ProblemMessage(usage));
-			Assert.Single(result.GroupCodesWithBottlesInOtherOrders);
+			Assert.Single(aggregateCodes, x => x.Kind == TrueMarkAggregateCodeKind.Group);
 		}
 
 		[Fact]
@@ -99,10 +101,8 @@ namespace Receipt.Dispatcher.Tests
 			UseAsResultCode(bottles[0], _ownOrderId);
 			UseAsResultCode(bottles[1], _ownOrderId);
 
-			var result = await CheckAsync(bottles, bottles);
-
-			Assert.Empty(result.CodeUsages);
-			Assert.Empty(result.AggregateCodesWithBottlesInOtherOrders);
+			Assert.Empty(await GetCodeUsagesAsync(bottles));
+			Assert.Empty(await GetAggregateCodesAsync(bottles));
 		}
 
 		[Fact]
@@ -112,12 +112,13 @@ namespace Receipt.Dispatcher.Tests
 			var bottles = group.InnerIdentificationCodes.ToArray();
 			UseAsResultCode(bottles[0], orderId: null, productCodeId: 9001);
 
-			var result = await CheckAsync(bottles, bottles);
+			var codeUsages = await GetCodeUsagesAsync(bottles);
+			var aggregateCodes = await GetAggregateCodesAsync(bottles);
 
-			var usage = Assert.Single(result.CodeUsages).Value;
+			var usage = Assert.Single(codeUsages).Value;
 			Assert.Equal($"Код {bottles[0].IdentificationCode} уже использован: заказ не определён, строка кода 9001", ProblemMessage(usage));
 			Assert.Equal($"бутылка {bottles[0].IdentificationCode}: заказ не определён, строка кода 9001", usage.ToReason());
-			Assert.Single(result.GroupCodesWithBottlesInOtherOrders);
+			Assert.Single(aggregateCodes, x => x.Kind == TrueMarkAggregateCodeKind.Group);
 		}
 
 		[Fact]
@@ -126,57 +127,31 @@ namespace Receipt.Dispatcher.Tests
 			var bottle = Bottle();
 			UseAsResultCode(bottle, _otherOrderId);
 
-			var result = await CheckAsync(new[] { bottle }, new[] { bottle });
-
-			Assert.Single(result.CodeUsages);
-			Assert.Empty(result.AggregateCodesWithBottlesInOtherOrders);
+			Assert.Single(await GetCodeUsagesAsync(new[] { bottle }));
+			Assert.Empty(await GetAggregateCodesAsync(new[] { bottle }));
 		}
 
 		[Fact]
-		public async Task NoCodes_EmptyResult_RepositoryNotCalled()
+		public async Task NoCodes_EmptyResult()
 		{
-			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), Array.Empty<TrueMarkIdentificationCode>());
-
-			Assert.Same(TrueMarkCodesUsageInOtherOrders.Empty, result);
-			await _trueMarkCodeRepository.DidNotReceive()
-				.GetResultCodeUsagesAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>());
-		}
-
-		private Task<TrueMarkCodesUsageInOtherOrders> CheckAsync(
-			IEnumerable<TrueMarkIdentificationCode> codes,
-			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes) =>
-			_service.GetCodesUsageInOtherOrdersAsync(_uow, codes, aggregatedCodes, _ownOrderId, CancellationToken.None);
-
-		[Fact]
-		public async Task NestedGroup_BottleOfOtherOrderInInnerGroup_BothGroupsBusy()
-		{
-			var outerGroup = Group(bottlesCount: 1);
-			var innerGroup = Group(parentGroup: outerGroup);
-			var taskBottles = new[] { outerGroup.InnerIdentificationCodes.Single(), innerGroup.InnerIdentificationCodes.First() };
-			UseAsResultCode(innerGroup.InnerIdentificationCodes.Last(), _otherOrderId);
-
-			var result = await CheckAsync(taskBottles, taskBottles);
-
-			Assert.Equal(new object[] { innerGroup, outerGroup }, result.AggregateCodesWithBottlesInOtherOrders.Select(x => ToEntity(x.Code)));
+			Assert.Empty(await GetCodeUsagesAsync(Array.Empty<TrueMarkIdentificationCode>()));
+			Assert.Empty(await GetAggregateCodesAsync(Array.Empty<TrueMarkIdentificationCode>()));
 		}
 
 		[Fact]
-		public async Task R10_5_PalletWithNestedPallet_BottleOfOtherOrderInGroup_PalletsAndGroupBusy_NeighbourGroupNot()
+		public async Task R10_5_BottleOfOtherOrderInGroup_PalletAndGroupBusy_NeighbourGroupNot()
 		{
 			var pallet = Pallet();
-			var innerPallet = Pallet(pallet);
-			var busyGroup = Group(innerPallet);
-			var neighbourGroup = Group(innerPallet);
+			var busyGroup = Group(pallet);
+			var neighbourGroup = Group(pallet);
 			var busyBottle = busyGroup.InnerIdentificationCodes.First();
 			var taskBottles = busyGroup.InnerIdentificationCodes.Concat(neighbourGroup.InnerIdentificationCodes).ToArray();
 			UseAsResultCode(busyBottle, _otherOrderId);
 
-			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), taskBottles);
+			var aggregateCodes = await GetAggregateCodesAsync(taskBottles);
 
-			Assert.Equal(
-				new object[] { busyGroup, innerPallet, pallet },
-				result.AggregateCodesWithBottlesInOtherOrders.Select(x => ToEntity(x.Code)));
-			Assert.All(result.AggregateCodesWithBottlesInOtherOrders, x => Assert.Same(busyBottle, x.Usage.Code));
+			Assert.Equal(new object[] { busyGroup, pallet }, aggregateCodes.Select(x => ToEntity(x.Code)));
+			Assert.All(aggregateCodes, x => Assert.Same(busyBottle, x.Usage.Code));
 		}
 
 		[Fact]
@@ -188,21 +163,28 @@ namespace Receipt.Dispatcher.Tests
 			pallet.AddInnerIdentificationCode(busyBottle);
 			UseAsResultCode(busyBottle, _otherOrderId);
 
-			var result = await CheckAsync(Array.Empty<TrueMarkIdentificationCode>(), group.InnerIdentificationCodes.ToArray());
+			var aggregateCodes = await GetAggregateCodesAsync(group.InnerIdentificationCodes);
 
-			var busyPallet = Assert.Single(result.AggregateCodesWithBottlesInOtherOrders);
+			var busyPallet = Assert.Single(aggregateCodes);
 			Assert.Same(pallet, busyPallet.Code.TrueMarkTransportCode);
 			Assert.Equal(TrueMarkAggregateCodeKind.Transport, busyPallet.Kind);
 			Assert.Equal(pallet.RawCode, busyPallet.DisplayCode);
 		}
 
-		private static string ProblemMessage(TrueMarkCodeUsageInOtherOrder usage) =>
+		private Task<IReadOnlyDictionary<int, TrueMarkResultCodeUsageNode>> GetCodeUsagesAsync(IEnumerable<TrueMarkIdentificationCode> codes) =>
+			_service.GetCodesUsageInOtherOrdersAsync(codes, _ownOrderId, CancellationToken.None);
+
+		private Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>> GetAggregateCodesAsync(
+			IEnumerable<TrueMarkIdentificationCode> codes) =>
+			_service.GetAggregateCodesWithBottlesInOtherOrdersAsync(_uow, codes, _ownOrderId, CancellationToken.None);
+
+		private static string ProblemMessage(TrueMarkResultCodeUsageNode usage) =>
 			TrueMarkCodeErrors.CreateTrueMarkCodeIsAlreadyUsedInOrder(usage.Code.IdentificationCode, usage.OrderId, usage.ProductCodeId).Message;
 
 		private void UseAsResultCode(TrueMarkIdentificationCode code, int? orderId, int? productCodeId = null) =>
 			_resultCodeUsages.Add(new TrueMarkResultCodeUsageNode
 			{
-				IdentificationCodeId = code.Id,
+				Code = code,
 				ProductCodeId = productCodeId ?? 1000 + code.Id,
 				OrderId = orderId
 			});
@@ -210,20 +192,18 @@ namespace Receipt.Dispatcher.Tests
 		private static object ToEntity(TrueMarkAnyCode code) =>
 			code.Match<object>(transportCode => transportCode, groupCode => groupCode, identificationCode => identificationCode);
 
-		private TrueMarkTransportCode Pallet(TrueMarkTransportCode parentPallet = null)
+		private TrueMarkTransportCode Pallet()
 		{
 			var pallet = new TrueMarkTransportCode { Id = _nextId++, RawCode = $"pallet-{_nextId}" };
 			_transportRepository.Data.Add(pallet);
-			parentPallet?.AddInnerTransportCode(pallet);
 			return pallet;
 		}
 
-		private TrueMarkGroupCode Group(TrueMarkTransportCode pallet = null, TrueMarkGroupCode parentGroup = null, int bottlesCount = 2)
+		private TrueMarkGroupCode Group(TrueMarkTransportCode pallet = null, int bottlesCount = 2)
 		{
 			var group = new TrueMarkGroupCode { Id = _nextId++, GTIN = "group-gtin", SerialNumber = $"group-{_nextId}", RawCode = $"group-raw-{_nextId}" };
 			_groupRepository.Data.Add(group);
 			pallet?.AddInnerGroupCode(group);
-			parentGroup?.AddInnerGroupCode(group);
 
 			for(var i = 0; i < bottlesCount; i++)
 			{

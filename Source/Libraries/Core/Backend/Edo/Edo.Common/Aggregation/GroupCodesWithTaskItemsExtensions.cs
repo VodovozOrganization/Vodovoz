@@ -88,15 +88,17 @@ namespace Edo.Common.Aggregation
 		/// убрать их из целого назначения, их элементы задачи вернуть в необработанные. Коды и связи не меняются
 		/// </summary>
 		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
-		/// <param name="codesUsage">Использование кодов в других заказах</param>
+		/// <param name="aggregateCodesWithBottles">Агрегатные коды, бутылка которых использована в другом заказе</param>
 		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
 		/// <returns>Перенесённые групповые коды с использованием их бутылки в другом заказе</returns>
 		public static IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
 			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			TrueMarkCodesUsageInOtherOrders codesUsage,
+			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> aggregateCodesWithBottles,
 			List<EdoTaskItem> unprocessedTaskItems)
 		{
-			var groupCodesWithBottlesInOtherOrders = codesUsage.GroupCodesWithBottlesInOtherOrders.ToList();
+			var groupCodesWithBottlesInOtherOrders = aggregateCodesWithBottles
+				.Where(x => x.Kind == TrueMarkAggregateCodeKind.Group)
+				.ToList();
 
 			var movedGroupCodeIds = new HashSet<int>(groupCodesWithTaskItems
 				.MoveGroupCodesToIndividualSelection(

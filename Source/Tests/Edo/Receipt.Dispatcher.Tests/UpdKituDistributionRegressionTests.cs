@@ -834,7 +834,7 @@ namespace Receipt.Dispatcher.Tests
 					{
 						var codeIds = new HashSet<int>((IEnumerable<int>)call[0]);
 						return System.Threading.Tasks.Task.FromResult<IReadOnlyCollection<TrueMarkResultCodeUsageNode>>(
-							_resultCodeUsages.Where(x => codeIds.Contains(x.IdentificationCodeId)).ToList());
+							_resultCodeUsages.Where(x => codeIds.Contains(x.Code.Id)).ToList());
 					});
 				Builder = UpdDocumentBuilderFixture.CreateBuilder(uow, _pool, Repository, _provider, Service, common, _builderLogger);
 				Validator.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
@@ -852,7 +852,7 @@ namespace Receipt.Dispatcher.Tests
 			public void UseInOtherOrder(TrueMarkIdentificationCode code, int? orderId = 99) =>
 				_resultCodeUsages.Add(new TrueMarkResultCodeUsageNode
 				{
-					IdentificationCodeId = code.Id,
+					Code = code,
 					ProductCodeId = 5000 + code.Id,
 					OrderId = orderId
 				});

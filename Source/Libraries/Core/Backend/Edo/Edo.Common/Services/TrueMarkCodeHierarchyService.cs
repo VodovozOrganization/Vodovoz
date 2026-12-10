@@ -383,11 +383,22 @@ namespace Edo.Common.Services
 				.Where(x => x != null && (x.ParentGroupCodeId.HasValue || x.ParentTransportCodeId.HasValue))
 				.ToList();
 
-			var codeIds = codesInAggregateCodes.Select(x => x.Id).ToArray();
+			var codeIds = new HashSet<int>(codesInAggregateCodes.Select(x => x.Id));
+			var aggregateCodes = new List<TrueMarkAnyCode>();
 
-			return GetRootAggregateCodes(unitOfWork, codesInAggregateCodes)
-				.SelectMany(x => x.GetAggregateCodesContaining(codeIds))
-				.ToList();
+			foreach(var rootCode in GetRootAggregateCodes(unitOfWork, codesInAggregateCodes))
+			{
+				var codesContaining = rootCode.GetAllCodes()
+					.Where(x => !x.IsTrueMarkIdentificationCode)
+					.Where(x => x.GetAllIdentificationCodes().Any(code => codeIds.Contains(code.Id)))
+					.ToList();
+
+				// Вложенные агрегатные коды раньше внешних
+				aggregateCodes.AddRange(codesContaining.Where(x => x.IsTrueMarkGroupCode));
+				aggregateCodes.AddRange(codesContaining.Where(x => x.IsTrueMarkTransportCode));
+			}
+
+			return aggregateCodes;
 		}
 
 		/// <inheritdoc/>
@@ -530,8 +541,7 @@ namespace Edo.Common.Services
 				}
 				else
 				{
-					// Корень ищется после удалений и отвязок: паллета под удалённой паллетой сама становится корнем
-					rootTransportCodeIdsToDetach.Add(GetParentGroupCode(unitOfWork, reconciliation.Code).TrueMarkTransportCode.Id);
+					rootTransportCodeIdsToDetach.Add(reconciliation.Code.TrueMarkTransportCode.Id);
 				}
 
 				_logger.LogInformation(
@@ -547,8 +557,8 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Удаляет агрегатный код: снимает ссылки документов на групповой код, связи прямых вложенных кодов с ним и его связь
-		/// с родителем. Соседние коды не меняются
+		/// Удаляет агрегатный код: снимает ссылки документов на групповой код, его связь с транспортным кодом и связи
+		/// прямых вложенных кодов. Соседние коды не меняются
 		/// </summary>
 		private async Task DeleteAggregateCodeAsync(
 			IUnitOfWork unitOfWork,
@@ -557,18 +567,22 @@ namespace Edo.Common.Services
 		{
 			if(aggregateCode.IsTrueMarkGroupCode)
 			{
-				await ClearEdoDocumentGroupCodeReferencesAsync(unitOfWork, new[] { aggregateCode.TrueMarkGroupCode.Id }, cancellationToken);
+				var groupCode = aggregateCode.TrueMarkGroupCode;
+
+				await ClearEdoDocumentGroupCodeReferencesAsync(unitOfWork, new[] { groupCode.Id }, cancellationToken);
+
+				var parentTransportCode = groupCode.ParentTransportCodeId.HasValue
+					? GetTransportCode(unitOfWork, groupCode.ParentTransportCodeId.Value)
+					: null;
+
+				// Связь снимается через родителя, иначе каскад коллекции родителя вернёт её при сохранении
+				if(parentTransportCode != null)
+				{
+					await UnlinkInnerCodesAsync(unitOfWork, parentTransportCode, new[] { aggregateCode }, cancellationToken);
+				}
 			}
 
 			await UnlinkInnerCodesAsync(unitOfWork, aggregateCode, aggregateCode.GetInnerCodes(), cancellationToken);
-
-			var parentCode = FindParentCode(unitOfWork, aggregateCode);
-
-			// Связь снимается через родителя, иначе каскад коллекции родителя вернёт её при сохранении
-			if(parentCode != null)
-			{
-				await UnlinkInnerCodesAsync(unitOfWork, parentCode, new[] { aggregateCode }, cancellationToken);
-			}
 
 			await aggregateCode.Match(
 				transportCode => unitOfWork.DeleteAsync(transportCode, cancellationToken),
@@ -576,32 +590,6 @@ namespace Edo.Common.Services
 				identificationCode => throw new ArgumentException(
 					"Агрегатным может быть только групповой или транспортный код",
 					nameof(aggregateCode)));
-		}
-
-		/// <summary>
-		/// Прямой родитель агрегатного кода: групповой или транспортный код, null - если его нет
-		/// </summary>
-		private TrueMarkAnyCode FindParentCode(IUnitOfWork unitOfWork, TrueMarkAnyCode aggregateCode)
-		{
-			var parentGroupCodeId = aggregateCode.IsTrueMarkGroupCode ? aggregateCode.TrueMarkGroupCode.ParentGroupCodeId : null;
-			var parentGroupCode = parentGroupCodeId.HasValue ? GetGroupCode(unitOfWork, parentGroupCodeId.Value) : null;
-
-			if(parentGroupCode != null)
-			{
-				return parentGroupCode;
-			}
-
-			var parentTransportCodeId = aggregateCode.IsTrueMarkGroupCode
-				? aggregateCode.TrueMarkGroupCode.ParentTransportCodeId
-				: aggregateCode.TrueMarkTransportCode.ParentTransportCodeId;
-			var parentTransportCode = parentTransportCodeId.HasValue ? GetTransportCode(unitOfWork, parentTransportCodeId.Value) : null;
-
-			if(parentTransportCode != null)
-			{
-				return parentTransportCode;
-			}
-
-			return null;
 		}
 
 		/// <summary>
@@ -765,10 +753,8 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task<TrueMarkCodesUsageInOtherOrders> GetCodesUsageInOtherOrdersAsync(
-			IUnitOfWork unitOfWork,
+		public async Task<IReadOnlyDictionary<int, TrueMarkResultCodeUsageNode>> GetCodesUsageInOtherOrdersAsync(
 			IEnumerable<TrueMarkIdentificationCode> codes,
-			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
 			int orderId,
 			CancellationToken cancellationToken)
 		{
@@ -777,51 +763,42 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(codes));
 			}
 
-			if(aggregatedCodes is null)
-			{
-				throw new ArgumentNullException(nameof(aggregatedCodes));
-			}
+			var usages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(
+				codes.Where(x => x != null).Select(x => x.Id),
+				cancellationToken);
 
-			var checkedCodes = codes
-				.Where(x => x != null)
-				.ToList();
-
-			var codesInAggregateCodes = aggregatedCodes
-				.Where(x => x != null && (x.ParentGroupCodeId.HasValue || x.ParentTransportCodeId.HasValue))
-				.ToList();
-
-			var codesInAggregateCodesIds = codesInAggregateCodes.Select(x => x.Id).ToArray();
-
-			var aggregates = GetRootAggregateCodes(unitOfWork, codesInAggregateCodes)
-				.SelectMany(x => x.GetAggregateCodesContaining(codesInAggregateCodesIds))
-				.ToList();
-
-			var codesToCheck = checkedCodes
-				.Concat(aggregates.SelectMany(x => x.GetAllIdentificationCodes()))
-				.GroupBy(x => x.Id)
-				.ToDictionary(x => x.Key, x => x.First());
-
-			if(!codesToCheck.Any())
-			{
-				return TrueMarkCodesUsageInOtherOrders.Empty;
-			}
-
-			var resultCodeUsages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(codesToCheck.Keys, cancellationToken);
-
-			var usages = resultCodeUsages
+			return usages
 				.Where(x => x.OrderId != orderId)
-				.GroupBy(x => x.IdentificationCodeId)
-				.ToDictionary(
-					x => x.Key,
-					x => new TrueMarkCodeUsageInOtherOrder(codesToCheck[x.Key], x.First().OrderId, x.First().ProductCodeId));
+				.GroupBy(x => x.Code.Id)
+				.ToDictionary(x => x.Key, x => x.First());
+		}
 
-			var codeUsages = checkedCodes
-				.Select(x => x.Id)
-				.Distinct()
-				.Where(usages.ContainsKey)
-				.ToDictionary(x => x, x => usages[x]);
+		/// <inheritdoc/>
+		public async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>> GetAggregateCodesWithBottlesInOtherOrdersAsync(
+			IUnitOfWork unitOfWork,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			var aggregateCodes = GetAggregateCodesContaining(unitOfWork, codes);
+			var usages = await GetCodesUsageInOtherOrdersAsync(
+				aggregateCodes.SelectMany(x => x.GetAllIdentificationCodes()),
+				orderId,
+				cancellationToken);
 
-			return new TrueMarkCodesUsageInOtherOrders(codeUsages, FindAggregateCodesUsedInOtherOrders(aggregates, usages));
+			var aggregateCodesWithBottles = new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
+
+			foreach(var aggregateCode in aggregateCodes)
+			{
+				var usedCode = aggregateCode.GetAllIdentificationCodes().FirstOrDefault(x => usages.ContainsKey(x.Id));
+
+				if(usedCode != null)
+				{
+					aggregateCodesWithBottles.Add(new TrueMarkAggregateCodeWithBottleInOtherOrder(aggregateCode, usages[usedCode.Id]));
+				}
+			}
+
+			return aggregateCodesWithBottles;
 		}
 
 		/// <summary>
@@ -831,59 +808,15 @@ namespace Edo.Common.Services
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codesInAggregateCodes)
 		{
-			var roots = new Dictionary<string, TrueMarkAnyCode>();
-			var resolvedParents = new HashSet<string>();
-
-			foreach(var code in codesInAggregateCodes)
-			{
-				if(!resolvedParents.Add($"{code.ParentGroupCodeId}:{code.ParentTransportCodeId}"))
-				{
-					continue;
-				}
-
-				var root = GetParentGroupCode(unitOfWork, code);
-
-				if(root is null || root.IsTrueMarkIdentificationCode)
-				{
-					continue;
-				}
-
-				var rootKey = root.IsTrueMarkTransportCode
-					? $"transport:{root.TrueMarkTransportCode.Id}"
-					: $"group:{root.TrueMarkGroupCode.Id}";
-
-				if(!roots.ContainsKey(rootKey))
-				{
-					roots.Add(rootKey, root);
-				}
-			}
-
-			return roots.Values.ToList();
-		}
-
-		/// <summary>
-		/// Агрегатные коды, хотя бы одна бутылка которых на любом уровне использована в другом заказе,
-		/// с первой найденной такой бутылкой
-		/// </summary>
-		private static IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> FindAggregateCodesUsedInOtherOrders(
-			IEnumerable<TrueMarkAnyCode> aggregates,
-			IReadOnlyDictionary<int, TrueMarkCodeUsageInOtherOrder> usages)
-		{
-			var aggregateCodes = new List<TrueMarkAggregateCodeWithBottleInOtherOrder>();
-
-			foreach(var aggregate in aggregates)
-			{
-				var usage = aggregate.GetAllIdentificationCodes()
-					.Select(x => usages.TryGetValue(x.Id, out var bottleUsage) ? bottleUsage : null)
-					.FirstOrDefault(x => x != null);
-
-				if(usage != null)
-				{
-					aggregateCodes.Add(new TrueMarkAggregateCodeWithBottleInOtherOrder(aggregate, usage));
-				}
-			}
-
-			return aggregateCodes;
+			return codesInAggregateCodes
+				.GroupBy(x => (x.ParentGroupCodeId, x.ParentTransportCodeId))
+				.Select(x => GetParentGroupCode(unitOfWork, x.First()))
+				.Where(x => x != null && !x.IsTrueMarkIdentificationCode)
+				.GroupBy(x => (
+					x.IsTrueMarkTransportCode,
+					Id: x.IsTrueMarkTransportCode ? x.TrueMarkTransportCode.Id : x.TrueMarkGroupCode.Id))
+				.Select(x => x.First())
+				.ToList();
 		}
 	}
 }

@@ -77,7 +77,6 @@ namespace Edo.Documents
 
 			// До назначения итоговых кодов и запроса на перенос: занятый код задача указать не может
 			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
-				_uow,
 				documentEdoTask.Items,
 				order.Id,
 				cancellationToken);
@@ -107,8 +106,9 @@ namespace Edo.Documents
 			}
 
 			// До сборки документа и запроса на перенос: связи кодов здесь не меняются
-			var aggregateCodeReconciliations = await ReconcileAggregateCodesAsync(
-				documentEdoTask,
+			var aggregateCodeReconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesWithoutLinkChangesAsync(
+				_uow,
+				documentEdoTask.Items,
 				trueMarkCodesChecker,
 				cancellationToken);
 
@@ -177,8 +177,9 @@ namespace Edo.Documents
 				return;
 			}
 
-			var aggregateCodeReconciliations = await ReconcileAggregateCodesAsync(
-				documentEdoTask,
+			var aggregateCodeReconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesWithoutLinkChangesAsync(
+				_uow,
+				documentEdoTask.Items,
 				trueMarkCodesChecker,
 				cancellationToken);
 
@@ -210,31 +211,6 @@ namespace Edo.Documents
 
 			await _uow.SaveAsync(customerEdoDocument, cancellationToken: cancellationToken);
 			return customerEdoDocument;
-		}
-
-		/// <summary>
-		/// Сверка агрегатных кодов над кодами задачи с ЧЗ без изменения базы, конфликт - исключение
-		/// </summary>
-		private async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
-			DocumentEdoTask documentEdoTask,
-			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
-			CancellationToken cancellationToken)
-		{
-			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(_uow, documentEdoTask.Items.GetCodesToSpecify());
-
-			if(!aggregateCodes.Any())
-			{
-				return Array.Empty<TrueMarkAggregateCodeReconciliation>();
-			}
-
-			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
-				aggregateCodes,
-				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
-				cancellationToken);
-
-			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, reconciliations, Array.Empty<int>());
-
-			return reconciliations;
 		}
 
 		private async Task CreateUpdDocument(
@@ -411,9 +387,7 @@ namespace Edo.Documents
 			documentEdoTask.Upd = updDocument;
 
 			// Транспортный код, который нельзя указать целиком, - конфликт, только если документ указывает его целиком
-			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
-				_uow,
-				aggregateCodeReconciliations,
+			aggregateCodeReconciliations.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(
 				_updTransportCodeService.GetCompleteRootTransportCodeIds(documentEdoTask));
 		}
 

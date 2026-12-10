@@ -387,7 +387,6 @@ namespace Receipt.Dispatcher.Tests
 			_task.Upd = CreateUpd(isGroupWhole: true);
 			_task.Stage = DocumentEdoTaskStage.Transfering;
 			_task.Status = EdoTaskStatus.InProgress;
-			_hierarchyService.GetParentGroupCode(Arg.Any<IUnitOfWork>(), Arg.Any<TrueMarkAnyCode>()).Returns(pallet);
 			_hierarchyService.ReconcileAggregateCodesAsync(
 					Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 					Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),

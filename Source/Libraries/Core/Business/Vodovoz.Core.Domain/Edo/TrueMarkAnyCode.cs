@@ -115,17 +115,15 @@ namespace Vodovoz.Core.Domain.TrueMark
 				identificationCode => new TrueMarkAnyCode[] { identificationCode });
 
 		/// <summary>
-		/// Прямые вложенные коды: у транспортного кода - транспортные, групповые и экземплярные, у группового - групповые
-		/// и экземплярные, у экземплярного - нет
+		/// Прямые вложенные коды: у транспортного кода - групповые и экземплярные, у группового - экземплярные,
+		/// у экземплярного - нет
 		/// </summary>
 		public IReadOnlyList<TrueMarkAnyCode> GetInnerCodes() =>
 			Match(
-				transportCode => transportCode.InnerTransportCodes.Select(x => (TrueMarkAnyCode)x)
-					.Concat(transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x))
+				transportCode => transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
 					.Concat(transportCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x))
 					.ToList(),
-				groupCode => groupCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
-					.Concat(groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x))
+				groupCode => groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)
 					.ToList(),
 				identificationCode => (IReadOnlyList<TrueMarkAnyCode>)Array.Empty<TrueMarkAnyCode>());
 
@@ -136,51 +134,5 @@ namespace Vodovoz.Core.Domain.TrueMark
 			GetAllCodes()
 				.Where(x => x.IsTrueMarkIdentificationCode)
 				.Select(x => x.TrueMarkIdentificationCode);
-
-		/// <summary>
-		/// Агрегатные коды (сам код и вложенные в него групповые и транспортные коды), в составе которых на любом уровне
-		/// есть хотя бы один из указанных экземплярных кодов
-		/// </summary>
-		/// <param name="identificationCodeIds">Id экземплярных кодов</param>
-		/// <returns>Групповые и транспортные коды, вложенные - раньше внешних</returns>
-		public IReadOnlyList<TrueMarkAnyCode> GetAggregateCodesContaining(IEnumerable<int> identificationCodeIds)
-		{
-			if(identificationCodeIds is null)
-			{
-				throw new ArgumentNullException(nameof(identificationCodeIds));
-			}
-
-			var aggregates = new List<TrueMarkAnyCode>();
-
-			CollectAggregateCodesContaining(this, new HashSet<int>(identificationCodeIds), aggregates);
-
-			return aggregates;
-		}
-
-		private static bool CollectAggregateCodesContaining(
-			TrueMarkAnyCode code,
-			HashSet<int> identificationCodeIds,
-			List<TrueMarkAnyCode> aggregates)
-		{
-			if(code.IsTrueMarkIdentificationCode)
-			{
-				return identificationCodeIds.Contains(code.TrueMarkIdentificationCode.Id);
-			}
-
-			var containsCodes = false;
-
-			// Обходятся все вложенные коды, чтобы собрать и вложенные агрегатные коды
-			foreach(var innerCode in code.GetInnerCodes())
-			{
-				containsCodes |= CollectAggregateCodesContaining(innerCode, identificationCodeIds, aggregates);
-			}
-
-			if(containsCodes)
-			{
-				aggregates.Add(code);
-			}
-
-			return containsCodes;
-		}
 	}
 }

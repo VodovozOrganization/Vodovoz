@@ -319,7 +319,7 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories
 			var usagesQuery = GetProductCodesWithUsedResultCode<TrueMarkProductCode>(identificationCodeIds)
 				.Select(x => new TrueMarkResultCodeUsageNode
 				{
-					IdentificationCodeId = x.ResultCode.Id,
+					Code = x.ResultCode,
 					ProductCodeId = x.Id
 				})
 				.ToFuture();

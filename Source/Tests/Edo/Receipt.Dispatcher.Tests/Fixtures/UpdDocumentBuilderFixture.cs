@@ -48,7 +48,7 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 				updTransportCodeService,
 				counterpartyEdoAccountController,
 				paymentRepository,
-				trueMarkCodeHierarchyService ?? TrueMarkCodeHierarchyServiceFixture.WithoutUsagesInOtherOrders(),
+				trueMarkCodeHierarchyService ?? Substitute.For<ITrueMarkCodeHierarchyService>(),
 				logger ?? Substitute.For<ILogger<UpdDocumentBuilder>>());
 		}
 

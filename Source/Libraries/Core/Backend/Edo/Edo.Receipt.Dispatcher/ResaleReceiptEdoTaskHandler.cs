@@ -296,7 +296,6 @@ namespace Edo.Receipt.Dispatcher
 		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
 		{
 			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
-				_uow,
 				receiptEdoTask.Items,
 				receiptEdoTask.FormalEdoRequest.Order.Id,
 				cancellationToken);

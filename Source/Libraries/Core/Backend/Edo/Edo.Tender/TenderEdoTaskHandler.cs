@@ -195,7 +195,6 @@ namespace Edo.Tender
 		{
 			// До назначения итоговых кодов и запроса на перенос: занятый код задача указать не может
 			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
-				_uow,
 				tenderEdoTask.Items,
 				tenderEdoTask.FormalEdoRequest.Order.Id,
 				cancellationToken);
@@ -235,7 +234,11 @@ namespace Edo.Tender
 			else
 			{
 				// До запроса на перенос: связи кодов здесь не меняются
-				await ReconcileAggregateCodesAsync(tenderEdoTask, trueMarkCodesChecker, cancellationToken);
+				await _trueMarkCodeHierarchyService.ReconcileAggregateCodesWithoutLinkChangesAsync(
+					_uow,
+					tenderEdoTask.Items,
+					trueMarkCodesChecker,
+					cancellationToken);
 
 				var iteration = await _transferRequestCreator.CreateTransferRequests(
 					_uow,
@@ -259,29 +262,6 @@ namespace Edo.Tender
 			}
 
 			await _uow.CommitAsync(cancellationToken);
-		}
-
-		/// <summary>
-		/// Сверка агрегатных кодов над кодами задачи с ЧЗ без изменения базы, конфликт - исключение
-		/// </summary>
-		private async Task ReconcileAggregateCodesAsync(
-			TenderEdoTask tenderEdoTask,
-			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
-			CancellationToken cancellationToken)
-		{
-			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(_uow, tenderEdoTask.Items.GetCodesToSpecify());
-
-			if(!aggregateCodes.Any())
-			{
-				return;
-			}
-
-			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
-				aggregateCodes,
-				await trueMarkCodesChecker.GetItemsStatusesAsync(cancellationToken),
-				cancellationToken);
-
-			_trueMarkCodeHierarchyService.ThrowIfAggregateCodesCannotBeUsedWithoutLinkChanges(_uow, reconciliations, Array.Empty<int>());
 		}
 
 		// handle transfered
