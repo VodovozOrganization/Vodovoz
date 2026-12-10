@@ -77,20 +77,20 @@ namespace Edo.Common.Services
 
 		/// <summary>
 		/// Использование кодов и бутылок агрегатных кодов над кодами в других заказах по нашей базе.
-		/// Код использован, если он итоговый код принятой или заменённой строки кода товара заказа не из числа своих.
+		/// Код использован, если он итоговый код принятой или заменённой строки кода товара другого заказа.
 		/// Код строки, заказ которой определить нельзя, считается использованным
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>
 		/// <param name="codes">Коды, которые проверяются сами</param>
 		/// <param name="aggregatedCodes">Коды, агрегатные коды над которыми проверяются на всех уровнях</param>
-		/// <param name="ownOrderIds">Id своих заказов: их строки кодов не учитываются</param>
+		/// <param name="orderId">Id заказа, строки кодов которого не учитываются</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Занятые коды из <paramref name="codes"/> и занятые агрегатные коды</returns>
 		Task<TrueMarkCodesUsageInOtherOrders> GetCodesUsageInOtherOrdersAsync(
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codes,
 			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
-			IReadOnlyCollection<int> ownOrderIds,
+			int orderId,
 			CancellationToken cancellationToken);
 	}
 }

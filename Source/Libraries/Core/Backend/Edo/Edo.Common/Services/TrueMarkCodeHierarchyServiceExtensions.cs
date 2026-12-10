@@ -48,7 +48,7 @@ namespace Edo.Common.Services
 				unitOfWork,
 				taskItems.GetCodesToSpecify(),
 				Enumerable.Empty<TrueMarkIdentificationCode>(),
-				new[] { orderId },
+				orderId,
 				cancellationToken);
 
 			if(codesUsage.CodeUsages.Any())
@@ -62,45 +62,6 @@ namespace Edo.Common.Services
 
 				throw new CodeDuplicatedException(messages);
 			}
-		}
-
-		/// <summary>
-		/// Проверяет коды, которые задача укажет (итоговый, если назначен, иначе отсканированный),
-		/// и сбрасывает использованные в другом заказе (см. <see cref="ResetCodesUsedInOtherOrders"/>)
-		/// </summary>
-		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
-		/// <param name="unitOfWork">Единица работы</param>
-		/// <param name="taskItems">Элементы задачи</param>
-		/// <param name="orderId">Id заказа задачи</param>
-		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Использование сброшенных кодов в других заказах</returns>
-		public static async Task<IReadOnlyList<TrueMarkCodeUsageInOtherOrder>> ResetTaskCodesUsedInOtherOrdersAsync(
-			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
-			IUnitOfWork unitOfWork,
-			IEnumerable<EdoTaskItem> taskItems,
-			int orderId,
-			CancellationToken cancellationToken)
-		{
-			if(trueMarkCodeHierarchyService is null)
-			{
-				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
-			}
-
-			if(taskItems is null)
-			{
-				throw new ArgumentNullException(nameof(taskItems));
-			}
-
-			var taskItemsList = taskItems.ToList();
-
-			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
-				unitOfWork,
-				taskItemsList.GetCodesToSpecify(),
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
-				new[] { orderId },
-				cancellationToken);
-
-			return taskItemsList.ResetCodesUsedInOtherOrders(codesUsage);
 		}
 
 		/// <summary>
@@ -146,50 +107,6 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Переносит в поштучный подбор групповые коды, бутылка которых на любом уровне использована в другом заказе:
-		/// убирает их из целого назначения, их элементы задачи возвращает в необработанные. Коды и связи не меняются
-		/// </summary>
-		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
-		/// <param name="unitOfWork">Единица работы</param>
-		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
-		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
-		/// <param name="orderId">Id заказа задачи</param>
-		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Перенесённые групповые коды с использованием их бутылки в другом заказе</returns>
-		public static async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
-			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
-			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
-			IUnitOfWork unitOfWork,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			List<EdoTaskItem> unprocessedTaskItems,
-			int orderId,
-			CancellationToken cancellationToken)
-		{
-			if(trueMarkCodeHierarchyService is null)
-			{
-				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
-			}
-
-			if(groupCodesWithTaskItems is null)
-			{
-				throw new ArgumentNullException(nameof(groupCodesWithTaskItems));
-			}
-
-			if(!groupCodesWithTaskItems.Any())
-			{
-				return Array.Empty<TrueMarkAggregateCodeWithBottleInOtherOrder>();
-			}
-
-			var codesUsage = await trueMarkCodeHierarchyService.GetGroupCodesBottlesUsageInOtherOrdersAsync(
-				unitOfWork,
-				groupCodesWithTaskItems,
-				orderId,
-				cancellationToken);
-
-			return groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(codesUsage, unprocessedTaskItems);
-		}
-
-		/// <summary>
 		/// Проверяет групповые коды, которые задача укажет целиком. Если бутылка хотя бы одного из них на любом уровне
 		/// использована в другом заказе - исключение с кодами упаковок и причиной. Коды и связи не меняются
 		/// </summary>
@@ -221,9 +138,10 @@ namespace Edo.Common.Services
 				return;
 			}
 
-			var codesUsage = await trueMarkCodeHierarchyService.GetGroupCodesBottlesUsageInOtherOrdersAsync(
+			var codesUsage = await trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
 				unitOfWork,
-				groupCodesWithTaskItems,
+				Enumerable.Empty<TrueMarkIdentificationCode>(),
+				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
 				orderId,
 				cancellationToken);
 
@@ -278,7 +196,12 @@ namespace Edo.Common.Services
 						&& x.Code.IsTrueMarkTransportCode
 						&& wholeDocumentRootTransportCodeIds.Contains(
 							trueMarkCodeHierarchyService.GetParentGroupCode(unitOfWork, x.Code).TrueMarkTransportCode.Id)))
-				.SelectMany(x => x.Reasons)
+				.SelectMany(x =>
+				{
+					var kindName = x.Code.IsTrueMarkTransportCode ? "Паллета" : "Упаковка";
+
+					return x.Reasons.Select(reason => $"{kindName} {x.DisplayCode}: {reason}");
+				})
 				.ToList();
 
 			if(conflicts.Any())
@@ -286,19 +209,6 @@ namespace Edo.Common.Services
 				throw new TrueMarkAggregateCodeConflictException(conflicts);
 			}
 		}
-
-		private static Task<TrueMarkCodesUsageInOtherOrders> GetGroupCodesBottlesUsageInOtherOrdersAsync(
-			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
-			IUnitOfWork unitOfWork,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			int orderId,
-			CancellationToken cancellationToken) =>
-			trueMarkCodeHierarchyService.GetCodesUsageInOtherOrdersAsync(
-				unitOfWork,
-				Enumerable.Empty<TrueMarkIdentificationCode>(),
-				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
-				new[] { orderId },
-				cancellationToken);
 
 		/// <summary>
 		/// Коды, которые укажут элементы задачи: итоговый, если назначен, иначе отсканированный

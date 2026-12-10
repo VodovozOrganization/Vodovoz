@@ -1,7 +1,5 @@
-﻿using Edo.Common.Aggregation;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Edo.Common
 {
@@ -19,7 +17,7 @@ namespace Edo.Common
 		/// Создание исключения по списку конфликтов агрегатных кодов
 		/// </summary>
 		/// <param name="conflicts">Конфликты агрегатных кодов</param>
-		public TrueMarkAggregateCodeConflictException(IReadOnlyCollection<TrueMarkAggregateCodeConflictItem> conflicts)
+		public TrueMarkAggregateCodeConflictException(IReadOnlyCollection<string> conflicts)
 		{
 			if(conflicts is null)
 			{
@@ -37,12 +35,10 @@ namespace Edo.Common
 		/// <summary>
 		/// Конфликты агрегатных кодов
 		/// </summary>
-		public IReadOnlyCollection<TrueMarkAggregateCodeConflictItem> Conflicts { get; }
+		public IReadOnlyCollection<string> Conflicts { get; }
 
 		/// <inheritdoc/>
 		public override string Message =>
-			LimitedLengthMessageBuilder.Build(
-				$"Агрегатов с конфликтами: {Conflicts.Count}",
-				Conflicts.Select(x => x.ToString()).ToList());
+			LimitedLengthMessageBuilder.Build($"Агрегатов с конфликтами: {Conflicts.Count}", Conflicts);
 	}
 }

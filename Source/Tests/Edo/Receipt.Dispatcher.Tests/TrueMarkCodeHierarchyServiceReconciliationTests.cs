@@ -277,14 +277,14 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.Equal(
 				new[] { $"Упаковка {unfitGroup.IdentificationCode}: в ЧЗ статус Disaggregation" },
-				conflictsWithoutRoot.Conflicts.Select(x => x.ToString()));
+				conflictsWithoutRoot.Conflicts);
 			Assert.Equal(
 				new[]
 				{
 					$"Упаковка {unfitGroup.IdentificationCode}: в ЧЗ статус Disaggregation",
 					$"Паллета {pallet.RawCode}: в ЧЗ нет состава паллеты"
 				},
-				conflictsWithRoot.Conflicts.Select(x => x.ToString()));
+				conflictsWithRoot.Conflicts);
 			Assert.Empty(_deleted);
 			Assert.Equal(new[] { unfitGroup, excludedGroup }, pallet.InnerGroupCodes);
 			Assert.DoesNotContain(_uow.ReceivedCalls(), x => x.GetMethodInfo().Name == nameof(IUnitOfWork.SaveAsync));

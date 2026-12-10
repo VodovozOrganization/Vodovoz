@@ -1053,7 +1053,7 @@ namespace Edo.Documents.Services
 				_uow,
 				documentEdoTask.Items.GetCodesToSpecify(),
 				productCodes.Select(x => x.SourceCode),
-				new[] { order.Id },
+				order.Id,
 				cancellationToken);
 
 			foreach(var usage in documentEdoTask.Items.ResetCodesUsedInOtherOrders(codesUsage))

@@ -1,6 +1,10 @@
 ﻿using Edo.Common.Services;
+using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
 
@@ -37,6 +41,46 @@ namespace Edo.Common.Aggregation
 			}
 
 			return movedGroupCodes;
+		}
+
+		/// <summary>
+		/// Перенести в поштучный подбор групповые коды, указанные в действующих документах других задач
+		/// </summary>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="edoTask">Задача, которая подбирает коды</param>
+		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
+		/// <param name="trueMarkCodeRepository">Репозиторий кодов</param>
+		/// <param name="logger">Логгер</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		public static async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			OrderEdoTask edoTask,
+			List<EdoTaskItem> unprocessedTaskItems,
+			ITrueMarkCodeRepository trueMarkCodeRepository,
+			ILogger logger,
+			CancellationToken cancellationToken)
+		{
+			var groupCodesInActiveDocuments = await trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
+				edoTask.Id,
+				cancellationToken);
+
+			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
+				unprocessedTaskItems);
+
+			foreach(var groupCode in movedGroupCodes)
+			{
+				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
+
+				logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
+						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
+					groupCode.IdentificationCode,
+					edoTask.Id,
+					edoTask.FormalEdoRequest.Order.Id,
+					blockingEdoTaskId);
+			}
 		}
 
 		/// <summary>

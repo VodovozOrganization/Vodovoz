@@ -1,4 +1,5 @@
 ﻿using Edo.Common;
+using Edo.Common.Aggregation;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Documents.Services;
@@ -17,7 +18,6 @@ using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Goods;
-using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Edo.Documents
@@ -86,15 +86,9 @@ namespace Edo.Documents
 			}
 
 			// Агрегатные коды сверяются до распределения кодов: сборщик подбирает коды по уже исправленным связям
-			var excludedGroupCodeIds = new HashSet<int>();
-			var rootTransportCodeIdsToDetach = new HashSet<int>();
+			var (isUpdOutdated, applyResult) = await ReconcileAggregateCodesAsync(documentEdoTask, trueMarkCodesChecker, cancellationToken);
 
-			if(await ReconcileAggregateCodesAsync(
-				documentEdoTask,
-				excludedGroupCodeIds,
-				rootTransportCodeIdsToDetach,
-				trueMarkCodesChecker,
-				cancellationToken))
+			if(isUpdOutdated)
 			{
 				// Ранее собранный документ устарел, первая сборка идёт по исправленным связям
 				documentEdoTask.Upd = null;
@@ -112,7 +106,7 @@ namespace Edo.Documents
 				}
 
 				documentEdoTask.UpdInventPositions.Clear();
-				await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, excludedGroupCodeIds, cancellationToken);
+				await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.ExcludedGroupCodeIds, cancellationToken);
 
 				// проверить коды в ЧЗ, не валидные снова заменить кодами из пула
 				trueMarkCodesChecker.ClearCache();
@@ -175,7 +169,7 @@ namespace Edo.Documents
 
 			if(taskValidationResult.ReadyToSell)
 			{
-				var customerDocument = await SendDocument(documentEdoTask, rootTransportCodeIdsToDetach, cancellationToken);
+				var customerDocument = await SendDocument(documentEdoTask, applyResult.RootTransportCodeIdsToDetach, cancellationToken);
 				documentEdoTask.Status = EdoTaskStatus.InProgress;
 				documentEdoTask.Stage = DocumentEdoTaskStage.Sending;
 				message = new OrderDocumentSendEvent { OrderDocumentId = customerDocument.Id };
@@ -238,15 +232,9 @@ namespace Edo.Documents
 				return;
 			}
 
-			var excludedGroupCodeIds = new HashSet<int>();
-			var rootTransportCodeIdsToDetach = new HashSet<int>();
+			var (isUpdOutdated, applyResult) = await ReconcileAggregateCodesAsync(documentEdoTask, trueMarkCodesChecker, cancellationToken);
 
-			if(await ReconcileAggregateCodesAsync(
-				documentEdoTask,
-				excludedGroupCodeIds,
-				rootTransportCodeIdsToDetach,
-				trueMarkCodesChecker,
-				cancellationToken))
+			if(isUpdOutdated)
 			{
 				// Собранный документ устарел: задача возвращается на первую обработку и собирает его по исправленным связям
 				documentEdoTask.Upd = null;
@@ -259,9 +247,9 @@ namespace Edo.Documents
 				return;
 			}
 
-			await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, excludedGroupCodeIds, cancellationToken);
+			await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.ExcludedGroupCodeIds, cancellationToken);
 
-			var customerDocument = await SendDocument(documentEdoTask, rootTransportCodeIdsToDetach, cancellationToken);
+			var customerDocument = await SendDocument(documentEdoTask, applyResult.RootTransportCodeIdsToDetach, cancellationToken);
 			documentEdoTask.Status = EdoTaskStatus.InProgress;
 			documentEdoTask.Stage = DocumentEdoTaskStage.Sending;
 			var message = new OrderDocumentSendEvent { OrderDocumentId = customerDocument.Id };
@@ -314,29 +302,19 @@ namespace Edo.Documents
 		}
 
 		/// <summary>
-		/// Агрегатные коды на всех уровнях над кодами, которые укажет задача, по текущим связям
+		/// Сверка агрегатных кодов над кодами задачи с ЧЗ и приведение к ней базы
 		/// </summary>
-		private List<TrueMarkAnyCode> GetTaskAggregateCodes(DocumentEdoTask documentEdoTask) =>
-			_trueMarkCodeHierarchyService
-				.GetAggregateCodesContaining(_uow, documentEdoTask.Items.GetCodesToSpecify())
-				.ToList();
-
-		/// <summary>
-		/// Сверка агрегатных кодов над кодами задачи с ЧЗ и приведение к ней базы с накоплением решений для документа
-		/// </summary>
-		/// <returns>Решение затрагивает собранный документ задачи</returns>
-		private async Task<bool> ReconcileAggregateCodesAsync(
+		/// <returns>Затронут ли собранный документ задачи и что нельзя указать в документе целиком</returns>
+		private async Task<(bool IsUpdOutdated, TrueMarkAggregateCodesReconciliationApplyResult ApplyResult)> ReconcileAggregateCodesAsync(
 			DocumentEdoTask documentEdoTask,
-			HashSet<int> excludedGroupCodeIds,
-			HashSet<int> rootTransportCodeIdsToDetach,
 			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
 			CancellationToken cancellationToken)
 		{
-			var aggregateCodes = GetTaskAggregateCodes(documentEdoTask);
+			var aggregateCodes = _trueMarkCodeHierarchyService.GetAggregateCodesContaining(_uow, documentEdoTask.Items.GetCodesToSpecify());
 
 			if(!aggregateCodes.Any())
 			{
-				return false;
+				return (false, new TrueMarkAggregateCodesReconciliationApplyResult(Array.Empty<int>(), Array.Empty<int>()));
 			}
 
 			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
@@ -365,14 +343,13 @@ namespace Edo.Documents
 				documentEdoTask.FormalEdoRequest.Order.Id,
 				cancellationToken);
 
-			excludedGroupCodeIds.UnionWith(applyResult.ExcludedGroupCodeIds);
-			rootTransportCodeIdsToDetach.UnionWith(applyResult.RootTransportCodeIdsToDetach);
-
-			return isWholeDocumentTransportCodeAffected || reconciliations
+			var isUpdOutdated = isWholeDocumentTransportCodeAffected || reconciliations
 				.Where(x => x.Code.IsTrueMarkGroupCode && (x.IsUnfit || x.ChildrenToUnlink.Any()))
 				.Select(x => x.Code.TrueMarkGroupCode.Id)
 				.Concat(applyResult.ExcludedGroupCodeIds)
 				.Any(documentGroupCodeIds.Contains);
+
+			return (isUpdOutdated, applyResult);
 		}
 
 		/// <summary>

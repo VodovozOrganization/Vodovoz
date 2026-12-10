@@ -253,10 +253,11 @@ namespace Edo.Documents
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				documentEdoTask,
-				groupCodesWithTaskItems,
 				unprocessedCodes,
+				_trueMarkCodeRepository,
+				_logger,
 				cancellationToken);
 			MoveGroupCodesExcludedFromDocumentToIndividualSelection(
 				documentEdoTask,
@@ -441,35 +442,6 @@ namespace Edo.Documents
 					documentEdoTask.Id,
 					documentEdoTask.FormalEdoRequest.Order.Id,
 					reconciliation.ReasonsToString());
-			}
-		}
-
-		private async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
-			DocumentEdoTask documentEdoTask,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			List<EdoTaskItem> unprocessedCodes,
-			CancellationToken cancellationToken)
-		{
-			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
-				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
-				documentEdoTask.Id,
-				cancellationToken);
-
-			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
-				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
-				unprocessedCodes);
-
-			foreach(var groupCode in movedGroupCodes)
-			{
-				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
-
-				_logger.LogInformation(
-					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
-						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
-					groupCode.IdentificationCode,
-					documentEdoTask.Id,
-					documentEdoTask.FormalEdoRequest.Order.Id,
-					blockingEdoTaskId);
 			}
 		}
 

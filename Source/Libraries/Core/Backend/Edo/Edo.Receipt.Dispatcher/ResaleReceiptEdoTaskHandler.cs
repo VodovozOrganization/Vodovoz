@@ -363,10 +363,11 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				receiptEdoTask,
-				groupCodesWithTaskItems,
 				unprocessedCodes,
+				_trueMarkCodeRepository,
+				_logger,
 				cancellationToken);
 			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
 				_uow,
@@ -655,35 +656,6 @@ namespace Edo.Receipt.Dispatcher
 			}
 
 			return (netSum * 100m) % quantity == 0;
-		}
-
-		private async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
-			ReceiptEdoTask receiptEdoTask,
-			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
-			List<EdoTaskItem> unprocessedCodes,
-			CancellationToken cancellationToken)
-		{
-			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
-				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
-				receiptEdoTask.Id,
-				cancellationToken);
-
-			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
-				groupCodesInActiveDocuments.Select(x => x.GroupCodeId),
-				unprocessedCodes);
-
-			foreach(var groupCode in movedGroupCodes)
-			{
-				var blockingEdoTaskId = groupCodesInActiveDocuments.First(x => x.GroupCodeId == groupCode.Id).EdoTaskId;
-
-				_logger.LogInformation(
-					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: "
-						+ "указана в действующем документе задачи {BlockingEdoTaskId}",
-					groupCode.IdentificationCode,
-					receiptEdoTask.Id,
-					receiptEdoTask.FormalEdoRequest.Order.Id,
-					blockingEdoTaskId);
-			}
 		}
 
 		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(

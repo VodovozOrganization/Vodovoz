@@ -221,21 +221,6 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R10_2_SeveralBottlesOfOtherOrders_AllInProblemMessage()
-		{
-			UseInOtherOrder(_bottles[0]);
-			UseInOtherOrder(_bottles[3], orderId: null, productCodeId: 7001);
-
-			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
-				() => _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default));
-
-			Assert.Equal(
-				$"Код {_bottles[0].IdentificationCode} уже использован в заказе {_otherOrderId}; "
-					+ $"Код {_bottles[3].IdentificationCode} уже использован: заказ не определён, строка кода 7001",
-				exception.Message);
-		}
-
-		[Fact]
 		public async Task NoBottlesOfOtherOrders_DocumentWithGroups()
 		{
 			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
@@ -311,22 +296,6 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R1_1a_UnfitIncompletePallet_Conflict_CodesAndLinksKept()
-		{
-			_orderItem.SetCount(2);
-			UseTrueMarkAnswers(
-				Answer(_transport, ProductInstanceStatusEnum.Disaggregated),
-				Answer(_groups[0]),
-				Answer(_groups[1]));
-
-			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
-				() => _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default));
-
-			Assert.Contains(_transport.RawCode, exception.Message);
-			await AssertNotSavedAndLinksKept();
-		}
-
-		[Fact]
 		public async Task R1_5_UnfitGroupAfterTransfer_Conflict_CodesAndLinksKept()
 		{
 			UseResultCodes();
@@ -383,27 +352,6 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.All(_groups, x => Assert.Null(x.ParentTransportCodeId));
 			await _uow.Received(1).CommitAsync(Arg.Any<CancellationToken>());
-		}
-
-		[Fact]
-		public async Task R2_3_GroupWithoutOwnCodes_Conflict_CodesAndLinksKept()
-		{
-			var groupAnswer = Answer(_groups[0]);
-			groupAnswer.Childs = new[] { "foreign-code" };
-			UseTrueMarkAnswers(Answer(_transport), groupAnswer, Answer(_groups[1]));
-			_itemsTrueMarkAnswers.AddRange(_groups[0].InnerIdentificationCodes.Select(x => new ProductInstanceStatus
-			{
-				IdentificationCode = x.IdentificationCode,
-				Status = ProductInstanceStatusEnum.Introduced,
-				ParentId = "other-group",
-				OwnerInn = _sellerInn
-			}));
-
-			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
-				() => _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default));
-
-			Assert.Contains(_groups[0].IdentificationCode, exception.Message);
-			await AssertNotSavedAndLinksKept();
 		}
 
 		[Theory]
@@ -524,22 +472,6 @@ namespace Receipt.Dispatcher.Tests
 				() => _tenderHandler.HandleNew(tenderTask.Id, default));
 
 			Assert.Contains($"{_groups[0].IdentificationCode}: в ЧЗ статус Disaggregated", exception.Message);
-			await AssertTransferNotCreated(tenderTask);
-			await AssertNotSavedAndLinksKept();
-		}
-
-		[Fact]
-		public async Task Tender_R2_3_GroupWithoutOwnCodes_Conflict_TransferNotCreated_CodesAndLinksKept()
-		{
-			var tenderTask = CreateTenderTask();
-			var groupAnswer = Answer(_groups[0]);
-			groupAnswer.Childs = new[] { "foreign-code" };
-			UseTrueMarkAnswers(Answer(_transport), groupAnswer, Answer(_groups[1]));
-
-			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
-				() => _tenderHandler.HandleNew(tenderTask.Id, default));
-
-			Assert.Contains(_groups[0].IdentificationCode, exception.Message);
 			await AssertTransferNotCreated(tenderTask);
 			await AssertNotSavedAndLinksKept();
 		}
@@ -789,12 +721,12 @@ namespace Receipt.Dispatcher.Tests
 				OwnerInn = ownerInn
 			};
 
-		private void UseInOtherOrder(TrueMarkIdentificationCode code, int? orderId = _otherOrderId, int? productCodeId = null) =>
+		private void UseInOtherOrder(TrueMarkIdentificationCode code) =>
 			_resultCodeUsages.Add(new TrueMarkResultCodeUsageNode
 			{
 				IdentificationCodeId = code.Id,
-				ProductCodeId = productCodeId ?? 5000 + code.Id,
-				OrderId = orderId
+				ProductCodeId = 5000 + code.Id,
+				OrderId = _otherOrderId
 			});
 
 		private TrueMarkIdentificationCode NewBottle()

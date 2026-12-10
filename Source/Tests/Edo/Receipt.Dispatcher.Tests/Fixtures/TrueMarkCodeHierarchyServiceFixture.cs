@@ -25,7 +25,7 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 					Arg.Any<IUnitOfWork>(),
 					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
 					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
-					Arg.Any<IReadOnlyCollection<int>>(),
+					Arg.Any<int>(),
 					Arg.Any<CancellationToken>())
 				.Returns(Task.FromResult(TrueMarkCodesUsageInOtherOrders.Empty));
 

@@ -15,7 +15,6 @@ using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
 using Vodovoz.Core.Domain.Errors;
 using Vodovoz.Core.Domain.TrueMark;
-using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Xunit;
 
 namespace Receipt.Dispatcher.Tests
@@ -24,7 +23,6 @@ namespace Receipt.Dispatcher.Tests
 	{
 		private const int _ownOrderId = 10;
 		private const int _otherOrderId = 20;
-		private const int _transferOrderId = 30;
 
 		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository = Substitute.For<ITrueMarkCodeRepository>();
@@ -108,18 +106,6 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task Q47_TransferParticipantOrders_DoNotOccupy()
-		{
-			var group = Group();
-			var bottles = group.InnerIdentificationCodes.ToArray();
-			UseAsResultCode(bottles[1], _transferOrderId);
-
-			var result = await CheckAsync(bottles.Take(1), bottles.Take(1), _ownOrderId, _transferOrderId);
-
-			Assert.Empty(result.AggregateCodesWithBottlesInOtherOrders);
-		}
-
-		[Fact]
 		public async Task R10_18_OrderNotDefined_Occupies_WithProductCodeIdInTexts()
 		{
 			var group = Group();
@@ -158,14 +144,8 @@ namespace Receipt.Dispatcher.Tests
 
 		private Task<TrueMarkCodesUsageInOtherOrders> CheckAsync(
 			IEnumerable<TrueMarkIdentificationCode> codes,
-			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
-			params int[] ownOrderIds) =>
-			_service.GetCodesUsageInOtherOrdersAsync(
-				_uow,
-				codes,
-				aggregatedCodes,
-				ownOrderIds.Any() ? ownOrderIds : new[] { _ownOrderId },
-				CancellationToken.None);
+			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes) =>
+			_service.GetCodesUsageInOtherOrdersAsync(_uow, codes, aggregatedCodes, _ownOrderId, CancellationToken.None);
 
 		[Fact]
 		public async Task NestedGroup_BottleOfOtherOrderInInnerGroup_BothGroupsBusy()
@@ -214,55 +194,6 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Same(pallet, busyPallet.Code.TrueMarkTransportCode);
 			Assert.Equal(TrueMarkAggregateCodeKind.Transport, busyPallet.Kind);
 			Assert.Equal(pallet.RawCode, busyPallet.DisplayCode);
-		}
-
-		[Fact]
-		public async Task ThrowIfTaskCodesUsedInOtherOrdersAsync_ManyCodes_MessageFitsLimit()
-		{
-			var bottles = Enumerable.Range(0, 100).Select(_ => Bottle()).ToArray();
-
-			foreach(var bottle in bottles)
-			{
-				UseAsResultCode(bottle, _otherOrderId);
-			}
-
-			var taskItems = bottles.Select(x => new EdoTaskItem { ProductCode = new AutoTrueMarkProductCode { SourceCode = x } });
-
-			var exception = await Assert.ThrowsAsync<Edo.Common.CodeDuplicatedException>(() =>
-				_service.ThrowIfTaskCodesUsedInOtherOrdersAsync(_uow, taskItems, _ownOrderId, CancellationToken.None));
-
-			AssertFitsLimitWithNotShownCount(exception.Message, bottles.Length);
-		}
-
-		[Fact]
-		public async Task ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync_ManyGroupCodes_MessageFitsLimit()
-		{
-			var groups = Enumerable.Range(0, 50).Select(_ => Group()).ToArray();
-
-			foreach(var group in groups)
-			{
-				UseAsResultCode(group.InnerIdentificationCodes.Last(), _otherOrderId);
-			}
-
-			var groupCodesWithTaskItems = groups.ToDictionary(
-				x => x,
-				x => (IEnumerable<EdoTaskItem>)new[]
-				{
-					new EdoTaskItem { ProductCode = new AutoTrueMarkProductCode { SourceCode = x.InnerIdentificationCodes.First() } }
-				});
-
-			var exception = await Assert.ThrowsAsync<Edo.Common.CodeDuplicatedException>(() =>
-				_service.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(_uow, groupCodesWithTaskItems, _ownOrderId, CancellationToken.None));
-
-			AssertFitsLimitWithNotShownCount(exception.Message, groups.Length);
-		}
-
-		private static void AssertFitsLimitWithNotShownCount(string message, int reasonsCount)
-		{
-			Assert.True(message.Length <= Edo.Common.TrueMarkAggregateCodeConflictException.MaxMessageLength);
-
-			var parts = message.Split("; ");
-			Assert.StartsWith($"и ещё {reasonsCount - (parts.Length - 1)} код", parts.Last());
 		}
 
 		private static string ProblemMessage(TrueMarkCodeUsageInOtherOrder usage) =>

@@ -769,7 +769,7 @@ namespace Edo.Common.Services
 			IUnitOfWork unitOfWork,
 			IEnumerable<TrueMarkIdentificationCode> codes,
 			IEnumerable<TrueMarkIdentificationCode> aggregatedCodes,
-			IReadOnlyCollection<int> ownOrderIds,
+			int orderId,
 			CancellationToken cancellationToken)
 		{
 			if(codes is null)
@@ -780,11 +780,6 @@ namespace Edo.Common.Services
 			if(aggregatedCodes is null)
 			{
 				throw new ArgumentNullException(nameof(aggregatedCodes));
-			}
-
-			if(ownOrderIds is null)
-			{
-				throw new ArgumentNullException(nameof(ownOrderIds));
 			}
 
 			var checkedCodes = codes
@@ -813,10 +808,8 @@ namespace Edo.Common.Services
 
 			var resultCodeUsages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(codesToCheck.Keys, cancellationToken);
 
-			var ownOrderIdsSet = new HashSet<int>(ownOrderIds);
-
 			var usages = resultCodeUsages
-				.Where(x => !x.OrderId.HasValue || !ownOrderIdsSet.Contains(x.OrderId.Value))
+				.Where(x => x.OrderId != orderId)
 				.GroupBy(x => x.IdentificationCodeId)
 				.ToDictionary(
 					x => x.Key,

@@ -33,7 +33,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = Classify(group);
 
 			Assert.True(result.IsUnfit);
-			Assert.Equal($"в ЧЗ статус {status}", Assert.Single(result.Reasons).Reason);
+			Assert.Equal($"в ЧЗ статус {status}", Assert.Single(result.Reasons));
 		}
 
 		[Theory]
@@ -110,57 +110,6 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public void OtherOurOrganization_ExtraCodeInComposition_ExcludedCompositionMismatch()
-		{
-			var group = Group(2);
-			Answer(
-				group,
-				ProductInstanceStatusEnum.Introduced,
-				InnerCodes(group).Concat(new[] { "unknown-bottle" }),
-				_otherOurInn);
-
-			var result = Classify(group);
-
-			AssertExcluded(result, "в ЧЗ в составе есть код unknown-bottle, которого нет в нашей базе");
-		}
-
-		[Fact]
-		public void OtherOurOrganization_Disaggregated_Unfit()
-		{
-			var group = Group(2);
-			Answer(group, ProductInstanceStatusEnum.Disaggregated, InnerCodes(group), _otherOurInn);
-
-			var result = Classify(group);
-
-			Assert.True(result.IsUnfit);
-		}
-
-		[Fact]
-		public void OtherOurOrganization_UnconfirmedStatus_Excluded()
-		{
-			var group = Group(2);
-			Answer(group, ProductInstanceStatusEnum.Emitted, InnerCodes(group), _otherOurInn);
-
-			var result = Classify(group);
-
-			AssertExcluded(result);
-		}
-
-		[Fact]
-		public void OtherOurOrganization_BottleOutside_ChildrenToUnlink()
-		{
-			var group = Group(2);
-			var bottles = group.InnerIdentificationCodes.ToArray();
-			Answer(group, ProductInstanceStatusEnum.Introduced, new[] { bottles[0].IdentificationCode }, _otherOurInn);
-			Known(bottles[1], parentId: null);
-
-			var result = Classify(group);
-
-			Assert.False(result.IsUnfit);
-			Assert.Same(bottles[1], Assert.Single(result.ChildrenToUnlink).TrueMarkIdentificationCode);
-		}
-
-		[Fact]
 		public void R1_2_PartialCompositionWithProofByParent_ChildrenToUnlink()
 		{
 			var group = Group(3);
@@ -173,7 +122,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.False(result.IsUnfit);
 			Assert.False(result.IsExcludedFromDocument);
 			Assert.Same(bottles[2], Assert.Single(result.ChildrenToUnlink).TrueMarkIdentificationCode);
-			Assert.Equal($"в ЧЗ код {bottles[2].IdentificationCode} числится вне упаковки", Assert.Single(result.Reasons).Reason);
+			Assert.Equal($"в ЧЗ код {bottles[2].IdentificationCode} числится вне упаковки", Assert.Single(result.Reasons));
 		}
 
 		[Fact]
@@ -227,7 +176,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = Classify(group);
 
 			Assert.True(result.IsUnfit);
-			Assert.Contains(result.Reasons, x => x.Reason == "в ЧЗ в ней нет ни одного нашего кода");
+			Assert.Contains("в ЧЗ в ней нет ни одного нашего кода", result.Reasons);
 		}
 
 		[Fact]
@@ -263,7 +212,7 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.False(result.IsUnfit);
 			Assert.Same(movedGroup, Assert.Single(result.ChildrenToUnlink).TrueMarkGroupCode);
-			Assert.Equal($"в ЧЗ код {movedGroup.IdentificationCode} числится вне паллеты", Assert.Single(result.Reasons).Reason);
+			Assert.Equal($"в ЧЗ код {movedGroup.IdentificationCode} числится вне паллеты", Assert.Single(result.Reasons));
 		}
 
 		[Fact]
@@ -310,7 +259,7 @@ namespace Receipt.Dispatcher.Tests
 			}
 			else
 			{
-				Assert.Equal(expectedReason, Assert.Single(result.Reasons).Reason);
+				Assert.Equal(expectedReason, Assert.Single(result.Reasons));
 			}
 		}
 
