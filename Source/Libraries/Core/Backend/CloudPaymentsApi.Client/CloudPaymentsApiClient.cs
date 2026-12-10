@@ -178,7 +178,7 @@ namespace CloudPaymentsApi.Client
 			}
 
 			var tailLength = Math.Min(4, token.Length);
-			var tail = token[^tailLength..];
+			var tail = token.Substring(token.Length - tailLength);
 			return new string('*', token.Length - tailLength) + tail;
 		}
 
@@ -205,7 +205,7 @@ namespace CloudPaymentsApi.Client
 
 				using var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
 
-				var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
+				var responseJson = await response.Content.ReadAsStringAsync();
 				_logger.LogInformation("Ответ от {Endpoint}: {StatusCode} - {Response}",
 					endpoint, response.StatusCode, responseJson);
 

@@ -41,6 +41,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly ICustomerOrderTransferService _orderTransferLogicService;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _outboxNotificationPublisher;
 		private readonly IRecurrentPaymentBindingService _recurrentPaymentBindingService;
+		private readonly IRecurrentPaymentChargeService _recurrentPaymentChargeService;
 
 		public UnPaidOnlineOrderHandler(
 			ILogger<UnPaidOnlineOrderHandler> logger,
@@ -53,7 +54,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IRouteListService routeListService,
 			ICustomerOrderTransferService orderTransferLogicService,
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher,
-			IRecurrentPaymentBindingService recurrentPaymentBindingService
+			IRecurrentPaymentBindingService recurrentPaymentBindingService,
+			IRecurrentPaymentChargeService recurrentPaymentChargeService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -68,6 +70,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			_orderTransferLogicService = orderTransferLogicService ?? throw new ArgumentNullException(nameof(orderTransferLogicService));
 			_outboxNotificationPublisher = outboxNotificationPublisher ?? throw new ArgumentNullException(nameof(outboxNotificationPublisher));
 			_recurrentPaymentBindingService = recurrentPaymentBindingService ?? throw new ArgumentNullException(nameof(recurrentPaymentBindingService));
+			_recurrentPaymentChargeService = recurrentPaymentChargeService ?? throw new ArgumentNullException(nameof(recurrentPaymentChargeService));
 		}
 
 		public async Task TryMoveToManualProcessingWaitingForPaymentOnlineOrders(IUnitOfWork uow, CancellationToken cancellationToken)
@@ -270,6 +273,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 			}			
 
 			await TryBindRecurrentPaymentAsync(uow, onlineOrder, data, cancellationToken);
+
+			await TryChargeRecurrentPaymentAsync(uow, onlineOrder, cancellationToken);
 
 			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 			return Result.Success();
@@ -626,6 +631,73 @@ namespace Vodovoz.Core.Application.Orders.Services
 			catch(Exception ex)
 			{
 				_logger.LogError(ex, "Ошибка привязки рекуррентного платежа для заказа {OnlineOrderId}", onlineOrder.Id);
+			}
+		}
+
+		/// <summary>
+		/// Рекуррентное списание средств по сохранённому токену для автозаказа.
+		/// Вызывается после привязки рекуррентного платежа, перед сохранением заказа.
+		/// Провал списания не отменяет обработку заказа - только логирование.
+		/// </summary>
+		private async Task TryChargeRecurrentPaymentAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			CancellationToken cancellationToken)
+		{
+			if(onlineOrder.Template is null)
+			{
+				return;
+			}
+
+			if(onlineOrder.OnlineOrderPaymentStatus is OnlineOrderPaymentStatus.Paid)
+			{
+				return;
+			}
+
+			var chargeResult = await _recurrentPaymentChargeService.TryChargeAsync(uow, onlineOrder, cancellationToken);
+
+			switch(chargeResult.Outcome)
+			{
+				case RecurrentPaymentChargeOutcome.Charged:
+					onlineOrder.UpdateOnlineOrderPaymentData(
+						uow,
+						OnlineOrderPaymentType.PaidOnline,
+						onlineOrder.OnlinePaymentSource,
+						OnlineOrderPaymentStatus.Paid,
+						null,
+						onlineOrder.OnlinePayment,
+						null);
+
+					await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+
+					_logger.LogInformation(
+						"Рекуррентное списание проведено: заказ {OnlineOrderId}, транзакция {TransactionId}",
+						onlineOrder.Id,
+						chargeResult.TransactionId);
+
+					break;
+				case RecurrentPaymentChargeOutcome.Declined:
+					// TODO-6115 куда писать клиентские инциденты списаний (открытый вопрос №13)
+					_logger.LogWarning(
+						"Рекуррентное списание отклонено: заказ {OnlineOrderId}, reasonCode {ReasonCode}",
+						onlineOrder.Id,
+						chargeResult.ReasonCode);
+
+					break;
+				case RecurrentPaymentChargeOutcome.ThreeDsRequired:
+					// TODO-6115 обработка 3-D Secure при рекуррентном списании (открытый вопрос №8)
+					_logger.LogWarning(
+						"Рекуррентное списание требует 3-D Secure: заказ {OnlineOrderId}",
+						onlineOrder.Id);
+
+					break;
+				case RecurrentPaymentChargeOutcome.TechnicalError:
+					_logger.LogError(
+						"Техническая ошибка рекуррентного списания: заказ {OnlineOrderId}, {Message}",
+						onlineOrder.Id,
+						chargeResult.Message);
+
+					break;
 			}
 		}
 

@@ -35,9 +35,9 @@ namespace CloudPaymentsApi.Client
 		/// <summary>
 		/// Выполняет списание средств по сохранённому токену карты
 		/// </summary>
-		/// < param name="request">Параметры запроса на списание по токену <see cref="CloudPaymentsTokenChargeRequest"/>< /param>
-		/// < param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)< /param>
-		/// < param name="cancellationToken">Токен отмены< /param>
+		/// <param name="request">Параметры запроса на списание по токену <see cref="CloudPaymentsTokenChargeRequest"/></param>
+		/// <param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)</param>
+		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>
 		/// Объект ответа <see cref="CloudPaymentsResponse{T}"/> с результатом списания <see cref="CloudPaymentsTokenChargeResult"/>
 		/// </returns>
@@ -49,9 +49,9 @@ namespace CloudPaymentsApi.Client
 		/// <summary>
 		/// Выполняет поиск платежа в системе CloudPayments
 		/// </summary>
-		/// < param name="request">Параметры поиска платежа <see cref="CloudPaymentsFindPaymentRequest"/>< /param>
-		/// < param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)< /param>
-		/// < param name="cancellationToken">Токен отмены< /param>
+		/// <param name="request">Параметры поиска платежа <see cref="CloudPaymentsFindPaymentRequest"/></param>
+		/// <param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)</param>
+		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>
 		/// Объект ответа <see cref="CloudPaymentsResponse{T}"/> с найденной транзакцией <see cref="CloudPaymentsTransaction"/>
 		/// </returns>

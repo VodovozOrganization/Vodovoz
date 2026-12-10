@@ -1,9 +1,9 @@
-﻿using Vodovoz.Core.Application.Payments.RecurrentPayments;
-using DriverApi.Notifications.Client;
+﻿using DriverApi.Notifications.Client;
+using Vodovoz.Core.Application.Payments.RecurrentPayments;
+using VodovozBusiness.Services.Payments.RecurrentPayments;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QS.Permissions;
-using QS.Services;
 using RevenueService.Client;
 using Sms.Internal.Client;
 using TrueMarkApi.Client;
@@ -152,6 +152,7 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IUnPaidOnlineOrderHandler, UnPaidOnlineOrderHandler>()
 				.AddScoped<IRecurrentPaymentDataValidator, RecurrentPaymentDataValidator>()
 				.AddScoped<IRecurrentPaymentBindingService, RecurrentPaymentBindingService>()
+				.AddScoped<IRecurrentPaymentChargeService, RecurrentPaymentChargeService>()
 				.AddScoped<IPendingAutoOrderSettingsOnlineOrderHandler, PendingAutoOrderSettingsOnlineOrderHandler>()
 				.AddScoped<ICustomerOrderTransferService, CustomerOrderTransferService>()
 				.AddScoped<IOrderOnlinePaymentAcceptanceHandler, OrderOnlinePaymentAcceptanceHandler>()

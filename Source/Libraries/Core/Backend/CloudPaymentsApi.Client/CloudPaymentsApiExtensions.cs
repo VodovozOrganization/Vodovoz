@@ -14,9 +14,8 @@ namespace CloudPaymentsApi.Client
 			this IServiceCollection services,
 			IConfiguration configuration)
 		{
-			services.Configure<CloudPaymentsOptions>(
-				configuration.GetSection("CloudPayments"));
-
+			ConfigureOptions(services, configuration);
+			
 			services.AddHttpClient<ICloudPaymentsApiClient, CloudPaymentsApiClient>((sp, client) =>
 			{
 				var optionsMonitor = sp.GetRequiredService<IOptionsMonitor<CloudPaymentsOptions>>();
@@ -34,6 +33,12 @@ namespace CloudPaymentsApi.Client
 			});
 
 			return services;
+		}
+
+		private static void ConfigureOptions(IServiceCollection services, IConfiguration configuration)
+		{
+			services
+				.Configure<CloudPaymentsOptions>(configuration.GetSection("CloudPayments"));
 		}
 	}
 }

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFramework>netstandard2.0</TargetFramework>
@@ -8,6 +8,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\..\Applications\Backend\WebAPI\CustomerApp\CustomerApp.Contracts\CustomerApp.Contracts.csproj" />
+		<ProjectReference Include="..\..\Backend\CloudPaymentsApi.Client\CloudPaymentsApi.Client.csproj" />
 		<ProjectReference Include="..\..\..\External\QSProjects\QS.Project.Core\QS.Project.Core.csproj" />
 		<ProjectReference Include="..\..\Backend\DriverApi.Notifications.Client\DriverApi.Notifications.Client.csproj" />
 		<ProjectReference Include="..\..\Backend\Email\RabbitMQ.MailSending\RabbitMQ.EmailSending.csproj" />
