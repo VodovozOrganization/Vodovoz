@@ -573,6 +573,143 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
+		public async Task R10_GroupWithReplacedBottles_PoolCodesUsedInOtherOrder_NotWhole_ReplacedAgain()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var busyPoolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			var freePoolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
+			var replacedProductCodes = new[] { f.ProductCodeOf(f.Bottles[0]), f.ProductCodeOf(f.Bottles[1]) };
+			f.UseResultCode(f.Bottles[0], busyPoolCodes[0]);
+			f.UseResultCode(f.Bottles[1], busyPoolCodes[1]);
+			f.UseInOtherOrder(busyPoolCodes[0]);
+			f.UseInOtherOrder(busyPoolCodes[1]);
+			f.UseReplacements(freePoolCodes);
+			f.UseTrueMarkAnswers(
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				freePoolCodes.Select(x => x.Id).OrderBy(x => x),
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(
+				freePoolCodes.Select(x => x.Id).OrderBy(x => x),
+				replacedProductCodes.Select(x => x.ResultCode.Id).OrderBy(x => x));
+			await f.TrueMarkApi.DidNotReceive().GetProductInstanceInfoAsync(
+				Arg.Is<IEnumerable<string>>(x => x.Contains(TrueMarkAggregateCodeReconciliation.GetTrueMarkCode(f.Groups[0]))),
+				Arg.Any<CancellationToken>());
+			Assert.Equal(f.Groups[0].Id, f.Bottles[0].ParentGroupCodeId);
+			Assert.Equal(f.Groups[0].Id, f.Bottles[1].ParentGroupCodeId);
+		}
+
+		[Fact]
+		public async Task R1_4b_GroupWithoutAnswer_BottleReplacedEarlier_LinksKept()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var replacement = f.NewPoolCode(true);
+			var poolCode = f.NewPoolCode(true);
+			f.UseResultCode(f.Bottles[0], replacement);
+			f.UseReplacements(poolCode);
+			f.UseTrueMarkAnswers(
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				new[] { replacement.Id, poolCode.Id },
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(f.Groups[0].Id, f.Bottles[0].ParentGroupCodeId);
+			Assert.Equal(f.Groups[0].Id, f.Bottles[1].ParentGroupCodeId);
+			Assert.False(f.IsDeleted(f.Groups[0]));
+			Assert.Equal(DocumentEdoTaskStage.Sending, f.Task.Stage);
+		}
+
+		[Fact]
+		public async Task R5_2_GroupInActiveDocument_BottleReplacedEarlier_LinksKept()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var replacement = f.NewPoolCode(true);
+			var poolCode = f.NewPoolCode(true);
+			f.UseResultCode(f.Bottles[0], replacement);
+			f.UseReplacements(poolCode);
+			f.UseGroupsInActiveDocuments(77, f.Groups[0]);
+
+			await f.BuildAndDetach();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				new[] { replacement.Id, poolCode.Id },
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Equal(f.Groups[0].Id, f.Bottles[0].ParentGroupCodeId);
+			Assert.Equal(f.Groups[0].Id, f.Bottles[1].ParentGroupCodeId);
+			Assert.False(f.IsDeleted(f.Groups[0]));
+			Assert.True(f.IsLoggedByBuilder(f.Groups[0].IdentificationCode));
+			await f.Repository.Received(1).GetGroupCodesInActiveEdoDocumentsAsync(
+				Arg.Is<IEnumerable<int>>(x => x.OrderBy(id => id).SequenceEqual(f.Groups.Select(g => g.Id))),
+				Arg.Any<int>(),
+				Arg.Any<CancellationToken>());
+		}
+
+		[Fact]
+		public async Task GroupWithBottleReplacedEarlier_NotProtected_LinksRemoved()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var replacement = f.NewPoolCode(true);
+			f.UseResultCode(f.Bottles[0], replacement);
+
+			await f.BuildAndDetach();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				new[] { f.Bottles[1].Id, replacement.Id },
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Null(f.Bottles[0].ParentGroupCodeId);
+			Assert.Null(f.Bottles[1].ParentGroupCodeId);
+		}
+
+		[Fact]
+		public async Task PartialGroupOfTask_InActiveDocument_LinksRemoved()
+		{
+			var f = new Scenario(2, 0, new[] { 1, 3, 4 }, true);
+			f.UseGroupsInActiveDocuments(77, f.Groups[0]);
+
+			await f.BuildAndDetach();
+
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Same(f.Bottles[0], Assert.Single(f.Codes.Where(x => x.IndividualCode != null)).IndividualCode);
+			Assert.Null(f.Bottles[0].ParentGroupCodeId);
+			Assert.Null(f.Bottles[1].ParentGroupCodeId);
+		}
+
+		[Fact]
+		public async Task R10_17_GroupWithoutAnswer_BottleReplacedEarlier_BottleOfOtherOrder_LinksRemoved()
+		{
+			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
+			var replacement = f.NewPoolCode(true);
+			var poolCode = f.NewPoolCode(true);
+			f.UseResultCode(f.Bottles[0], replacement);
+			f.UseInOtherOrder(f.Bottles[1]);
+			f.UseReplacements(poolCode);
+			f.UseTrueMarkAnswers(
+				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
+				(f.Transport, ProductInstanceStatusEnum.Introduced));
+
+			await f.HandleNewAsync();
+
+			Assert.False(f.IsDeleted(f.Groups[0]));
+			Assert.Same(f.Groups[1], Assert.Single(f.Codes.Where(x => x.GroupCode != null)).GroupCode);
+			Assert.Equal(
+				new[] { replacement.Id, poolCode.Id },
+				f.Codes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode.Id).OrderBy(x => x));
+			Assert.Null(f.Bottles[0].ParentGroupCodeId);
+			Assert.Null(f.Bottles[1].ParentGroupCodeId);
+		}
+
+		[Fact]
 		public async Task Q79_GroupsOnOtherOurOrganization_WholeInUpd_TransferCreated_AfterTransferSent()
 		{
 			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
