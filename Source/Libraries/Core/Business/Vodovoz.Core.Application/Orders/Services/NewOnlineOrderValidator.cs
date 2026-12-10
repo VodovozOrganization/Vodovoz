@@ -53,6 +53,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 		}
 		
 		private new OnlineOrderV2 OnlineOrder => base.OnlineOrder as OnlineOrderV2;
+
+		protected override bool HasAnyOrderPositions =>
+			base.HasAnyOrderPositions || OnlineOrder.PromoSets.Any();
 		
 		protected override void ValidatePromoSet(IUnitOfWork uow, IDictionary<int, bool> archivedNomenclatures)
 		{
