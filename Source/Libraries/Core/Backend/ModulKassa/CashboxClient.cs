@@ -73,7 +73,7 @@ namespace ModulKassa
 				var response = await _httpClient.GetAsync(_fiscalizationStatusUrl, cancellationToken);
 				if(!response.IsSuccessStatusCode)
 				{
-					var httpCodeMessage = $"HTTP Code: {(int)response.StatusCode} {response.StatusCode}";
+					var httpCodeMessage = await CashboxHttpErrorFormatter.FormatAsync(response);
 					_logger.LogWarning("Проверка фискального регистратора№{cashboxId} не пройдена. {httpCodeMessage}.",
 						_setting.CashBoxId, httpCodeMessage);
 
@@ -126,7 +126,7 @@ namespace ModulKassa
 				var response = await _httpClient.PostAsJsonAsync(_sendDocumentUrl, doc, cancellationToken);
 				if(!response.IsSuccessStatusCode)
 				{
-					var httpCodeMessage = $"HTTP Code: {(int)response.StatusCode} {response.StatusCode}";
+					var httpCodeMessage = await CashboxHttpErrorFormatter.FormatAsync(response);
 					_logger.LogWarning("Не удалось отправить фискальный документ №{docId} на кассу №{cashboxId}. {httpCodeMessage}.",
 						doc.Id, _setting.CashBoxId, httpCodeMessage);
 
@@ -164,7 +164,7 @@ namespace ModulKassa
 				var responseContent = await _httpClient.GetAsync(completedUrl, cancellationToken);
 				if(!responseContent.IsSuccessStatusCode)
 				{
-					var httpCodeMessage = $"HTTP Code: {(int)responseContent.StatusCode} {responseContent.StatusCode}";
+					var httpCodeMessage = await CashboxHttpErrorFormatter.FormatAsync(responseContent);
 					var errorMessage =
 						$"Не удалось получить актуальный статус чека для документа №{fiscalDocumentId}. {httpCodeMessage}";
 					_logger.LogWarning(errorMessage);
@@ -204,7 +204,7 @@ namespace ModulKassa
 				var responseContent = await _httpClient.PutAsync(completedUrl, null, cancellationToken);
 				if(!responseContent.IsSuccessStatusCode)
 				{
-					var httpCodeMessage = $"HTTP Code: {(int)responseContent.StatusCode} {responseContent.StatusCode}";
+					var httpCodeMessage = await CashboxHttpErrorFormatter.FormatAsync(responseContent);
 					var errorMessage = $"Не удалось выполнить повторное проведение фискального " +
 						$"документа №{fiscalDocumentId}. {httpCodeMessage}";
 					_logger.LogWarning(errorMessage);
