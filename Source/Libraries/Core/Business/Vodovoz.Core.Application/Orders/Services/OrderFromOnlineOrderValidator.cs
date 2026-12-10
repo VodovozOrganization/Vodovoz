@@ -205,10 +205,25 @@ namespace Vodovoz.Core.Application.Orders.Services
 			return !ValidationResults.Any() ? Result.Success() : Result.Failure(ValidationResults);
 		}
 
+		/// <summary>
+		/// Проверка суммы онлайн заказа: заказ не должен быть пустым, а его сумма должна быть больше нуля
+		/// </summary>
 		protected virtual void ValidateTotalSum()
 		{
 			var producedOrderSum = OnlineOrder.OnlineOrderSum;
 			var currentOrderSum = CalculatedOrderItemPrices.Sum(x => x.Sum);
+
+			var hasOrderItems = OnlineOrder.OnlineOrderItems.Any() || OnlineOrder.OnlineRentPackages.Any();
+
+			if(!hasOrderItems)
+			{
+				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderHasNoItems);
+			}
+			else if(producedOrderSum <= 0)
+			{
+				ValidationResults.Add(
+					Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderSumIsNotPositive(producedOrderSum));
+			}
 
 			if(producedOrderSum != currentOrderSum)
 			{
