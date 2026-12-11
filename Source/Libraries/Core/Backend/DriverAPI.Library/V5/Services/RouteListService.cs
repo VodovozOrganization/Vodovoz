@@ -41,10 +41,6 @@ namespace DriverAPI.Library.V5.Services
 		private readonly IFastPaymentService _fastPaymentService;
 		private readonly ICallTaskWorker _callTaskWorker;
 		private readonly IUnitOfWork _unitOfWork;
-		private readonly List<RouteListStatus> _driverRouteListsIdsInStatuses = new()
-		{
-			RouteListStatus.EnRoute, RouteListStatus.Delivered, RouteListStatus.OnClosing
-		};
 
 		public RouteListService(ILogger<RouteListService> logger,
 			IRouteListRepository routeListRepository,
@@ -133,7 +129,7 @@ namespace DriverAPI.Library.V5.Services
 			return Result.Success(_routeListRepository.GetDriverRouteListsIdsInStatuses(
 				_unitOfWork,
 				driver,
-				_driverRouteListsIdsInStatuses));
+				new[] { RouteListStatus.EnRoute, RouteListStatus.OnClosing }));
 		}
 
 		public Result RegisterCoordinateForRouteListItem(int routeListAddressId, decimal latitude, decimal longitude, DateTime actionTime, int driverId)

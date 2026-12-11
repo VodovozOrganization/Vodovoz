@@ -51,10 +51,6 @@ namespace DriverAPI.Library.V6.Services
 		private readonly IDriverApiSettings _driverApiSettings;
 		private readonly INotificationPublisher<CustomerNotificationDomainEvent> _customerNotificationPublisher;
 		private readonly IUnitOfWork _unitOfWork;
-		private readonly List<RouteListStatus> _driverRouteListsIdsInStatuses = new()
-		{
-			RouteListStatus.EnRoute, RouteListStatus.Delivered, RouteListStatus.OnClosing
-		};
 
 		public RouteListService(ILogger<RouteListService> logger,
 			IRouteListRepository routeListRepository,
@@ -185,7 +181,7 @@ namespace DriverAPI.Library.V6.Services
 			return Result.Success(_routeListRepository.GetDriverRouteListsIdsInStatuses(
 				_unitOfWork,
 				driver,
-				_driverRouteListsIdsInStatuses));
+				new[] { RouteListStatus.EnRoute, RouteListStatus.OnClosing }));
 		}
 
 		public Result RegisterCoordinateForRouteListItem(int routeListAddressId, decimal latitude, decimal longitude, DateTime actionTime, int driverId)
