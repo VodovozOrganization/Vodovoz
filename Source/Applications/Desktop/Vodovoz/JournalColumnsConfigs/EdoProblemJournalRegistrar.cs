@@ -1,4 +1,4 @@
-﻿using Gamma.ColumnConfig;
+using Gamma.ColumnConfig;
 using Gamma.Utilities;
 using Pango;
 using Vodovoz.Infrastructure.Converters;
@@ -27,7 +27,7 @@ namespace Vodovoz.JournalColumnsConfigs
 				.AddReadOnlyTextRenderer(node => node.ProblemSourceName)
 			.AddColumn("Сообщение")
 				.HeaderAlignment(0.5f)
-				.AddReadOnlyTextRenderer(node => node.Message)
+				.AddReadOnlyTextRenderer(node => node.DisplayMessage)
 				.WrapMode(WrapMode.Word).WrapWidth(300)
 			.AddColumn("Дополнительная информация")
 				.HeaderAlignment(0.5f)

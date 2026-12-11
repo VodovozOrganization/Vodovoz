@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.SqlCommand;
@@ -142,6 +142,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Edo
 		{
 			EdoTaskProblem problemAlias = null;
 			ExceptionEdoTaskProblem exceptionEdoTaskProblemAlias = null;
+			CustomEdoTaskProblem customEdoTaskProblemAlias = null;
 			FormalEdoRequest edoRequestAlias = null;
 			Order orderAlias = null;
 			EdoTask edoTaskAlias = null;
@@ -152,6 +153,8 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Edo
 
 			var query = UoW.Session.QueryOver(() => problemAlias)
 				.JoinEntityAlias(() => exceptionEdoTaskProblemAlias, () => exceptionEdoTaskProblemAlias.Id == problemAlias.Id,
+					JoinType.LeftOuterJoin)
+				.JoinEntityAlias(() => customEdoTaskProblemAlias, () => customEdoTaskProblemAlias.Id == problemAlias.Id,
 					JoinType.LeftOuterJoin)
 				.JoinAlias(() => problemAlias.EdoTask, () => edoTaskAlias)
 				.JoinEntityAlias(() => edoRequestAlias, () => edoRequestAlias.Task.Id == edoTaskAlias.Id)
@@ -237,6 +240,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Edo
 			query.Where(
 				GetSearchCriterion(
 					() => exceptionEdoTaskProblemAlias.ExceptionMessage,
+					() => customEdoTaskProblemAlias.CustomMessage,
 					() => customProblemDescriptionSourceAlias.Message,
 					() => validatorProblemDescriptionSourceAlias.Message,
 					() => problemDescriptionSourceAlias.Description
@@ -253,6 +257,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Edo
 						Projections.Property(() => customProblemDescriptionSourceAlias.Message),
 						Projections.Property(() => validatorProblemDescriptionSourceAlias.Message))
 					).WithAlias(() => resultNode.Message)
+					.Select(() => customEdoTaskProblemAlias.CustomMessage).WithAlias(() => resultNode.CustomMessage)
 					.Select(() => problemDescriptionSourceAlias.Description).WithAlias(() => resultNode.Description)
 					.Select(() => problemDescriptionSourceAlias.Recommendation).WithAlias(() => resultNode.Recomendation)
 					.Select(() => orderAlias.DeliveryDate.Value).WithAlias(() => resultNode.DeliveryDate)
