@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Edo.Upd;
@@ -12,10 +13,12 @@ namespace Edo.Documents.Services
 		/// Создает и заполняет документ УПД на основе данных из задачи ЭДО
 		/// </summary>
 		/// <param name="documentEdoTask">Задача ЭДО</param>
+		/// <param name="excludedGroupCodeIds">Id групповых кодов, которые нельзя указать целиком: их коды подбираются поштучно</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Результат создания документа УПД</returns>
 		Task BuildForOwnNeedUpdDocumentAsync(
 			DocumentEdoTask documentEdoTask,
+			IReadOnlyCollection<int> excludedGroupCodeIds,
 			CancellationToken cancellationToken);
 		/// <summary>
 		/// Удаляет существующий документ УПД задачи и создает его заново

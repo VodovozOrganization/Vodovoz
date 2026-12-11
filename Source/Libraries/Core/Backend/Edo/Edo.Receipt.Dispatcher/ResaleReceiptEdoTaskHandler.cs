@@ -15,6 +15,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
+using Edo.Common.Aggregation;
+using Edo.Common.Services;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
@@ -45,6 +47,7 @@ namespace Edo.Receipt.Dispatcher
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly EdoCancellationService _edoCancellationService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 		private readonly int _maxCodesInReceipt;
 
 		public ResaleReceiptEdoTaskHandler(
@@ -61,7 +64,8 @@ namespace Edo.Receipt.Dispatcher
 			IOrganizationSettings organizationSettings,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			IPublishEndpoint publishEndpoint,
-			EdoCancellationService edoCancellationService
+			EdoCancellationService edoCancellationService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -78,6 +82,8 @@ namespace Edo.Receipt.Dispatcher
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 
 			_maxCodesInReceipt = _edoReceiptSettings.MaxCodesInReceiptCount;
 		}
@@ -289,6 +295,11 @@ namespace Edo.Receipt.Dispatcher
 		/// <returns></returns>
 		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
 		{
+			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
+				receiptEdoTask.Items,
+				receiptEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
 			//создать или обновить немаркированные позиции
 			var mainFiscalDocument = UpdateUnmarkedFiscalDocument(receiptEdoTask);
 
@@ -353,6 +364,17 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+				receiptEdoTask,
+				unprocessedCodes,
+				_trueMarkCodeRepository,
+				_logger,
+				cancellationToken);
+			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+				_uow,
+				groupCodesWithTaskItems,
+				order.Id,
+				cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -360,14 +382,6 @@ namespace Edo.Receipt.Dispatcher
 			{
 				var groupCode = groupCodeWithTaskItems.Key;
 				var affectedTaskItems = groupCodeWithTaskItems.Value;
-
-				var isGroupCodeUsedInEdoDocument = _trueMarkCodeRepository.IsGroupCodeUsedInEdoDocument(groupCode.Id);
-				if(isGroupCodeUsedInEdoDocument)
-				{
-					// Уже используется в каком-то ЭДО документе, пропускаем
-					groupCodesWithTaskItems.Remove(groupCode);
-					continue;
-				}
 
 				var individualCodesInGroupCount = affectedTaskItems.Count();
 

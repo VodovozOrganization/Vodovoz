@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using Edo.Common;
+using Edo.Common.Services;
 using Edo.Documents.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -26,7 +27,9 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 			ITrueMarkCodesPool pool,
 			ITrueMarkCodeRepository codeRepository,
 			ITrueMarkCodesPoolCodeProvider codesPoolCodeProvider,
-			IUpdTransportCodeService updTransportCodeService)
+			IUpdTransportCodeService updTransportCodeService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService = null,
+			ILogger<UpdDocumentBuilder> logger = null)
 		{
 			var counterpartyEdoAccountController = Substitute.For<ICounterpartyEdoAccountEntityController>();
 			counterpartyEdoAccountController
@@ -45,7 +48,8 @@ namespace Receipt.Dispatcher.Tests.Fixtures
 				updTransportCodeService,
 				counterpartyEdoAccountController,
 				paymentRepository,
-				Substitute.For<ILogger<UpdDocumentBuilder>>());
+				trueMarkCodeHierarchyService ?? Substitute.For<ITrueMarkCodeHierarchyService>(),
+				logger ?? Substitute.For<ILogger<UpdDocumentBuilder>>());
 		}
 
 		/// <summary>

@@ -1,6 +1,7 @@
 ﻿using OneOf;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Vodovoz.Core.Domain.Edo;
 
 namespace Vodovoz.Core.Domain.TrueMark
@@ -103,5 +104,35 @@ namespace Vodovoz.Core.Domain.TrueMark
 					throw new InvalidOperationException("Нельзя добавить коды внуть кода экземпляра");
 				});
 		}
+
+		/// <summary>
+		/// Код и все вложенные в него коды на всех уровнях, начиная с самого кода
+		/// </summary>
+		public IEnumerable<TrueMarkAnyCode> GetAllCodes() =>
+			Match(
+				transportCode => transportCode.GetAllCodes(),
+				groupCode => groupCode.GetAllCodes(),
+				identificationCode => new TrueMarkAnyCode[] { identificationCode });
+
+		/// <summary>
+		/// Прямые вложенные коды: у транспортного кода - групповые и экземплярные, у группового - экземплярные,
+		/// у экземплярного - нет
+		/// </summary>
+		public IReadOnlyList<TrueMarkAnyCode> GetInnerCodes() =>
+			Match(
+				transportCode => transportCode.InnerGroupCodes.Select(x => (TrueMarkAnyCode)x)
+					.Concat(transportCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x))
+					.ToList(),
+				groupCode => groupCode.InnerIdentificationCodes.Select(x => (TrueMarkAnyCode)x)
+					.ToList(),
+				identificationCode => (IReadOnlyList<TrueMarkAnyCode>)Array.Empty<TrueMarkAnyCode>());
+
+		/// <summary>
+		/// Экземплярные коды на всех уровнях: сам код, если он экземплярный, иначе вложенные
+		/// </summary>
+		public IEnumerable<TrueMarkIdentificationCode> GetAllIdentificationCodes() =>
+			GetAllCodes()
+				.Where(x => x.IsTrueMarkIdentificationCode)
+				.Select(x => x.TrueMarkIdentificationCode);
 	}
 }

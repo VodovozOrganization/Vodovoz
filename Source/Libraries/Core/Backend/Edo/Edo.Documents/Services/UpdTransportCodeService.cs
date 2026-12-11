@@ -1,4 +1,6 @@
-﻿using Edo.Common.Services;
+﻿using Edo.Common.Aggregation;
+using Edo.Common.Services;
+using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -15,16 +17,22 @@ namespace Edo.Documents.Services
 	/// </summary>
 	public class UpdTransportCodeService : IUpdTransportCodeService
 	{
+		private readonly ILogger<UpdTransportCodeService> _logger;
 		private readonly IUnitOfWork _uow;
 		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService;
 
 		/// <summary>
-		/// Конструктор.
+		/// Конструктор
 		/// </summary>
-		/// <param name="uow">Единица работы.</param>
-		/// <param name="trueMarkCodeService">Сервис иерархии кодов маркировки.</param>
-		public UpdTransportCodeService(IUnitOfWork uow, ITrueMarkCodeHierarchyService trueMarkCodeService)
+		/// <param name="logger">Логгер</param>
+		/// <param name="uow">Единица работы</param>
+		/// <param name="trueMarkCodeService">Сервис иерархии кодов маркировки</param>
+		public UpdTransportCodeService(
+			ILogger<UpdTransportCodeService> logger,
+			IUnitOfWork uow,
+			ITrueMarkCodeHierarchyService trueMarkCodeService)
 		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
 			_trueMarkCodeService = trueMarkCodeService ?? throw new ArgumentNullException(nameof(trueMarkCodeService));
 		}
@@ -52,6 +60,7 @@ namespace Edo.Documents.Services
 		/// </summary>
 		public async Task DetachIncompleteTransportCodesAsync(
 			DocumentEdoTask documentEdoTask,
+			IReadOnlyCollection<int> rootTransportCodeIdsToDetach,
 			CancellationToken cancellationToken)
 		{
 			if(documentEdoTask is null)
@@ -64,6 +73,64 @@ namespace Edo.Documents.Services
 				return;
 			}
 
+			if(rootTransportCodeIdsToDetach is null)
+			{
+				throw new ArgumentNullException(nameof(rootTransportCodeIdsToDetach));
+			}
+
+			var rootTransportCodes = GetRootTransportCodes(documentEdoTask, out var completeRootTransportCodeIds);
+
+			foreach(var transportCode in rootTransportCodes.Values
+				.Where(x => !completeRootTransportCodeIds.Contains(x.Id) || rootTransportCodeIdsToDetach.Contains(x.Id)))
+			{
+				if(completeRootTransportCodeIds.Contains(transportCode.Id))
+				{
+					_logger.LogInformation(
+						"Связи агрегатного кода {AggregateCode} ({AggregateKind}) сняты перед отправкой документа задачи {EdoTaskId} "
+							+ "заказа {OrderId}: {Reason}",
+						transportCode.RawCode,
+						TrueMarkAggregateCodeKind.Transport,
+						documentEdoTask.Id,
+						documentEdoTask.FormalEdoRequest?.Order?.Id,
+						"в дереве паллеты есть паллета, которая по сверке с ЧЗ не идёт целиком");
+				}
+
+				foreach(var code in transportCode.GetAllCodes().ToArray())
+				{
+					await code.Match(
+						innerTransportCode => ClearTransportCodeAsync(innerTransportCode, cancellationToken),
+						groupCode => ClearTransportCodeAsync(groupCode, cancellationToken),
+						identificationCode => ClearTransportCodeAsync(identificationCode, cancellationToken));
+				}
+			}
+		}
+
+		/// <inheritdoc/>
+		public IReadOnlyCollection<int> GetCompleteRootTransportCodeIds(DocumentEdoTask documentEdoTask)
+		{
+			if(documentEdoTask is null)
+			{
+				throw new ArgumentNullException(nameof(documentEdoTask));
+			}
+
+			if(documentEdoTask.DocumentType != EdoDocumentType.UPD)
+			{
+				return Array.Empty<int>();
+			}
+
+			GetRootTransportCodes(documentEdoTask, out var completeRootTransportCodeIds);
+
+			return completeRootTransportCodeIds;
+		}
+
+		/// <summary>
+		/// Корневые транспортные коды кодов задачи и позиций УПД; полные - весь состав указан в УПД ровно один раз
+		/// и с верным количеством в позициях
+		/// </summary>
+		private IReadOnlyDictionary<int, TrueMarkTransportCode> GetRootTransportCodes(
+			DocumentEdoTask documentEdoTask,
+			out HashSet<int> completeRootTransportCodeIds)
+		{
 			var transportCodes = new Dictionary<int, TrueMarkTransportCode>();
 			var documentGroupCounts = new Dictionary<int, int>();
 			var documentIdentificationCodeCounts = new Dictionary<int, int>();
@@ -126,6 +193,8 @@ namespace Edo.Documents.Services
 				}
 			}
 
+			completeRootTransportCodeIds = new HashSet<int>();
+
 			foreach(var transportCode in transportCodes.Values)
 			{
 				var allCodes = transportCode.GetAllCodes().ToArray();
@@ -138,17 +207,11 @@ namespace Edo.Documents.Services
 
 				if(!hasWrongGroup && !hasWrongIdentificationCode && !invalidTransportCodeIds.Contains(transportCode.Id))
 				{
-					continue;
-				}
-
-				foreach(var code in allCodes)
-				{
-					await code.Match(
-						innerTransportCode => ClearTransportCodeAsync(innerTransportCode, cancellationToken),
-						groupCode => ClearTransportCodeAsync(groupCode, cancellationToken),
-						identificationCode => ClearTransportCodeAsync(identificationCode, cancellationToken));
+					completeRootTransportCodeIds.Add(transportCode.Id);
 				}
 			}
+
+			return transportCodes;
 		}
 
 		private void AddTransportCode(

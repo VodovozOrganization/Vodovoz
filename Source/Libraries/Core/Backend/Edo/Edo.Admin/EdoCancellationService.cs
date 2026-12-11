@@ -9,11 +9,16 @@ using NHibernate.Criterion;
 using NHibernate.Util;
 using QS.DomainModel.UoW;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TransactionalOutbox.MassTransit;
+using Vodovoz.Core.Data.Repositories;
+using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.TrueMark;
+using Vodovoz.Settings.Edo;
 
 namespace Edo.Admin
 {
@@ -27,6 +32,8 @@ namespace Edo.Admin
 		// UoW передаётся параметром: класс вызывается и с десктопа, где у диалогов свои UoW.
 		// GetPublishEndpoint(uow) пишет сообщение в таблицы outbox в транзакции этого UoW.
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
+		private readonly IEdoRepository _edoRepository;
+		private readonly IEdoSettings _edoSettings;
 
 		public EdoCancellationService(
 			ILogger<EdoCancellationService> logger,
@@ -34,7 +41,9 @@ namespace Edo.Admin
 			IEdoCancellationValidator edoCancellationValidator,
 			EdoProblemRegistrar edoProblemRegistrar,
 			ITrueMarkCodeHierarchyService trueMarkCodeService,
-			IUnitOfWorkOutbox<IBus> outbox
+			IUnitOfWorkOutbox<IBus> outbox,
+			IEdoRepository edoRepository,
+			IEdoSettings edoSettings
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -43,6 +52,8 @@ namespace Edo.Admin
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
 			_trueMarkCodeService = trueMarkCodeService ?? throw new ArgumentNullException(nameof(trueMarkCodeService));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
+			_edoRepository = edoRepository ?? throw new ArgumentNullException(nameof(edoRepository));
+			_edoSettings = edoSettings ?? throw new ArgumentNullException(nameof(edoSettings));
 		}
 
 		public async Task CancelTask(
@@ -122,7 +133,7 @@ namespace Edo.Admin
 
 			if(orderDocument == null || orderDocument.Status.IsIn(EdoDocumentStatus.Cancelled, EdoDocumentStatus.Error))
 			{
-				await _trueMarkCodeService.RejectTaskProductCodesAsync(uow, edoTask, cancellationToken);
+				await RejectProductCodesAsync(uow, edoTask, cancellationToken);
 				edoTask.ProcessTaskCancellation(EdoTaskStatus.Cancelled, reason);
 				
 				await uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
@@ -252,10 +263,146 @@ namespace Edo.Admin
 			orderTask.Status = EdoTaskStatus.Cancelled;
 			orderTask.EndTime = DateTime.Now;
 
-			await _trueMarkCodeService.RejectTaskProductCodesAsync(_uow, orderTask, cancellationToken);
+			await RejectProductCodesAsync(_uow, orderTask, cancellationToken);
 
 			await _uow.SaveAsync(orderTask, cancellationToken: cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
 		}
+
+		private async Task RejectProductCodesAsync(
+			IUnitOfWork unitOfWork,
+			OrderEdoTask orderTask,
+			CancellationToken cancellationToken)
+		{
+			await ProcessAggregateCodesOnCancellationAsync(unitOfWork, orderTask, cancellationToken);
+			await _trueMarkCodeService.RejectTaskProductCodesAsync(unitOfWork, orderTask, cancellationToken);
+		}
+
+		/// <summary>
+		/// Агрегатные коды удаляются только у УПД клиенту не на перепродажу, коды документа которого прошли через ЧЗ,
+		/// и только агрегатные коды, указанные в документе, с паллетами над ними
+		/// </summary>
+		private async Task ProcessAggregateCodesOnCancellationAsync(
+			IUnitOfWork unitOfWork,
+			OrderEdoTask orderTask,
+			CancellationToken cancellationToken)
+		{
+			if(!(orderTask is DocumentEdoTask documentTask) || documentTask.DocumentType != EdoDocumentType.UPD)
+			{
+				LogAggregateCodesKeptOnCancellation(orderTask.Id, "документ задачи - не УПД клиенту (чек, тендер или счёт)");
+				return;
+			}
+
+			var order = documentTask.FormalEdoRequest.Order;
+
+			if(order.IsOrderForResale)
+			{
+				LogAggregateCodesKeptOnCancellation(documentTask.Id, "УПД на перепродажу, пригодность агрегатов проверяет сверка с ЧЗ");
+				return;
+			}
+
+			var documentCodes = GetDocumentCodes(documentTask);
+
+			if(documentCodes.Count == 0)
+			{
+				LogAggregateCodesKeptOnCancellation(documentTask.Id, "в документе задачи нет кодов");
+				return;
+			}
+
+			var signs = await _edoRepository.GetOrderTaskCancellationSignsAsync(
+				unitOfWork,
+				documentTask.Id,
+				order.Id,
+				cancellationToken);
+
+			if(!AreCodesPassedThroughTrueMark(documentTask.Id, signs))
+			{
+				return;
+			}
+
+			await _trueMarkCodeService.DeleteDocumentAggregateCodesAsync(
+				unitOfWork,
+				documentTask.Id,
+				documentCodes.Where(x => x.GroupCode != null).Select(x => x.GroupCode).ToArray(),
+				documentCodes.Where(x => x.IndividualCode != null).Select(x => x.IndividualCode).ToArray(),
+				cancellationToken);
+		}
+
+		/// <summary>
+		/// Коды документа задачи: из текущего УПД, а если его нет - из старой таблицы позиций УПД
+		/// </summary>
+		private static IReadOnlyList<(TrueMarkGroupCode GroupCode, TrueMarkIdentificationCode IndividualCode)> GetDocumentCodes(
+			DocumentEdoTask documentTask)
+		{
+			if(documentTask.Upd != null)
+			{
+				return documentTask.Upd.InventPositions
+					.SelectMany(x => x.Codes)
+					.Where(x => x.GroupCode != null || x.IndividualCode != null)
+					.Select(x => (x.GroupCode, x.IndividualCode))
+					.ToList();
+			}
+
+			return documentTask.UpdInventPositions
+				.SelectMany(x => x.Codes)
+				.Where(x => x.GroupCode != null || x.IndividualCode != null)
+				.Select(x => (x.GroupCode, x.IndividualCode))
+				.ToList();
+		}
+
+		/// <summary>
+		/// Прошли ли коды документов задачи через ЧЗ, определяет первый сработавший признак
+		/// </summary>
+		private bool AreCodesPassedThroughTrueMark(int edoTaskId, OrderTaskCancellationSignsNode signs)
+		{
+			if(signs.HasSuccessfulWithdrawal)
+			{
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "есть успешный вывод из оборота по задаче");
+				return true;
+			}
+
+			var traceabilityStatuses = signs.Docflows.Select(x => x.TrueMarkTraceabilityStatus).ToArray();
+
+			if(traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.Accepted)
+				|| traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.CancellationAccepted)
+				|| traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.CancellationRejected))
+			{
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "положительный статус прослеживаемости ЧЗ");
+				return true;
+			}
+
+			if(traceabilityStatuses.Contains(TrueMarkTraceabilityStatus.Rejected))
+			{
+				LogAggregateCodesKeptOnCancellation(edoTaskId, "статус прослеживаемости «Не принято ЧЗ»");
+				return false;
+			}
+
+			if(signs.HasAcceptedDocument)
+			{
+				LogAggregateCodesDeletedOnCancellation(edoTaskId, "документ подписан клиентом");
+				return true;
+			}
+
+			if(signs.Docflows.Any(x => !x.TrueMarkTraceabilityStatus.HasValue
+				&& x.CreationTime < _edoSettings.TrueMarkTraceabilityStatusStorageStartDate))
+			{
+				LogAggregateCodesDeletedOnCancellation(
+					edoTaskId,
+					"документооборот создан до начала хранения статуса прослеживаемости ЧЗ, статуса нет");
+				return true;
+			}
+
+			LogAggregateCodesKeptOnCancellation(edoTaskId, "признаков прохождения через ЧЗ нет");
+			return false;
+		}
+
+		private void LogAggregateCodesDeletedOnCancellation(int edoTaskId, string basis) =>
+			_logger.LogInformation(
+				"Агрегаты документа задачи {EdoTaskId} удаляются при отмене, коды прошли через ЧЗ: {Basis}",
+				edoTaskId,
+				basis);
+
+		private void LogAggregateCodesKeptOnCancellation(int edoTaskId, string reason) =>
+			_logger.LogInformation("Агрегаты задачи {EdoTaskId} сохранены при отмене: {Reason}", edoTaskId, reason);
 	}
 }

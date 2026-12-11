@@ -596,6 +596,105 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			return existingOrders;
 		}
 
+		/// <inheritdoc/>
+		public int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int documentTaskId)
+		{
+			return GetWithdrawalTaskIdsQuery(uow, documentTaskId).ToArray();
+		}
+
+		/// <inheritdoc/>
+		public TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(IUnitOfWork uow, int documentTaskId, int orderId)
+		{
+			// Оба запроса выполняются одним обращением к БД
+			var taskDocuments = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId).ToFuture();
+			var orderDocuments = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId).ToFuture();
+
+			var withdrawalDocuments = taskDocuments.ToArray();
+
+			return withdrawalDocuments.Length > 0
+				? withdrawalDocuments
+				: orderDocuments.ToArray();
+		}
+
+		/// <inheritdoc/>
+		public async Task<OrderTaskCancellationSignsNode> GetOrderTaskCancellationSignsAsync(
+			IUnitOfWork uow,
+			int documentTaskId,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			// Все запросы выполняются одним обращением к БД
+			var acceptedDocumentIdsQuery = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId && x.AcceptTime != null)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var documentIds = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId)
+				.Select(x => x.Id);
+
+			var docflowsQuery = uow.Session.Query<TaxcomDocflow>()
+				.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
+				.Select(x => new DocflowSignNode
+				{
+					CreationTime = x.CreationTime,
+					TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
+				})
+				.ToFuture();
+
+			var taskWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var orderWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var hasAcceptedDocument = (await acceptedDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
+			var docflows = (await docflowsQuery.GetEnumerableAsync(cancellationToken)).ToList();
+			var hasSuccessfulWithdrawal = (await taskWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any()
+				|| (await orderWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
+
+			return new OrderTaskCancellationSignsNode
+			{
+				HasSuccessfulWithdrawal = hasSuccessfulWithdrawal,
+				HasAcceptedDocument = hasAcceptedDocument,
+				Docflows = docflows
+			};
+		}
+
+		private static IQueryable<int> GetWithdrawalTaskIdsQuery(IUnitOfWork uow, int documentTaskId) =>
+			uow.Session.Query<WithdrawalEdoRequest>()
+				.Where(x => x.BaseDocumentEdoTask.Id == documentTaskId && x.Task != null)
+				.Select(x => x.Task.Id);
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по задачам вывода, созданным для задачи документа
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfTaskQuery(IUnitOfWork uow, int documentTaskId)
+		{
+			var withdrawalTaskIds = GetWithdrawalTaskIdsQuery(uow, documentTaskId);
+
+			return uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.WithdrawalEdoTask != null
+					&& withdrawalTaskIds.Contains(x.WithdrawalEdoTask.Id)
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
+		}
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по заказу без связи с задачей вывода.
+		/// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(IUnitOfWork uow, int orderId) =>
+			uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.Order.Id == orderId
+					&& x.WithdrawalEdoTask == null
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
+
 		public async Task<IList<T>> GetProblemEdoTasks<T>(
 			IUnitOfWork uow,
 			string problemSourceName,

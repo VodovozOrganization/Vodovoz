@@ -36,6 +36,7 @@ using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Services;
+using Vodovoz.Settings.Edo;
 using VodovozBusiness.Errors.Edo;
 using VodovozBusiness.Services.Edo;
 using Xunit;
@@ -125,7 +126,9 @@ namespace EdoServices.Tests
 				_edoCancellationValidator,
 				_problemRegistrar,
 				Substitute.For<ITrueMarkCodeHierarchyService>(),
-				cancellationOutbox
+				cancellationOutbox,
+				_edoRepository,
+				Substitute.For<IEdoSettings>()
 				);
 			_userService = Substitute.For<IUserService>();
 
@@ -581,8 +584,10 @@ namespace EdoServices.Tests
 			uow.Session.Get<DocumentEdoTask>(taskId).Returns(edoTask);
 			uow.GetAll<EdoResendAfterTrueMarkCancellationRequest>()
 				.Returns(Array.Empty<EdoResendAfterTrueMarkCancellationRequest>().AsQueryable());
-			uow.GetAll<WithdrawalEdoRequest>().Returns(Array.Empty<WithdrawalEdoRequest>().AsQueryable());
-			uow.GetAll<TrueMarkDocument>().Returns(Array.Empty<TrueMarkDocument>().AsQueryable());
+			_edoRepository.GetWithdrawalTaskIdsForBaseTask(uow, taskId)
+				.Returns(Array.Empty<int>());
+			_edoRepository.GetSuccessfulWithdrawalDocumentsForTask(uow, taskId, Arg.Any<int>())
+				.Returns(Array.Empty<TrueMarkDocument>());
 			_uowFactory.CreateWithoutRoot(Arg.Any<string>()).ReturnsForAnyArgs(uow);
 			_edoRepository.GetOrderEdoDocumentByTaskId(uow, taskId).Returns(orderDocument);
 
@@ -648,8 +653,10 @@ namespace EdoServices.Tests
 				.Returns(orderDocument);
 			uow.GetAll<EdoResendAfterTrueMarkCancellationRequest>()
 				.Returns(Array.Empty<EdoResendAfterTrueMarkCancellationRequest>().AsQueryable());
-			uow.GetAll<WithdrawalEdoRequest>().Returns(new[] { withdrawalRequest }.AsQueryable());
-			uow.GetAll<TrueMarkDocument>().Returns(new[] { withdrawalDocument }.AsQueryable());
+			_edoRepository.GetWithdrawalTaskIdsForBaseTask(uow, taskId)
+				.Returns(new[] { withdrawalRequest.Task.Id });
+			_edoRepository.GetSuccessfulWithdrawalDocumentsForTask(uow, taskId, Arg.Any<int>())
+				.Returns(new[] { withdrawalDocument });
 			_uowFactory.CreateWithoutRoot(Arg.Any<string>()).ReturnsForAnyArgs(uow);
 			_edoRepository.GetOrderEdoDocumentByTaskId(uow, taskId).Returns(orderDocument);
 			_userService.GetCurrentUser().Returns(new UserBase { Name = "Тестовый пользователь" });
@@ -749,8 +756,10 @@ namespace EdoServices.Tests
 			var uow = Substitute.For<IUnitOfWork>();
 			uow.GetAll<EdoResendAfterTrueMarkCancellationRequest>()
 				.Returns(Array.Empty<EdoResendAfterTrueMarkCancellationRequest>().AsQueryable());
-			uow.GetAll<WithdrawalEdoRequest>().Returns(new[] { withdrawalRequest }.AsQueryable());
-			uow.GetAll<TrueMarkDocument>().Returns(new[] { waterDoc, petFoodDoc }.AsQueryable());
+			_edoRepository.GetWithdrawalTaskIdsForBaseTask(uow, taskId)
+				.Returns(new[] { withdrawalRequest.Task.Id });
+			_edoRepository.GetSuccessfulWithdrawalDocumentsForTask(uow, taskId, Arg.Any<int>())
+				.Returns(new[] { waterDoc, petFoodDoc });
 			_uowFactory.CreateWithoutRoot(Arg.Any<string>()).ReturnsForAnyArgs(uow);
 			_edoRepository.GetOrderEdoDocumentByTaskId(uow, taskId)
 				.Returns(new OrderEdoDocument { DocumentTaskId = taskId, Status = EdoDocumentStatus.Warning });
@@ -804,8 +813,10 @@ namespace EdoServices.Tests
 			var uow = Substitute.For<IUnitOfWork>();
 			uow.GetAll<EdoResendAfterTrueMarkCancellationRequest>()
 				.Returns(Array.Empty<EdoResendAfterTrueMarkCancellationRequest>().AsQueryable());
-			uow.GetAll<WithdrawalEdoRequest>().Returns(new[] { withdrawalRequest }.AsQueryable());
-			uow.GetAll<TrueMarkDocument>().Returns(new[] { waterDoc1, waterDoc2 }.AsQueryable());
+			_edoRepository.GetWithdrawalTaskIdsForBaseTask(uow, taskId)
+				.Returns(new[] { withdrawalRequest.Task.Id });
+			_edoRepository.GetSuccessfulWithdrawalDocumentsForTask(uow, taskId, Arg.Any<int>())
+				.Returns(new[] { waterDoc1, waterDoc2 });
 			_uowFactory.CreateWithoutRoot(Arg.Any<string>()).ReturnsForAnyArgs(uow);
 			_edoRepository.GetOrderEdoDocumentByTaskId(uow, taskId)
 				.Returns(new OrderEdoDocument { DocumentTaskId = taskId, Status = EdoDocumentStatus.Warning });
@@ -1195,6 +1206,11 @@ namespace EdoServices.Tests
 			var existingWithdrawalRequests = withdrawalRequests ?? Array.Empty<WithdrawalEdoRequest>();
 			var existingTrueMarkDocuments = trueMarkDocuments ?? Array.Empty<TrueMarkDocument>();
 
+			_edoRepository.GetWithdrawalTaskIdsForBaseTask(Arg.Any<IUnitOfWork>(), edoTask.Id)
+				.Returns(existingWithdrawalRequests.Select(x => x.Task.Id).ToArray());
+			_edoRepository.GetSuccessfulWithdrawalDocumentsForTask(Arg.Any<IUnitOfWork>(), edoTask.Id, Arg.Any<int>())
+				.Returns(existingTrueMarkDocuments.ToArray());
+
 			_uowFactory.CreateWithoutRoot(Arg.Any<string>())
 				.ReturnsForAnyArgs(_ =>
 				{
@@ -1210,10 +1226,6 @@ namespace EdoServices.Tests
 					uow.Session.Get<DocumentEdoTask>(edoTask.Id).Returns(edoTask);
 					uow.GetAll<EdoResendAfterTrueMarkCancellationRequest>()
 						.Returns(existingCancellationRequests.AsQueryable());
-					uow.GetAll<WithdrawalEdoRequest>()
-						.Returns(existingWithdrawalRequests.AsQueryable());
-					uow.GetAll<TrueMarkDocument>()
-						.Returns(existingTrueMarkDocuments.AsQueryable());
 					return uow;
 				});
 		}
