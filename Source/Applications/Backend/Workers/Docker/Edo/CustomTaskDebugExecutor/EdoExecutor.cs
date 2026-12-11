@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Edo.Admin;
 using Edo.CodesSaver;
 using Edo.Contracts.Messages.Events;
@@ -655,36 +655,38 @@ namespace CustomTaskDebugExecutor
 			
 			if(informalEdoRequest.IsBill)
 			{
-				var snapshot = JsonSerializer.Deserialize<InfoForCreatingEdoInformalOrderDocument>(
-					informalEdoRequest.DocumentSnapshot);
-				if(snapshot?.IsBill != true || snapshot.FileData == null)
+				var billDocument = uow
+					.GetAll<BillEdoDocument>()
+					.Where(x => x.OrderDocumentTaskId == task.Id)
+					.OrderByDescending(x => x.Id)
+					.FirstOrDefault();
+
+				if(billDocument is null)
 				{
-					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
+					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует ЭДО документ счета");
 				}
 
 				var billFileStorageService = _serviceProvider.GetRequiredService<IBillEdoDocumentFileStorageService>();
 				var docflowSendHandler = _serviceProvider.GetRequiredService<DocflowSendHandler>();
 
-				if(snapshot.FileData.Image == null)
-				{
-					snapshot.FileData.Image = await billFileStorageService.GetAsync(snapshot.MainDocumentId, cancellationToken);
-				}
-				
-				if(snapshot.FileData.Image.Length == 0)
+				var pdf = await billFileStorageService.GetAsync(billDocument.FileId, cancellationToken);
+
+				if(pdf == null || pdf.Length == 0)
 				{
 					throw new InvalidOperationException($"PDF счета заявки №{informalEdoRequest.Id} пустой");
 				}
-				
+
 				var document = uow
 					.GetAll<OutgoingInformalEdoDocument>()
 					.FirstOrDefault(x => x.InformalDocumentTaskId == task.Id);
-				
+
 				if(document is null)
 				{
 					throw new InvalidOperationException($"Не найден документ привязанный к таске {taskId}");
 				}
-				
-				await docflowSendHandler.SendInformalOrderDocument(document.Id, snapshot.FileData, cancellationToken);
+
+				var documentInfo = new BillEdoDocumentInfoFactory().Create(billDocument, pdf);
+				await docflowSendHandler.SendBillDocument(document.Id, documentInfo, cancellationToken);
 			}
 		}
 

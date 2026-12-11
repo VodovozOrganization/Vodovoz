@@ -1,42 +1,29 @@
-﻿using EdoService.Library.Services;
 using EdoService.Library.Factories;
+using EdoService.Library.Services;
 using MassTransit;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QS.DomainModel.UoW;
-using QS.Report;
-using QS.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using TaxcomEdo.Contracts.Documents;
 using TaxcomEdo.Library.Options;
-using TransactionalOutbox.MassTransit;
-using Vodovoz.Core.Application.Documents;
-using Vodovoz.Converters;
-using Vodovoz.Core.Domain.Clients;
-using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
-using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Orders.Documents;
-using Vodovoz.Domain.Orders.OrdersWithoutShipment;
-using Vodovoz.Domain.Organizations;
 using Vodovoz.EntityRepositories.Orders;
-using Vodovoz.EntityRepositories.Organizations;
 using Vodovoz.Settings.Delivery;
 using Vodovoz.Zabbix.Sender;
-using VodovozBusiness.Controllers;
-using VodovozBusiness.Converters;
-using DocumentContainerType = Vodovoz.Core.Domain.Documents.DocumentContainerType;
-using Vodovoz.Core.Domain.Orders.Documents;
 
 namespace EdoDocumentsPreparer
 {
+	/// <summary>
+	/// Создает заявки на отправку счетов по ЭДО для заказов, сохраненных в обход диалога заказа.
+	/// </summary>
 	public class EdoDocumentsPreparerWorker : BackgroundService
 	{
 		private static readonly IEnumerable<OrderDocumentType> _orderDocumentTypesForSendBill
@@ -44,57 +31,32 @@ namespace EdoDocumentsPreparer
 
 		private readonly ILogger<EdoDocumentsPreparerWorker> _logger;
 		private readonly IZabbixSender _zabbixSender;
-		private readonly TaxcomEdoOptions _edoOptions;
 		private readonly DocumentFlowOptions _documentFlowOptions;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IOrderRepository _orderRepository;
-		private readonly IOrganizationRepository _organizationRepository;
 		private readonly IDeliveryScheduleSettings _deliveryScheduleSettings;
-		private readonly IOrderConverter _orderConverter;
-		private readonly IPaymentConverter _paymentConverter;
-		private readonly PrintableDocumentSaver _printableDocumentSaver;
-		private readonly IBillEdoRequestFactory _billEdoRequestFactory;
 		private readonly IBillEdoRequestSender _billEdoRequestSender;
-		private readonly IUnitOfWorkOutbox<IBus> _outbox;
 		private readonly IHostApplicationLifetime _applicationLifetime;
-		private readonly ICounterpartyEdoAccountController _edoAccountController;
 		private readonly DateTime _startDate;
 
 		public EdoDocumentsPreparerWorker(
 			ILogger<EdoDocumentsPreparerWorker> logger,
-			IUserService userService,
 			IZabbixSender zabbixSender,
-			IOptions<TaxcomEdoOptions> edoOptions,
 			IOptions<DocumentFlowOptions> documentFlowOptions,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			IOrderRepository orderRepository,
-			IOrganizationRepository organizationRepository,
 			IDeliveryScheduleSettings deliveryScheduleSettings,
-			IOrderConverter orderConverter,
-			IPaymentConverter paymentConverter,
-			PrintableDocumentSaver printableDocumentSaver,
-			IBillEdoRequestFactory billEdoRequestFactory,
 			IBillEdoRequestSender billEdoRequestSender,
-			IUnitOfWorkOutbox<IBus> outbox,
-			IHostApplicationLifetime applicationLifetime,
-			ICounterpartyEdoAccountController edoAccountController)
+			IHostApplicationLifetime applicationLifetime)
 		{
 			_logger = logger;
 			_zabbixSender = zabbixSender ?? throw new ArgumentNullException(nameof(zabbixSender));
 			_documentFlowOptions = (documentFlowOptions ?? throw new ArgumentNullException(nameof(documentFlowOptions))).Value;
-			_edoOptions = (edoOptions ?? throw new ArgumentNullException(nameof(edoOptions))).Value;
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
-			_organizationRepository = organizationRepository ?? throw new ArgumentNullException(nameof(organizationRepository));
 			_deliveryScheduleSettings = deliveryScheduleSettings ?? throw new ArgumentNullException(nameof(deliveryScheduleSettings));
-			_orderConverter = orderConverter ?? throw new ArgumentNullException(nameof(orderConverter));
-			_paymentConverter = paymentConverter ?? throw new ArgumentNullException(nameof(paymentConverter));
-			_printableDocumentSaver = printableDocumentSaver ?? throw new ArgumentNullException(nameof(printableDocumentSaver));
-			_billEdoRequestFactory = billEdoRequestFactory ?? throw new ArgumentNullException(nameof(billEdoRequestFactory));
 			_billEdoRequestSender = billEdoRequestSender ?? throw new ArgumentNullException(nameof(billEdoRequestSender));
-			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 			_applicationLifetime = applicationLifetime ?? throw new ArgumentNullException(nameof(applicationLifetime));
-			_edoAccountController = edoAccountController ?? throw new ArgumentNullException(nameof(edoAccountController));
 			_startDate = DateTime.Now;
 		}
 
@@ -124,253 +86,8 @@ namespace EdoDocumentsPreparer
 				}
 				catch(Exception e)
 				{
-					_logger.LogError(e, "Ошибка при запуске подготовки документов для отправки");
+					_logger.LogError(e, "Ошибка при запуске подготовки заявок счетов для отправки");
 				}
-			}
-		}
-
-		//отключил, т.к. по ОСУ больше не работаем
-		private async Task PrepareUpdDocumentsForSend(IUnitOfWork uow)
-		{
-			const string document = "УПД";
-			_logger.LogInformation("Получаем заказы по которым надо создать и отправить {Document}", document);
-
-			try
-			{
-				var startDate = DateTime.Today.AddMonths(_documentFlowOptions.AddMonthForUpdPreparing);
-				var orders =
-					_orderRepository.GetCashlessOrdersForEdoSendUpd(
-						uow,
-						startDate,
-						_deliveryScheduleSettings.ClosingDocumentDeliveryScheduleId);
-
-				var bulkAccountingEdoTasks =
-					uow.GetAll<BulkAccountingEdoTask>()
-						.Where(x => x.Status == EdoTaskStatus.New
-							&& x.FormalEdoRequest.Order.PaymentType == PaymentType.Cashless)
-						.ToList();
-
-				//Фильтруем заказы в которых есть УПД и они не в пути, если у клиента стоит выборка по статусу доставлен
-				var filteredOrdersDictionary = orders
-					.Where(o => o.Client.OrderStatusForSendingUpd == OrderStatusForSendingUpd.EnRoute || o.OrderStatus != OrderStatus.OnTheWay)
-					.Where(o => o.OrderDocuments.Any(
-						x => x.Type == OrderDocumentType.UPD || x.Type == OrderDocumentType.SpecialUPD))
-					.ToDictionary(x => x.Id);
-
-				_logger.LogInformation(
-					"Всего задач для формирования {Document} и отправки: {BulkAccountingEdoTasksCount}",
-					document,
-					bulkAccountingEdoTasks.Count);
-
-				_logger.LogInformation(
-					"Всего заказов для формирования {Document} и отправки: {FilteredOrdersCount}",
-					document,
-					filteredOrdersDictionary.Count);
-
-				var i = 0;
-
-				_logger.LogInformation("Обрабатываем новые отправки по таскам");
-				while(i < bulkAccountingEdoTasks.Count)
-				{
-					var orderEntity = bulkAccountingEdoTasks[i].FormalEdoRequest.Order;
-
-					if(!filteredOrdersDictionary.TryGetValue(orderEntity.Id, out var order))
-					{
-						_logger.LogWarning(
-							"Пришла задача на формирование УПД по заказу {OrderId}, который не должен отправляться для объемного учета",
-							orderEntity.Id);
-
-						var container = uow
-							.GetAll<EdoContainer>()
-							.Where(x => x.Order.Id == orderEntity.Id && x.Type == DocumentContainerType.Upd)
-							.OrderByDescending(x => x.Id)
-							.FirstOrDefault();
-
-						if(container != null)
-						{
-							_logger.LogWarning(
-								"Контейнер с УПД по заказу {OrderId} уже отправлялся, обновляем информацию",
-								orderEntity.Id);
-
-							switch(container.EdoDocFlowStatus)
-							{
-								case EdoDocFlowStatus.Succeed:
-									bulkAccountingEdoTasks[i].Status = EdoTaskStatus.Completed;
-									break;
-								case EdoDocFlowStatus.Cancelled:
-								case EdoDocFlowStatus.NotAccepted:
-								case EdoDocFlowStatus.Unknown:
-								case EdoDocFlowStatus.WaitingForCancellation:
-									break;
-								case EdoDocFlowStatus.Error:
-								case EdoDocFlowStatus.Warning:
-								case EdoDocFlowStatus.CompletedWithDivergences:
-									bulkAccountingEdoTasks[i].Status = EdoTaskStatus.Problem;
-									//создать описание проблемы
-									break;
-								default:
-									bulkAccountingEdoTasks[i].Status = EdoTaskStatus.InProgress;
-									break;
-							}
-
-							container.EdoTaskId = bulkAccountingEdoTasks[i].Id;
-							await uow.SaveAsync(container);
-						}
-						else
-						{
-							bulkAccountingEdoTasks[i].Status = EdoTaskStatus.Problem;
-							//создать описание проблемы
-						}
-
-						await uow.SaveAsync(bulkAccountingEdoTasks[i]);
-						await uow.CommitAsync();
-						bulkAccountingEdoTasks.RemoveAt(i);
-						continue;
-					}
-
-					var actionsForNew = uow
-						.GetAll<OrderEdoTrueMarkDocumentsActions>()
-						.Where(x => x.Order.Id == orderEntity.Id && x.IsNeedToResendEdoUpd)
-						.ToArray();
-
-					foreach(var action in actionsForNew)
-					{
-						action.IsNeedToResendEdoUpd = false;
-						await uow.SaveAsync(action);
-					}
-
-					_logger.LogInformation("Отправляем {Document} по заказу {OrderId}",
-						document,
-						order.Id);
-					await GenerateUpdAndSendMessage(uow, order, document, bulkAccountingEdoTasks[i]);
-					bulkAccountingEdoTasks.RemoveAt(i);
-					filteredOrdersDictionary.Remove(orderEntity.Id);
-				}
-
-				_logger.LogInformation("Обрабатываем оставшиеся заказы для формирования {Document} без тасок. Всего {FilteredOrdersCount}",
-					document,
-					filteredOrdersDictionary.Count);
-
-				foreach(var keyPairValue in filteredOrdersDictionary)
-				{
-					var actionsForNew = uow
-						.GetAll<OrderEdoTrueMarkDocumentsActions>()
-						.Where(x => x.Order.Id == keyPairValue.Key && x.IsNeedToResendEdoUpd)
-						.ToArray();
-
-					foreach(var action in actionsForNew)
-					{
-						action.IsNeedToResendEdoUpd = false;
-						await uow.SaveAsync(action);
-					}
-
-					_logger.LogInformation("Отправляем {Document} по заказу {OrderId}",
-						document,
-						keyPairValue.Key);
-					await GenerateUpdAndSendMessage(uow, keyPairValue.Value, document);
-				}
-
-				_logger.LogInformation("Обрабатываем запросы на переотправку без тасок");
-
-				var actionsWithoutTasks = uow
-					.GetAll<OrderEdoTrueMarkDocumentsActions>()
-					.Where(x => x.IsNeedToResendEdoUpd && x.Created > DateTime.Today)
-					.ToLookup(x => x.Order.Id);
-
-				foreach(var grouped in actionsWithoutTasks)
-				{
-					Order reSentOrder = null;
-					foreach(var action in grouped)
-					{
-						reSentOrder = action.Order;
-						action.IsNeedToResendEdoUpd = false;
-						await uow.SaveAsync(action);
-					}
-
-					if(reSentOrder is null)
-					{
-						continue;
-					}
-
-					_logger.LogInformation("Отправляем {Document} по заказу {OrderId}",
-						document,
-						reSentOrder.Id);
-
-					await GenerateUpdAndSendMessage(uow, reSentOrder, document);
-				}
-			}
-			catch(Exception e)
-			{
-				_logger.LogError(e, "Ошибка в процессе получения заказов для формирования {Document}", document);
-			}
-		}
-
-		private async Task GenerateUpdAndSendMessage(
-			IUnitOfWork uow,
-			Order order,
-			string document,
-			BulkAccountingEdoTask task = null)
-		{
-			var orderPayments = _orderRepository.GetOrderPayments(uow, order.Id)
-				.Where(p => order.DeliveryDate.HasValue && p.Date < order.DeliveryDate.Value.AddDays(1))
-				.Distinct();
-
-			var updInfo = InfoForCreatingEdoUpd.Create(
-				_orderConverter.ConvertOrderToOrderInfoForEdo(order, DocumentContainerType.Upd),
-				_paymentConverter.ConvertPaymentToPaymentInfoForEdo(orderPayments));
-
-			var edoContainer = EdoContainerBuilder
-				.Create()
-				.Empty()
-				.OrderUpd(order)
-				.MainDocumentId(updInfo.MainDocumentId.ToString())
-				.Build();
-
-			if(task != null)
-			{
-				edoContainer.EdoTaskId = task.Id;
-			}
-
-			_logger.LogInformation("Сохраняем контейнер с {Document} {OrderId}", document, order.Id);
-			await uow.SaveAsync(edoContainer);
-			await uow.CommitAsync();
-
-			if(!await CheckCounterpartyConsentForEdo(uow, edoContainer, order.Id, order.Contract.Organization.Id, document, task))
-			{
-				return;
-			}
-
-			await SendUpdMessage(uow, document, order, updInfo, edoContainer, task);
-		}
-
-		private async Task SendUpdMessage(
-			IUnitOfWork uow,
-			string document,
-			Order order,
-			InfoForCreatingEdoUpd updInfo,
-			EdoContainer edoContainer,
-			BulkAccountingEdoTask task = null)
-		{
-			try
-			{
-				_logger.LogInformation("Отправляем данные по {Document} {OrderId} в очередь", document, order.Id);
-				await _outbox.PublishInNewTransactionAsync(_unitOfWorkFactory, updInfo);
-			}
-			catch(Exception e)
-			{
-				_logger.LogError(
-					e,
-					"Не удалось отправить данные по {Document} {OrderId} в очередь",
-					document,
-					order.Id);
-
-				await TrySaveContainerByErrorState(
-					uow,
-					edoContainer,
-					order.Id,
-					document,
-					"Возникла ошибка при попытке отправки документа в очередь",
-					task);
 			}
 		}
 
@@ -380,9 +97,10 @@ namespace EdoDocumentsPreparer
 			var orderIds = _orderRepository.GetOrdersForEdoSendBills(
 					uow, startDate, _deliveryScheduleSettings.ClosingDocumentDeliveryScheduleId)
 				.Select(x => x.Id).ToList();
+
 			foreach(var orderId in orderIds)
 			{
-				using var orderUow = _unitOfWorkFactory.CreateWithoutRoot("Подготовка счета заказа для ЭДО");
+				using var orderUow = _unitOfWorkFactory.CreateWithoutRoot("Подготовка заявки счета заказа для ЭДО");
 				try
 				{
 					var order = orderUow.GetById<Order>(orderId);
@@ -394,13 +112,18 @@ namespace EdoDocumentsPreparer
 						continue;
 					}
 
-					var request = await _billEdoRequestFactory.CreateAsync(order, document.Type,
-						CreateBillPdf((IPrintableRDLDocument)document), cancellationToken);
+					if(orderUow.GetAll<InformalEdoRequest>().Any(x => x.SourceDocumentId == document.Id
+						&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled)))
+					{
+						continue;
+					}
+
+					var request = BillEdoRequestFactory.CreatePending(document.Type, document.Id, order);
 					await _billEdoRequestSender.SendAsync(orderUow, request, EdoRequestSource.None, cancellationToken);
 				}
 				catch(Exception exception)
 				{
-					_logger.LogError(exception, "Ошибка подготовки счета заказа №{OrderId}", orderId);
+					_logger.LogError(exception, "Ошибка подготовки заявки счета заказа №{OrderId}", orderId);
 				}
 			}
 		}
@@ -409,150 +132,31 @@ namespace EdoDocumentsPreparer
 		{
 			var billTypes = new[] { OrderDocumentType.Bill, OrderDocumentType.SpecialBill,
 				OrderDocumentType.BillWSForDebt, OrderDocumentType.BillWSForAdvancePayment, OrderDocumentType.BillWSForPayment };
+
 			var requestIds = uow.GetAll<InformalEdoRequest>()
-				.Where(x => billTypes.Contains(x.OrderDocumentType) && x.DocumentSnapshot == null
-					&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled))
+				.Where(x => billTypes.Contains(x.OrderDocumentType)
+					&& x.Task == null)
 				.Select(x => x.Id)
 				.ToList();
 
 			foreach(var requestId in requestIds)
 			{
-				using var requestUow = _unitOfWorkFactory.CreateWithoutRoot("Подготовка заявки счета ЭДО");
+				using var requestUow = _unitOfWorkFactory.CreateWithoutRoot("Публикация заявки счета ЭДО");
 				try
 				{
 					var request = requestUow.GetById<InformalEdoRequest>(requestId);
-					if(request.DocumentSnapshot != null || request.Task?.Status == EdoTaskStatus.Cancelled)
+					if(request == null || request.Task != null)
 					{
 						continue;
 					}
 
-					InformalEdoRequest prepared;
-					switch(request.OrderDocumentType)
-					{
-						case OrderDocumentType.Bill:
-						case OrderDocumentType.SpecialBill:
-							var order = requestUow.GetById<Order>(request.Order.Id);
-							var document = order.OrderDocuments.First(x =>
-								x.Id == request.SourceDocumentId && x.Order.Id == order.Id);
-							prepared = await _billEdoRequestFactory.CreateAsync(order, request.OrderDocumentType,
-								CreateBillPdf((IPrintableRDLDocument)document), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForDebt:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForDebt>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForAdvancePayment:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForAdvancePayment>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForPayment:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForPayment>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						default:
-							throw new NotSupportedException($"Не поддерживается подготовка счета {request.OrderDocumentType}");
-					}
-
-					request.DocumentSnapshot = prepared.DocumentSnapshot;
 					await _billEdoRequestSender.SendAsync(requestUow, request, request.Source, cancellationToken);
 				}
 				catch(Exception exception)
 				{
-					_logger.LogError(exception, "Ошибка подготовки заявки счета ЭДО №{RequestId}", requestId);
+					_logger.LogError(exception, "Ошибка публикации заявки счета ЭДО №{RequestId}", requestId);
 				}
 			}
-		}
-
-		private Task<InformalEdoRequest> PrepareBillWithoutShipment(OrderWithoutShipmentBase bill, CancellationToken cancellationToken)
-			=> _billEdoRequestFactory.CreateAsync(bill, CreateBillPdf((IPrintableRDLDocument)bill), cancellationToken);
-
-		private byte[] CreateBillPdf(IPrintableRDLDocument document)
-		{
-			if(document is ISignableDocument signableDocument)
-			{
-				signableDocument.HideSignature = true;
-			}
-
-			return _printableDocumentSaver.SaveToPdf(document);
-		}
-
-		private async Task<bool> CheckCounterpartyConsentForEdo(
-			IUnitOfWork uow,
-			EdoContainer edoContainer,
-			int documentId,
-			int organizationId,
-			string document,
-			BulkAccountingEdoTask task = null)
-		{
-			var edoAccount =
-				_edoAccountController.GetDefaultCounterpartyEdoAccountByOrganizationId(edoContainer.Counterparty, organizationId);
-
-			if(edoAccount is null
-				|| string.IsNullOrWhiteSpace(edoAccount.PersonalAccountIdInEdo)
-				|| edoAccount.ConsentForEdoStatus != ConsentForEdoStatus.Agree)
-			{
-				await TrySaveContainerByErrorState(
-					uow,
-					edoContainer,
-					documentId,
-					document,
-					$"У клиента не заполнен номер кабинета или нет согласия на ЭДО по организации {organizationId}",
-					task);
-				
-				return false;
-			}
-
-			return true;
-		}
-
-		private async Task TrySaveContainerByErrorState(
-			IUnitOfWork uow,
-			EdoContainer edoContainer,
-			int documentId,
-			string document,
-			string errorMessage,
-			BulkAccountingEdoTask task = null)
-		{
-			try
-			{
-				edoContainer.EdoDocFlowStatus = EdoDocFlowStatus.Error;
-				edoContainer.ErrorDescription = errorMessage;
-
-				if(task != null)
-				{
-					//сделать описание проблемы
-					task.Status = EdoTaskStatus.Problem;
-					await uow.SaveAsync(task);
-				}
-
-				await uow.SaveAsync(edoContainer);
-				await uow.CommitAsync();
-			}
-			catch(Exception e)
-			{
-				_logger.LogError(
-					e,
-					"Не удалось сохранить контейнер по {Document} {DocumentId} в состоянии ошибки {ErrorMessage}",
-					document,
-					documentId,
-					errorMessage);
-			}
-		}
-
-		private async Task<IList<Organization>> GetOrganizations(IUnitOfWork uow, string[] edoAccountIds, CancellationToken cancellationToken)
-		{
-			var organizations = await _organizationRepository.GetOrganizationsByTaxcomEdoAccountIds(uow, edoAccountIds, cancellationToken);
-
-			if(organizations is null)
-			{
-				_logger.LogError("Не найдены организации по edxClientId {EdoAccountId}", edoAccountIds);
-				return null;
-			}
-
-			var organizationsNames = string.Join(",", organizations.Select(x => $"{x.Id}:{x.FullName}"));
-
-			_logger.LogInformation(
-				"Найдены организация по edxClientId {EdoAccountId} - {OrganizationName}",
-				edoAccountIds, organizationsNames);
-
-			return organizations;
 		}
 	}
 }

@@ -1,4 +1,4 @@
-﻿using QS.DomainModel.Entity;
+using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -116,12 +116,43 @@ namespace EdoService.Library
 		bool CanResendEdoDocument(EdoDocumentStatus? status);
 
 		/// <summary>
-		/// Проверяет доступность повторной отправки счета по состояниям задачи и документа.
+		/// Создает заявку на отправку счета заказа по ЭДО, если её еще нет
 		/// </summary>
-		/// <param name="taskStatus">Статус задачи счета.</param>
-		/// <param name="documentStatus">Статус исходящего документа.</param>
-		/// <returns>Доступна ли повторная отправка счета.</returns>
-		bool CanResendBillEdoDocument(EdoTaskStatus taskStatus, EdoDocumentStatus? documentStatus);
+		/// <param name="order">Заказ</param>
+		/// <param name="type">Тип счета</param>
+		/// <returns>Результат создания заявки</returns>
+		Result<string> CreateBillEdoRequest(Order order, OrderDocumentType type);
+
+		/// <summary>
+		/// Создает заявку на отправку счета в переданной единице работы
+		/// Используется при сохранении заказа, чтобы заявка сохранилась вместе с заказом
+		/// </summary>
+		/// <param name="uow">Единица работы</param>
+		/// <param name="order">Заказ</param>
+		/// <param name="type">Тип счета</param>
+		/// <returns>Результат создания заявки</returns>
+		Result<string> CreateBillEdoRequest(IUnitOfWork uow, Order order, OrderDocumentType type);
+
+		/// <summary>
+		/// Проверяет доступность повторной отправки счета
+		/// </summary>
+		/// <param name="taskId">Идентификатор задачи счета</param>
+		/// <returns>Доступна ли повторная отправка счета</returns>
+		bool CanResendBillEdoDocument(int taskId);
+
+		/// <summary>
+		/// Проверяет доступность переотправки счета по заявке без созданной задачи
+		/// </summary>
+		/// <param name="requestId">Идентификатор заявки</param>
+		/// <returns>Доступна ли переотправка</returns>
+		bool CanResendBillEdoRequest(int requestId);
+
+		/// <summary>
+		/// Проталкивает заявку счета без задачи или переотправляет счет по задаче
+		/// </summary>
+		/// <param name="requestId">Идентификатор заявки</param>
+		/// <returns>Результат переотправки</returns>
+		Result<string> ResendBillEdoRequest(int requestId);
 
 		/// <summary>
 		/// Переотправка документа по ЭДО по идентификатору задачи
@@ -131,7 +162,7 @@ namespace EdoService.Library
 		Result<string> ResendEdoDocumentForOrder(int taskId);
 
 		/// <summary>
-		/// Переотправляет УПД с аннулированием текущего документооборота.
+		/// Переотправляет УПД с аннулированием текущего документооборота
 		/// </summary>
 		/// <param name="taskId">Идентификатор задачи документа.</param>
 		/// <returns>Результат запуска переотправки.</returns>
@@ -145,20 +176,20 @@ namespace EdoService.Library
 		Result<string> ResendNewEdoTask(int taskId);
 
 		/// <summary>
-		/// Повторно запускает новую задачу счета или ставит счет заказа на повторную отправку через новое ЭДО.
+		/// Повторно запускает новую задачу счета или ставит счет заказа на повторную отправку через новое ЭДО
 		/// </summary>
-		/// <param name="taskId">Идентификатор задачи счета.</param>
-		/// <returns>Результат запуска повторной отправки.</returns>
+		/// <param name="taskId">Идентификатор задачи счета</param>
+		/// <returns>Результат запуска повторной отправки</returns>
 		Result<string> ResendBillEdoDocument(int taskId);
 
 		/// <summary>
-		/// Помечает заявку задачи как разрешённую к отправке в закрытом бухгалтерском периоде.
+		/// Помечает заявку задачи как разрешённую к отправке в закрытом бухгалтерском периоде
 		/// </summary>
 		/// <param name="taskId">Идентификатор задачи ЭДО</param>
 		void AllowResendInClosedAccountingPeriod(int taskId);
 
 		/// <summary>
-		/// Переотправляет документ ЭДО с исходными кодами маркировки.
+		/// Переотправляет документ ЭДО с исходными кодами маркировки
 		/// </summary>
 		/// <param name="taskId">Идентификатор задачи</param>
 		/// <returns>Результат переотправки документа</returns>

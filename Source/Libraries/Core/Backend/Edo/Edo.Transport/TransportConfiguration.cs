@@ -1,4 +1,4 @@
-﻿using MassTransit;
+using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;
 using System;
@@ -191,8 +191,15 @@ namespace Edo.Transport
 				x.AutoDelete = false;
 			});
 
-			cfg.Message<InformalOrderDocumentAcceptedEvent>(x => x.SetEntityName("edo.informal-order-document-accepted.publish"));
-			cfg.Publish<InformalOrderDocumentAcceptedEvent>(x =>
+			cfg.Message<InformalOrderDocumentSendEvent>(x => x.SetEntityName("edo.informal-order-document-send.publish"));
+			cfg.Publish<InformalOrderDocumentSendEvent>(x =>
+			{
+				x.ExchangeType = ExchangeType.Fanout;
+				x.Durable = true;
+				x.AutoDelete = false;
+			});
+
+			cfg.Message<InformalOrderDocumentAcceptedEvent>(x => x.SetEntityName("edo.informal-order-document-accepted.publish"));			cfg.Publish<InformalOrderDocumentAcceptedEvent>(x =>
 			{
 				x.ExchangeType = ExchangeType.Fanout;
 				x.Durable = true;

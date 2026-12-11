@@ -2753,10 +2753,11 @@ namespace Vodovoz
 				var canSendOrResendBillToEmail = (Entity.OrderStatus == OrderStatus.Accepted || Entity.OrderStatus == OrderStatus.WaitForPayment)
 					|| (Entity.IsFastDelivery && Entity.OrderStatus == OrderStatus.OnTheWay);
 
+				var needToResendBill = CheckNeedBillResend();
+
 				if(canSendOrResendBillToEmail)
 				{
 					PrepareSendBillInformation();
-					var needToResendBill = CheckNeedBillResend();
 
 					if(_isNeedSendBillToEmail)
 					{
@@ -2774,17 +2775,14 @@ namespace Vodovoz
 						{
 							_emailService.SendBillToEmail(UoW, Entity);
 						}
-						else if(_orderService.NeedResendByEdo(UoW, Entity))
-						{
-							_edoService.CancelOldEdoOffers(UoW, Entity);
-							_edoService.SetNeedToResendEdoDocumentForOrder(Entity, DocumentContainerType.Bill);
-						}
 					}
 				}
 
 				_logger.Info("Сохраняем заказ...");
 
 				Entity.SaveEntity(UoW, _orderContractUpdater, _currentEmployee, _dailyNumberController, _paymentFromBankClientController);
+
+				EnsureBillEdoRequest();
 
 				if(Entity.WaitUntilTime != _lastWaitUntilTime)
 				{
@@ -2813,6 +2811,44 @@ namespace Vodovoz
 			finally
 			{
 				SetSensitivity(true);
+			}
+		}
+
+		private void EnsureBillEdoRequest()
+		{
+			if(Entity.Client?.NeedSendBillByEdo != true)
+			{
+				return;
+			}
+
+			if(Entity.OrderStatus == OrderStatus.NewOrder
+				|| Entity.OrderStatus == OrderStatus.Canceled
+				|| Entity.IsUndeliveredStatus)
+			{
+				return;
+			}
+
+			var edoAccount = CurrentCounterpartyEdoAccount();
+			if(edoAccount == null || edoAccount.ConsentForEdoStatus != ConsentForEdoStatus.Agree)
+			{
+				return;
+			}
+
+			var billDocument = Entity.OrderDocuments.FirstOrDefault(x => x.Type == OrderDocumentType.Bill)
+				?? Entity.OrderDocuments.FirstOrDefault(x => x.Type == OrderDocumentType.SpecialBill);
+
+			if(billDocument == null)
+			{
+				return;
+			}
+
+			var result = _edoService.CreateBillEdoRequest(UoW, Entity, billDocument.Type);
+
+			if(result.IsFailure)
+			{
+				_logger.Warn("Не удалось создать заявку на отправку счета по ЭДО для заказа №{OrderId}: {Error}",
+					Entity.Id,
+					string.Join(", ", result.Errors.Select(x => x.Message)));
 			}
 		}
 

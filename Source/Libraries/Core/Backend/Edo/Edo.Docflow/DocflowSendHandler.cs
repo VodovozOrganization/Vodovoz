@@ -220,31 +220,10 @@ namespace Edo.Docflow
 
 			if(informalEdoRequest.IsBill)
 			{
-				var snapshot = JsonSerializer.Deserialize<InfoForCreatingEdoInformalOrderDocument>(
-					informalEdoRequest.DocumentSnapshot);
-
-				if(snapshot?.FileData != null && snapshot.FileData.Image == null)
-				{
-					snapshot.FileData.Image = orderDocumentFileData.Image;
-				}
-
-				if(snapshot?.IsBill != true || snapshot.FileData?.Image == null || snapshot.FileData.Image.Length == 0)
-				{
-					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
-				}
-
-				await _publishEndpoint.Publish(
-					new TaxcomDocflowInformalDocumentSendEvent
-					{
-						EdoAccount = snapshot.OrganizationInfoForEdo.TaxcomEdoAccountId,
-						EdoOutgoingDocumentId = document.Id,
-						DocumentInfo = snapshot,
-						EdoTaskId = edoTask.Id
-					},
-					cancellationToken);
-				// Данные не менялись, Commit сохраняет сообщение в outbox
-				await _uow.CommitAsync(cancellationToken);
-				
+				_logger.LogWarning(
+					"Счет по задаче {EdoTaskId} должен отправляться через событие {EventName}",
+					document.InformalDocumentTaskId,
+					nameof(InformalOrderDocumentSendEvent));
 				return;
 			}
 
@@ -307,6 +286,51 @@ namespace Edo.Docflow
 
 				throw;
 			}
+		}
+
+		/// <summary>
+		/// Отправка сформированного счета в ЭДО провайдера
+		/// </summary>
+		/// <param name="documentId">Идентификатор исходящего ЭДО документа</param>
+		/// <param name="documentInfo">Данные счета</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		public async Task SendBillDocument(
+			int documentId,
+			InfoForCreatingEdoInformalOrderDocument documentInfo,
+			CancellationToken cancellationToken)
+		{
+			var document = await _uow.Session.GetAsync<OutgoingInformalEdoDocument>(documentId, cancellationToken);
+			if(document is null)
+			{
+				_logger.LogWarning("Документ {InformalDocumentId} не найден", documentId);
+				return;
+			}
+
+			var isNotValidStatus = _edoRepository.GetInProgressOrCompletedStatuses().Contains(document.Status);
+			if(isNotValidStatus)
+			{
+				_logger.LogError("Документ {InformalDocumentId} уже в работе, повторно отправить нельзя.", documentId);
+				return;
+			}
+
+			if(documentInfo?.FileData?.Image is null || documentInfo.FileData.Image.Length == 0)
+			{
+				_logger.LogWarning("Файл документа {InformalDocumentId} пустой.", documentId);
+				return;
+			}
+
+			await _publishEndpoint.Publish(
+				new TaxcomDocflowInformalDocumentSendEvent
+				{
+					EdoAccount = documentInfo.OrganizationInfoForEdo.TaxcomEdoAccountId,
+					EdoOutgoingDocumentId = document.Id,
+					DocumentInfo = documentInfo,
+					EdoTaskId = document.InformalDocumentTaskId
+				},
+				cancellationToken);
+
+			// Данные не менялись, Commit сохраняет сообщение в outbox
+			await _uow.CommitAsync(cancellationToken);
 		}
 
 		public void Dispose()

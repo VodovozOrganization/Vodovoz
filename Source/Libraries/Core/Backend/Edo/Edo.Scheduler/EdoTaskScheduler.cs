@@ -189,27 +189,23 @@ namespace Edo.Scheduler.Service
 				return;
 			}
 
-			if(request.IsBill)
+			switch(request.OrderDocumentType)
 			{
-				if(string.IsNullOrWhiteSpace(request.DocumentSnapshot))
-				{
-					throw new InvalidOperationException($"У заявки счета №{request.Id} отсутствует снимок документа");
-				}
-				var billTask = new OrderDocumentEdoTask { Status = EdoTaskStatus.New };
-				request.Task = billTask;
-				edoTask = billTask;
-			}
-			else
-			{
-				switch(request.OrderDocumentType)
-				{
-					case OrderDocumentType.EquipmentTransfer:
-						edoTask = _equipmentTransferEdoRequestTaskScheduler.CreateTask((EquipmentTransferEdoRequest)request);
-						break;
-					default:
-						throw new InvalidOperationException($"Неизвестный тип заявки " +
-							$"{nameof(InformalEdoRequest)} {request.Type}");
-				}
+				case OrderDocumentType.Bill:
+				case OrderDocumentType.SpecialBill:
+				case OrderDocumentType.BillWSForDebt:
+				case OrderDocumentType.BillWSForAdvancePayment:
+				case OrderDocumentType.BillWSForPayment:
+					var billTask = new OrderDocumentEdoTask { Status = EdoTaskStatus.New };
+					request.Task = billTask;
+					edoTask = billTask;
+					break;
+				case OrderDocumentType.EquipmentTransfer:
+					edoTask = _equipmentTransferEdoRequestTaskScheduler.CreateTask(request);
+					break;
+				default:
+					throw new InvalidOperationException($"Неизвестный тип заявки " +
+						$"{nameof(InformalEdoRequest)} {request.Type}");
 			}
 
 			await _uow.SaveAsync(request, cancellationToken: cancellationToken);

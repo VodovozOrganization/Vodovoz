@@ -1,4 +1,4 @@
-﻿using Gamma.Utilities;
+using Gamma.Utilities;
 using System;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;

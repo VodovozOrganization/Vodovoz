@@ -1,15 +1,17 @@
-﻿using System;
+using System;
 using Edo.Common;
 using Edo.InformalOrderDocuments.Factories;
 using Edo.InformalOrderDocuments.Handlers;
 using Edo.Problems;
 using Edo.Transport;
+using EdoService.Library.Services;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MySqlConnector;
 using QS.DomainModel.UoW;
 using System.Reflection;
+using Vodovoz.Core.Domain.Controllers;
 
 namespace Edo.InformalOrderDocuments
 {
@@ -26,6 +28,9 @@ namespace Edo.InformalOrderDocuments
 			services.AddScoped<IInformalOrderDocumentHandlerFactory, InformalOrderDocumentHandlerFactory>();
 			services.AddScoped<IInformalOrderDocumentFileDataFactory, InformalOrderDocumentFileDataFactory>();
 			services.AddScoped<IInformalOrderDocumentHandler, EquipmentTransferDocumentHandler>();
+			services.TryAddScoped<IBillEdoDocumentFactory, BillEdoDocumentFactory>();
+			services.TryAddScoped<IBillEdoDocumentInfoFactory, BillEdoDocumentInfoFactory>();
+			services.TryAddScoped<ICounterpartyEdoAccountEntityController, CounterpartyEdoAccountEntityController>();
 			services.AddScoped<OrderDocumentEdoTaskHandler>();
 			services.TryAddScoped<IPrintableDocumentSaver>(sp =>
 			{

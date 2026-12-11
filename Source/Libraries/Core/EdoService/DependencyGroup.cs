@@ -1,4 +1,4 @@
-﻿using Edo.Admin;
+using Edo.Admin;
 using Edo.Problems;
 using Edo.Problems.Custom;
 using Edo.Problems.Exception;
@@ -24,8 +24,9 @@ namespace EdoService.Library
 				.AddScoped<IAuthorizationService, TaxcomAuthorizationService>()
 				.AddScoped<IContactStateConverter, ContactStateConverter>()
 				.AddScoped<IInformalEdoRequestFactory, EquipmentTransferEdoRequestFactory>()
-				.AddScoped<IBillEdoRequestFactory, BillEdoRequestFactory>()
 				.AddScoped<IBillEdoRequestSender, BillEdoRequestSender>()
+				.AddScoped<IBillEdoDocumentFactory, BillEdoDocumentFactory>()
+				.AddScoped<IBillEdoDocumentInfoFactory, BillEdoDocumentInfoFactory>()
 				.AddScoped<EdoTaskCustomSourcesPersister>()
 				.AddScoped<EdoTaskExceptionSourcesPersister>()
 				.AddScoped<EdoProblemRegistrar>()
