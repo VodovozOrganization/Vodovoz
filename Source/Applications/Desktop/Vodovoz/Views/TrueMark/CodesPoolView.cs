@@ -10,6 +10,8 @@ namespace Vodovoz.Views.TrueMark
 {
 	public partial class CodesPoolView : TabViewBase<CodesPoolViewModel>
 	{
+		private const int _codesPoolPanelMinWidth = 1100;
+
 		private readonly Color _isNotEnoughCodesColor = GdkColors.DangerBase;
 		private readonly Color _baseColor = GdkColors.PrimaryBase;
 
@@ -21,14 +23,16 @@ namespace Vodovoz.Views.TrueMark
 
 		private void ConfigureDlg()
 		{
+			yvbox3.WidthRequest = _codesPoolPanelMinWidth;
+
 			ytreeviewData.ColumnsConfig = ColumnsConfigFactory.Create<CodesPoolDataNode>()
 				.AddColumn("GTIN").AddTextRenderer(node => node.Gtin)
-				.AddColumn("Количество в пуле всего").AddTextRenderer(node => node.CountInPool.ToString())
-				.AddColumn("Количество в пуле для чеков").AddTextRenderer(node => node.CountInPoolForReceipts.ToString())
-				.AddColumn("Продано вчера всего").AddTextRenderer(node => node.SoldYesterday.ToString())
-				.AddColumn("Продано вчера по чекам").AddTextRenderer(node => node.SoldYesterdayForReceipts.ToString())
-				.AddColumn("Нехватка по заказам всего").AddTextRenderer(node => node.MissingCodesInOrdersCount.ToString())
-				.AddColumn("Нехватка по заказам по чекам").AddTextRenderer(node => node.MissingCodesInOrdersCountForReceipts.ToString())
+				.AddColumn("Количество в пуле\nвсего").AddTextRenderer(node => node.CountInPool.ToString())
+				.AddColumn("Количество в пуле\nдля чеков").AddTextRenderer(node => node.CountInPoolForReceipts.ToString())
+				.AddColumn("Продано вчера\nвсего").AddTextRenderer(node => node.SoldYesterday.ToString())
+				.AddColumn("Продано вчера\nпо чекам").AddTextRenderer(node => node.SoldYesterdayForReceipts.ToString())
+				.AddColumn("Нехватка по заказам\nвсего").AddTextRenderer(node => node.MissingCodesInOrdersCount.ToString())
+				.AddColumn("Нехватка по заказам\nпо чекам").AddTextRenderer(node => node.MissingCodesInOrdersCountForReceipts.ToString())
 				.AddColumn("Номенклатуры").AddTextRenderer(node => node.Nomenclatures)
 				.RowCells().AddSetter<CellRenderer>((cell, node) =>
 				{
