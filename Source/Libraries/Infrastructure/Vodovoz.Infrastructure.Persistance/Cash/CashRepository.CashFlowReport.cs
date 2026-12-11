@@ -69,7 +69,9 @@ namespace Vodovoz.Infrastructure.Persistance.Cash
 				Returns = returns,
 				DirectClosings = directClosings,
 				AdvanceReportClosings = advanceReportClosings,
-				SubdivisionNames = GetCashFlowReportSubdivisionNames(uow, expenseMovements, directClosings.Concat(advanceReportClosings))
+				Subdivisions = includeCenters
+					? GetCashFlowReportSubdivisions(uow)
+					: new Dictionary<int, CashFlowReportSubdivisionNode>()
 			};
 		}
 
@@ -155,26 +157,17 @@ namespace Vodovoz.Infrastructure.Persistance.Cash
 				.List<CashFlowReportAdvanceClosingNode>();
 		}
 
-		private static IReadOnlyDictionary<int, string> GetCashFlowReportSubdivisionNames(
-			IUnitOfWork uow, IEnumerable<CashFlowReportExpenseNode> expenses, IEnumerable<CashFlowReportAdvanceClosingNode> closings)
+		private static IReadOnlyDictionary<int, CashFlowReportSubdivisionNode> GetCashFlowReportSubdivisions(IUnitOfWork uow)
 		{
-			var ids = expenses.Select(x => (x.CfoSubdivisionId, x.CfzSubdivisionId))
-				.Concat(closings.Select(x => (x.CfoSubdivisionId, x.CfzSubdivisionId)))
-				.SelectMany(centers => new[] { centers.CfoSubdivisionId, centers.CfzSubdivisionId })
-				.Where(x => x.HasValue)
-				.Select(x => x.Value)
-				.Distinct()
-				.ToArray();
-
-			if(ids.Length == 0)
-			{
-				return new Dictionary<int, string>();
-			}
-
 			return uow.Session.Query<Subdivision>()
-				.Where(x => ids.Contains(x.Id))
-				.Select(x => new { x.Id, x.Name })
-				.ToDictionary(x => x.Id, x => x.Name);
+				.Select(x => new CashFlowReportSubdivisionNode
+				{
+					Id = x.Id,
+					Name = x.Name,
+					Level = x.Level,
+					ParentId = (int?)x.ParentSubdivision.Id
+				})
+				.ToDictionary(x => x.Id);
 		}
 	}
 }

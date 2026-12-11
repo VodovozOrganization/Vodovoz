@@ -33,8 +33,8 @@ namespace Vodovoz.EntityRepositories.Cash
 		public IList<CashFlowReportAdvanceClosingNode> AdvanceReportClosings { get; set; }
 
 		/// <summary>
-		/// Названия подразделений по идентификаторам центров
+		/// Подразделения по идентификаторам
 		/// </summary>
-		public IReadOnlyDictionary<int, string> SubdivisionNames { get; set; }
+		public IReadOnlyDictionary<int, CashFlowReportSubdivisionNode> Subdivisions { get; set; }
 	}
 }

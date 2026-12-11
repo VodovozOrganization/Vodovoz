@@ -127,7 +127,7 @@ namespace Vodovoz.ViewModels.Cash.Reports
 					groups[FinancialSubType.Expense], expenseArticles, expenseTotals, hideCategoriesWithoutDocuments && !includeCenters);
 				var expenseLines = includeCenters
 					? CashFlowReportExpenseTree.Build(
-						groupings, expenseArticleLines, expenseMovements, data.SubdivisionNames, hideCategoriesWithoutDocuments)
+						groupings, expenseArticleLines, expenseMovements, data.Subdivisions, hideCategoriesWithoutDocuments)
 					: expenseArticleLines;
 
 				return new CashFlowDdsReport(
