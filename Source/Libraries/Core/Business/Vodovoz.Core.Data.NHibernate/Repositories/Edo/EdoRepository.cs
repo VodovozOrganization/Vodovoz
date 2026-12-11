@@ -1,4 +1,4 @@
-﻿using NHibernate;
+using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Linq;
 using NHibernate.SqlCommand;
@@ -1059,6 +1059,7 @@ where eir.order_id = :order_id
 			EdoTaskProblemCustomSourceEntity customProblemDescriptionSourceAlias = null;
 			EdoTaskProblemValidatorSourceEntity validatorDescriptionSourceAlias = null;
 			EdoTaskProblemExceptionSourceEntity exceptionDescriptionSourceAlias = null;
+			CustomEdoTaskProblem customProblemAlias = null;
 			TransferEdoRequestIteration transferIterationAlias = null;
 			TransferEdoRequest transferRequestAlias = null;
 			TransferEdoTask transferEdoTaskAlias = null;
@@ -1087,6 +1088,11 @@ where eir.order_id = :order_id
 					() => exceptionDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
 					JoinType.LeftOuterJoin
 				)
+				.JoinEntityAlias(
+					() => customProblemAlias,
+					() => customProblemAlias.Id == edoTaskProblemAlias.Id,
+					JoinType.LeftOuterJoin
+				)
 				.Where(() => edoRequestAlias.Order.Id == orderId || informalEdoRequestAlias.Order.Id == orderId)
 				.SelectList(list => list
 					.SelectGroup(() => edoTaskProblemAlias.Id).WithAlias(() => resultAlias.TaskProblemId)
@@ -1108,6 +1114,7 @@ where eir.order_id = :order_id
 							)
 						)
 					).WithAlias(() => resultAlias.Message)
+					.Select(() => customProblemAlias.CustomMessage).WithAlias(() => resultAlias.CustomMessage)
 
 					.Select(
 						Projections.SqlFunction(
@@ -1172,6 +1179,11 @@ where eir.order_id = :order_id
 					() => exceptionDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
 					JoinType.LeftOuterJoin
 				)
+				.JoinEntityAlias(
+					() => customProblemAlias,
+					() => customProblemAlias.Id == edoTaskProblemAlias.Id,
+					JoinType.LeftOuterJoin
+				)
 				.Where(() => edoRequestAlias.Order.Id == orderId)
 				.SelectList(list => list
 					.SelectGroup(() => edoTaskProblemAlias.Id).WithAlias(() => resultAlias.TaskProblemId)
@@ -1193,6 +1205,7 @@ where eir.order_id = :order_id
 							)
 						)
 					).WithAlias(() => resultAlias.Message)
+					.Select(() => customProblemAlias.CustomMessage).WithAlias(() => resultAlias.CustomMessage)
 
 					.Select(
 						Projections.SqlFunction(

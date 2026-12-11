@@ -29,6 +29,7 @@ namespace Edo.Receipt.Sender
 		private readonly IEdoReceiptSettings _edoReceiptSettings;
 		private readonly ReceiptSendingFailedNotificationService _receiptSendingFailedNotificationService;
 		private readonly IEdoOrderContactProvider _edoOrderContactProvider;
+		private const int _maxProblemCustomMessageLength = 1000;
 
 		public ReceiptSender(
 			ILogger<ReceiptSender> logger,
@@ -249,7 +250,7 @@ namespace Edo.Receipt.Sender
 						await _uow.CommitAsync(cancellationToken);
 					}
 
-					await RegisterReceiptSendProblems(edoTask, problemSourceTypes, cancellationToken);
+					await RegisterReceiptSendProblems(edoTask, problemSourceTypes, problemDocuments, cancellationToken);
 
 					try
 					{
@@ -360,6 +361,7 @@ namespace Edo.Receipt.Sender
 		private async Task RegisterReceiptSendProblems(
 			ReceiptEdoTask edoTask,
 			IReadOnlyCollection<Type> problemSourceTypes,
+			IReadOnlyCollection<EdoFiscalDocument> problemDocuments,
 			CancellationToken cancellationToken)
 		{
 			var sources = problemSourceTypes?.Count > 0
@@ -369,20 +371,22 @@ namespace Edo.Receipt.Sender
 			for(var i = 0; i < sources.Count; i++)
 			{
 				var disposeTaskUow = i == sources.Count - 1;
-				await RegisterReceiptSendProblem(edoTask, sources[i], disposeTaskUow, cancellationToken);
+				var customMessage = BuildProblemCustomMessage(sources[i], problemDocuments);
+				await RegisterReceiptSendProblem(edoTask, sources[i], customMessage, disposeTaskUow, cancellationToken);
 			}
 		}
 
 		private async Task RegisterReceiptSendProblem(
 			ReceiptEdoTask edoTask,
 			Type problemSourceType,
+			string customMessage,
 			bool disposeTaskUow,
 			CancellationToken cancellationToken)
 		{
 			if(problemSourceType == typeof(ReceiptSendHttpBadRequest))
 			{
 				await _edoProblemRegistrar.RegisterCustomProblem<ReceiptSendHttpBadRequest>(
-					edoTask, cancellationToken, disposeTaskUow: disposeTaskUow);
+					edoTask, cancellationToken, customMessage, disposeTaskUow);
 				return;
 			}
 
@@ -428,6 +432,44 @@ namespace Edo.Receipt.Sender
 			_edoProblemRegistrar.SolveCustomProblem<ReceiptSendingFailed>(edoTask);
 			// Историческое имя проблемы до переименования
 			_edoProblemRegistrar.SolveCustomProblem(edoTask, "Custom.NotAllReceiptsWasSended");
+		}
+
+		/// <summary>
+		/// Формирует подробности ответа МодульКассы для сохранения в описании проблемы.
+		/// Текст ошибки из МодульКассы уже сформирован <c>CashboxHttpErrorFormatter</c> в <c>CashboxClient</c>
+		/// и содержит код ответа и детали ответа кассы.
+		/// </summary>
+		/// <param name="problemSourceType">Тип источника проблемы.</param>
+		/// <param name="problemDocuments">Документы задачи с ошибками отправки.</param>
+		/// <returns>Подробности для сохранения в проблеме или <see langword="null"/>, если их нет.</returns>
+		private static string BuildProblemCustomMessage(
+			Type problemSourceType,
+			IReadOnlyCollection<EdoFiscalDocument> problemDocuments)
+		{
+			if(problemSourceType != typeof(ReceiptSendHttpBadRequest)
+				|| problemDocuments == null
+				|| problemDocuments.Count == 0)
+			{
+				return null;
+			}
+
+			var messages = problemDocuments
+				.Where(x => ReceiptSendFailureClassifier.Classify(x.FailureMessage) == problemSourceType)
+				.Select(x => x.FailureMessage?.Trim())
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Distinct(StringComparer.Ordinal)
+				.ToList();
+
+			if(messages.Count == 0)
+			{
+				return null;
+			}
+
+			var customMessage = string.Join("; ", messages);
+
+			return customMessage.Length > _maxProblemCustomMessageLength
+				? customMessage.Substring(0, _maxProblemCustomMessageLength - 3) + "..."
+				: customMessage;
 		}
 
 		private static string BuildReceiptSendingFailedDetails(

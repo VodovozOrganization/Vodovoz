@@ -29,6 +29,32 @@ namespace Vodovoz.ViewModels.Journals.JournalNodes.Edo
 		public string Message { get; set; }
 
 		/// <summary>
+		/// Подробности проблемы
+		/// </summary>
+		public string CustomMessage { get; set; }
+
+		/// <summary>
+		/// Сообщение проблемы с подробностями
+		/// </summary>
+		public string DisplayMessage
+		{
+			get
+			{
+				if(string.IsNullOrWhiteSpace(CustomMessage))
+				{
+					return Message;
+				}
+
+				if(string.IsNullOrWhiteSpace(Message))
+				{
+					return CustomMessage;
+				}
+
+				return $"{Message}: {CustomMessage}";
+			}
+		}
+
+		/// <summary>
 		/// Дополнительная информация по проблеме
 		/// </summary>
 		public string Description { get; set; }

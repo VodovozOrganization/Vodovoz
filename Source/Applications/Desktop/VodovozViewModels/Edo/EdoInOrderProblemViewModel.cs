@@ -1,4 +1,4 @@
-﻿using Gamma.Utilities;
+using Gamma.Utilities;
 using QS.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -14,10 +14,28 @@ namespace Vodovoz.ViewModels.Edo
 			ProblemNode = problemNode ?? throw new ArgumentNullException(nameof(problemNode));
 			CreationTime = ProblemNode.Time.ToString("dd.MM.yyyy HH:mm");
 			State = ProblemNode.State.GetEnumTitle();
-			Message = ProblemNode.Message;
+			Message = BuildMessage(ProblemNode);
 			Description = ProblemNode.Description;
 			Recomendation = ProblemNode.Recommendation;
 			ProblemItems = ProblemNode.ProblemItems.ToList();
+		}
+
+		/// <summary>
+		/// Формирует сообщение проблемы с подробностями, если они есть
+		/// </summary>
+		private static string BuildMessage(EdoInOrderProblemNode problemNode)
+		{
+			if(string.IsNullOrWhiteSpace(problemNode.CustomMessage))
+			{
+				return problemNode.Message;
+			}
+
+			if(string.IsNullOrWhiteSpace(problemNode.Message))
+			{
+				return problemNode.CustomMessage;
+			}
+
+			return $"{problemNode.Message}: {problemNode.CustomMessage}";
 		}
 
 		public EdoInOrderProblemNode ProblemNode { get; }
