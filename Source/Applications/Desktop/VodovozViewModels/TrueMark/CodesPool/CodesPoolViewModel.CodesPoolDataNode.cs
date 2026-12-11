@@ -33,6 +33,11 @@
 			public int SoldYesterday { get; set; }
 
 			/// <summary>
+			/// Количество проданных товаров за предыдущий день по заказам с задачей оформления чека
+			/// </summary>
+			public int SoldYesterdayForReceipts { get; set; }
+
+			/// <summary>
 			/// Наименования номенклатур
 			/// </summary>
 			public string Nomenclatures { get; set; }

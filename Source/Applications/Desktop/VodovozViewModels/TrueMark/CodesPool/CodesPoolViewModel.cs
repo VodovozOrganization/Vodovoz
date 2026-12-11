@@ -212,7 +212,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 					Nomenclatures = string.Join(" | ", gtinData.Value),
 					CountInPool = countInPool.Total,
 					CountInPoolForReceipts = countInPool.ForReceipts,
-					SoldYesterday = soldYesterdayCount,
+					SoldYesterday = soldYesterdayCount.Total,
+					SoldYesterdayForReceipts = soldYesterdayCount.ForReceipts,
 					MissingCodesInOrdersCount = gtinMissingCodesCount
 				};
 

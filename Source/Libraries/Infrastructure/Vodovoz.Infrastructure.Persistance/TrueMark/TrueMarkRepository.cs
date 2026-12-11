@@ -1,5 +1,4 @@
-﻿using DateTimeHelpers;
-using MoreLinq;
+﻿using MoreLinq;
 using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Dialect.Function;
@@ -111,9 +110,13 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			return groupedData;
 		}
 
-		public async Task<IDictionary<string, int>> GetSoldYesterdayGtinsCount(IUnitOfWork uow, CancellationToken cancellationToken)
+		/// <inheritdoc/>
+		public async Task<IDictionary<string, (int Total, int ForReceipts)>> GetSoldYesterdayGtinsCount(
+			IUnitOfWork uow,
+			CancellationToken cancellationToken)
 		{
-			var yesterdayDate = DateTime.Today.Date.AddDays(-1);
+			var today = DateTime.Today;
+			var yesterdayDate = today.AddDays(-1);
 
 			var gtinsSoldYesterdayData =
 				await (from order in uow.Session.Query<Domain.Orders.Order>()
@@ -121,14 +124,33 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 					   join gtin in uow.Session.Query<Gtin>() on orderItem.Nomenclature.Id equals gtin.Nomenclature.Id
 					   where
 						   order.DeliveryDate >= yesterdayDate
-						   && order.DeliveryDate <= yesterdayDate.LatestDayTime()
-					   select new { GtinNumber = gtin.GtinNumber, Count = (int)(orderItem.ActualCount ?? 0) })
+						   && order.DeliveryDate < today
+					   select new
+					   {
+						   OrderId = order.Id,
+						   GtinNumber = gtin.GtinNumber,
+						   ActualCount = orderItem.ActualCount
+					   })
 				 .ToListAsync(cancellationToken);
+
+			var receiptOrderIds =
+				(await (from receiptTask in uow.Session.Query<ReceiptEdoTask>()
+						join request in uow.Session.Query<FormalEdoRequest>() on receiptTask.Id equals request.Task.Id
+						where
+							request.Order.DeliveryDate >= yesterdayDate
+							&& request.Order.DeliveryDate < today
+						select request.Order.Id)
+					.ToListAsync(cancellationToken))
+				.ToHashSet();
 
 			var gtinsSoldYesterdayCount = gtinsSoldYesterdayData
 				.Where(x => !string.IsNullOrWhiteSpace(x.GtinNumber))
 				.GroupBy(x => x.GtinNumber)
-				.ToDictionary(x => x.Key, x => x.Sum(g => g.Count));
+				.ToDictionary(
+					x => x.Key,
+					x => (
+						Total: x.Sum(g => (int)(g.ActualCount ?? 0m)),
+						ForReceipts: x.Where(g => receiptOrderIds.Contains(g.OrderId)).Sum(g => (int)(g.ActualCount ?? 0m))));
 
 			return gtinsSoldYesterdayCount;
 		}

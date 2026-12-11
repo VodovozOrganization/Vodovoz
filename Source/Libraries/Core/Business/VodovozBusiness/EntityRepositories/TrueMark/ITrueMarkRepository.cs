@@ -35,12 +35,15 @@ namespace Vodovoz.EntityRepositories.TrueMark
 		Task<IDictionary<string, List<string>>> GetGtinsNomenclatureData(IUnitOfWork uow, CancellationToken cancellationToken);
 
 		/// <summary>
-		/// Получить все значения Gtin товаров, проданных за предыдущий день, и их количество
+		/// Получить количество товаров, проданных за предыдущий день, по GTIN
 		/// </summary>
 		/// <param name="uow">UnitOfWork</param>
 		/// <param name="cancellationToken">CancellationToken</param>
-		/// <returns>Словарь. Ключ - gtin, значение - количество единиц товаров с данным gtin</returns>
-		Task<IDictionary<string, int>> GetSoldYesterdayGtinsCount(IUnitOfWork uow, CancellationToken cancellationToken);
+		/// <returns>Словарь. Ключ - gtin, значение - количество единиц товаров с данным gtin
+		/// всего и по заказам с задачей оформления чека</returns>
+		Task<IDictionary<string, (int Total, int ForReceipts)>> GetSoldYesterdayGtinsCount(
+			IUnitOfWork uow,
+			CancellationToken cancellationToken);
 
 		/// <summary>
 		/// Получить значение Gtin и количество кодов, отсутствующих в пуле, необходимых для формирования передаточных документов
