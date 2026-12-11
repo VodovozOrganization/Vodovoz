@@ -1320,20 +1320,6 @@ namespace Vodovoz
 			}
 		}
 
-		/// <summary>
-		/// Снимок исходного состояния заказа при смене формы оплаты в «Ведении МЛ»
-		/// для отката изменений при отмене или для переподбора организации по форме оплаты
-		/// </summary>
-		private sealed class OrderPaymentTypeChangeState
-		{
-			public Order Order { get; set; }
-			public Vodovoz.Domain.Client.PaymentType PreviousPaymentType { get; set; }
-			public Organization PreviousOrganization { get; set; }
-			public Organization PreviousOurOrganization { get; set; }
-			public Vodovoz.Domain.Client.PaymentByTerminalSource? PreviousTerminalSource { get; set; }
-			public Organization OrganizationByPaymentType { get; set; }
-		}
-
 		public override void Dispose()
 		{
 			if(_undeliveryViewModel != null)
