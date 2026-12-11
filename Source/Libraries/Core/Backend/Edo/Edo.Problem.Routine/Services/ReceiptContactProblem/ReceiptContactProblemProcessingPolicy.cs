@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Vodovoz.Core.Domain.Edo;
 
 namespace Edo.Problem.Routine.Services.ReceiptContactProblem
@@ -45,7 +45,7 @@ namespace Edo.Problem.Routine.Services.ReceiptContactProblem
 				throw new ArgumentNullException(nameof(state));
 			}
 
-			return state.RetryCount == retryAttemptsBeforeNotification;
+			return state.RetryCount >= retryAttemptsBeforeNotification;
 		}
 	}
 }
