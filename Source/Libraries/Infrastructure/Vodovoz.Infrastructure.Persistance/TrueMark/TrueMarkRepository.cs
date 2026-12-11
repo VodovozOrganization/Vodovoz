@@ -155,14 +155,23 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			return gtinsSoldYesterdayCount;
 		}
 
-		public async Task<IDictionary<string, int>> GetMissingCodesCount(IUnitOfWork uow, CancellationToken cancellationToken)
+		/// <inheritdoc/>
+		public async Task<IDictionary<string, (int Total, int ForReceipts)>> GetMissingCodesCount(
+			IUnitOfWork uow,
+			DateTime openPeriodStart,
+			CancellationToken cancellationToken)
 		{
 			Gtin gtinAlias = null;
 			EdoProblemGtinItem problemItemAlias = null;
 			EdoTaskProblem problemAlias = null;
 			FormalEdoRequest requestAlias = null;
+			Domain.Orders.Order orderAlias = null;
 			OrderItem orderItemAlias = null;
 			Nomenclature nomenclatureAlias = null;
+
+			var receiptTaskQuery = QueryOver.Of<ReceiptEdoTask>()
+				.Where(task => task.Id == problemAlias.EdoTask.Id)
+				.Select(task => task.Id);
 
 			var gtinProblems = await uow.Session.QueryOver(() => gtinAlias)
 				.JoinEntityAlias(
@@ -180,33 +189,55 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 					() => requestAlias.Task.Id == problemAlias.EdoTask.Id,
 					JoinType.LeftOuterJoin)
 				.JoinEntityAlias(
+					() => orderAlias,
+					() => orderAlias.Id == requestAlias.Order.Id,
+					JoinType.InnerJoin)
+				.JoinEntityAlias(
 					() => orderItemAlias,
-					() => orderItemAlias.Order.Id == requestAlias.Order.Id,
+					() => orderItemAlias.Order.Id == orderAlias.Id,
 					JoinType.LeftOuterJoin)
 				.Left.JoinAlias(() => orderItemAlias.Nomenclature, () => nomenclatureAlias,
 					() => orderItemAlias.Nomenclature.Id == nomenclatureAlias.Id
 						&& gtinAlias.Nomenclature.Id == nomenclatureAlias.Id
 				)
+				.Where(() => orderAlias.DeliveryDate >= openPeriodStart)
 				.WhereRestrictionOn(() => nomenclatureAlias.Id).IsNotNull()
 				.SelectList(list => list
-					.SelectGroup(() => gtinAlias.GtinNumber)
-					.Select(Projections.Sum(
-						Projections.SqlFunction(
-							new SQLFunctionTemplate(NHibernateUtil.Decimal, "IFNULL(?1, ?2)"),
-							NHibernateUtil.Decimal,
-							Projections.Property(() => orderItemAlias.ActualCount),
-							Projections.Property(() => orderItemAlias.Count)
-						))
-					)
+					.Select(Projections.Property(() => problemAlias.Id))
+					.Select(Projections.Property(() => gtinAlias.GtinNumber))
+					.Select(Projections.Property(() => orderItemAlias.Id))
+					.Select(Projections.SqlFunction(
+						new SQLFunctionTemplate(NHibernateUtil.Decimal, "IFNULL(?1, ?2)"),
+						NHibernateUtil.Decimal,
+						Projections.Property(() => orderItemAlias.ActualCount),
+						Projections.Property(() => orderItemAlias.Count)))
+					.Select(Projections.Conditional(
+						Subqueries.Exists(receiptTaskQuery.DetachedCriteria),
+						Projections.Constant(1, NHibernateUtil.Int32),
+						Projections.Constant(0, NHibernateUtil.Int32)))
 				)
 				.TransformUsing(Transformers.PassThrough)
-				.ListAsync<object[]>();
+				.ListAsync<object[]>(cancellationToken);
+
+			var processedProblemItems = new HashSet<(int ProblemId, string Gtin, int OrderItemId)>();
 
 			var result = gtinProblems
-				.Where(key => !string.IsNullOrWhiteSpace((string)key[0]))
+				.Select(problem => new
+				{
+					ProblemId = (int)problem[0],
+					Gtin = (string)problem[1],
+					OrderItemId = (int)problem[2],
+					Count = (decimal)problem[3],
+					IsReceipt = (int)problem[4]
+				})
+				.Where(problem => !string.IsNullOrWhiteSpace(problem.Gtin))
+				.Where(problem => processedProblemItems.Add((problem.ProblemId, problem.Gtin, problem.OrderItemId)))
+				.GroupBy(problem => problem.Gtin)
 				.ToDictionary(
-					key => (string)key[0],
-					key => (int)(decimal)key[1]);
+					problemGroup => problemGroup.Key,
+					problemGroup => (
+						Total: (int)problemGroup.Sum(problem => problem.Count),
+						ForReceipts: (int)problemGroup.Where(problem => problem.IsReceipt == 1).Sum(problem => problem.Count)));
 
 			return result;
 		}

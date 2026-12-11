@@ -15,6 +15,7 @@ using TrueMark.Codes.Pool;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Repositories;
+using Vodovoz.Core.Domain.Rules.Edo;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.TrueMark;
 using Vodovoz.Models.TrueMark;
@@ -34,6 +35,7 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 		private readonly ITrueMarkCodesPoolManager _trueMarkCodesPoolManager;
 		private readonly IEdoRepository _edoRepository;
 		private readonly ICodePoolMissingProblemService _codePoolMissingProblemService;
+		private readonly CanProcessOrSendEdoByClosingAccountingDate _canProcessOrSendEdoByClosingAccountingDate;
 
 		private IEnumerable<CodesPoolDataNode> _codesPoolData = new List<CodesPoolDataNode>();
 		private bool _isDataRefreshInProgress;
@@ -61,7 +63,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 			TrueMarkCodePoolLoader codePoolLoader,
 			ITrueMarkCodesPoolManager trueMarkCodesPoolManager,
 			IEdoRepository edoRepository,
-			ICodePoolMissingProblemService codePoolMissingProblemService
+			ICodePoolMissingProblemService codePoolMissingProblemService,
+			CanProcessOrSendEdoByClosingAccountingDate canProcessOrSendEdoByClosingAccountingDate
 			)
 			: base(unitOfWorkFactory, interactiveService, navigation)
 		{
@@ -74,6 +77,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 			_trueMarkCodesPoolManager = trueMarkCodesPoolManager ?? throw new System.ArgumentNullException(nameof(trueMarkCodesPoolManager));
 			_edoRepository = edoRepository ?? throw new System.ArgumentNullException(nameof(edoRepository));
 			_codePoolMissingProblemService = codePoolMissingProblemService ?? throw new System.ArgumentNullException(nameof(codePoolMissingProblemService));
+			_canProcessOrSendEdoByClosingAccountingDate = canProcessOrSendEdoByClosingAccountingDate
+				?? throw new ArgumentNullException(nameof(canProcessOrSendEdoByClosingAccountingDate));
 
 			Title = "Пул кодов маркировки";
 
@@ -196,7 +201,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 
 			var codesInPool = await _trueMarkCodesPoolManager.GetCountsByGtinAsync(cancellationToken);
 			var soldYesterdayGtinsCount = await _trueMarkRepository.GetSoldYesterdayGtinsCount(UoW, cancellationToken);
-			var missingCodesCount = await _trueMarkRepository.GetMissingCodesCount(UoW, cancellationToken);
+			var openPeriodStart = _canProcessOrSendEdoByClosingAccountingDate.GetCheckingDate();
+			var missingCodesCount = await _trueMarkRepository.GetMissingCodesCount(UoW, openPeriodStart, cancellationToken);
 
 			var codesPoolDataNodes = new List<CodesPoolDataNode>();
 
@@ -214,7 +220,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 					CountInPoolForReceipts = countInPool.ForReceipts,
 					SoldYesterday = soldYesterdayCount.Total,
 					SoldYesterdayForReceipts = soldYesterdayCount.ForReceipts,
-					MissingCodesInOrdersCount = gtinMissingCodesCount
+					MissingCodesInOrdersCount = gtinMissingCodesCount.Total,
+					MissingCodesInOrdersCountForReceipts = gtinMissingCodesCount.ForReceipts
 				};
 
 				codesPoolDataNodes.Add(dataNode);

@@ -28,6 +28,11 @@
 			public int MissingCodesInOrdersCount { get; set; }
 
 			/// <summary>
+			/// Количество кодов, необходимое для заказов с ошибкой нехватки кодов в задаче оформления чека
+			/// </summary>
+			public int MissingCodesInOrdersCountForReceipts { get; set; }
+
+			/// <summary>
 			/// Количество проданных товаров за предыдущий день
 			/// </summary>
 			public int SoldYesterday { get; set; }
