@@ -172,6 +172,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Factories
 				);
 
 			onlineOrderItem.BonusesWrittenOff = onlineOrderItemDto.BonusesWrittenOff ?? 0;
+			onlineOrderItem.PriceWithoutBonuses = onlineOrderItemDto.PriceWithoutBonuses;
 			onlineOrderItem.CurrentSum = onlineOrderItemDto.CurrentSum;
 			onlineOrder.OnlineOrderItems.Add(onlineOrderItem);
 		}

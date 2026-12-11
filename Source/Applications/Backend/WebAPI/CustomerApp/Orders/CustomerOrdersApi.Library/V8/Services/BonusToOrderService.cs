@@ -326,6 +326,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 					CurrentPrice = currentPrice,
 					PriceWithoutDiscount = requestItem.PriceWithoutDiscount,
 					CurrentSum = currentSum,
+					PriceWithoutBonuses = requestItem.CurrentPrice,
 					Count = requestItem.Count,
 					IsFixedPrice = requestItem.IsFixedPrice,
 					GiftItem = requestItem.GiftItem,

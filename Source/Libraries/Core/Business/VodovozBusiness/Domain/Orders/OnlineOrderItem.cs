@@ -43,6 +43,7 @@ namespace Vodovoz.Domain.Orders
 		private bool _isDiscountInMoneyFromDiscountReasons;
 		private int _bonusesWrittenOff;
 		private decimal _currentSum;
+		private decimal? _priceWithoutBonuses;
 
 		protected OnlineOrderItem() { }
 
@@ -170,6 +171,16 @@ namespace Vodovoz.Domain.Orders
 		{
 			get => _bonusesWrittenOff;
 			set => SetField(ref _bonusesWrittenOff, value);
+		}
+
+		/// <summary>
+		/// Цена с учетом всех скидок ERP, но без списания бонусов
+		/// </summary>
+		[Display(Name = "Цена без списания бонусов")]
+		public virtual decimal? PriceWithoutBonuses
+		{
+			get => _priceWithoutBonuses;
+			set => SetField(ref _priceWithoutBonuses, value);
 		}
 
 		[Display(Name = "Сумма позиции после скидок")]

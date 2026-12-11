@@ -66,9 +66,10 @@ namespace Mindbox.Library.Services
 					LineNumber = lineNumber,
 					ProductId = product,
 					Quantity = item.Count,
-					BasePricePerItem = item.Count == 0
-						? 0
-						: Math.Round(item.CurrentSum / item.Count, 2),
+					BasePricePerItem = item.PriceWithoutBonuses
+						?? (item.Count == 0
+							? 0
+							: Math.Round(item.CurrentSum / item.Count, 2)),
 					BonusesWrittenOff = item.BonusesWrittenOff,
 					Status = status
 				});

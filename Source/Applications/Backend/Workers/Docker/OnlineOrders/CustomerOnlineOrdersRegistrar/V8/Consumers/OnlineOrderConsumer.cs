@@ -310,9 +310,10 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					},
 					Quantity = item.Count,
 					QuantityType = "int",
-					BasePricePerItem = item.Count == 0
-						? 0
-						: Math.Round(item.CurrentSum / item.Count, 2),
+					BasePricePerItem = item.PriceWithoutBonuses
+						?? (item.Count == 0
+							? 0
+							: Math.Round(item.CurrentSum / item.Count, 2)),
 					Status = new MindboxLoyaltyOrderLineStatus
 					{
 						Ids = new MindboxLoyaltyOrderLineStatusIds

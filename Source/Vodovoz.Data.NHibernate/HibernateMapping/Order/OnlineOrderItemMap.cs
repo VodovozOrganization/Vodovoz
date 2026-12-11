@@ -28,6 +28,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			Map(x => x.DiscountPercentFromDiscountReasons).Column("discount_percent_from_discount_reasons");
 			Map(x => x.IsDiscountInMoneyFromDiscountReasons).Column("is_discount_in_money_from_discount_reasons");
 			Map(x => x.BonusesWrittenOff).Column("bonuses_written_off");
+			Map(x => x.PriceWithoutBonuses).Column("price_without_bonuses");
 			Map(x => x.CurrentSum).Column("current_sum");
 
 			References(x => x.OnlineOrder).Column("online_order_id");
