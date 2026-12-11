@@ -44,9 +44,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IDiscountValue discountValue,
 			IEnumerable<IApplyDiscountReasonItem> saleItems)
 		{
-			foreach(var saleItem in saleItems)
+			var listSaleItems = saleItems as IList<OrderItem>;
+
+			for(var i = 0; i < listSaleItems.Count; i++)
 			{
-				SetCustomDiscountForOrderItem(uow, saleItem, reason, discountValue);
+				SetCustomDiscountForOrderItem(uow, listSaleItems[i], reason, discountValue);
 			}
 		}
 
@@ -57,18 +59,16 @@ namespace Vodovoz.Core.Application.Orders.Services
 			out string messages)
 		{
 			messages = null;
-			var i = 0;
+			var listSaleItems = saleItems as IList<OrderItem>;
 
-			foreach(var saleItem in saleItems)
+			for(var i = 0; i < listSaleItems.Count; i++)
 			{
-				SetDiscountFromDiscountReasonForOrderItem(reason, saleItem, canChangeDiscountValue, out string message);
+				SetDiscountFromDiscountReasonForOrderItem(reason, listSaleItems[i], canChangeDiscountValue, out string message);
 
 				if(message != null)
 				{
 					messages += $"№{i + 1} {message}";
 				}
-
-				i++;
 			}
 		}
 
