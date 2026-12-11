@@ -23,9 +23,12 @@ namespace Vodovoz.Views.TrueMark
 		{
 			ytreeviewData.ColumnsConfig = ColumnsConfigFactory.Create<CodesPoolDataNode>()
 				.AddColumn("GTIN").AddTextRenderer(node => node.Gtin)
-				.AddColumn("Количество в пуле").AddTextRenderer(node => node.CountInPool.ToString())
-				.AddColumn("Продано вчера").AddTextRenderer(node => node.SoldYesterday.ToString())
-				.AddColumn("Нехватка по заказам").AddTextRenderer(node => node.MissingCodesInOrdersCount.ToString())
+				.AddColumn("Количество в пуле всего").AddTextRenderer(node => node.CountInPool.ToString())
+				.AddColumn("Количество в пуле для чеков").AddTextRenderer(node => node.CountInPoolForReceipts.ToString())
+				.AddColumn("Продано вчера всего").AddTextRenderer(node => node.SoldYesterday.ToString())
+				.AddColumn("Продано вчера по чекам").AddTextRenderer(node => node.SoldYesterdayForReceipts.ToString())
+				.AddColumn("Нехватка по заказам всего").AddTextRenderer(node => node.MissingCodesInOrdersCount.ToString())
+				.AddColumn("Нехватка по заказам по чекам").AddTextRenderer(node => node.MissingCodesInOrdersCountForReceipts.ToString())
 				.AddColumn("Номенклатуры").AddTextRenderer(node => node.Nomenclatures)
 				.RowCells().AddSetter<CellRenderer>((cell, node) =>
 				{
