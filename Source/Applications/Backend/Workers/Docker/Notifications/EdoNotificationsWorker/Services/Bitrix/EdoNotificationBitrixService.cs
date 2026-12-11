@@ -1,4 +1,4 @@
-﻿using EdoNotificationsWorker.Dto;
+using EdoNotificationsWorker.Dto;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -39,6 +39,9 @@ namespace EdoNotificationsWorker.Services.Bitrix
 
 			if(dialogIdsList.Count == 0)
 			{
+				_logger.LogInformation(
+					"Уведомление не отправлено в Битрикс: в настройке не заполнены диалоги Битрикс");
+
 				return;
 			}
 
