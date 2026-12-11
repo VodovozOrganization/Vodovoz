@@ -54,11 +54,11 @@ namespace TrueMark.Codes.Pool
 		IDictionary<string, long> GetTotalCountByGtin();
 
 		/// <summary>
-		/// Получить общее количество кодов в пуле по GTIN асинхронно
+		/// Получить количество кодов в пуле по GTIN асинхронно
 		/// </summary>
 		/// <param name="cancellationToken">Токен отмены</param>
-		/// <returns>Словарь с общим количеством кодов по GTIN</returns>
-		Task<IDictionary<string, long>> GetTotalCountByGtinAsync(CancellationToken cancellationToken);
+		/// <returns>Словарь с количеством кодов по GTIN: общим и с чековой частью, содержащей непробельные символы</returns>
+		Task<IDictionary<string, (long Total, long ForReceipts)>> GetCountsByGtinAsync(CancellationToken cancellationToken);
 
 		/// <summary>
 		/// Выбирает коды для проверки из пула кодов

@@ -194,7 +194,7 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 		{
 			var gtinsData = await _trueMarkRepository.GetGtinsNomenclatureData(UoW, cancellationToken);
 
-			var codesInPool = await _trueMarkCodesPoolManager.GetTotalCountByGtinAsync(cancellationToken);
+			var codesInPool = await _trueMarkCodesPoolManager.GetCountsByGtinAsync(cancellationToken);
 			var soldYesterdayGtinsCount = await _trueMarkRepository.GetSoldYesterdayGtinsCount(UoW, cancellationToken);
 			var missingCodesCount = await _trueMarkRepository.GetMissingCodesCount(UoW, cancellationToken);
 
@@ -210,7 +210,8 @@ namespace Vodovoz.ViewModels.TrueMark.CodesPool
 				{
 					Gtin = gtinData.Key,
 					Nomenclatures = string.Join(" | ", gtinData.Value),
-					CountInPool = (int)countInPool,
+					CountInPool = countInPool.Total,
+					CountInPoolForReceipts = countInPool.ForReceipts,
 					SoldYesterday = soldYesterdayCount,
 					MissingCodesInOrdersCount = gtinMissingCodesCount
 				};

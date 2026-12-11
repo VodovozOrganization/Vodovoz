@@ -15,7 +15,12 @@
 			/// <summary>
 			/// Количество кодов в пуле
 			/// </summary>
-			public int CountInPool { get; set; }
+			public long CountInPool { get; set; }
+
+			/// <summary>
+			/// Количество кодов в пуле с заполненной чековой частью
+			/// </summary>
+			public long CountInPoolForReceipts { get; set; }
 
 			/// <summary>
 			/// Количество кодов, необходимое для добавления в уже реализованные заказы
