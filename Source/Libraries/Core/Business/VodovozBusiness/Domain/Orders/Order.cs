@@ -2335,8 +2335,7 @@ namespace Vodovoz.Domain.Orders
 		/// <param name="proSet">Промонабор (промонабор)</param>
 		public virtual bool CanAddPromotionalSet(
 			PromotionalSet proSet,
-			IFreeLoaderChecker freeLoaderChecker,
-			IPromotionalSetRepository promotionalSetRepository)
+			IFreeLoaderChecker freeLoaderChecker)
 		{
 			if(PromotionalSets.Any(x => x.PromotionalSetForNewClients && proSet.PromotionalSetForNewClients))
 			{
@@ -2346,39 +2345,55 @@ namespace Vodovoz.Domain.Orders
 				return false;
 			}
 
-			if(SelfDelivery)
+			if(!proSet.PromotionalSetForNewClients)
 			{
 				return true;
 			}
 
-			if(proSet.PromotionalSetForNewClients
-				&& freeLoaderChecker.CheckFreeLoaderOrderByNaturalClientToOfficeOrStore(UoW, SelfDelivery, Client, DeliveryPoint))
+			if(SelfDelivery)
 			{
-				var message = "По этому адресу уже была ранее отгрузка промонабора на другое физ.лицо.";
-				InteractiveService.ShowMessage(ImportanceLevel.Warning, message);
+				InteractiveService.ShowMessage(
+					ImportanceLevel.Warning,
+					Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery.Message);
+
 				return false;
 			}
 
-			var proSetDict = promotionalSetRepository.GetPromotionalSetsAndCorrespondingOrdersForDeliveryPoint(UoW, this);
+			var phoneNumbers = new List<string>();
 
-			if(!proSet.PromotionalSetForNewClients | !proSetDict.Any())
+			if(Client != null)
 			{
-				return true;
+				phoneNumbers.AddRange(Client.Phones.Select(x => x.DigitsNumber));
 			}
 
-			var address = string.Join(", ", DeliveryPoint.City, DeliveryPoint.Street, DeliveryPoint.Building, DeliveryPoint.Room);
-			var sb = new StringBuilder(
-				$"Для адреса \"{address}\", найдены схожие точки доставки, на которые уже создавались заказы с промо-наборами:\n");
-			foreach(var d in proSetDict) {
-				var proSetTitle = UoW.GetById<PromotionalSet>(d.Key).ShortTitle;
-				var orders = string.Join(
-					" ,",
-					UoW.GetById<Order>(d.Value).Select(o => o.Title)
-				);
-				sb.AppendLine($"– {proSetTitle}: {orders}");
+			if(DeliveryPoint != null)
+			{
+				phoneNumbers.AddRange(DeliveryPoint.Phones.Select(x => x.DigitsNumber));
 			}
-			sb.AppendLine($"Вы уверены, что хотите добавить \"{proSet.Title}\"");
-			return InteractiveService.Question(sb.ToString());
+
+			if(ContactPhone != null)
+			{
+				phoneNumbers.Add(ContactPhone.DigitsNumber);
+			}
+
+			var freeLoaderCheckResult = freeLoaderChecker.CanOrderPromoSetForNewClients(
+				UoW,
+				Id,
+				SelfDelivery,
+				DeliveryPoint,
+				phoneNumbers);
+
+			if(freeLoaderCheckResult?.IsFailure == true)
+			{
+				var message =
+					$"Найдены признаки халявщика:{Environment.NewLine}" +
+					$"{freeLoaderCheckResult.GetErrorsString()}" +
+					$"{Environment.NewLine}Продолжить добавление промонабора?";
+
+				return InteractiveService.Question(message);
+			}
+
+			return true;
 		}
 
 		private CounterpartyContract CreateServiceContractAddMasterNomenclature(

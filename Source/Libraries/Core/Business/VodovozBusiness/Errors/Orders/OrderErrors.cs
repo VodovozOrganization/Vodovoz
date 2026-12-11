@@ -1,4 +1,4 @@
-﻿using Gamma.Utilities;
+using Gamma.Utilities;
 using System;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Client;
@@ -69,6 +69,13 @@ namespace Vodovoz.Errors.Orders
 				"В самовывозе нельзя заказывать промо набор для новых клиентов\n" +
 				"Пожалуйста, удалите промо набор.");
 		
+		public static Error UnableToShipPromoSetForNewClientsByBottlesDebt =>
+			new Error(
+				typeof(OrderErrors),
+				nameof(UnableToShipPromoSetForNewClientsByBottlesDebt),
+				"Нельзя заказать промо набор для новых клиентов: у клиента есть долг по таре\n" +
+				"Пожалуйста, удалите промо набор или оформите возврат тары.");
+
 		public static Error UnableToShipPromoSetForNewClientsToUnknownClientOrDeliveryPoint =>
 			new Error(
 				typeof(OrderErrors),

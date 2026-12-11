@@ -3,12 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
-using Vodovoz.Core.Domain.Clients;
-using Vodovoz.Core.Domain.Clients.DeliveryPoints;
+using Vodovoz.Core.Domain.Extensions;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Client;
-using Vodovoz.EntityRepositories.Orders;
-using Vodovoz.Nodes;
+using Vodovoz.EntityRepositories.Operations;
 using VodovozBusiness.EntityRepositories.Orders;
 using VodovozBusiness.Services.Orders;
 
@@ -17,73 +15,65 @@ namespace Vodovoz.Core.Application.Orders.Services
 	public class FreeLoaderChecker : IFreeLoaderChecker
 	{
 		private readonly ILogger<FreeLoaderChecker> _logger;
-		private readonly IPromotionalSetRepository _promotionalSetRepository;
-		private readonly IOrderRepository _orderRepository;
 		private readonly IFreeLoaderRepository _freeLoaderRepository;
+		private readonly IBottlesRepository _bottlesRepository;
 
 		public FreeLoaderChecker(
 			ILogger<FreeLoaderChecker> logger,
-			IPromotionalSetRepository promotionalSetRepository,
-			IOrderRepository orderRepository,
-			IFreeLoaderRepository freeLoaderRepository)
+			IFreeLoaderRepository freeLoaderRepository,
+			IBottlesRepository bottlesRepository)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
-			_promotionalSetRepository = promotionalSetRepository ?? throw new ArgumentNullException(nameof(promotionalSetRepository));
-			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
 			_freeLoaderRepository = freeLoaderRepository ?? throw new ArgumentNullException(nameof(freeLoaderRepository));
-		}
-		
-		public IEnumerable<FreeLoaderInfoNode> PossibleFreeLoadersByAddress { get; private set; }
-		public IEnumerable<FreeLoaderInfoNode> PossibleFreeLoadersByPhones { get; private set; }
-		
-		public bool CheckFreeLoaderOrderByNaturalClientToOfficeOrStore(
-			IUnitOfWork uow,
-			bool isSelfDelivery,
-			Counterparty client,
-			DeliveryPoint deliveryPoint)
-		{
-			if(isSelfDelivery || client is null || deliveryPoint is null)
-			{
-				return false;
-			}
-			
-			return client.PersonType == PersonType.natural
-				&& (deliveryPoint.RoomType == RoomType.Office || deliveryPoint.RoomType == RoomType.Store)
-				&& _promotionalSetRepository.AddressHasAlreadyBeenUsedForPromoForNewClients(uow, deliveryPoint);
+			_bottlesRepository = bottlesRepository ?? throw new ArgumentNullException(nameof(bottlesRepository));
 		}
 
-		public bool CheckFreeLoaders(
+		public Result CanOrderPromoSetForNewClients(
 			IUnitOfWork uow,
 			int orderId,
+			bool isSelfDelivery,
 			DeliveryPoint deliveryPoint,
-			IEnumerable<string> phoneNumbers,
-			bool? promoSetForNewClients = null)
+			IEnumerable<string> phoneNumbers)
 		{
-			if(phoneNumbers == null)
+			if(isSelfDelivery)
 			{
-				throw new ArgumentNullException(nameof(phoneNumbers));
+				_logger.LogInformation("UnableToShipPromoSetForNewClientsFromSelfDelivery");
+				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery);
 			}
-			
-			PossibleFreeLoadersByAddress =
-				deliveryPoint != null ?
-					_freeLoaderRepository.GetPossibleFreeLoadersByAddress(uow, orderId, deliveryPoint, promoSetForNewClients)
-					: Array.Empty<FreeLoaderInfoNode>();
 
-			var phoneResultByCounterparty =
-				_freeLoaderRepository.GetPossibleFreeLoadersInfoByCounterpartyPhones(uow, orderId, phoneNumbers);
-			
-			var excludeOrderIds =
-				phoneResultByCounterparty.Select(x => x.OrderId)
-					.Concat(new[] { orderId });
+			var normalizedPhoneNumbers = NormalizePhoneNumbers(phoneNumbers);
 
-			var phoneResultByDeliveryPoint =
-				_freeLoaderRepository.GetPossibleFreeLoadersInfoByDeliveryPointPhones(uow, excludeOrderIds, phoneNumbers);
-			
-			PossibleFreeLoadersByPhones = phoneResultByCounterparty.Concat(phoneResultByDeliveryPoint);
+			var counterpartyIds = _freeLoaderRepository
+				.GetCounterpartyIdsByPhones(uow, normalizedPhoneNumbers)
+				.ToList();
 
-			return PossibleFreeLoadersByAddress.Any() || PossibleFreeLoadersByPhones.Any();
+			// Телефона нет в справочнике - считаем клиента новым
+			if(!counterpartyIds.Any())
+			{
+				return Result.Success();
+			}
+
+			// Адрес доставки уже использовался для промонабора для новых клиентов
+			if(deliveryPoint != null
+				&& _freeLoaderRepository
+					.GetPossibleFreeLoadersByAddress(uow, orderId, deliveryPoint, true)
+					.Any())
+			{
+				_logger.LogInformation("UnableToShipPromoSetForNewClientsByUsedDeliveryPoint");
+				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
+			}
+
+			// Долг по таре учитывается, только если телефон однозначно определяет одного клиента
+			if(counterpartyIds.Count == 1
+				&& _bottlesRepository.GetBottlesDebtAtCounterparty(uow, counterpartyIds[0]) > 0)
+			{
+				_logger.LogInformation("UnableToShipPromoSetForNewClientsByBottlesDebt");
+				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsByBottlesDebt);
+			}
+
+			return Result.Success();
 		}
-		
+
 		public Result CanOrderPromoSetForNewClientsFromOnline(
 			IUnitOfWork uow,
 			bool isSelfDelivery,
@@ -91,91 +81,42 @@ namespace Vodovoz.Core.Application.Orders.Services
 			int? deliveryPointId,
 			string digitsNumber = null)
 		{
-			if(isSelfDelivery)
-			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsFromSelfDelivery");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery);
-			}
-			
 			var counterparty = uow.GetById<Counterparty>(counterpartyId ?? 0);
 			var deliveryPoint = uow.GetById<DeliveryPoint>(deliveryPointId ?? 0);
 
-			if(counterparty is null || deliveryPoint is null)
+			var phoneNumbers = new List<string>();
+
+			if(counterparty != null)
 			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsToUnknownClientOrDeliveryPoint");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsToUnknownClientOrDeliveryPoint);
-			}
-			
-			if(_orderRepository.HasCounterpartyFirstRealOrder(uow, counterparty))
-			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsToCounterpartyWithRealOrder");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
+				phoneNumbers.AddRange(counterparty.Phones.Select(x => x.DigitsNumber));
 			}
 
-			if(!CanOrderPromoSetForNewClientsByBuildingFiasGuid(
-				uow, isSelfDelivery, deliveryPoint.BuildingFiasGuid, deliveryPoint.Room))
+			if(deliveryPoint != null)
 			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsByBuildingFiasGuid");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
+				phoneNumbers.AddRange(deliveryPoint.Phones.Select(x => x.DigitsNumber));
 			}
-			
-			if(CheckFreeLoaderOrderByNaturalClientToOfficeOrStore(uow, isSelfDelivery, counterparty, deliveryPoint))
-			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsByNaturalClientToOfficeOrStore");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
-			}
-
-			var phones = new List<string>();
-			phones.AddRange(counterparty.Phones.Select(x => x.DigitsNumber));
-			phones.AddRange(deliveryPoint.Phones.Select(x => x.DigitsNumber));
 
 			if(!string.IsNullOrWhiteSpace(digitsNumber))
 			{
-				phones.Add(digitsNumber);
+				phoneNumbers.Add(digitsNumber);
 			}
 
-			if(CheckFreeLoaders(uow, 0, deliveryPoint, phones, true))
-			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsCheckingByPhones");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
-			}
-			
-			if(HasOnlineOrderWithPromoSetForNewClient(uow, deliveryPoint.Id))
-			{
-				_logger.LogInformation("UnableToShipPromoSetForNewClientsToClientWithOnlineOrderWithThem");
-				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet);
-			}
-
-			return Result.Success();
+			return CanOrderPromoSetForNewClients(uow, 0, isSelfDelivery, deliveryPoint, phoneNumbers);
 		}
 
-		private bool HasOnlineOrderWithPromoSetForNewClient(
-			IUnitOfWork uow,
-			int deliveryPointId)
+		private static List<string> NormalizePhoneNumbers(IEnumerable<string> phoneNumbers)
 		{
-			return _freeLoaderRepository.HasOnlineOrderWithPromoSetForNewClients(uow, deliveryPointId);
-		}
-
-		private bool CanOrderPromoSetForNewClientsByBuildingFiasGuid(
-			IUnitOfWork uow,
-			bool isSelfDelivery,
-			Guid? buildingFiasGuid,
-			string room,
-			bool promoSetForNewClients = true)
-		{
-			if(isSelfDelivery)
+			if(phoneNumbers == null)
 			{
-				return false;
+				return new List<string>();
 			}
 
-			if(buildingFiasGuid is null)
-			{
-				return true;
-			}
-			
-			return !_freeLoaderRepository
-				.GetPossibleFreeLoadersInfoByBuildingFiasGuid(uow, buildingFiasGuid.Value, room, 0, promoSetForNewClients)
-				.Any();
+			return phoneNumbers
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Select(x => x.NormalizePhone())
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Distinct()
+				.ToList();
 		}
 	}
 }

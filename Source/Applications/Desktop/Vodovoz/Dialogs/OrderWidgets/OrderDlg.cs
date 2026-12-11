@@ -68,7 +68,6 @@ using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.StoredEmails;
-using Vodovoz.Cores;
 using Vodovoz.Dialogs;
 using Vodovoz.Dialogs.Client;
 using Vodovoz.Dialogs.Email;
@@ -258,7 +257,6 @@ namespace Vodovoz
 		private readonly IDiscountReasonRepository _discountReasonRepository = ScopeProvider.Scope.Resolve<IDiscountReasonRepository>();
 		private readonly IRouteListItemRepository _routeListItemRepository = ScopeProvider.Scope.Resolve<IRouteListItemRepository>();
 		private readonly IEmailRepository _emailRepository = ScopeProvider.Scope.Resolve<IEmailRepository>();
-		private readonly IPromotionalSetRepository _promotionalSetRepository = ScopeProvider.Scope.Resolve<IPromotionalSetRepository>();
 		private readonly IUndeliveredOrdersRepository _undeliveredOrdersRepository = ScopeProvider.Scope.Resolve<IUndeliveredOrdersRepository>();
 		private readonly IEdoDocflowRepository _edoDocflowRepository = ScopeProvider.Scope.Resolve<IEdoDocflowRepository>();
 		private readonly ICounterpartyRepository _counterpartyRepository = ScopeProvider.Scope.Resolve<ICounterpartyRepository>();
@@ -2955,41 +2953,43 @@ namespace Vodovoz
 				return Result.Failure(OrderErrors.HasNoValidCertificates);
 			}
 
-			var promosetDuplicateFinder = new PromosetDuplicateFinder(_freeLoaderChecker, new CastomInteractiveService());
-
-			var phones = new List<string>();
-
-			phones.AddRange(Entity.Client.Phones.Select(x => x.DigitsNumber));
-
-			if(DeliveryPoint != null)
-			{
-				phones.AddRange(Entity.DeliveryPoint.Phones.Select(x => x.DigitsNumber));
-			}
-
 			var hasPromoSetForNewClients = Entity.PromotionalSets.Any(x => x.PromotionalSetForNewClients);
-			var hasOtherFirstRealOrder = _orderRepository.HasCounterpartyOtherFirstRealOrder(UoW, Counterparty, Entity.Id);
 
-			if(hasPromoSetForNewClients && hasOtherFirstRealOrder)
+			if(hasPromoSetForNewClients)
 			{
-				if(!MessageDialogHelper.RunQuestionDialog(
-					"В заказ добавлен промонабор для новых клиентов, но это не первый заказ клиента\n" +
-					"Хотите продолжить сохранение?"))
+				if(Entity.SelfDelivery)
 				{
-					return Result.Failure(OrderErrors.AcceptAbortedByUser);
+					return Result.Failure(OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery);
 				}
-			}
 
-			if(hasPromoSetForNewClients && Entity.OrderItems.Any(x => x.PromoSet != null))
-			{
-				if(!promosetDuplicateFinder.RequestDuplicatePromosets(UoW, Entity.Id, DeliveryPoint, phones))
+				var phones = new List<string>();
+
+				phones.AddRange(Entity.Client.Phones.Select(x => x.DigitsNumber));
+
+				if(DeliveryPoint != null)
 				{
-					return Result.Failure(OrderErrors.AcceptAbortedByUser);
+					phones.AddRange(Entity.DeliveryPoint.Phones.Select(x => x.DigitsNumber));
 				}
-			}
-			if(hasPromoSetForNewClients && _freeLoaderChecker.CheckFreeLoaderOrderByNaturalClientToOfficeOrStore(
-				UoW, Entity.SelfDelivery, Counterparty, DeliveryPoint))
-			{
-				return Result.Failure(OrderErrors.UnableToShipPromoSet);
+
+				var freeLoaderCheckResult = _freeLoaderChecker.CanOrderPromoSetForNewClients(
+					UoW,
+					Entity.Id,
+					Entity.SelfDelivery,
+					DeliveryPoint,
+					phones);
+
+				if(freeLoaderCheckResult.IsFailure)
+				{
+					var message =
+						$"Найдены признаки халявщика:{Environment.NewLine}" +
+						$"{freeLoaderCheckResult.GetErrorsString()}" +
+						$"{Environment.NewLine}Продолжить сохранение заказа?";
+
+					if(!MessageDialogHelper.RunQuestionDialog(message))
+					{
+						return Result.Failure(OrderErrors.AcceptAbortedByUser);
+					}
+				}
 			}
 
 			PrepareSendBillInformation();
@@ -3787,7 +3787,7 @@ namespace Vodovoz
 				return;
 			}
 
-			if(CanAddNomenclaturesToOrder() && Entity.CanAddPromotionalSet(proSet, _freeLoaderChecker, _promotionalSetRepository))
+			if(CanAddNomenclaturesToOrder() && Entity.CanAddPromotionalSet(proSet, _freeLoaderChecker))
 			{
 				ActivatePromotionalSet(proSet);
 			}
