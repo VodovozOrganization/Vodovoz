@@ -41,6 +41,7 @@ using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Logistic.Cars;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Organizations;
 using Vodovoz.Domain.WageCalculation.CalculationServices.RouteList;
 using Vodovoz.EntityRepositories.Employees;
 using Vodovoz.EntityRepositories.Logistic;
@@ -936,15 +937,112 @@ namespace Vodovoz
 					return false;
 				}
 
-				foreach(var node in Items.Where(x => x.PaymentTypeHasChanged))
+				var changedPaymentNodes = Items.Where(x => x.PaymentTypeHasChanged).ToList();
+				var changedOrderStates = new List<OrderPaymentTypeChangeState>();
+				var ordersWithOrganizationChange = new List<string>();
+				var ordersWithoutCashbox = new List<string>();
+
+				foreach(var node in changedPaymentNodes)
 				{
 					var order = node.RouteListItem.Order;
+					var previousPaymentType = order.PaymentType;
+					var previousOrganization = order.Contract?.Organization;
+					var previousOurOrganization = order.OurOrganization;
+					var previousTerminalSource = order.PaymentByTerminalSource;
 					var newPaymentType = node.PaymentType;
 
+					// Если логист вернул форму оплаты обратно к исходной до сохранения, ничего не меняем
+					if(previousPaymentType == newPaymentType)
+					{
+						node.PaymentTypeHasChanged = false;
+						continue;
+					}
+
 					order.UpdatePaymentType(newPaymentType, _orderContractUpdater);
+
+					var changeState = new OrderPaymentTypeChangeState
+					{
+						Order = order,
+						PreviousPaymentType = previousPaymentType,
+						PreviousOrganization = previousOrganization,
+						PreviousOurOrganization = previousOurOrganization,
+						PreviousTerminalSource = previousTerminalSource
+					};
+					changedOrderStates.Add(changeState);
+
+					if(order.IsSendingReceiptExpectedByPaymentType
+						&& order.Contract?.Organization != null
+						&& !order.Contract.Organization.CashBoxId.HasValue)
+					{
+						// Если после смены оплаты у организации заказа нет кассы, подбираем организацию по форме оплаты
+						var organizationByPaymentType = _orderContractUpdater.GetOrganizationByPaymentType(UoW, order);
+
+						if(organizationByPaymentType == null || !organizationByPaymentType.CashBoxId.HasValue)
+						{
+							ordersWithoutCashbox.Add($"Заказ №{order.Id} (организация '{order.Contract.Organization.Name}')");
+						}
+						else
+						{
+							changeState.OrganizationByPaymentType = organizationByPaymentType;
+
+							if(organizationByPaymentType.Id != previousOrganization?.Id)
+							{
+								ordersWithOrganizationChange.Add(
+									$"Заказ №{order.Id}: '{previousOrganization?.Name ?? "не указана"}' -> '{organizationByPaymentType.Name}'");
+							}
+						}
+					}
+					else if(order.Contract?.Organization?.Id != previousOrganization?.Id)
+					{
+						ordersWithOrganizationChange.Add(
+							$"Заказ №{order.Id}: '{previousOrganization?.Name ?? "не указана"}' -> '{order.Contract?.Organization?.Name ?? "не указана"}'");
+					}
+				}
+
+				if(ordersWithoutCashbox.Any())
+				{
+					RollbackPaymentTypeChanges(changedOrderStates);
+
+					_interactiveService.ShowMessage(
+						ImportanceLevel.Warning,
+						"Невозможно сохранить изменения: к организациям следующих заказов не привязан кассовый аппарат:\n" +
+						string.Join("\n", ordersWithoutCashbox) +
+						"\nИзмените форму оплаты или организацию в заказе.");
+
+					return false;
+				}
+
+				if(ordersWithOrganizationChange.Any())
+				{
+					var confirmed = _interactiveService.Question(
+						"При смене формы оплаты изменится юр. лицо в следующих заказах:\n" +
+						string.Join("\n", ordersWithOrganizationChange) +
+						"\nВы уверены, что хотите продолжить?");
+
+					if(!confirmed)
+					{
+						RollbackPaymentTypeChanges(changedOrderStates);
+						return false;
+					}
+				}
+
+				foreach(var changeState in changedOrderStates.Where(x => x.OrganizationByPaymentType != null))
+				{
+					// Очищаем явно выбранную безкассовую организацию в заказе, чтобы не блокировать дальнейшие переподборы
+					if(changeState.Order.OurOrganization != null && !changeState.Order.OurOrganization.CashBoxId.HasValue)
+					{
+						changeState.Order.OurOrganization = null;
+					}
+
+					_orderContractUpdater.ForceUpdateContract(UoW, changeState.Order, changeState.OrganizationByPaymentType);
 				}
 
 				UoWGeneric.Save();
+
+				foreach(var node in changedPaymentNodes)
+				{
+					node.PaymentTypeHasChanged = false;
+				}
 
 				_routeListProfitabilityController.ReCalculateRouteListProfitability(UoW, Entity);
 
@@ -1200,6 +1298,40 @@ namespace Vodovoz
 				return false;
 			}
 			return true;
+		}
+
+		/// <summary>
+		/// Откатывает изменения формы оплаты и договора в заказах при отмене сохранения или ошибке валидации
+		/// </summary>
+		/// <param name="changedOrderStates">Снимки исходных состояний изменённых заказов</param>
+		private void RollbackPaymentTypeChanges(IEnumerable<OrderPaymentTypeChangeState> changedOrderStates)
+		{
+			foreach(var state in changedOrderStates)
+			{
+				state.Order.OurOrganization = state.PreviousOurOrganization;
+				state.Order.UpdatePaymentType(state.PreviousPaymentType, _orderContractUpdater);
+				state.Order.PaymentByTerminalSource = state.PreviousTerminalSource;
+
+				if(state.PreviousOrganization != null
+					&& state.Order.Contract?.Organization?.Id != state.PreviousOrganization.Id)
+				{
+					_orderContractUpdater.ForceUpdateContract(UoW, state.Order, state.PreviousOrganization);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Снимок исходного состояния заказа при смене формы оплаты в «Ведении МЛ»
+		/// для отката изменений при отмене или для переподбора организации по форме оплаты
+		/// </summary>
+		private sealed class OrderPaymentTypeChangeState
+		{
+			public Order Order { get; set; }
+			public Vodovoz.Domain.Client.PaymentType PreviousPaymentType { get; set; }
+			public Organization PreviousOrganization { get; set; }
+			public Organization PreviousOurOrganization { get; set; }
+			public Vodovoz.Domain.Client.PaymentByTerminalSource? PreviousTerminalSource { get; set; }
+			public Organization OrganizationByPaymentType { get; set; }
 		}
 
 		public override void Dispose()

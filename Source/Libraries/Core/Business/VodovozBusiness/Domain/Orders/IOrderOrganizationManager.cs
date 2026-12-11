@@ -4,6 +4,7 @@ using QS.DomainModel.UoW;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Organizations;
 using VodovozBusiness.Models.Orders;
 using VodovozBusiness.Services.Orders;
 
@@ -37,5 +38,17 @@ namespace VodovozBusiness.Domain.Orders
 		/// <param name="orderItems">Строки заказа</param>
 		/// <returns><c>true</c> если заказ содержит товары сервисной организации, иначе <c>false</c></returns>
 		bool IsOrderContainsKulerServiceGoods(IUnitOfWork uow, IEnumerable<OrderItem> orderItems);
+
+		/// <summary>
+		/// Получение организации по форме оплаты (игнорируя организацию заказа и клиента)
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="requestTime">Время запроса</param>
+		/// <param name="organizationChoice">Данные для подбора организации</param>
+		/// <returns>Организация, соответствующая форме оплаты и настройкам</returns>
+		Organization GetOrganizationByPaymentType(
+			IUnitOfWork uow,
+			TimeSpan requestTime,
+			OrderOrganizationChoice organizationChoice);
 	}
 }

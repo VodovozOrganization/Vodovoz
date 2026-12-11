@@ -2731,6 +2731,12 @@ namespace Vodovoz
 
 				Entity.CheckAndSetOrderIsService();
 
+				// Актуализируем договор до валидации, чтобы проверялась именно та организация, которая будет сохранена в SaveEntity
+				if(!Entity.IsLoadedFrom1C && Entity.OrderStatus != OrderStatus.Closed)
+				{
+					_orderContractUpdater.UpdateContract(UoW, Entity);
+				}
+
 				ValidationContext validationContext = new ValidationContext(Entity);
 
 				if(!Validate(validationContext))

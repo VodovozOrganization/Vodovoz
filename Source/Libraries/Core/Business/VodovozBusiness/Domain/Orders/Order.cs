@@ -1019,17 +1019,16 @@ namespace Vodovoz.Domain.Orders
 				}
 			}
 
-			if((new[] { PaymentType.Cash, PaymentType.Terminal }.Contains(PaymentType)
-				   || (PaymentType == PaymentType.PaidOnline
-					   && PaymentByCardFrom != null
-					   && !(orderSettings ?? throw new ArgumentNullException(nameof(IOrderSettings)))
-						   .PaymentsByCardFromNotToSendSalesReceipts.Contains(PaymentByCardFrom.Id)))
-			   && Contract?.Organization != null && Contract.Organization.CashBoxId == null)
+			// Запрещаем сохранение заказа в ДВ, если по форме оплаты требуется чек, а у организации нет кассового аппарата
+			if(IsSendingReceiptExpectedByPaymentType
+				&& !(PaymentType == PaymentType.PaidOnline && PaymentByCardFrom == null)
+				&& Contract?.Organization != null
+				&& !Contract.Organization.CashBoxId.HasValue)
 			{
 				yield return new ValidationResult(
 					"Невозможно сохранить заказ.\n" +
 					$"К нашей организации '{Contract.Organization.Name}' не привязан кассовый аппарат.\n" +
-					"Измените в заказе либо форму оплаты, либо нашу организацию",
+					"Измените в заказе форму оплаты, нашу организацию или настройку «Работает через организацию» в карточке контрагента",
 					new[] { nameof(Contract.Organization) });
 			}
 
