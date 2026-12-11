@@ -1,5 +1,4 @@
-﻿using DateTimeHelpers;
-using MoreLinq;
+﻿using MoreLinq;
 using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Dialect.Function;
@@ -111,9 +110,13 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 			return groupedData;
 		}
 
-		public async Task<IDictionary<string, int>> GetSoldYesterdayGtinsCount(IUnitOfWork uow, CancellationToken cancellationToken)
+		/// <inheritdoc/>
+		public async Task<IDictionary<string, (int Total, int ForReceipts)>> GetSoldYesterdayGtinsCount(
+			IUnitOfWork uow,
+			CancellationToken cancellationToken)
 		{
-			var yesterdayDate = DateTime.Today.Date.AddDays(-1);
+			var today = DateTime.Today;
+			var yesterdayDate = today.AddDays(-1);
 
 			var gtinsSoldYesterdayData =
 				await (from order in uow.Session.Query<Domain.Orders.Order>()
@@ -121,26 +124,54 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 					   join gtin in uow.Session.Query<Gtin>() on orderItem.Nomenclature.Id equals gtin.Nomenclature.Id
 					   where
 						   order.DeliveryDate >= yesterdayDate
-						   && order.DeliveryDate <= yesterdayDate.LatestDayTime()
-					   select new { GtinNumber = gtin.GtinNumber, Count = (int)(orderItem.ActualCount ?? 0) })
+						   && order.DeliveryDate < today
+					   select new
+					   {
+						   OrderId = order.Id,
+						   GtinNumber = gtin.GtinNumber,
+						   ActualCount = orderItem.ActualCount
+					   })
 				 .ToListAsync(cancellationToken);
+
+			var receiptOrderIds =
+				(await (from receiptTask in uow.Session.Query<ReceiptEdoTask>()
+						join request in uow.Session.Query<FormalEdoRequest>() on receiptTask.Id equals request.Task.Id
+						where
+							request.Order.DeliveryDate >= yesterdayDate
+							&& request.Order.DeliveryDate < today
+						select request.Order.Id)
+					.ToListAsync(cancellationToken))
+				.ToHashSet();
 
 			var gtinsSoldYesterdayCount = gtinsSoldYesterdayData
 				.Where(x => !string.IsNullOrWhiteSpace(x.GtinNumber))
 				.GroupBy(x => x.GtinNumber)
-				.ToDictionary(x => x.Key, x => x.Sum(g => g.Count));
+				.ToDictionary(
+					x => x.Key,
+					x => (
+						Total: x.Sum(g => (int)(g.ActualCount ?? 0m)),
+						ForReceipts: x.Where(g => receiptOrderIds.Contains(g.OrderId)).Sum(g => (int)(g.ActualCount ?? 0m))));
 
 			return gtinsSoldYesterdayCount;
 		}
 
-		public async Task<IDictionary<string, int>> GetMissingCodesCount(IUnitOfWork uow, CancellationToken cancellationToken)
+		/// <inheritdoc/>
+		public async Task<IDictionary<string, (int Total, int ForReceipts)>> GetMissingCodesCount(
+			IUnitOfWork uow,
+			DateTime openPeriodStart,
+			CancellationToken cancellationToken)
 		{
 			Gtin gtinAlias = null;
 			EdoProblemGtinItem problemItemAlias = null;
 			EdoTaskProblem problemAlias = null;
 			FormalEdoRequest requestAlias = null;
+			Domain.Orders.Order orderAlias = null;
 			OrderItem orderItemAlias = null;
 			Nomenclature nomenclatureAlias = null;
+
+			var receiptTaskQuery = QueryOver.Of<ReceiptEdoTask>()
+				.Where(task => task.Id == problemAlias.EdoTask.Id)
+				.Select(task => task.Id);
 
 			var gtinProblems = await uow.Session.QueryOver(() => gtinAlias)
 				.JoinEntityAlias(
@@ -158,33 +189,55 @@ namespace Vodovoz.Infrastructure.Persistance.TrueMark
 					() => requestAlias.Task.Id == problemAlias.EdoTask.Id,
 					JoinType.LeftOuterJoin)
 				.JoinEntityAlias(
+					() => orderAlias,
+					() => orderAlias.Id == requestAlias.Order.Id,
+					JoinType.InnerJoin)
+				.JoinEntityAlias(
 					() => orderItemAlias,
-					() => orderItemAlias.Order.Id == requestAlias.Order.Id,
+					() => orderItemAlias.Order.Id == orderAlias.Id,
 					JoinType.LeftOuterJoin)
 				.Left.JoinAlias(() => orderItemAlias.Nomenclature, () => nomenclatureAlias,
 					() => orderItemAlias.Nomenclature.Id == nomenclatureAlias.Id
 						&& gtinAlias.Nomenclature.Id == nomenclatureAlias.Id
 				)
+				.Where(() => orderAlias.DeliveryDate >= openPeriodStart)
 				.WhereRestrictionOn(() => nomenclatureAlias.Id).IsNotNull()
 				.SelectList(list => list
-					.SelectGroup(() => gtinAlias.GtinNumber)
-					.Select(Projections.Sum(
-						Projections.SqlFunction(
-							new SQLFunctionTemplate(NHibernateUtil.Decimal, "IFNULL(?1, ?2)"),
-							NHibernateUtil.Decimal,
-							Projections.Property(() => orderItemAlias.ActualCount),
-							Projections.Property(() => orderItemAlias.Count)
-						))
-					)
+					.Select(Projections.Property(() => problemAlias.Id))
+					.Select(Projections.Property(() => gtinAlias.GtinNumber))
+					.Select(Projections.Property(() => orderItemAlias.Id))
+					.Select(Projections.SqlFunction(
+						new SQLFunctionTemplate(NHibernateUtil.Decimal, "IFNULL(?1, ?2)"),
+						NHibernateUtil.Decimal,
+						Projections.Property(() => orderItemAlias.ActualCount),
+						Projections.Property(() => orderItemAlias.Count)))
+					.Select(Projections.Conditional(
+						Subqueries.Exists(receiptTaskQuery.DetachedCriteria),
+						Projections.Constant(1, NHibernateUtil.Int32),
+						Projections.Constant(0, NHibernateUtil.Int32)))
 				)
 				.TransformUsing(Transformers.PassThrough)
-				.ListAsync<object[]>();
+				.ListAsync<object[]>(cancellationToken);
+
+			var processedProblemItems = new HashSet<(int ProblemId, string Gtin, int OrderItemId)>();
 
 			var result = gtinProblems
-				.Where(key => !string.IsNullOrWhiteSpace((string)key[0]))
+				.Select(problem => new
+				{
+					ProblemId = (int)problem[0],
+					Gtin = (string)problem[1],
+					OrderItemId = (int)problem[2],
+					Count = (decimal)problem[3],
+					IsReceipt = (int)problem[4]
+				})
+				.Where(problem => !string.IsNullOrWhiteSpace(problem.Gtin))
+				.Where(problem => processedProblemItems.Add((problem.ProblemId, problem.Gtin, problem.OrderItemId)))
+				.GroupBy(problem => problem.Gtin)
 				.ToDictionary(
-					key => (string)key[0],
-					key => (int)(decimal)key[1]);
+					problemGroup => problemGroup.Key,
+					problemGroup => (
+						Total: (int)problemGroup.Sum(problem => problem.Count),
+						ForReceipts: (int)problemGroup.Where(problem => problem.IsReceipt == 1).Sum(problem => problem.Count)));
 
 			return result;
 		}
