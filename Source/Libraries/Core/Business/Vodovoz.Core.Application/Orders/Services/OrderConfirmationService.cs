@@ -81,8 +81,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 				}
 			}
 
-			// Необходимо сделать асинхронным
-			AcceptOrder(uow, employee, order);
+			// Для нового автосозданного заказа с OrderId == 0 заранее подбираем договор и при необходимости
+			// заменяем безкассовую организацию по форме оплаты, отключая повторный UpdateContract внутри SaveEntity
+			_orderContractUpdater.UpdateContract(uow, order);
+			var replaceOrganizationResult = _orderContractUpdater.TryReplaceOrganizationWithoutCashBoxByPaymentType(uow, order);
+
+			if(replaceOrganizationResult.IsFailure)
+			{
+				return Result.Failure<bool>(replaceOrganizationResult.Errors);
+			}
+
+			AcceptOrder(uow, employee, order, needUpdateContract: false);
 
 			if(addingFastDeliveryOrderToRouteListResult is null)
 			{

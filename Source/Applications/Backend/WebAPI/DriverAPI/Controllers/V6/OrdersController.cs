@@ -442,7 +442,8 @@ namespace DriverAPI.Controllers.V6
 
 						var firstError = result.Errors.First();
 
-						if(firstError == Vodovoz.Errors.Orders.OrderErrors.NotInOnTheWayStatus)
+						if(firstError == Vodovoz.Errors.Orders.OrderErrors.NotInOnTheWayStatus
+							|| firstError == Vodovoz.Errors.Orders.OrderErrors.OrganizationHasNoCashBox)
 						{
 							return StatusCodes.Status400BadRequest;
 						}

@@ -108,18 +108,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 			TimeSpan requestTime,
 			FastPaymentRequestFromType requestFromType)
 		{
+			// Для всех источников быстрых платежей при отсутствии Авангарда или кассы у организации заказа/клиента
+			// подбираем организацию от формы оплаты
 			switch(requestFromType)
 			{
 				case FastPaymentRequestFromType.FromDesktopByCard:
 				case FastPaymentRequestFromType.FromDesktopByQr:
-					return !orderOrganization.AvangardShopId.HasValue
-						? Result.Failure<Organization>(Vodovoz.Errors.Orders.FastPaymentErrors.OrganizationNotRegisteredInAvangard)
-						: Result.Success(orderOrganization);
 				case FastPaymentRequestFromType.FromDriverAppByQr:
 				case FastPaymentRequestFromType.FromMobileAppByQr:
 				case FastPaymentRequestFromType.FromSiteByQr:
 				case FastPaymentRequestFromType.FromAiBotByQr:
-					return !orderOrganization.AvangardShopId.HasValue
+					return !orderOrganization.AvangardShopId.HasValue || !orderOrganization.CashBoxId.HasValue
 						? GetOrganizationByPaymentType(uow, requestTime, requestFromType)
 						: Result.Success(orderOrganization);
 				default:

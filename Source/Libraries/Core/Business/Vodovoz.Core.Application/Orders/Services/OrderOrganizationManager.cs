@@ -5,6 +5,7 @@ using QS.DomainModel.UoW;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Organizations;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Models.Orders;
 using VodovozBusiness.Services.Orders;
@@ -115,5 +116,19 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 		public bool IsOrderContainsKulerServiceGoods(IUnitOfWork uow, IEnumerable<OrderItem> orderItems) =>
 			_organizationByOrderContentForOrderHandler.IsOrderContainsKulerServiceGoods(uow, orderItems);
+
+		/// <inheritdoc/>
+		public Organization GetOrganizationByPaymentType(
+			IUnitOfWork uow,
+			TimeSpan requestTime,
+			OrderOrganizationChoice organizationChoice)
+		{
+			if(organizationChoice is null)
+			{
+				throw new ArgumentNullException(nameof(organizationChoice));
+			}
+
+			return _organizationByPaymentTypeForOrderHandler.GetOrganization(uow, requestTime, organizationChoice);
+		}
 	}
 }
