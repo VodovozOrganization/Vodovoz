@@ -436,7 +436,7 @@ namespace Edo.Receipt.Sender
 
 		/// <summary>
 		/// Формирует подробности ответа МодульКассы для сохранения в описании проблемы.
-		/// Текст ошибки документа для МодульКассы уже сформирован <c>CashboxHttpErrorFormatter</c> в <c>CashboxClient</c>
+		/// Текст ошибки из МодульКассы уже сформирован <c>CashboxHttpErrorFormatter</c> в <c>CashboxClient</c>
 		/// и содержит код ответа и детали ответа кассы.
 		/// </summary>
 		/// <param name="problemSourceType">Тип источника проблемы.</param>
