@@ -130,7 +130,7 @@ namespace BitrixNotificationsSend.Library.Services
 				x => x.MovementDocumentBitrixDealId,
 				x => GetDealError(x, batchErrorsByDealId, commandErrorsByCommandKey, operatingLimitFailedDealIds));
 
-			await SaveDealErrors(errorsByDealId, CancellationToken.None);
+			await SaveDealErrors(errorsByDealId, cancellationToken);
 
 			_logger.LogInformation(
 				"Успешно создано {SuccessfulDealsCount} сделок по перемещениям из запланированных {PlannedDealsCount}",
