@@ -1,4 +1,5 @@
-﻿using MassTransit;
+using MassTransit;
+using Microsoft.Extensions.Logging;
 using NHibernate.Linq;
 using Notifications.Core;
 using QS.DomainModel.UoW;
@@ -23,6 +24,7 @@ namespace Notifications.Infrastructure
 		where TDomainEvent : IDeduplicatedNotification
 		where TMessage : class
 	{
+		private readonly ILogger<NotificationPublisher<TDomainEvent, TMessage>> _logger;
 		private readonly INotificationSettingsProvider<TDomainEvent> _settingsProvider;
 		private readonly IIntegrationEventBuilder<TDomainEvent, TMessage> _messageBuilder;
 		// IUnitOfWorkOutbox: уведомления идут во вторую шину приложения (INotificationsBus, другой vhost RabbitMQ — notifications).
@@ -33,10 +35,12 @@ namespace Notifications.Infrastructure
 			new ConditionalWeakTable<IUnitOfWork, Dictionary<string, Guid>>();
 
 		public NotificationPublisher(
+			ILogger<NotificationPublisher<TDomainEvent, TMessage>> logger,
 			INotificationSettingsProvider<TDomainEvent> settingsProvider,
 			IIntegrationEventBuilder<TDomainEvent, TMessage> messageBuilder,
 			IUnitOfWorkOutbox<INotificationsBus> outbox)
 		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_settingsProvider = settingsProvider ?? throw new ArgumentNullException(nameof(settingsProvider));
 			_messageBuilder = messageBuilder ?? throw new ArgumentNullException(nameof(messageBuilder));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
@@ -51,6 +55,10 @@ namespace Notifications.Infrastructure
 
 			if(settings.IsDisabled)
 			{
+				_logger.LogInformation(
+					"Уведомление {DeduplicationKey} не опубликовано: отправка отключена настройкой",
+					domainEvent.GetDeduplicationKey());
+
 				return false;
 			}
 
@@ -60,6 +68,10 @@ namespace Notifications.Infrastructure
 
 			if(isKeyRegistered && !settings.IsDuplicateAllowed)
 			{
+				_logger.LogInformation(
+					"Уведомление {DeduplicationKey} не опубликовано: оно уже отправлялось, повторные отправки запрещены настройкой",
+					deduplicationKey);
+
 				return false;
 			}
 
@@ -67,6 +79,11 @@ namespace Notifications.Infrastructure
 
 			if(message == null)
 			{
+				_logger.LogWarning(
+					"Уведомление {DeduplicationKey} не опубликовано: для события {DomainEventType} не построено сообщение",
+					deduplicationKey,
+					typeof(TDomainEvent).Name);
+
 				return false;
 			}
 

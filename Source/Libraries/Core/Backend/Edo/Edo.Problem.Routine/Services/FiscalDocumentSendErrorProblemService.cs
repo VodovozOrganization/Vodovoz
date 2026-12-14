@@ -1,4 +1,4 @@
-﻿using Edo.Common.Services;
+using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problem.Routine.Options;
 using MassTransit;
@@ -179,6 +179,8 @@ namespace Edo.Problem.Routine.Services
 				await _publishEndpoint.Publish(
 					new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTaskId },
 					cancellationToken);
+
+				await _unitOfWork.CommitAsync(cancellationToken);
 
 				_logger.LogInformation(
 					"Повторная отправка фискального документа с задачей {ReceiptEdoTaskId} успешно инициирована",
