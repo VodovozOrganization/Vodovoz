@@ -1,4 +1,4 @@
-﻿using Mailganer.Api.Client;
+using Mailganer.Api.Client;
 using Mailganer.Api.Client.Dto;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using RabbitMQ.EmailSending.Contracts;
 
 namespace EmailSend.Library.Consumers
 {
@@ -34,11 +35,11 @@ namespace EmailSend.Library.Consumers
 				recipients.Append(string.Join(", ", message.To.Select(recipient => recipient?.Email)));
 			}
 
-			_logger.LogInformation(
-				"Recieved message to send to recipients: {Recipients} with subject: \"{Subject}\", with {Attachmetscount} attachments",
-				recipients.ToString(),
-				message.Subject,
-				message.Attachments?.Count ?? 0);
+            _logger.LogInformation(
+            	"Recieved message to send to recipients: {Recipients} with subject: \"{Subject}\", with {AttachmentsCount} attachments",
+	            recipients.ToString(),
+	            message.Subject,
+	            message.Attachments?.Count ?? 0);
 
 			if(message.EventPayload == null)
 			{
@@ -52,8 +53,16 @@ namespace EmailSend.Library.Consumers
 			{
 				foreach(var email in emails)
 				{
-					await _mailganerClient.Send(email);
+					var sendResponse = await _mailganerClient.Send(email);
+
+					if(sendResponse.Status != "OK")
+					{
+						_logger.LogError("Произошла ошибка при отправке {Error}", sendResponse.Message);
+						throw new InvalidOperationException("Произошла ошибка при отправке");
+					}
 				}
+				
+				await context.RespondAsync(SentEmailResponse.Create(true));
 			}
 			catch(Exception e)
 			{
