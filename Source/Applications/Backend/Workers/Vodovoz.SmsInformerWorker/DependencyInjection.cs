@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Notifications.Delivery;
 using Notifications.Delivery.Max;
 using Notifications.Delivery.Sms;
+using Notifications.Delivery.Vk;
 using Sms.External.Interface;
 using Sms.External.SmsRu;
 using Vodovoz.Services;
@@ -31,6 +32,14 @@ namespace Vodovoz.SmsInformerWorker
 					new HttpClient { Timeout = options.Timeout },
 					options);
 			})
+			.AddScoped<INotificationChannel>(sp =>
+			{
+				var options = sp.GetRequiredService<IOptions<VkBotChannelOptions>>().Value;
+
+				return new VkBotNotificationChannel(
+					new HttpClient { Timeout = options.Timeout },
+					options);
+			})
 			.AddScoped<INotificationChannelSettings>(sp => sp.GetRequiredService<INotificationCascadeSettings>())
 			.AddScoped<INotificationCascade, NotificationCascade>()
 			;
@@ -38,6 +47,7 @@ namespace Vodovoz.SmsInformerWorker
 		public static IServiceCollection ConfigureSmsInformerWorker(this IServiceCollection services, HostBuilderContext context) => services
 			.Configure<SmsInformerOptions>(context.Configuration.GetSection(nameof(SmsInformerOptions)))
 			.Configure<MaxBotChannelOptions>(context.Configuration.GetSection(nameof(MaxBotChannelOptions)))
+			.Configure<VkBotChannelOptions>(context.Configuration.GetSection(nameof(VkBotChannelOptions)))
 			.Configure<SmsRuConfiguration>(context.Configuration.GetSection(nameof(SmsRuConfiguration)));
 	}
 }
