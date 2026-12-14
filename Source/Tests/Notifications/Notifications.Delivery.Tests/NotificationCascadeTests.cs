@@ -194,6 +194,48 @@ namespace Notifications.Delivery.Tests
 		}
 
 		[Fact]
+		public async Task DeliverAsync_SkippedChannels_AreNotCalled()
+		{
+			var max = new RecordingChannel(NotificationChannelKind.MaxBot, () => NotificationDeliveryResult.Sent("max-1"));
+			var vk = new RecordingChannel(NotificationChannelKind.VkBot, () => NotificationDeliveryResult.Sent("vk-1"));
+			var sms = new RecordingChannel(NotificationChannelKind.Sms);
+
+			var result = await CreateCascade(
+					new[]
+					{
+						NotificationChannelKind.MaxBot,
+						NotificationChannelKind.VkBot,
+						NotificationChannelKind.Sms
+					},
+					max,
+					vk,
+					sms)
+				.DeliverAsync(
+					Message(),
+					_recipient,
+					new[] { NotificationChannelKind.MaxBot, NotificationChannelKind.VkBot });
+
+			Assert.True(result.IsDelivered);
+			Assert.Equal(NotificationChannelKind.Sms, result.ChannelKind);
+			Assert.Equal(0, max.Calls);
+			Assert.Equal(0, vk.Calls);
+			Assert.Equal(1, sms.Calls);
+		}
+
+		[Fact]
+		public async Task DeliverAsync_AllChannelsSkipped_ReturnsExhausted()
+		{
+			var max = new RecordingChannel(NotificationChannelKind.MaxBot);
+
+			var result = await CreateCascade(new[] { NotificationChannelKind.MaxBot }, max)
+				.DeliverAsync(Message(), _recipient, new[] { NotificationChannelKind.MaxBot });
+
+			Assert.Equal(NotificationCascadeOutcome.Exhausted, result.Outcome);
+			Assert.Equal(0, max.Calls);
+			Assert.Empty(result.Attempts);
+		}
+
+		[Fact]
 		public async Task DeliverAsync_Cancelled_Throws()
 		{
 			var sms = new RecordingChannel(NotificationChannelKind.Sms);

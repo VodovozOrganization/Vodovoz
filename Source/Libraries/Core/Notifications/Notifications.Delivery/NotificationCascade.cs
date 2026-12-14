@@ -60,9 +60,17 @@ namespace Notifications.Delivery
 		}
 
 		/// <inheritdoc/>
+		public Task<NotificationCascadeResult> DeliverAsync(
+			NotificationDeliveryMessage message,
+			NotificationRecipient recipient,
+			CancellationToken cancellationToken = default) =>
+			DeliverAsync(message, recipient, null, cancellationToken);
+
+		/// <inheritdoc/>
 		public async Task<NotificationCascadeResult> DeliverAsync(
 			NotificationDeliveryMessage message,
 			NotificationRecipient recipient,
+			IReadOnlyCollection<NotificationChannelKind> skipChannels,
 			CancellationToken cancellationToken = default)
 		{
 			if(message is null)
@@ -98,6 +106,11 @@ namespace Notifications.Delivery
 			foreach(var channelKind in channelOrder)
 			{
 				cancellationToken.ThrowIfCancellationRequested();
+
+				if(skipChannels != null && skipChannels.Contains(channelKind))
+				{
+					continue;
+				}
 
 				if(!_channels.TryGetValue(channelKind, out var channel))
 				{
