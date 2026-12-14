@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using DateTimeHelpers;
@@ -16,7 +16,6 @@ using Telegram.GatewayApi.Client;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.SecureCodes;
-using Vodovoz.Infrastructure.WebApi.Caching.Redis.Services;
 using Vodovoz.Settings.SecureCodes;
 
 namespace SecureCodeSenderApi.Services
@@ -31,7 +30,7 @@ namespace SecureCodeSenderApi.Services
 		private readonly ITelegramGatewayApiClient _gatewayApiClient;
 		private readonly IEmailSecureCodeSender _emailSecureCodeSender;
 		private readonly ISmsSender _smsRuSendController;
-		private readonly IGarnetCacheService _garnetCacheService;
+		private readonly ISecureCodeSendAttemptLimiter _sendAttemptLimiter;
 
 		public SecureCodeHandler(
 			ILogger<SecureCodeHandler> logger,
@@ -42,7 +41,7 @@ namespace SecureCodeSenderApi.Services
 			ITelegramGatewayApiClient gatewayApiClient,
 			IEmailSecureCodeSender emailSecureCodeSender,
 			ISmsSender smsRuSendController,
-			IGarnetCacheService garnetCacheService)
+			ISecureCodeSendAttemptLimiter sendAttemptLimiter)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -53,7 +52,7 @@ namespace SecureCodeSenderApi.Services
 			_gatewayApiClient = gatewayApiClient ?? throw new ArgumentNullException(nameof(gatewayApiClient));
 			_emailSecureCodeSender = emailSecureCodeSender ?? throw new ArgumentNullException(nameof(emailSecureCodeSender));
 			_smsRuSendController = smsRuSendController ?? throw new ArgumentNullException(nameof(smsRuSendController));
-			_garnetCacheService = garnetCacheService ?? throw new ArgumentNullException(nameof(garnetCacheService));
+			_sendAttemptLimiter = sendAttemptLimiter ?? throw new ArgumentNullException(nameof(sendAttemptLimiter));
 		}
 		
 		/// <inheritdoc/>
@@ -214,24 +213,13 @@ namespace SecureCodeSenderApi.Services
 			SendSecureCodeDto sendSecureCodeDto,
 			string phoneNumber)
 		{
-			var cachedValue = await _garnetCacheService.GetStringAsync(sendSecureCodeDto.Target);
+			var attemptAllowed = await _sendAttemptLimiter.TryIncrementAsync(sendSecureCodeDto.Target);
 
-			if(!string.IsNullOrWhiteSpace(cachedValue))
+			if(!attemptAllowed)
 			{
-				var intValue = int.Parse(cachedValue);
-
-				if(intValue > _senderOptions.SendToTelegramAttemptsCountLimit)
-				{
-					_logger.LogWarning("Исчерпан лимит отправок в Телеграм по номеру {PhoneNumber}", phoneNumber);
-					return Result.Failure(
-						SecureCodeSenderErrors.CodeMaxSentAttemptsExceeded("Телеграм"));
-				}
-
-				await _garnetCacheService.SetStringAsync(sendSecureCodeDto.Target, (intValue + 1).ToString());
-			}
-			else
-			{
-				await _garnetCacheService.SetStringAsync(sendSecureCodeDto.Target, "1", DateTime.Today.LatestDayTime() - DateTime.Now);
+				_logger.LogWarning("Исчерпан лимит отправок в Телеграм по номеру {PhoneNumber}", phoneNumber);
+				return Result.Failure(
+					SecureCodeSenderErrors.CodeMaxSentAttemptsExceeded("Телеграм"));
 			}
 
 			return Result.Success();

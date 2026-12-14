@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using MassTransit;
 using MessageTransport;
 using Microsoft.Extensions.Configuration;
@@ -17,7 +17,7 @@ using Sms.External.SmsRu;
 using Telegram.GatewayApi.Client;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Infrastructure.Persistance;
-using Vodovoz.Infrastructure.WebApi.Caching.Redis;
+using Vodovoz.Infrastructure.WebApi.Caching.Garnet;
 using Vodovoz.Presentation.WebApi;
 
 namespace SecureCodeSenderApi
@@ -87,7 +87,8 @@ namespace SecureCodeSenderApi
 				.AddScoped(s => new PhoneValidator(PhoneFormat.RussiaOnlyShort))
 				.AddScoped<ISmsSender, SmsRuSendController>()
 				.AddTelegramGatewayApiClient(configuration)
-				.AddGarnetCaching(configuration)
+				.AddWebApiGarnetConnection()
+				.AddScoped<ISecureCodeSendAttemptLimiter, GarnetSecureCodeSendAttemptLimiter>()
 				;
 			
 			return services;
