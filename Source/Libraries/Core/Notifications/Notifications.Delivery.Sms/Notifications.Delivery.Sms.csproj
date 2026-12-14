@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Notifications.Delivery\Notifications.Delivery.csproj" />
-    <ProjectReference Include="..\..\..\Backend\Sms\Sms.External.Interface\Sms.External.Interface.csproj" />
+    <ProjectReference Include="..\..\..\Core\Backend\Sms\Sms.External.Interface\Sms.External.Interface.csproj" />
   </ItemGroup>
 
 </Project>
