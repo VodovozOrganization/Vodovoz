@@ -36,8 +36,6 @@ namespace Notifications.Delivery.Tests
 					NotificationChannelKind.MaxBot,
 					NotificationChannelKind.VkBot,
 					NotificationChannelKind.TelegramBot,
-					NotificationChannelKind.VkNotify,
-					NotificationChannelKind.MaxBusiness,
 					NotificationChannelKind.Sms
 				},
 				order);

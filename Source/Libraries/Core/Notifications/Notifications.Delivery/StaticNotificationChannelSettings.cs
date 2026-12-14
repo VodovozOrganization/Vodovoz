@@ -59,7 +59,9 @@ namespace Notifications.Delivery
 		public int MaxAttemptsPerChannel { get; }
 
 		/// <summary>
-		/// Порядок каскада по умолчанию из постановки задачи: MAX, ВК, Telegram, VK Notify, MAX для бизнеса, СМС
+		/// Порядок каскада по умолчанию: каналы, у которых сейчас есть публичный API.
+		/// VK Notify и MAX для бизнеса в него не входят: отправки по номеру телефона в их публичных API нет,
+		/// включать их в настройках имеет смысл только после подключения закрытых API по договору.
 		/// </summary>
 		public static StaticNotificationChannelSettings Default() =>
 			new StaticNotificationChannelSettings(
@@ -68,8 +70,6 @@ namespace Notifications.Delivery
 					NotificationChannelKind.MaxBot,
 					NotificationChannelKind.VkBot,
 					NotificationChannelKind.TelegramBot,
-					NotificationChannelKind.VkNotify,
-					NotificationChannelKind.MaxBusiness,
 					NotificationChannelKind.Sms
 				});
 	}
