@@ -1,4 +1,4 @@
-using NSubstitute;
+﻿using NSubstitute;
 using NSubstitute.ReturnsExtensions;
 using NUnit.Framework;
 using QS.Dialog;
@@ -549,12 +549,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
 			freeLoaderCheckerMock
-				.CanOrderPromoSetForNewClients(
-					Arg.Any<IUnitOfWork>(),
-					Arg.Any<int>(),
-					Arg.Any<bool>(),
-					Arg.Any<DeliveryPoint>(),
-					Arg.Any<IEnumerable<string>>())
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
 				.Returns(Result.Success());
 
 			// act
@@ -583,13 +578,12 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
 			freeLoaderCheckerMock
-				.CanOrderPromoSetForNewClients(
-					Arg.Any<IUnitOfWork>(),
-					Arg.Any<int>(),
-					Arg.Any<bool>(),
-					Arg.Any<DeliveryPoint>(),
-					Arg.Any<IEnumerable<string>>())
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
 				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(true);
 
 			// act
 			var res = orderUnderTest.CanAddPromotionalSet(promotionalSetMock, freeLoaderCheckerMock);
@@ -617,13 +611,12 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
 			freeLoaderCheckerMock
-				.CanOrderPromoSetForNewClients(
-					Arg.Any<IUnitOfWork>(),
-					Arg.Any<int>(),
-					Arg.Any<bool>(),
-					Arg.Any<DeliveryPoint>(),
-					Arg.Any<IEnumerable<string>>())
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
 				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(true);
 
 			// act
 			var res = orderUnderTest.CanAddPromotionalSet(promotionalSetMock, freeLoaderCheckerMock);
@@ -644,10 +637,19 @@ namespace VodovozBusinessTests.Domain.Orders
 			var promotionalSetMock = Substitute.For<PromotionalSet>();
 			promotionalSetMock.PromotionalSetForNewClients.Returns(true);
 
+			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
+			freeLoaderCheckerMock
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
+				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(false);
+
 			// act
 			var res = orderUnderTest.CanAddPromotionalSet(
 				promotionalSetMock,
-				Substitute.For<IFreeLoaderChecker>());
+				freeLoaderCheckerMock);
 
 			// assert
 			Assert.That(res, Is.False);

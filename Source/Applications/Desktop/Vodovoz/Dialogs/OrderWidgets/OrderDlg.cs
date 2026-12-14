@@ -1,4 +1,4 @@
-using Autofac;
+﻿using Autofac;
 using Core.Infrastructure;
 using CustomerNotifications.Contracts;
 using DriverApi.Contracts.V6;
@@ -2957,11 +2957,6 @@ namespace Vodovoz
 
 			if(hasPromoSetForNewClients)
 			{
-				if(Entity.SelfDelivery)
-				{
-					return Result.Failure(OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery);
-				}
-
 				var phones = new List<string>();
 
 				phones.AddRange(Entity.Client.Phones.Select(x => x.DigitsNumber));
@@ -2971,17 +2966,23 @@ namespace Vodovoz
 					phones.AddRange(Entity.DeliveryPoint.Phones.Select(x => x.DigitsNumber));
 				}
 
-				var freeLoaderCheckResult = _freeLoaderChecker.CanOrderPromoSetForNewClients(
-					UoW,
-					Entity.Id,
-					Entity.SelfDelivery,
-					DeliveryPoint,
-					phones);
+				var freeLoaderCheckResult = _freeLoaderChecker.CheckFreeLoaderOrder(new FreeLoaderCheckRequest
+				{
+					UnitOfWork = UoW,
+					OrderId = Entity.Id,
+					IsSelfDelivery = Entity.SelfDelivery,
+					DeliveryPoint = DeliveryPoint,
+					PhoneNumbers = phones
+				});
 
 				if(freeLoaderCheckResult.IsFailure)
 				{
+					if(!_freeLoaderChecker.CanOverride(freeLoaderCheckResult))
+					{
+						return freeLoaderCheckResult;
+					}
+
 					var message =
-						$"Найдены признаки халявщика:{Environment.NewLine}" +
 						$"{freeLoaderCheckResult.GetErrorsString()}" +
 						$"{Environment.NewLine}Продолжить сохранение заказа?";
 

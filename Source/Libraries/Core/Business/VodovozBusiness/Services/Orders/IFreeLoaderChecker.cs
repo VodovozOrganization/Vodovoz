@@ -11,23 +11,25 @@ namespace VodovozBusiness.Services.Orders
 	public interface IFreeLoaderChecker
 	{
 		/// <summary>
-		/// Проверка, можно ли заказать промонабор для новых клиентов на переданный адрес доставки
-		/// для указанных телефонных номеров
+		/// Проверка заказа на возможного халявщика
+		/// Самовывоз проверяется внутри метода и возвращает failure
 		/// </summary>
-		/// <param name="uow">unit of work</param>
-		/// <param name="orderId">Номер текущего заказа для исключения из выборки</param>
-		/// <param name="isSelfDelivery">Самовывоз или нет</param>
-		/// <param name="deliveryPoint">Информация об адресе доставки</param>
-		/// <param name="phoneNumbers">Телефоны для проверки в формате XXXXXXXXXX(только цифры)</param>
+		/// <param name="request">Данные заказа для проверки</param>
 		/// <returns>
-		/// <see cref="Result.IsSuccess"/> - может заказывать промик для новых клиентов,
-		/// <see cref="Result.Failure(Error)"/> - нет</returns>
-		Result CanOrderPromoSetForNewClients(
-			IUnitOfWork uow,
-			int orderId,
-			bool isSelfDelivery,
-			DeliveryPoint deliveryPoint,
-			IEnumerable<string> phoneNumbers);
+		/// <see cref="Result.IsSuccess"/> — можно применять промонабор;
+		/// <see cref="Result.Failure(Error)"/> — есть признаки халявщика или жёсткий запрет
+		/// </returns>
+		Result CheckFreeLoaderOrder(FreeLoaderCheckRequest request);
+
+		/// <summary>
+		/// Можно ли подтвердить оператором результат проверки
+		/// </summary>
+		/// <param name="result">Результат <see cref="CheckFreeLoaderOrder"/></param>
+		/// <returns>
+		/// <c>true</c> — результат можно подтвердить (успех или мягкое предупреждение);
+		/// <c>false</c> — жёсткий запрет, подтверждение невозможно
+		/// </returns>
+		bool CanOverride(Result result);
 
 		/// <summary>
 		/// Проверка на возможного халявщика для ИПЗ(можно ли заказывать промик для нового клиента).

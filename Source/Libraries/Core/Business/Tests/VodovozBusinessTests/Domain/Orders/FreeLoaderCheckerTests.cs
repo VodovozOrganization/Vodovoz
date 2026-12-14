@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
@@ -10,6 +10,7 @@ using Vodovoz.Domain.Client;
 using Vodovoz.EntityRepositories.Operations;
 using Vodovoz.Nodes;
 using VodovozBusiness.EntityRepositories.Orders;
+using VodovozBusiness.Services.Orders;
 
 namespace VodovozBusinessTests.Domain.Orders
 {
@@ -28,7 +29,7 @@ namespace VodovozBusinessTests.Domain.Orders
 		[TestCase(10, 2, true, 0, false)]
 		[TestCase(11, 2, false, 1, true)]
 		[TestCase(12, 2, false, 0, true)]
-		public void CanOrderPromoSetForNewClients_ByScenarioTable_ReturnsExpectedResult(
+		public void CheckFreeLoaderOrder_ByScenarioTable_ReturnsExpectedResult(
 			int scenarioNumber,
 			int counterpartyCardsCount,
 			bool addressAlreadyUsed,
@@ -55,6 +56,20 @@ namespace VodovozBusinessTests.Domain.Orders
 						? new[] { Substitute.For<FreeLoaderInfoNode>() }
 						: Array.Empty<FreeLoaderInfoNode>());
 
+			freeLoaderRepository
+				.GetPossibleFreeLoadersInfoByCounterpartyPhones(
+					uow,
+					Arg.Any<int>(),
+					Arg.Any<IEnumerable<string>>())
+				.Returns(Array.Empty<FreeLoaderInfoNode>());
+
+			freeLoaderRepository
+				.GetPossibleFreeLoadersInfoByDeliveryPointPhones(
+					uow,
+					Arg.Any<IEnumerable<int>>(),
+					Arg.Any<IEnumerable<string>>())
+				.Returns(Array.Empty<FreeLoaderInfoNode>());
+
 			var bottlesRepository = Substitute.For<IBottlesRepository>();
 			bottlesRepository
 				.GetBottlesDebtAtCounterparty(uow, Arg.Any<int?>(), Arg.Any<DateTime?>())
@@ -66,31 +81,35 @@ namespace VodovozBusinessTests.Domain.Orders
 				bottlesRepository);
 
 			// act
-			var result = checker.CanOrderPromoSetForNewClients(
-				uow,
-				0,
-				false,
-				deliveryPoint,
-				new[] { "9643424080" });
+			var result = checker.CheckFreeLoaderOrder(new FreeLoaderCheckRequest
+			{
+				UnitOfWork = uow,
+				OrderId = 0,
+				IsSelfDelivery = false,
+				DeliveryPoint = deliveryPoint,
+				PhoneNumbers = new[] { "9643424080" }
+			});
 
 			// assert
 			Assert.That(
 				result.IsSuccess,
 				Is.EqualTo(expectedResult),
 				$"Неверный результат для сценария №{scenarioNumber}");
+
+			Assert.That(
+				checker.CanOverride(result),
+				Is.True,
+				$"Результат сценария №{scenarioNumber} должен подтверждаться оператором");
 		}
 
 		[Test(Description = "Для самовывоза промонабор для новых клиентов всегда недоступен")]
-		public void CanOrderPromoSetForNewClients_WhenSelfDelivery_ReturnsFailure()
+		public void CheckFreeLoaderOrder_WhenSelfDelivery_ReturnsBlocked()
 		{
 			// arrange
 			var uow = Substitute.For<IUnitOfWork>();
 			var deliveryPoint = Substitute.For<DeliveryPoint>();
 
 			var freeLoaderRepository = Substitute.For<IFreeLoaderRepository>();
-			freeLoaderRepository
-				.GetCounterpartyIdsByPhones(uow, Arg.Any<IEnumerable<string>>())
-				.Returns(Array.Empty<int>());
 
 			var checker = new FreeLoaderChecker(
 				Substitute.For<ILogger<FreeLoaderChecker>>(),
@@ -98,18 +117,21 @@ namespace VodovozBusinessTests.Domain.Orders
 				Substitute.For<IBottlesRepository>());
 
 			// act
-			var result = checker.CanOrderPromoSetForNewClients(
-				uow,
-				0,
-				true,
-				deliveryPoint,
-				new[] { "9643424080" });
+			var result = checker.CheckFreeLoaderOrder(new FreeLoaderCheckRequest
+			{
+				UnitOfWork = uow,
+				OrderId = 0,
+				IsSelfDelivery = true,
+				DeliveryPoint = deliveryPoint,
+				PhoneNumbers = new[] { "9643424080" }
+			});
 
 			// assert
 			Assert.That(result.IsFailure, Is.True);
 			Assert.That(
 				result.Errors.Single(),
 				Is.EqualTo(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery));
+			Assert.That(checker.CanOverride(result), Is.False);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Data.Bindings.Collections.Generic;
@@ -2350,15 +2350,6 @@ namespace Vodovoz.Domain.Orders
 				return true;
 			}
 
-			if(SelfDelivery)
-			{
-				InteractiveService.ShowMessage(
-					ImportanceLevel.Warning,
-					Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery.Message);
-
-				return false;
-			}
-
 			var phoneNumbers = new List<string>();
 
 			if(Client != null)
@@ -2376,24 +2367,34 @@ namespace Vodovoz.Domain.Orders
 				phoneNumbers.Add(ContactPhone.DigitsNumber);
 			}
 
-			var freeLoaderCheckResult = freeLoaderChecker.CanOrderPromoSetForNewClients(
-				UoW,
-				Id,
-				SelfDelivery,
-				DeliveryPoint,
-				phoneNumbers);
-
-			if(freeLoaderCheckResult?.IsFailure == true)
+			var freeLoaderCheckResult = freeLoaderChecker.CheckFreeLoaderOrder(new FreeLoaderCheckRequest
 			{
-				var message =
-					$"Найдены признаки халявщика:{Environment.NewLine}" +
-					$"{freeLoaderCheckResult.GetErrorsString()}" +
-					$"{Environment.NewLine}Продолжить добавление промонабора?";
+				UnitOfWork = UoW,
+				OrderId = Id,
+				IsSelfDelivery = SelfDelivery,
+				DeliveryPoint = DeliveryPoint,
+				PhoneNumbers = phoneNumbers
+			});
 
-				return InteractiveService.Question(message);
+			if(freeLoaderCheckResult.IsSuccess)
+			{
+				return true;
 			}
 
-			return true;
+			var errorsString = freeLoaderCheckResult.GetErrorsString();
+
+			if(!freeLoaderChecker.CanOverride(freeLoaderCheckResult))
+			{
+				InteractiveService.ShowMessage(ImportanceLevel.Warning, errorsString);
+
+				return false;
+			}
+
+			var message =
+				$"{errorsString}" +
+				$"{Environment.NewLine}Продолжить добавление промонабора?";
+
+			return InteractiveService.Question(message);
 		}
 
 		private CounterpartyContract CreateServiceContractAddMasterNomenclature(
