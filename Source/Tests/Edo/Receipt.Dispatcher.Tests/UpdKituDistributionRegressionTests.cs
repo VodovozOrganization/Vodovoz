@@ -343,7 +343,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R1_4b_ExcludedGroup_NotWhole_BottlesReplacedFromPool_LinksKept()
+		public async Task R1_4b_GroupNotWholeByTrueMark_BottlesReplacedFromPool_LinksKept()
 		{
 			var f = new Scenario(2, 0, Enumerable.Range(1, 4), true);
 			var poolCodes = new[] { f.NewPoolCode(true), f.NewPoolCode(true) };
@@ -403,7 +403,7 @@ namespace Receipt.Dispatcher.Tests
 			var applyResult = await f.ReconcileAndApplyAsync(
 				(f.Groups[0], ProductInstanceStatusEnum.Disaggregated),
 				(f.Transport, ProductInstanceStatusEnum.Introduced));
-			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, applyResult.ExcludedGroupCodeIds, default);
+			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, applyResult.NotWholeGroupCodeIds, default);
 
 			Assert.True(f.IsDeleted(f.Groups[0]));
 			Assert.Empty(f.Codes.Where(x => x.GroupCode != null));
@@ -421,7 +421,7 @@ namespace Receipt.Dispatcher.Tests
 				(f.Groups[0], ProductInstanceStatusEnum.Introduced),
 				(f.Groups[1], ProductInstanceStatusEnum.Introduced),
 				(f.Transport, ProductInstanceStatusEnum.Disaggregated));
-			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, applyResult.ExcludedGroupCodeIds, default);
+			await f.Builder.BuildForOwnNeedUpdDocumentAsync(f.Task, applyResult.NotWholeGroupCodeIds, default);
 			await f.Service.DetachIncompleteTransportCodesAsync(f.Task, applyResult.RootTransportCodeIdsToDetach, default);
 
 			Assert.True(f.IsDeleted(f.Transport));

@@ -106,7 +106,7 @@ namespace Edo.Documents
 				}
 
 				documentEdoTask.UpdInventPositions.Clear();
-				await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.ExcludedGroupCodeIds, cancellationToken);
+				await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.NotWholeGroupCodeIds, cancellationToken);
 
 				// проверить коды в ЧЗ, не валидные снова заменить кодами из пула
 				trueMarkCodesChecker.ClearCache();
@@ -240,7 +240,7 @@ namespace Edo.Documents
 				return;
 			}
 
-			await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.ExcludedGroupCodeIds, cancellationToken);
+			await _updDocumentBuilder.BuildForOwnNeedUpdDocumentAsync(documentEdoTask, applyResult.NotWholeGroupCodeIds, cancellationToken);
 
 			var customerDocument = await SendDocument(documentEdoTask, applyResult.RootTransportCodeIdsToDetach, cancellationToken);
 			documentEdoTask.Status = EdoTaskStatus.InProgress;
@@ -352,7 +352,7 @@ namespace Edo.Documents
 			var isUpdOutdated = isWholeDocumentTransportCodeAffected || reconciliations
 				.Where(x => x.Code.IsTrueMarkGroupCode && (x.IsUnfit || x.ChildrenToUnlink.Any()))
 				.Select(x => x.Code.TrueMarkGroupCode.Id)
-				.Concat(applyResult.ExcludedGroupCodeIds)
+				.Concat(applyResult.NotWholeGroupCodeIds)
 				.Any(documentGroupCodeIds.Contains);
 
 			return (isUpdOutdated, applyResult);

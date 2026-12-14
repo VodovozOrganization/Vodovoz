@@ -60,7 +60,7 @@ namespace Edo.Documents.Services
 
 		public async Task BuildForOwnNeedUpdDocumentAsync(
 			DocumentEdoTask documentEdoTask,
-			IReadOnlyCollection<int> excludedGroupCodeIds,
+			IReadOnlyCollection<int> notWholeGroupCodeIds,
 			CancellationToken cancellationToken
 		)
 		{
@@ -83,7 +83,7 @@ namespace Edo.Documents.Services
 
 			var unprocessedCodes = documentEdoTask.Items.ToList();
 			var (groupCodesWithTaskItems, aggregateCodesWithBottlesInOtherOrders, groupCodeIdsWithKeptLinks) =
-				await SelectWholeGroupCodesAsync(documentEdoTask, excludedGroupCodeIds, unprocessedCodes, cancellationToken);
+				await SelectWholeGroupCodesAsync(documentEdoTask, notWholeGroupCodeIds, unprocessedCodes, cancellationToken);
 
 			// ---------------------------------------------------------------------
 			// алгоритм назначения кодов на товары в заказе
@@ -1023,7 +1023,7 @@ namespace Edo.Documents.Services
 			ISet<int> GroupCodeIdsWithKeptLinks
 		)> SelectWholeGroupCodesAsync(
 			DocumentEdoTask documentEdoTask,
-			IReadOnlyCollection<int> excludedGroupCodeIds,
+			IReadOnlyCollection<int> notWholeGroupCodeIds,
 			List<EdoTaskItem> unprocessedCodes,
 			CancellationToken cancellationToken)
 		{
@@ -1038,18 +1038,18 @@ namespace Edo.Documents.Services
 
 			await ResetTaskCodesUsedInOtherOrdersAsync(documentEdoTask, cancellationToken);
 
-			var groupCodesInActiveDocuments = await MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			var groupCodesInActiveDocuments = await FindAndMoveGroupCodesInActiveDocumentsAsync(
 				documentEdoTask,
 				groupCodesWithTaskItems,
 				groupCodesWithReplacedBottles,
 				unprocessedCodes,
 				cancellationToken);
 
-			var excludedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
-				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)),
+			var notWholeByTrueMarkGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				notWholeGroupCodeIds ?? throw new ArgumentNullException(nameof(notWholeGroupCodeIds)),
 				unprocessedCodes);
 
-			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
+			MoveAndLogGroupCodesWithBottlesInOtherOrders(
 				documentEdoTask,
 				aggregateCodesWithBottlesInOtherOrders,
 				groupCodesWithTaskItems,
@@ -1057,8 +1057,8 @@ namespace Edo.Documents.Services
 
 			// Связи упаковок с бутылками других заказов снимаются после распределения, их бутылки идут своими кодами
 			var groupCodeIdsWithKeptLinks = new HashSet<int>(groupCodesInActiveDocuments
-				.Concat(excludedGroupCodes)
-				.Concat(groupCodesWithReplacedBottles.Where(x => excludedGroupCodeIds.Contains(x.Id)))
+				.Concat(notWholeByTrueMarkGroupCodes)
+				.Concat(groupCodesWithReplacedBottles.Where(x => notWholeGroupCodeIds.Contains(x.Id)))
 				.Select(x => x.Id));
 			groupCodeIdsWithKeptLinks.ExceptWith(aggregateCodesWithBottlesInOtherOrders
 				.Where(x => x.Code.IsTrueMarkGroupCode)
@@ -1091,7 +1091,10 @@ namespace Edo.Documents.Services
 			}
 		}
 
-		private void MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
+		/// <summary>
+		/// Переносит в поштучный подбор упаковки, бутылка которых использована в другом заказе, и пишет решение в журнал
+		/// </summary>
+		private void MoveAndLogGroupCodesWithBottlesInOtherOrders(
 			DocumentEdoTask documentEdoTask,
 			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> aggregateCodesWithBottlesInOtherOrders,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
@@ -1138,7 +1141,11 @@ namespace Edo.Documents.Services
 			}
 		}
 
-		private async Task<IReadOnlyList<TrueMarkGroupCode>> MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+		/// <summary>
+		/// Переносит в поштучный подбор упаковки, указанные в действующих документах других задач,
+		/// и возвращает их вместе с такими же упаковками с заменёнными бутылками
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkGroupCode>> FindAndMoveGroupCodesInActiveDocumentsAsync(
 			DocumentEdoTask documentEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			IReadOnlyCollection<TrueMarkGroupCode> groupCodesWithReplacedBottles,

@@ -23,13 +23,13 @@ namespace Edo.Common.Aggregation
 		private TrueMarkAggregateCodeReconciliation(
 			TrueMarkAnyCode code,
 			bool isUnfit,
-			bool isExcludedFromDocument,
+			bool cannotBeSpecifiedWhole,
 			IEnumerable<TrueMarkAnyCode> childrenToUnlink,
 			IEnumerable<string> reasons)
 		{
 			Code = code;
 			IsUnfit = isUnfit;
-			IsExcludedFromDocument = isExcludedFromDocument;
+			CannotBeSpecifiedWhole = cannotBeSpecifiedWhole;
 			ChildrenToUnlink = childrenToUnlink.ToList();
 			Reasons = reasons.ToList();
 		}
@@ -58,7 +58,7 @@ namespace Edo.Common.Aggregation
 		/// <summary>
 		/// Агрегатный код нельзя указать в документе целиком, его связи при этом не меняются
 		/// </summary>
-		public bool IsExcludedFromDocument { get; }
+		public bool CannotBeSpecifiedWhole { get; }
 
 		/// <summary>
 		/// Вложенные коды, которые по ЧЗ числятся вне агрегатного кода
@@ -146,7 +146,7 @@ namespace Edo.Common.Aggregation
 
 			if(!ourOrganizationInns.Contains(answer.OwnerInn))
 			{
-				return Excluded(aggregateCode, "в ЧЗ принадлежит другой организации");
+				return NotWhole(aggregateCode, "в ЧЗ принадлежит другой организации");
 			}
 
 			return new TrueMarkAggregateCodeReconciliation(
@@ -166,7 +166,7 @@ namespace Edo.Common.Aggregation
 		{
 			if(answer is null)
 			{
-				return Excluded(aggregateCode, "в ЧЗ нет данных");
+				return NotWhole(aggregateCode, "в ЧЗ нет данных");
 			}
 
 			if(answer.Status.HasValue && _unfitStatuses.Contains(answer.Status.Value))
@@ -178,7 +178,7 @@ namespace Edo.Common.Aggregation
 			{
 				var statusName = answer.Status?.ToString() ?? "не распознан";
 
-				return Excluded(aggregateCode, $"в ЧЗ статус {statusName}");
+				return NotWhole(aggregateCode, $"в ЧЗ статус {statusName}");
 			}
 
 			var reasons = new List<string>();
@@ -193,7 +193,7 @@ namespace Edo.Common.Aggregation
 				reasons.Add("в ЧЗ не указан владелец");
 			}
 
-			return reasons.Any() ? Excluded(aggregateCode, reasons.ToArray()) : null;
+			return reasons.Any() ? NotWhole(aggregateCode, reasons.ToArray()) : null;
 		}
 
 		/// <summary>
@@ -234,9 +234,9 @@ namespace Edo.Common.Aggregation
 					outsideReasons.Concat(mismatchReasons).Append("в ЧЗ в ней нет ни одного нашего кода").ToArray());
 			}
 
-			var isExcludedFromDocument = incompleteReasons.Any() || mismatchReasons.Any();
+			var cannotBeSpecifiedWhole = incompleteReasons.Any() || mismatchReasons.Any();
 
-			if(!childrenToUnlink.Any() && !isExcludedFromDocument)
+			if(!childrenToUnlink.Any() && !cannotBeSpecifiedWhole)
 			{
 				return null;
 			}
@@ -244,7 +244,7 @@ namespace Edo.Common.Aggregation
 			return new TrueMarkAggregateCodeReconciliation(
 				aggregateCode,
 				false,
-				isExcludedFromDocument,
+				cannotBeSpecifiedWhole,
 				childrenToUnlink,
 				outsideReasons.Concat(incompleteReasons).Concat(mismatchReasons));
 		}
@@ -280,7 +280,7 @@ namespace Edo.Common.Aggregation
 		private static TrueMarkAggregateCodeReconciliation Unfit(TrueMarkAnyCode aggregateCode, params string[] reasons) =>
 			new TrueMarkAggregateCodeReconciliation(aggregateCode, true, false, Array.Empty<TrueMarkAnyCode>(), reasons);
 
-		private static TrueMarkAggregateCodeReconciliation Excluded(TrueMarkAnyCode aggregateCode, params string[] reasons) =>
+		private static TrueMarkAggregateCodeReconciliation NotWhole(TrueMarkAnyCode aggregateCode, params string[] reasons) =>
 			new TrueMarkAggregateCodeReconciliation(aggregateCode, false, true, Array.Empty<TrueMarkAnyCode>(), reasons);
 	}
 }

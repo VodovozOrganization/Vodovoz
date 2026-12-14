@@ -398,7 +398,7 @@ namespace Edo.Documents
 				_logger,
 				cancellationToken);
 
-			MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+			MoveGroupCodesNotWholeByTrueMarkToIndividualSelection(
 				documentEdoTask,
 				aggregateCodeReconciliations,
 				groupCodesWithTaskItems,
@@ -411,23 +411,23 @@ namespace Edo.Documents
 				cancellationToken);
 		}
 
-		private void MoveGroupCodesExcludedFromDocumentToIndividualSelection(
+		private void MoveGroupCodesNotWholeByTrueMarkToIndividualSelection(
 			DocumentEdoTask documentEdoTask,
 			IReadOnlyList<TrueMarkAggregateCodeReconciliation> aggregateCodeReconciliations,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes)
 		{
-			var excludedGroupCodes = aggregateCodeReconciliations
-				.Where(x => x.IsExcludedFromDocument && x.Code.IsTrueMarkGroupCode)
+			var notWholeGroupCodes = aggregateCodeReconciliations
+				.Where(x => x.CannotBeSpecifiedWhole && x.Code.IsTrueMarkGroupCode)
 				.ToDictionary(x => x.Code.TrueMarkGroupCode.Id);
 
 			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
-				excludedGroupCodes.Keys,
+				notWholeGroupCodes.Keys,
 				unprocessedCodes);
 
 			foreach(var groupCode in movedGroupCodes)
 			{
-				var reconciliation = excludedGroupCodes[groupCode.Id];
+				var reconciliation = notWholeGroupCodes[groupCode.Id];
 
 				_logger.LogInformation(
 					"Агрегатный код {AggregateCode} ({AggregateKind}) не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",

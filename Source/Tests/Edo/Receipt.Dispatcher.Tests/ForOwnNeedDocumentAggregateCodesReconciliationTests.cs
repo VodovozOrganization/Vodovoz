@@ -46,7 +46,7 @@ namespace Receipt.Dispatcher.Tests
 		private readonly IPublishEndpoint _publishEndpoint = Substitute.For<IPublishEndpoint>();
 		private readonly ITrueMarkCodesPool _pool = Substitute.For<ITrueMarkCodesPool>();
 		private readonly ITrueMarkApiClient _itemsTrueMarkApi = Substitute.For<ITrueMarkApiClient>();
-		private readonly List<IReadOnlyCollection<int>> _buildExcludedGroupCodeIds = new List<IReadOnlyCollection<int>>();
+		private readonly List<IReadOnlyCollection<int>> _buildNotWholeGroupCodeIds = new List<IReadOnlyCollection<int>>();
 		private readonly TrueMarkGroupCode _group = new TrueMarkGroupCode { Id = 1, GTIN = "group-gtin", SerialNumber = "group-1" };
 		private readonly DocumentEdoTask _task;
 		private readonly EdoTaskItemTrueMarkStatusProvider _statusProvider;
@@ -73,12 +73,12 @@ namespace Receipt.Dispatcher.Tests
 				.When(x => x.BuildForOwnNeedUpdDocumentAsync(_task, Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>()))
 				.Do(call =>
 				{
-					var excludedGroupCodeIds = call.ArgAt<IReadOnlyCollection<int>>(1).ToList();
-					_buildExcludedGroupCodeIds.Add(excludedGroupCodeIds);
+					var notWholeGroupCodeIds = call.ArgAt<IReadOnlyCollection<int>>(1).ToList();
+					_buildNotWholeGroupCodeIds.Add(notWholeGroupCodeIds);
 
 					if(_task.Upd == null)
 					{
-						_task.Upd = CreateUpd(isGroupWhole: !excludedGroupCodeIds.Contains(_group.Id));
+						_task.Upd = CreateUpd(isGroupWhole: !notWholeGroupCodeIds.Contains(_group.Id));
 					}
 				});
 
@@ -113,7 +113,7 @@ namespace Receipt.Dispatcher.Tests
 
 			await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
 
-			Assert.Empty(Assert.Single(_buildExcludedGroupCodeIds));
+			Assert.Empty(Assert.Single(_buildNotWholeGroupCodeIds));
 			await _hierarchyService.Received(1).ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
 				Arg.Any<IDictionary<string, EdoTaskItemTrueMarkStatus>>(),
@@ -122,14 +122,14 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R5_UnfitGroupInActiveDocument_ExcludedBeforeFirstBuild_OneBuild()
+		public async Task R5_UnfitGroupInActiveDocument_NotWholeBeforeFirstBuild_OneBuild()
 		{
 			UseReconciliation(Unfit());
-			UseApplyResult(excludedGroupCodeIds: new[] { _group.Id });
+			UseApplyResult(notWholeGroupCodeIds: new[] { _group.Id });
 
 			await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
 
-			Assert.Equal(new[] { _group.Id }, Assert.Single(_buildExcludedGroupCodeIds));
+			Assert.Equal(new[] { _group.Id }, Assert.Single(_buildNotWholeGroupCodeIds));
 			Assert.Equal(1, PublishedCount<OrderDocumentSendEvent>());
 		}
 
@@ -153,7 +153,7 @@ namespace Receipt.Dispatcher.Tests
 					() => _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default));
 			}
 
-			Assert.Equal(6, _buildExcludedGroupCodeIds.Count);
+			Assert.Equal(6, _buildNotWholeGroupCodeIds.Count);
 			Assert.Equal(isSent ? 1 : 0, PublishedCount<OrderDocumentSendEvent>());
 			await _hierarchyService.Received(1).ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
@@ -232,7 +232,7 @@ namespace Receipt.Dispatcher.Tests
 
 			await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
 
-			Assert.Single(_buildExcludedGroupCodeIds);
+			Assert.Single(_buildNotWholeGroupCodeIds);
 			await _itemsTrueMarkApi.DidNotReceive().GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>());
 			await _hierarchyService.DidNotReceive().ReconcileAggregateCodesAsync(
 				Arg.Any<IEnumerable<TrueMarkAnyCode>>(),
@@ -252,7 +252,7 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.NotNull(_task.Upd);
 			Assert.NotSame(staleUpd, _task.Upd);
-			Assert.Single(_buildExcludedGroupCodeIds);
+			Assert.Single(_buildNotWholeGroupCodeIds);
 			Assert.Equal(1, PublishedCount<OrderDocumentSendEvent>());
 		}
 
@@ -267,18 +267,18 @@ namespace Receipt.Dispatcher.Tests
 			await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
 
 			Assert.Same(upd, _task.Upd);
-			Assert.Single(_buildExcludedGroupCodeIds);
+			Assert.Single(_buildNotWholeGroupCodeIds);
 		}
 
 		[Fact]
-		public async Task R1_4d_PalletExcludedFromDocument_RootDetachedBeforeSending_WithoutRebuild()
+		public async Task R1_4d_PalletNotWhole_RootDetachedBeforeSending_WithoutRebuild()
 		{
 			UseReconciliation(Fit());
 			UseApplyResult(rootTransportCodeIdsToDetach: new[] { 100 });
 
 			await _handler.HandleNewForOwnNeedsFormalDocument(_task, _statusProvider, default);
 
-			Assert.Single(_buildExcludedGroupCodeIds);
+			Assert.Single(_buildNotWholeGroupCodeIds);
 			await _transportCodeService.Received(1).DetachIncompleteTransportCodesAsync(
 				_task, Arg.Is<IReadOnlyCollection<int>>(x => x.SequenceEqual(new[] { 100 })), Arg.Any<CancellationToken>());
 		}
@@ -297,7 +297,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Null(_task.Upd);
 			Assert.Equal(DocumentEdoTaskStage.New, _task.Stage);
 			Assert.Equal(EdoTaskStatus.New, _task.Status);
-			Assert.Empty(_buildExcludedGroupCodeIds);
+			Assert.Empty(_buildNotWholeGroupCodeIds);
 			Assert.Equal(_task.Id, Assert.Single(Published<DocumentTaskCreatedEvent>()).Id);
 			await _transportCodeService.DidNotReceive().DetachIncompleteTransportCodesAsync(
 				Arg.Any<DocumentEdoTask>(), Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>());
@@ -472,11 +472,11 @@ namespace Receipt.Dispatcher.Tests
 					? new[] { reconciliation }
 					: Array.Empty<TrueMarkAggregateCodeReconciliation>());
 
-		private void UseApplyResult(int[] excludedGroupCodeIds = null, int[] rootTransportCodeIdsToDetach = null) =>
+		private void UseApplyResult(int[] notWholeGroupCodeIds = null, int[] rootTransportCodeIdsToDetach = null) =>
 			_hierarchyService.ApplyAggregateCodesReconciliationAsync(
 					_uow, Arg.Any<IEnumerable<TrueMarkAggregateCodeReconciliation>>(), _task.Id, Arg.Any<int?>(), Arg.Any<CancellationToken>())
 				.Returns(new TrueMarkAggregateCodesReconciliationApplyResult(
-					excludedGroupCodeIds ?? new int[0],
+					notWholeGroupCodeIds ?? new int[0],
 					rootTransportCodeIdsToDetach ?? new int[0]));
 
 		private static TrueMarkTaskValidationResult ValidResult() =>

@@ -231,7 +231,7 @@ namespace Edo.Common.Services
 			var conflicts = reconciliations
 				.Where(x => x.IsUnfit
 					|| x.ChildrenToUnlink.Any()
-					|| (x.IsExcludedFromDocument
+					|| (x.CannotBeSpecifiedWhole
 						&& x.Code.IsTrueMarkTransportCode
 						&& wholeDocumentRootTransportCodeIds.Contains(x.Code.TrueMarkTransportCode.Id)))
 				.SelectMany(x =>

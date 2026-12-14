@@ -372,11 +372,11 @@ namespace Edo.Common.Services
 				orderId,
 				cancellationToken);
 
-			var excludedCodes = reconciliationList
-				.Where(x => !x.IsUnfit && x.IsExcludedFromDocument)
+			var notWholeCodes = reconciliationList
+				.Where(x => !x.IsUnfit && x.CannotBeSpecifiedWhole)
 				.ToList();
 
-			foreach(var reconciliation in excludedCodes)
+			foreach(var reconciliation in notWholeCodes)
 			{
 				_logger.LogInformation(
 					"Агрегатный код {AggregateCode} ({AggregateKind}) не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
@@ -388,10 +388,10 @@ namespace Edo.Common.Services
 			}
 
 			return new TrueMarkAggregateCodesReconciliationApplyResult(
-				keptGroupCodeIds.Concat(excludedCodes
+				keptGroupCodeIds.Concat(notWholeCodes
 					.Where(x => x.Code.IsTrueMarkGroupCode)
 					.Select(x => x.Code.TrueMarkGroupCode.Id)),
-				excludedCodes
+				notWholeCodes
 					.Where(x => x.Code.IsTrueMarkTransportCode)
 					.Select(x => x.Code.TrueMarkTransportCode.Id));
 		}

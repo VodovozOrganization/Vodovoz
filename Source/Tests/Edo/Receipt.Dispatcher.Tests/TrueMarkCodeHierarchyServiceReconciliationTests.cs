@@ -105,7 +105,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Null(unfitGroup.ParentTransportCodeId);
 			Assert.Equal(new[] { neighbourGroup }, pallet.InnerGroupCodes);
 			Assert.All(neighbourGroup.InnerIdentificationCodes, x => Assert.Equal(neighbourGroup.Id, x.ParentGroupCodeId));
-			Assert.Empty(result.ExcludedGroupCodeIds);
+			Assert.Empty(result.NotWholeGroupCodeIds);
 			Assert.Empty(result.RootTransportCodeIdsToDetach);
 		}
 
@@ -123,7 +123,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Null(group.ParentTransportCodeId);
 			Assert.Empty(pallet.InnerGroupCodes);
 			Assert.All(group.InnerIdentificationCodes, x => Assert.Equal(group.Id, x.ParentGroupCodeId));
-			Assert.Empty(result.ExcludedGroupCodeIds);
+			Assert.Empty(result.NotWholeGroupCodeIds);
 			Assert.Empty(result.RootTransportCodeIdsToDetach);
 		}
 
@@ -140,7 +140,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task R5_UnfitGroupInActiveDocumentOfAnotherTask_ExcludedNotDeleted()
+		public async Task R5_UnfitGroupInActiveDocumentOfAnotherTask_NotWholeNotDeleted()
 		{
 			var group = Group();
 			Answer(group, ProductInstanceStatusEnum.Disaggregation);
@@ -149,7 +149,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = await ReconcileAndApplyAsync(group);
 
 			Assert.Empty(_deleted);
-			Assert.Equal(new[] { group.Id }, result.ExcludedGroupCodeIds);
+			Assert.Equal(new[] { group.Id }, result.NotWholeGroupCodeIds);
 			Assert.All(group.InnerIdentificationCodes, x => Assert.Equal(group.Id, x.ParentGroupCodeId));
 		}
 
@@ -170,7 +170,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Null(bottles[2].ParentGroupCodeId);
 			Assert.Equal(bottles.Take(2), group.InnerIdentificationCodes);
 			Assert.All(bottles.Take(2), x => Assert.Equal(group.Id, x.ParentGroupCodeId));
-			Assert.Empty(result.ExcludedGroupCodeIds);
+			Assert.Empty(result.NotWholeGroupCodeIds);
 		}
 
 		[Fact]
@@ -200,11 +200,11 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Empty(_deleted);
 			Assert.Equal(new[] { pallet.Id }, result.RootTransportCodeIdsToDetach);
 			Assert.Equal(pallet.Id, group.ParentTransportCodeId);
-			Assert.Empty(result.ExcludedGroupCodeIds);
+			Assert.Empty(result.NotWholeGroupCodeIds);
 		}
 
 		[Fact]
-		public async Task R1_4b_GroupWithIncompleteAnswer_Excluded_LinksKept()
+		public async Task R1_4b_GroupWithIncompleteAnswer_NotWhole_LinksKept()
 		{
 			var group = Group();
 			Answer(group, ProductInstanceStatusEnum.Emitted);
@@ -212,7 +212,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = await ReconcileAndApplyAsync(group);
 
 			Assert.Empty(_deleted);
-			Assert.Equal(new[] { group.Id }, result.ExcludedGroupCodeIds);
+			Assert.Equal(new[] { group.Id }, result.NotWholeGroupCodeIds);
 			Assert.All(group.InnerIdentificationCodes, x => Assert.Equal(group.Id, x.ParentGroupCodeId));
 		}
 
@@ -228,7 +228,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var request = Assert.Single(_requests);
 			Assert.Equal(new[] { group.IdentificationCode, pallet.RawCode }.OrderBy(x => x), request.OrderBy(x => x));
-			Assert.All(result, x => Assert.False(x.IsUnfit || x.IsExcludedFromDocument || x.ChildrenToUnlink.Any()));
+			Assert.All(result, x => Assert.False(x.IsUnfit || x.CannotBeSpecifiedWhole || x.ChildrenToUnlink.Any()));
 		}
 
 		[Fact]
@@ -257,13 +257,13 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var pallet = Pallet();
 			var unfitGroup = Group(pallet);
-			var excludedGroup = Group(pallet);
+			var notWholeGroup = Group(pallet);
 			Answer(unfitGroup, ProductInstanceStatusEnum.Disaggregation);
-			Answer(excludedGroup, ProductInstanceStatusEnum.Emitted);
+			Answer(notWholeGroup, ProductInstanceStatusEnum.Emitted);
 			Answer(pallet, ProductInstanceStatusEnum.Introduced, Enumerable.Empty<string>());
 
 			var result = await _service.ReconcileAggregateCodesAsync(
-				new TrueMarkAnyCode[] { unfitGroup, excludedGroup, pallet },
+				new TrueMarkAnyCode[] { unfitGroup, notWholeGroup, pallet },
 				Known(),
 				default);
 
@@ -283,7 +283,7 @@ namespace Receipt.Dispatcher.Tests
 				},
 				conflictsWithRoot.Conflicts);
 			Assert.Empty(_deleted);
-			Assert.Equal(new[] { unfitGroup, excludedGroup }, pallet.InnerGroupCodes);
+			Assert.Equal(new[] { unfitGroup, notWholeGroup }, pallet.InnerGroupCodes);
 			Assert.DoesNotContain(_uow.ReceivedCalls(), x => x.GetMethodInfo().Name == nameof(IUnitOfWork.SaveAsync));
 		}
 

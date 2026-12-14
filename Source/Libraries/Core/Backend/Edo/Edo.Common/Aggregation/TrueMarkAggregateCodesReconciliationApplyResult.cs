@@ -11,14 +11,14 @@ namespace Edo.Common.Aggregation
 		/// <summary>
 		/// Результат применения сверки
 		/// </summary>
-		/// <param name="excludedGroupCodeIds">Id групповых кодов, которые нельзя указать целиком</param>
+		/// <param name="notWholeGroupCodeIds">Id групповых кодов, которые нельзя указать целиком</param>
 		/// <param name="rootTransportCodeIdsToDetach">Id корневых транспортных кодов, которые нельзя указать в документе</param>
 		public TrueMarkAggregateCodesReconciliationApplyResult(
-			IEnumerable<int> excludedGroupCodeIds,
+			IEnumerable<int> notWholeGroupCodeIds,
 			IEnumerable<int> rootTransportCodeIdsToDetach)
 		{
-			ExcludedGroupCodeIds = new HashSet<int>(
-				excludedGroupCodeIds ?? throw new ArgumentNullException(nameof(excludedGroupCodeIds)));
+			NotWholeGroupCodeIds = new HashSet<int>(
+				notWholeGroupCodeIds ?? throw new ArgumentNullException(nameof(notWholeGroupCodeIds)));
 			RootTransportCodeIdsToDetach = new HashSet<int>(
 				rootTransportCodeIdsToDetach ?? throw new ArgumentNullException(nameof(rootTransportCodeIdsToDetach)));
 		}
@@ -26,7 +26,7 @@ namespace Edo.Common.Aggregation
 		/// <summary>
 		/// Id групповых кодов, которые нельзя указать целиком
 		/// </summary>
-		public IReadOnlyCollection<int> ExcludedGroupCodeIds { get; }
+		public IReadOnlyCollection<int> NotWholeGroupCodeIds { get; }
 
 		/// <summary>
 		/// Id корневых транспортных кодов, которые нельзя указать в документе: в их дереве есть транспортный код,

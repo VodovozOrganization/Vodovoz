@@ -40,57 +40,57 @@ namespace Receipt.Dispatcher.Tests
 		[InlineData(null)]
 		[InlineData(ProductInstanceStatusEnum.Emitted)]
 		[InlineData(ProductInstanceStatusEnum.Applied)]
-		public void R1_4b_UnconfirmedStatus_ExcludedIncompleteAnswer(ProductInstanceStatusEnum? status)
+		public void R1_4b_UnconfirmedStatus_NotWholeIncompleteAnswer(ProductInstanceStatusEnum? status)
 		{
 			var group = Group(2);
 			Answer(group, status, group.InnerIdentificationCodes.Select(x => x.IdentificationCode));
 
 			var result = Classify(group);
 
-			AssertExcluded(result);
+			AssertNotWhole(result);
 		}
 
 		[Fact]
-		public void R1_4b_NoAnswerRow_ExcludedIncompleteAnswer()
+		public void R1_4b_NoAnswerRow_NotWholeIncompleteAnswer()
 		{
 			var group = Group(2);
 
 			var result = Classify(group);
 
-			AssertExcluded(result, "в ЧЗ нет данных");
+			AssertNotWhole(result, "в ЧЗ нет данных");
 		}
 
 		[Fact]
-		public void R1_4b_EmptyComposition_ExcludedIncompleteAnswer()
+		public void R1_4b_EmptyComposition_NotWholeIncompleteAnswer()
 		{
 			var group = Group(2);
 			Answer(group, ProductInstanceStatusEnum.Introduced, Enumerable.Empty<string>());
 
 			var result = Classify(group);
 
-			AssertExcluded(result);
+			AssertNotWhole(result);
 		}
 
 		[Fact]
-		public void R1_4b_EmptyOwner_ExcludedIncompleteAnswer()
+		public void R1_4b_EmptyOwner_NotWholeIncompleteAnswer()
 		{
 			var group = Group(2);
 			Answer(group, ProductInstanceStatusEnum.Introduced, group.InnerIdentificationCodes.Select(x => x.IdentificationCode), ownerInn: "");
 
 			var result = Classify(group);
 
-			AssertExcluded(result);
+			AssertNotWhole(result);
 		}
 
 		[Fact]
-		public void R1_4b_ForeignOwner_ExcludedForeignOwner()
+		public void R1_4b_ForeignOwner_NotWholeForeignOwner()
 		{
 			var group = Group(2);
 			Answer(group, ProductInstanceStatusEnum.Introduced, group.InnerIdentificationCodes.Select(x => x.IdentificationCode), _foreignInn);
 
 			var result = Classify(group);
 
-			AssertExcluded(result, "в ЧЗ принадлежит другой организации");
+			AssertNotWhole(result, "в ЧЗ принадлежит другой организации");
 		}
 
 		[Theory]
@@ -104,7 +104,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = Classify(aggregateCode);
 
 			Assert.False(result.IsUnfit);
-			Assert.False(result.IsExcludedFromDocument);
+			Assert.False(result.CannotBeSpecifiedWhole);
 			Assert.Empty(result.ChildrenToUnlink);
 			Assert.Empty(result.Reasons);
 		}
@@ -120,13 +120,13 @@ namespace Receipt.Dispatcher.Tests
 			var result = Classify(group);
 
 			Assert.False(result.IsUnfit);
-			Assert.False(result.IsExcludedFromDocument);
+			Assert.False(result.CannotBeSpecifiedWhole);
 			Assert.Same(bottles[2], Assert.Single(result.ChildrenToUnlink).TrueMarkIdentificationCode);
 			Assert.Equal($"в ЧЗ код {bottles[2].IdentificationCode} числится вне упаковки", Assert.Single(result.Reasons));
 		}
 
 		[Fact]
-		public void OurCodeWithoutStatusAndNotInComposition_ExcludedIncompleteAnswer()
+		public void OurCodeWithoutStatusAndNotInComposition_NotWholeIncompleteAnswer()
 		{
 			var group = Group(3);
 			var bottles = group.InnerIdentificationCodes.ToArray();
@@ -134,11 +134,11 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = Classify(group);
 
-			AssertExcluded(result);
+			AssertNotWhole(result);
 		}
 
 		[Fact]
-		public void OurCodeWithStatusPointingToAggregateButNotInComposition_ExcludedIncompleteAnswer()
+		public void OurCodeWithStatusPointingToAggregateButNotInComposition_NotWholeIncompleteAnswer()
 		{
 			var group = Group(3);
 			var bottles = group.InnerIdentificationCodes.ToArray();
@@ -147,11 +147,11 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = Classify(group);
 
-			AssertExcluded(result);
+			AssertNotWhole(result);
 		}
 
 		[Fact]
-		public void ExtraCodeInComposition_ExcludedCompositionMismatch()
+		public void ExtraCodeInComposition_NotWholeCompositionMismatch()
 		{
 			var group = Group(2);
 			Answer(
@@ -161,7 +161,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = Classify(group);
 
-			AssertExcluded(result, "в ЧЗ в составе есть код unknown-bottle, которого нет в нашей базе");
+			AssertNotWhole(result, "в ЧЗ в составе есть код unknown-bottle, которого нет в нашей базе");
 		}
 
 		[Fact]
@@ -188,7 +188,7 @@ namespace Receipt.Dispatcher.Tests
 			var result = Classify(group);
 
 			Assert.False(result.IsUnfit);
-			Assert.False(result.IsExcludedFromDocument);
+			Assert.False(result.CannotBeSpecifiedWhole);
 			Assert.Empty(result.ChildrenToUnlink);
 			Assert.Empty(result.Reasons);
 		}
@@ -216,7 +216,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public void R1_4d_PalletWithoutComposition_ExcludedIncompleteAnswer()
+		public void R1_4d_PalletWithoutComposition_NotWholeIncompleteAnswer()
 		{
 			var pallet = Pallet();
 			pallet.AddInnerGroupCode(Group(2));
@@ -224,7 +224,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = Classify(pallet);
 
-			AssertExcluded(result, "в ЧЗ нет состава паллеты");
+			AssertNotWhole(result, "в ЧЗ нет состава паллеты");
 		}
 
 		[Fact]
@@ -237,7 +237,7 @@ namespace Receipt.Dispatcher.Tests
 
 			var result = Classify(group);
 
-			AssertExcluded(result, $"в ЧЗ нет данных о вложенном коде {bottles[2].IdentificationCode}");
+			AssertNotWhole(result, $"в ЧЗ нет данных о вложенном коде {bottles[2].IdentificationCode}");
 		}
 
 		private TrueMarkAggregateCodeReconciliation Classify(TrueMarkAnyCode aggregateCode) =>
@@ -247,10 +247,10 @@ namespace Receipt.Dispatcher.Tests
 				_itemsStatuses,
 				new[] { _sellerInn, _otherOurInn });
 
-		private static void AssertExcluded(TrueMarkAggregateCodeReconciliation result, string expectedReason = null)
+		private static void AssertNotWhole(TrueMarkAggregateCodeReconciliation result, string expectedReason = null)
 		{
 			Assert.False(result.IsUnfit);
-			Assert.True(result.IsExcludedFromDocument);
+			Assert.True(result.CannotBeSpecifiedWhole);
 			Assert.Empty(result.ChildrenToUnlink);
 
 			if(expectedReason is null)

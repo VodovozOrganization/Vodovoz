@@ -607,7 +607,7 @@ namespace Edo.Receipt.Dispatcher
 				_trueMarkCodeRepository,
 				_logger,
 				cancellationToken);
-			var groupCodesWithBottlesInOtherOrders = await MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
+			var groupCodesWithBottlesInOtherOrders = await FindAndMoveGroupCodesWithBottlesInOtherOrdersAsync(
 				receiptEdoTask,
 				groupCodesWithTaskItems,
 				unprocessedCodes,
@@ -919,7 +919,7 @@ namespace Edo.Receipt.Dispatcher
 		/// Связи в нашей базе снимаются после распределения кодов по позициям
 		/// </summary>
 		private async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
-			MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelectionAsync(
+			FindAndMoveGroupCodesWithBottlesInOtherOrdersAsync(
 			ReceiptEdoTask receiptEdoTask,
 			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			List<EdoTaskItem> unprocessedCodes,
