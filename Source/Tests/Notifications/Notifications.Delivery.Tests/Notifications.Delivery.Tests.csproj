@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery\Notifications.Delivery.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Max\Notifications.Delivery.Max.csproj" />
     <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Sms\Notifications.Delivery.Sms.csproj" />
   </ItemGroup>
 

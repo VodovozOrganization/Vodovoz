@@ -1,7 +1,10 @@
 using System;
+using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Notifications.Delivery;
+using Notifications.Delivery.Max;
 using Notifications.Delivery.Sms;
 using Sms.External.Interface;
 using Sms.External.SmsRu;
@@ -20,12 +23,21 @@ namespace Vodovoz.SmsInformerWorker
 			.AddSingleton<ISmsBalanceNotifier, SmsRuSendController>()
 			.AddSingleton<Func<DateTime>>(_ => () => DateTime.UtcNow)
 			.AddScoped<INotificationChannel, SmsNotificationChannel>()
+			.AddScoped<INotificationChannel>(sp =>
+			{
+				var options = sp.GetRequiredService<IOptions<MaxBotChannelOptions>>().Value;
+
+				return new MaxBotNotificationChannel(
+					new HttpClient { Timeout = options.Timeout },
+					options);
+			})
 			.AddScoped<INotificationChannelSettings>(sp => sp.GetRequiredService<INotificationCascadeSettings>())
 			.AddScoped<INotificationCascade, NotificationCascade>()
 			;
 
 		public static IServiceCollection ConfigureSmsInformerWorker(this IServiceCollection services, HostBuilderContext context) => services
 			.Configure<SmsInformerOptions>(context.Configuration.GetSection(nameof(SmsInformerOptions)))
+			.Configure<MaxBotChannelOptions>(context.Configuration.GetSection(nameof(MaxBotChannelOptions)))
 			.Configure<SmsRuConfiguration>(context.Configuration.GetSection(nameof(SmsRuConfiguration)));
 	}
 }

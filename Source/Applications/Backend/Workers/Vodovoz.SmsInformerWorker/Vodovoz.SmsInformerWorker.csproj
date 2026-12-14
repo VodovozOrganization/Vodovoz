@@ -38,6 +38,7 @@
 		<ProjectReference Include="..\..\..\..\Libraries\Core\Backend\Sms\Sms.External.SmsRu\Sms.External.SmsRu.csproj" />
 		<ProjectReference Include="..\..\..\..\Libraries\Core\Backend\Vodovoz.Zabbix.Sender\Vodovoz.Zabbix.Sender.csproj" />
 		<ProjectReference Include="..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery\Notifications.Delivery.csproj" />
+		<ProjectReference Include="..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Max\Notifications.Delivery.Max.csproj" />
 		<ProjectReference Include="..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Sms\Notifications.Delivery.Sms.csproj" />
 		<ProjectReference Include="..\..\..\..\Libraries\External\QSProjects\QS.Attachments\QS.Attachments.csproj" />
 		<ProjectReference Include="..\..\..\..\Libraries\External\QSProjects\QS.Project.Core\QS.Project.Core.csproj" />
