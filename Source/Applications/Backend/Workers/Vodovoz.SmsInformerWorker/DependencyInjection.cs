@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Notifications.Delivery;
 using Notifications.Delivery.Max;
 using Notifications.Delivery.Sms;
+using Notifications.Delivery.Telegram;
 using Notifications.Delivery.Vk;
 using Sms.External.Interface;
 using Sms.External.SmsRu;
@@ -40,6 +41,14 @@ namespace Vodovoz.SmsInformerWorker
 					new HttpClient { Timeout = options.Timeout },
 					options);
 			})
+			.AddScoped<INotificationChannel>(sp =>
+			{
+				var options = sp.GetRequiredService<IOptions<TelegramBotChannelOptions>>().Value;
+
+				return new TelegramBotNotificationChannel(
+					new HttpClient { Timeout = options.Timeout },
+					options);
+			})
 			.AddScoped<INotificationChannelSettings>(sp => sp.GetRequiredService<INotificationCascadeSettings>())
 			.AddScoped<INotificationCascade, NotificationCascade>()
 			;
@@ -48,6 +57,7 @@ namespace Vodovoz.SmsInformerWorker
 			.Configure<SmsInformerOptions>(context.Configuration.GetSection(nameof(SmsInformerOptions)))
 			.Configure<MaxBotChannelOptions>(context.Configuration.GetSection(nameof(MaxBotChannelOptions)))
 			.Configure<VkBotChannelOptions>(context.Configuration.GetSection(nameof(VkBotChannelOptions)))
+			.Configure<TelegramBotChannelOptions>(context.Configuration.GetSection(nameof(TelegramBotChannelOptions)))
 			.Configure<SmsRuConfiguration>(context.Configuration.GetSection(nameof(SmsRuConfiguration)));
 	}
 }
