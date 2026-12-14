@@ -1,0 +1,237 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T15:00:00.000Z" agent="dsh" version="24.7.17">
+  <diagram id="dfd-level0" name="Уровень 0 — контекст">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1450" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title0" value="DFD уровень 0 — контекст системы уведомлений (задача 6059)" style="text;html=1;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="700" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="E2" value="Сайт / мобильное приложение" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E3" value="Оператор (десктоп)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="60" y="300" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E6" value="ERP: события заказов" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="60" y="520" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="P0" value="Система уведомлений&lt;br&gt;(каскадная доставка)" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="480" y="340" width="300" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="D0" value="ERP БД:&lt;br&gt;очередь • журнал • привязки" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="480" y="680" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="E4" value="Провайдеры:&lt;br&gt;Max • VK • Telegram&lt;br&gt;Gateway • SMS.RU" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="160" width="240" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="E1" value="Клиент" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="560" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E5" value="Zabbix" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="780" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="OTP-запрос" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E2" target="P0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="ссылка на оплату" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E3" target="P0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="события заказов" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E6" target="P0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="сообщение" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="P0" target="E4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="статус / webhook" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E4" target="P0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="сообщение клиенту" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E4" target="E1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" value="состояние / журнал / привязки" style="html=1;endArrow=classic;startArrow=classic;startFill=1;rounded=0;" edge="1" parent="1" source="P0" target="D0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" value="health / метрики" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="P0" target="E5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend0" value="Обозначения DFD: прямоугольник — внешняя сущность; скруглённый блок — процесс; открытый слева и справа прямоугольник — хранилище данных." style="text;html=1;fontSize=11;align=left;verticalAlign=middle;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="60" y="900" width="900" height="24" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="dfd-level1" name="Уровень 1 — каскад">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title1" value="DFD уровень 1 — каскадная доставка уведомлений (задача 6059)" style="text;html=1;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="800" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="E2" value="Сайт / мобильное приложение" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E3" value="Оператор (десктоп)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E6" value="ERP: заказ / недовоз / курьер" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="560" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="E4" value="Провайдеры:&lt;br&gt;Max • VK • Telegram&lt;br&gt;Gateway • SMS.RU" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1760" y="300" width="260" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="E1" value="Клиент" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="620" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E5" value="Zabbix" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1760" y="1160" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="P7" value="7. SecureCodeSender&lt;br&gt;(OTP-фасад)" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="330" y="70" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="P8" value="8. FastPayment /&lt;br&gt;Sms.Internal (ссылка)" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="330" y="310" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="P1" value="1. Формирование&lt;br&gt;уведомлений" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="330" y="560" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="P2" value="2. Каскадная&lt;br&gt;доставка" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="540" width="280" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="P3" value="3. Отправка&lt;br&gt;в канал" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="560" width="230" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="P4" value="4. Привязка&lt;br&gt;мессенджеров (webhook)" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="880" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="P5" value="5. Журнал&lt;br&gt;и аналитика" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="880" width="230" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="P6" value="6. Мониторинг&lt;br&gt;балансов и квот" style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="1160" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="D5" value="D5  generated_secure_code" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="700" y="80" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D1" value="D1  sms_notification" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="700" y="560" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D6" value="D6  settings" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="330" y="900" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D3" value="D3  messenger_account" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="700" y="820" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D4" value="D4  phones" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="700" y="1040" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D2" value="D2  notification_send_attempt" style="shape=partialRectangle;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;left=1;right=1;top=0;bottom=0;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="1040" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="запрос кода" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E2" target="P7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="запрос ссылки" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E3" target="P8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="события" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="E6" target="P1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="код" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="P7" target="D5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="OTP (синхронно)" style="html=1;endArrow=classic;endFill=1;rounded=0;entryX=0;entryY=0.3;" edge="1" parent="1" source="P7" target="P2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="ссылка на оплату (синхронно)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;endFill=1;" edge="1" parent="1" source="P8" target="P2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="365" />
+              <mxPoint x="600" y="760" />
+              <mxPoint x="1160" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="уведомление New" style="html=1;endArrow=classic;endFill=1;rounded=0;" edge="1" parent="1" source="P1" target="D1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="выборка New" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=1;exitY=0.3;entryX=0;entryY=0.2;" edge="1" parent="1" source="D1" target="P2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="статус" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.8;entryX=1;entryY=0.7;" edge="1" parent="1" source="P2" target="D1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="поиск привязки" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.9;entryX=1;entryY=0.3;" edge="1" parent="1" source="P2" target="D3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="отправить" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=1;exitY=0.4;entryX=0;entryY=0.4;" edge="1" parent="1" source="P2" target="P3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="сообщение" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=1;exitY=0.3;entryX=0;entryY=0.4;" edge="1" parent="1" source="P3" target="E4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" value="статус отправки" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.6;entryX=1;entryY=0.7;" edge="1" parent="1" source="E4" target="P3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="результат" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.7;entryX=1;entryY=0.7;" edge="1" parent="1" source="P3" target="P2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="попытка" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=1;exitY=0.85;entryX=0;entryY=0.5;" edge="1" parent="1" source="P2" target="D2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" value="чтение" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="P5" target="D2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" value="порядок каналов" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" edge="1" parent="1" source="D6" target="P2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="620" y="945" />
+              <mxPoint x="620" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" value="webhook (start, phone)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;endFill=1;exitX=0;exitY=0.3;entryX=1;entryY=0.5;" edge="1" parent="1" source="E4" target="P4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="378" />
+              <mxPoint x="1350" y="940" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" value="chat_id ↔ телефон" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.4;entryX=1;entryY=0.7;" edge="1" parent="1" source="P4" target="D3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" value="проверка телефона" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0;exitY=0.6;entryX=0.5;entryY=0;" edge="1" parent="1" source="P4" target="D4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e21" value="сообщение клиенту" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="E4" target="E1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22" value="баланс / квоты" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;endFill=1;exitX=1;exitY=0.9;entryX=0;entryY=0.7;" edge="1" parent="1" source="P6" target="E4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1300" y="1300" />
+              <mxPoint x="1700" y="1300" />
+              <mxPoint x="1700" y="480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="алерт" style="html=1;endArrow=classic;endFill=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="P6" target="E5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e24" value="пороги" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="D6" target="P6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="1150" />
+              <mxPoint x="1160" y="1150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend1" value="DFD (Gane–Sarson): прямоугольник — внешняя сущность; скруглённый блок — процесс; открытый слева и справа прямоугольник — хранилище данных. Пунктиром не показано: D1 — очередь/состояние, D2 — журнал попыток." style="text;html=1;fontSize=11;align=left;verticalAlign=middle;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1440" width="1200" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
