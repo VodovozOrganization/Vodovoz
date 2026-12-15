@@ -100,12 +100,17 @@ namespace Edo.Receipt.Callback.Controllers
 			await _uow.SaveAsync(document, cancellationToken: cancellationToken);
 
 			if(document.Status is FiscalDocumentStatus.Completed or FiscalDocumentStatus.Printed
-				&& document.Stage == FiscalDocumentStage.Completed)
+				&& document.Stage == FiscalDocumentStage.Completed
+				&& document.ReceiptEdoTask != null
+				&& document.ReceiptEdoTask.FiscalDocuments.All(x =>
+					x.Id == document.Id
+					|| (x.Stage == FiscalDocumentStage.Completed
+						&& (x.Status == FiscalDocumentStatus.Completed || x.Status == FiscalDocumentStatus.Printed))))
 			{
 				await _publishEndpoint.Publish(
 					new ReceiptCompleteEvent
 					{
-						ReceiptEdoTaskId =  document.ReceiptEdoTask.Id
+						ReceiptEdoTaskId = document.ReceiptEdoTask.Id
 					},
 					cancellationToken);
 			}

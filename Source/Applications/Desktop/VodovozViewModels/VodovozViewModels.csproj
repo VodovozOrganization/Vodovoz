@@ -468,6 +468,7 @@
     <Compile Include="Logistic\RouteListCreateViewModel.cs" />
     <Compile Include="Logistic\RouteListJournalViewModel.cs" />
     <Compile Include="Logistic\RouteListKeepingItemNode.cs" />
+    <Compile Include="Logistic\OrderPaymentTypeChangeState.cs" />
     <Compile Include="Logistic\RouteListKeepingViewModel.cs" />
     <Compile Include="Logistic\RouteListMileageCheckJournalViewModel.cs" />
     <Compile Include="Logistic\RouteListTransferringViewModel.cs" />

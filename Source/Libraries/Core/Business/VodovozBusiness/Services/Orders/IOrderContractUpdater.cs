@@ -1,4 +1,5 @@
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Organizations;
 
@@ -30,5 +31,22 @@ namespace VodovozBusiness.Services.Orders
 		/// <param name="order">Заказ</param>
 		/// <param name="organization">Организация, под которую нужен договор</param>
 		void UpdateOrCreateContract(IUnitOfWork uow, Order order, Organization organization = null);
+
+		/// <summary>
+		/// Получение организации по форме оплаты (игнорируя организацию заказа и клиента)
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="order">Заказ</param>
+		/// <returns>Организация, соответствующая форме оплаты и настройкам</returns>
+		Organization GetOrganizationByPaymentType(IUnitOfWork uow, Order order);
+
+		/// <summary>
+		/// Замена организации договора на организацию по форме оплаты,
+		/// если по заказу ожидается чек, а у текущей организации нет кассового аппарата
+		/// </summary>
+		/// <param name="uow">UnitOfWork</param>
+		/// <param name="order">Заказ</param>
+		/// <returns>Результат операции</returns>
+		Result TryReplaceOrganizationWithoutCashBoxByPaymentType(IUnitOfWork uow, Order order);
 	}
 }

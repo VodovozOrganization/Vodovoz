@@ -23,7 +23,11 @@ namespace Edo.Receipt.Sender
 				Id = GetDocumentGuid(edoFiscalDocument),
 				DocNum = edoFiscalDocument.DocumentNumber,
 				DocType = GetDocType(edoFiscalDocument.DocumentType),
-				CheckoutDateTime = edoFiscalDocument.CheckoutTime.ToString("O"),
+				// Всегда передаём текущее время отправки, а не edoFiscalDocument.CheckoutTime (дату доставки):
+				// при передаче устаревшего checkoutDateTime (> 24 ч) МодульКасса может перевести чек в Failed
+				// с ошибкой «Ожидание фискализации превысило 24 часа». На фискальный чек в ФН/ОФД это поле не влияет
+				// (ФН всегда фиксирует текущее fiscal_time), а исходное время доставки сохраняется в edo_fiscal_documents.checkout_time.
+				CheckoutDateTime = DateTime.Now.ToString("O"),
 				Email = edoFiscalDocument.Contact,
 				ClientINN = edoFiscalDocument.ClientInn,
 				CashierName = edoFiscalDocument.CashierName,

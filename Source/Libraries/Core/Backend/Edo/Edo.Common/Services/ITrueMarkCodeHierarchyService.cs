@@ -1,6 +1,7 @@
 using QS.DomainModel.UoW;
 using System.Threading;
 using System.Threading.Tasks;
+using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.TrueMark;
 
 namespace Edo.Common.Services
@@ -25,5 +26,16 @@ namespace Edo.Common.Services
 		/// <param name="cancellationToken">Токен отмены</param>
 		Task DisaggregateRelatedCodesAsync(IUnitOfWork unitOfWork, TrueMarkAnyCode anyCode, CancellationToken cancellationToken);
 		TrueMarkAnyCode GetParentGroupCode(IUnitOfWork unitOfWork, TrueMarkAnyCode trueMarkAnyCode);
+
+		/// <summary>
+		/// Отклоняет коды маркировки задачи ЭДО при её отмене и удаляет связанные групповые и транспортные коды
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="orderTask">Задача ЭДО по заказу</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		Task RejectTaskProductCodesAsync(
+			IUnitOfWork unitOfWork,
+			OrderEdoTask orderTask,
+			CancellationToken cancellationToken = default);
 	}
 }

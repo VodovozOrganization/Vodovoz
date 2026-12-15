@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -86,6 +86,14 @@ namespace Edo.Problems
 
 				problem.CreationTime = DateTime.Now;
 				problem.State = TaskProblemState.Active;
+
+				// Позволяет актуализировать подробности проблемы при ее повторной регистрации
+				if(problem is CustomEdoTaskProblem customProblem
+					&& !string.IsNullOrWhiteSpace(customMessage)
+					&& customProblem.CustomMessage != customMessage)
+				{
+					customProblem.CustomMessage = customMessage;
+				}
 				
 				problem.TaskItems.Clear();
 				foreach(var taskItem in affectedTaskItems)
@@ -163,6 +171,14 @@ namespace Edo.Problems
 
 			problem.CreationTime = DateTime.Now;
 			problem.State = solved ? TaskProblemState.Solved : TaskProblemState.Active;
+
+			// Позволяет актуализировать подробности проблемы при ее повторной регистрации
+			if(problem is CustomEdoTaskProblem customProblem
+				&& !string.IsNullOrWhiteSpace(customMessage)
+				&& customProblem.CustomMessage != customMessage)
+			{
+				customProblem.CustomMessage = customMessage;
+			}
 
 			problem.TaskItems.Clear();
 			foreach(var taskItem in affectedTaskItems)

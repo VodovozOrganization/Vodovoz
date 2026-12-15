@@ -553,7 +553,8 @@ namespace Edo.Receipt.Dispatcher
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 			var pricedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
-				.Where(x => x.Count > 0m);
+				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m);
 			var unmarkedOrderItems = pricedOrderItems
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == false);
 
@@ -585,6 +586,7 @@ namespace Edo.Receipt.Dispatcher
 			var markedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
 				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m)
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == true);
 
 			var expandedMarkedItems = ExpandMarkedOrderItems(markedOrderItems);

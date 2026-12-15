@@ -14,7 +14,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using TransactionalOutbox.MassTransit;
 using Vodovoz.Core.Domain.Edo;
-using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Edo.Admin
 {
@@ -123,7 +122,7 @@ namespace Edo.Admin
 
 			if(orderDocument == null || orderDocument.Status.IsIn(EdoDocumentStatus.Cancelled, EdoDocumentStatus.Error))
 			{
-				await RejectProductCodesAsync(uow, edoTask, cancellationToken);
+				await _trueMarkCodeService.RejectTaskProductCodesAsync(uow, edoTask, cancellationToken);
 				edoTask.ProcessTaskCancellation(EdoTaskStatus.Cancelled, reason);
 				
 				await uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
@@ -253,27 +252,10 @@ namespace Edo.Admin
 			orderTask.Status = EdoTaskStatus.Cancelled;
 			orderTask.EndTime = DateTime.Now;
 
-			await RejectProductCodesAsync(_uow, orderTask, cancellationToken);
+			await _trueMarkCodeService.RejectTaskProductCodesAsync(_uow, orderTask, cancellationToken);
 
 			await _uow.SaveAsync(orderTask, cancellationToken: cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
-		}
-
-		private async Task RejectProductCodesAsync(
-			IUnitOfWork unitOfWork,
-			OrderEdoTask orderTask,
-			CancellationToken cancellationToken)
-		{
-			foreach(var item in orderTask.Items)
-			{
-				await _trueMarkCodeService.DeleteRelatedGroupAndTransportCodesAsync(
-					unitOfWork,
-					item.ProductCode.SourceCode,
-					cancellationToken);
-
-				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Rejected;
-				item.ProductCode.ResultCode = null;
-			}
 		}
 	}
 }
