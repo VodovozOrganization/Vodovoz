@@ -66,9 +66,24 @@ namespace Mindbox.Library.Services
 			var now = DateTime.UtcNow;
 			var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
 			var current = _stateBuilder.BuildState(onlineOrder);
+			var linkedOrders = onlineOrder.Orders?.ToList();
+			var canceledLinkedOrders = linkedOrders?
+				.Where(order => order.OrderStatus == OrderStatus.Canceled)
+				.ToList();
+
+			var isSingleLinkedOrderCanceled = linkedOrders != null
+				&& linkedOrders.Count == 1
+				&& canceledLinkedOrders != null
+				&& canceledLinkedOrders.Count == 1;
+
+			var isAllLinkedOrdersCanceled = linkedOrders != null
+				&& linkedOrders.Count > 0
+				&& canceledLinkedOrders != null
+				&& canceledLinkedOrders.Count == linkedOrders.Count;
+
 			var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
-				|| (onlineOrder.Orders != null
-					&& onlineOrder.Orders.Any(order => order.OrderStatus == OrderStatus.Canceled))
+				|| isSingleLinkedOrderCanceled
+				|| isAllLinkedOrdersCanceled
 				|| string.Equals(current.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase);
 
 			if(isCanceled
