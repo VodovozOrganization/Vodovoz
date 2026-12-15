@@ -1,4 +1,4 @@
-﻿using FluentNHibernate.Mapping;
+using FluentNHibernate.Mapping;
 using Vodovoz.Domain.Orders;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
@@ -23,6 +23,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			Map(x => x.DiscountByStock).Column("discount_by_stock");
 			Map(x => x.IncludeNDS).Column("include_nds");
 			Map(x => x.Price).Column("price");
+			Map(x => x.BonusesWrittenOff).Column("bonuses_written_off");
 			Map(x => x.IsUserPrice).Column("is_user_price");
 			Map(x => x.ValueAddedTax).Column("value_added_tax");
 			Map(x => x.RentType).Column("rent_type");

@@ -45,6 +45,7 @@ namespace Vodovoz.Domain.Orders
 		private Nomenclature _nomenclature;
 		private PromotionalSet _promoSet;
 		private PersonalDiscount _personalDiscount;
+		private int _bonusesWrittenOff;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
 		private IObservableList<DiscountReasonBase> _originalDiscountReasons = new ObservableList<DiscountReasonBase>();
 		private INomenclatureSettings _nomenclatureSettings => ScopeProvider.Scope.Resolve<INomenclatureSettings>();
@@ -122,6 +123,16 @@ namespace Vodovoz.Domain.Orders
 		{
 			get => _personalDiscount;
 			set => SetField(ref _personalDiscount, value);
+		}
+
+		/// <summary>
+		/// Бонусы Mindbox, списанные на строку заказа
+		/// </summary>
+		[Display(Name = "Списано бонусов")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _bonusesWrittenOff;
+			set => SetField(ref _bonusesWrittenOff, value);
 		}
 
 		[Display(Name = "Основания скидки на товар")]

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -438,7 +438,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 				{
 					continue;
 				}
-				
+
+				var orderItemsCountBefore = order.OrderItems.Count;
+
 				order.AddNomenclature(
 					uow,
 					_contractUpdater,
@@ -454,6 +456,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 						giftItem: onlineOrderItem.GiftItem
 						)
 					);
+
+				ApplyBonusesWrittenOff(order, onlineOrderItem, orderItemsCountBefore);
+			}
+		}
+
+		private void ApplyBonusesWrittenOff(Order order, IProduct onlineOrderItem, int orderItemsCountBefore)
+		{
+			if(onlineOrderItem is OnlineOrderItem item
+				&& order.OrderItems.Count > orderItemsCountBefore)
+			{
+				order.OrderItems.Last().BonusesWrittenOff = item.BonusesWrittenOff;
 			}
 		}
 
