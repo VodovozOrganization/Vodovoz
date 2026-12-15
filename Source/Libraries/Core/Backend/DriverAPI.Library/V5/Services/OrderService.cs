@@ -294,6 +294,14 @@ namespace DriverAPI.Library.V5.Services
 			vodovozOrder.UpdatePaymentType(paymentType, _contractUpdater);
 			vodovozOrder.PaymentByTerminalSource = paymentByTerminalSource;
 
+			// Если при смене формы оплаты у подобранной организации нет кассы, переподбираем её от формы оплаты
+			var replaceOrganizationResult = _contractUpdater.TryReplaceOrganizationWithoutCashBoxByPaymentType(_uow, vodovozOrder);
+
+			if(replaceOrganizationResult.IsFailure)
+			{
+				return replaceOrganizationResult;
+			}
+
 			_uow.Save(vodovozOrder);
 			_uow.Commit();
 

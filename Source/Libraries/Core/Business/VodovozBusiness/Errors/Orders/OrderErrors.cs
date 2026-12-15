@@ -88,6 +88,15 @@ namespace Vodovoz.Errors.Orders
 				nameof(NotInOnTheWayStatus),
 				"Заказ не в статусе в пути");
 
+		/// <summary>
+		/// К организации заказа не привязан кассовый аппарат
+		/// </summary>
+		public static Error OrganizationHasNoCashBox =>
+			new Error(
+				typeof(OrderErrors),
+				nameof(OrganizationHasNoCashBox),
+				"К организации заказа не привязан кассовый аппарат");
+
 		public static Error NotInOnLoadingStatus =>
 			new Error(
 				typeof(OrderErrors),
