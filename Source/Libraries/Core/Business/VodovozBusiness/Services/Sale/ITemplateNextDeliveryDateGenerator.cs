@@ -24,6 +24,21 @@ namespace VodovozBusiness.Services.Sale
 		);
 
 		/// <summary>
+		///  Получение списка следующих дат доставок автозаказа
+		/// </summary>
+		/// <param name="scheduleType">Тип периодичности доставки</param>
+		/// <param name="firstDateTime">Первая дата доставки</param>
+		/// <param name="repeatEveryWeeks">Периодичность в неделях(раз в неделю, раз в две, три и т.д.)</param>
+		/// <param name="dayOfMonth">Число месяца</param>
+		/// <returns></returns>
+		IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+			TemplateDeliveryScheduleType scheduleType,
+			DateTime? firstDateTime,
+			int? repeatEveryWeeks,
+			int? dayOfMonth
+		);
+
+		/// <summary>
 		/// Получение списка следующих дат доставок автозаказа при недельной периодичности
 		/// </summary>
 		/// <param name="firstDateTime">Первая дата доставки</param>

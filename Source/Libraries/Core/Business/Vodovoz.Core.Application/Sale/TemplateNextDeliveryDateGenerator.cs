@@ -34,66 +34,57 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			if(scheduleType == TemplateDeliveryScheduleType.Monthly)
 			{
-				var nextDate = GetNearestDeliveryDate(dayOfMonth.Value);
+				var nextDate = GetNearestMonthlyDeliveryDate(DateTime.Today, dayOfMonth.Value);
 				return nextDate;
 			}
 			
-			return GetNearestDeliveryDate(firstDateTime.Value, repeatEveryWeeks.Value);
+			return GetNearestWeeklyDeliveryDate(firstDateTime.Value, repeatEveryWeeks.Value);
 		}
 		
+		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+			TemplateDeliveryScheduleType scheduleType,
+			DateTime? firstDateTime,
+			int? repeatEveryWeeks,
+			int? dayOfMonth
+		)
+		{
+			var startDate = GetNextDeliveryDate(scheduleType, firstDateTime, repeatEveryWeeks, dayOfMonth);
+			var countDates = _templateSettings.GetNumberNextDeliveriesToDisplay;
+			
+			if(scheduleType == TemplateDeliveryScheduleType.Monthly)
+			{
+				return GenerateMonthlyNextDeliveryDates(
+					dayOfMonth.Value,
+					startDate,
+					countDates
+					);
+			}
+			
+			return GenerateWeeklyNextDeliveryDates(
+				repeatEveryWeeks.Value,
+				startDate,
+				countDates
+				);
+		}
+
 		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(
 			DateTime firstDateTime,
 			int repeatEveryWeeks
 			)
 		{
 			var countDates = _templateSettings.GetNumberNextDeliveriesToDisplay;
-			var dates = new List<DateTime>();
-			var startDate = GetNearestDeliveryDate(firstDateTime, repeatEveryWeeks);
-			
-			for(var i = 0; i < countDates; i++)
-			{
-				var date = startDate.AddWeeks(i * repeatEveryWeeks);
-				dates.Add(date);
-			}
-			
-			return dates;
+			var startDate = GetNearestWeeklyDeliveryDate(firstDateTime, repeatEveryWeeks);
+			return GenerateWeeklyNextDeliveryDates(repeatEveryWeeks, startDate, countDates);
 		}
 
 		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(int dayOfMonth)
 		{
-			var countDates = _templateSettings.GetNumberNextDeliveriesToDisplay;
-			var dates = new List<DateTime>();
-			var firstDate = GetNearestDeliveryDate(dayOfMonth);
-			var month = firstDate.Month;
-			var year = firstDate.Year;
-
-			dates.Add(firstDate);
-			month++;
-
-			for(var i = 1; i < countDates; i++)
-			{
-				if(month > 12)
-				{
-					month = 1;
-					year++;
-				}
-
-				var firstDayInMonth = new DateTime(year, month, 1);
-				DateTime nextDate;
-
-				if(firstDayInMonth.GetDaysInMonth() > dayOfMonth)
-				{
-					nextDate = new DateTime(year, month, dayOfMonth);
-					month++;
-				}
-				else
-				{
-					//если нет такого числа в месяце, сдвигаем вправо
-					nextDate = new DateTime(year, month + 1, 1);
-				}
-
-				dates.Add(nextDate);
-			}
+			var firstDate = GetNearestMonthlyDeliveryDate(DateTime.Today, dayOfMonth);
+			var dates = GenerateMonthlyNextDeliveryDates(
+				dayOfMonth,
+				firstDate,
+				_templateSettings.GetNumberNextDeliveriesToDisplay
+				);
 
 			return dates;
 		}
@@ -135,49 +126,18 @@ namespace Vodovoz.Core.Application.Sale
 			)
 		{
 			var countDates = _templateSettings.GetNumberNextDeliveriesToDisplayByMonthly;
-			var dates = new List<DateTime>();
 			var firstDate = GetNearestDeliveryDate(dayOfMonth, requestTime);
 
 			if(!_deliveryScheduleChecker.IsDeliveryIntervalAvailable(uow, firstDate.DayOfWeek, deliveryPointId, deliveryScheduleId))
 			{
-				return dates;
+				return Result.Failure<IEnumerable<DateTime>>(
+					OnlineOrderTemplateApiErrors.OrderTemplateIntervalUnavailable);
 			}
 			
-			var month = firstDate.Month;
-			var year = firstDate.Year;
-
-			dates.Add(firstDate);
-			month++;
-
-			for(var i = 1; i < countDates; i++)
-			{
-				if(month > 12)
-				{
-					month = 1;
-					year++;
-				}
-
-				var firstDayInMonth = new DateTime(year, month, 1);
-				DateTime nextDate;
-
-				if(firstDayInMonth.GetDaysInMonth() > dayOfMonth)
-				{
-					nextDate = new DateTime(year, month, dayOfMonth);
-					month++;
-				}
-				else
-				{
-					//если нет такого числа в месяце, сдвигаем вправо
-					nextDate = new DateTime(year, month + 1, 1);
-				}
-
-				dates.Add(nextDate);
-			}
-
-			return dates;
+			return Result.Success(GenerateMonthlyNextDeliveryDates(dayOfMonth, firstDate, countDates));
 		}
 
-		private DateTime GetNearestDeliveryDate(DateTime firstDateTime, int repeatEveryWeeks)
+		private DateTime GetNearestWeeklyDeliveryDate(DateTime firstDateTime, int repeatEveryWeeks)
 		{
 			if(firstDateTime >= DateTime.Today)
 			{
@@ -225,36 +185,17 @@ namespace Vodovoz.Core.Application.Sale
 				: Result.Failure<DateTime>(OnlineOrderTemplateApiErrors.OrderTemplateIntervalUnavailable);
 		}
 		
-		private DateTime GetNearestDeliveryDate(int dayOfMonth)
+		private DateTime GetNearestMonthlyDeliveryDate(DateTime fromDate, int dayOfMonth)
 		{
-			var today = DateTime.Today;
+			var year = fromDate.Year;
+			var month = fromDate.Month;
 
-			if(DateTime.Today.Day >= dayOfMonth)
+			if(fromDate.Day >= dayOfMonth)
 			{
-				var firstDayInMonth = new DateTime(today.Year, today.Month, 1);
-				var nextMonth = 0;
-				var year = 0;
-
-				if(today.Month == 12)
-				{
-					nextMonth = 1;
-					year = today.Year + 1;
-				}
-				else
-				{
-					nextMonth = today.Month + 1;
-					year = today.Year;
-				}
-
-				if(firstDayInMonth.GetDaysInMonth() < dayOfMonth)
-				{
-					return new DateTime(year, nextMonth, 1);
-				}
-
-				return new DateTime(year, nextMonth, dayOfMonth);
+				UpdateMonthAndYearIfNeeded(ref month, ref year);
 			}
 
-			return new DateTime(today.Year, today.Month, dayOfMonth);
+			return ResolveMonthlyDate(year, month, dayOfMonth);
 		}
 		
 		private DateTime GetNearestDeliveryDate(
@@ -269,33 +210,93 @@ namespace Vodovoz.Core.Application.Sale
 				: _templateSettings.GetAddDaysToDeliveryDateAfter11Hours;
 			
 			var startDate = DateTime.Today.AddDays(addDays);
+			var year = startDate.Year;
+			var month = startDate.Month;
 
 			if(startDate.Day > dayOfMonth)
 			{
-				var firstDayInMonth = new DateTime(startDate.Year, startDate.Month, 1);
-				var nextMonth = 0;
-				var year = 0;
-
-				if(startDate.Month == 12)
-				{
-					nextMonth = 1;
-					year = startDate.Year + 1;
-				}
-				else
-				{
-					nextMonth = startDate.Month + 1;
-					year = startDate.Year;
-				}
-	
-				if(firstDayInMonth.GetDaysInMonth() < dayOfMonth)
-				{
-					return new DateTime(year, nextMonth, 1);
-				}
-				
-				return new DateTime(year, nextMonth, dayOfMonth);
+				UpdateMonthAndYearIfNeeded(ref month, ref year);
 			}
 
-			return new DateTime(startDate.Year, startDate.Month, dayOfMonth);
+			return ResolveMonthlyDate(year, month, dayOfMonth);
+		}
+		
+		private IEnumerable<DateTime> GenerateWeeklyNextDeliveryDates(
+			int repeatEveryWeeks,
+			DateTime startDate,
+			int countDates
+		)
+		{
+			var dates = new List<DateTime>();
+			
+			for(var i = 0; i < countDates; i++)
+			{
+				var date = startDate.AddWeeks(i * repeatEveryWeeks);
+				dates.Add(date);
+			}
+			
+			return dates;
+		}
+		
+		private IEnumerable<DateTime> GenerateMonthlyNextDeliveryDates(
+			int dayOfMonth,
+			DateTime firstDate,
+			int countDates
+		)
+		{
+			var dates = new List<DateTime>{ firstDate };
+			var month = firstDate.Month;
+			var year = firstDate.Year;
+			
+			// firstDate может быть сдвинутой датой (1-е число). Если в этом месяце есть
+			// dayOfMonth — добавляем и собственный слот месяца
+			if(dayOfMonth > 1
+				&& firstDate.Day == 1
+				&& DateTime.DaysInMonth(year, month) >= dayOfMonth)
+			{
+				dates.Add(new DateTime(year, month, dayOfMonth));
+			}
+
+			for(var i = dates.Count; i < countDates; i++)
+			{
+				UpdateMonthAndYearIfNeeded(ref month, ref year);
+				dates.Add(ResolveMonthlyDate(year, month, dayOfMonth));
+			}
+
+			return dates;
+		}
+		
+		/// <summary>
+		/// Единственное место, где строится дата по «dayOfMonth».
+		/// Если в месяце нет такого числа — сдвиг вправо на 1-е число следующего месяца
+		/// (ТЗ: «31.11» → «01.12»). Год переносится в обеих ветках.
+		/// </summary>
+		private static DateTime ResolveMonthlyDate(int year, int month, int dayOfMonth)
+		{
+			if(DateTime.DaysInMonth(year, month) >= dayOfMonth)
+			{
+				return new DateTime(year, month, dayOfMonth);
+			}
+			
+			if(month == 12)
+			{
+				return new DateTime(year + 1, 1, 1);
+			}
+			
+			return new DateTime(year, month + 1, 1);
+		}
+		
+		private void UpdateMonthAndYearIfNeeded(ref int month, ref int year)
+		{
+			if(month == 12)
+			{
+				month = 1;
+				year++;
+			}
+			else
+			{
+				month++;
+			}
 		}
 	}
 }
