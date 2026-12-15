@@ -24,6 +24,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			Map(x => x.IncludeNDS).Column("include_nds");
 			Map(x => x.Price).Column("price");
 			Map(x => x.BonusesWrittenOff).Column("bonuses_written_off");
+			Map(x => x.MindboxLineId).Column("mindbox_line_id");
 			Map(x => x.IsUserPrice).Column("is_user_price");
 			Map(x => x.ValueAddedTax).Column("value_added_tax");
 			Map(x => x.RentType).Column("rent_type");

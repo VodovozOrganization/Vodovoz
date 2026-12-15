@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using Mindbox.Library.Contracts;
 using Mindbox.Library.Mapping;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 using Vodovoz.Settings.Nomenclature;
@@ -37,6 +38,13 @@ namespace Mindbox.Library.Services
 			if(onlineOrder is null)
 			{
 				throw new ArgumentNullException(nameof(onlineOrder));
+			}
+
+			var sourceOrder = GetSourceOrder(onlineOrder);
+
+			if(sourceOrder != null)
+			{
+				return BuildStateFromErpOrder(onlineOrder, sourceOrder);
 			}
 
 			var status = ResolveStatus(onlineOrder);
@@ -85,6 +93,77 @@ namespace Mindbox.Library.Services
 					.Where(item => IsDeliveryItem(item.NomenclatureId))
 					.Sum(item => item.CurrentSum),
 				TotalPrice = onlineOrder.OnlineOrderSum,
+				BonusesWrittenOff = bonusesWrittenOff,
+				BonusesToEarn = onlineOrder.BonusesToEarn,
+				Lines = lines
+			};
+		}
+
+		private static Order GetSourceOrder(OnlineOrder onlineOrder)
+		{
+			if(onlineOrder.Orders is null || onlineOrder.Orders.Count == 0)
+			{
+				return null;
+			}
+
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+
+			return onlineOrder.Orders
+				.Where(order => order != null && !undeliveryStatuses.Contains(order.OrderStatus))
+				.OrderByDescending(order => order.Id)
+				.FirstOrDefault();
+		}
+
+		private MindboxOnlineOrderState BuildStateFromErpOrder(OnlineOrder onlineOrder, Order order)
+		{
+			var status = ResolveStatus(order);
+			var lines = new List<MindboxOnlineOrderStateLine>();
+			var lineNumber = 0;
+			var bonusesWrittenOff = 0;
+
+			foreach(var item in order.OrderItems.OrderBy(item => item.Id))
+			{
+				if(IsDeliveryItem(item.Nomenclature?.Id))
+				{
+					continue;
+				}
+
+				var product = BuildProductId(item);
+
+				if(product is null)
+				{
+					continue;
+				}
+
+				lineNumber++;
+				var quantity = item.CurrentCount;
+
+				lines.Add(new MindboxOnlineOrderStateLine
+				{
+					LineId = string.IsNullOrWhiteSpace(item.MindboxLineId)
+						? $"o{item.Id}"
+						: item.MindboxLineId,
+					LineNumber = lineNumber,
+					ProductId = product,
+					Quantity = quantity,
+					BasePricePerItem = quantity == 0
+						? 0
+						: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
+					BonusesWrittenOff = item.BonusesWrittenOff,
+					Status = status
+				});
+
+				bonusesWrittenOff += item.BonusesWrittenOff;
+			}
+
+			return new MindboxOnlineOrderState
+			{
+				OnlineOrderId = onlineOrder.Id,
+				Status = status,
+				DeliveryCost = order.OrderItems
+					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
+					.Sum(item => item.ActualSum),
+				TotalPrice = order.OrderSum,
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
@@ -283,6 +362,34 @@ namespace Mindbox.Library.Services
 			}
 
 			return null;
+		}
+
+		private string BuildProductId(OrderItem item)
+		{
+			if(item.PromoSet != null && item.PromoSet.Id > 0)
+			{
+				return MindboxItemIdBuilder.Build(item.PromoSet);
+			}
+
+			if(item.Nomenclature != null && item.Nomenclature.Id > 0)
+			{
+				return MindboxItemIdBuilder.Build(item.Nomenclature);
+			}
+
+			return null;
+		}
+
+		private string ResolveStatus(Order order)
+		{
+			var mapping = GetMapping();
+			var orderStatusName = order.OrderStatus.ToString();
+
+			if(mapping.TryGetValue(orderStatusName, out var orderStatusValue))
+			{
+				return orderStatusValue;
+			}
+
+			return DefaultLineStatus;
 		}
 
 		private bool IsDeliveryItem(int? nomenclatureId)

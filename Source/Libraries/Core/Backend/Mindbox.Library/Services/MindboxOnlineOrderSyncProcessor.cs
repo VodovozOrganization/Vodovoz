@@ -67,6 +67,8 @@ namespace Mindbox.Library.Services
 			var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
 			var current = _stateBuilder.BuildState(onlineOrder);
 			var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
+				|| (onlineOrder.Orders != null
+					&& onlineOrder.Orders.Any(order => order.OrderStatus == OrderStatus.Canceled))
 				|| string.Equals(current.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase);
 
 			if(isCanceled

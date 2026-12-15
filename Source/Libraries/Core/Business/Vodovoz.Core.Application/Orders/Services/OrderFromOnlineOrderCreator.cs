@@ -394,6 +394,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 					continue;
 				}
 
+				var orderItemsCountBefore = order.OrderItems.Count;
+
 				if(product is OnlineOrderItem onlineOrderItem
 					&& onlineOrderItem.OnlineOrderErrorState.HasValue
 					&& onlineOrderItem.OnlineOrderErrorState == OnlineOrderErrorState.WrongDiscountParametersOrIsNotApplicable)
@@ -427,6 +429,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 							)
 						);
 				}
+
+				ApplyBonusesWrittenOff(order, product, orderItemsCountBefore);
 			}
 		}
 		
@@ -466,7 +470,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 			if(onlineOrderItem is OnlineOrderItem item
 				&& order.OrderItems.Count > orderItemsCountBefore)
 			{
-				order.OrderItems.Last().BonusesWrittenOff = item.BonusesWrittenOff;
+				var orderItem = order.OrderItems.Last();
+				orderItem.BonusesWrittenOff = item.BonusesWrittenOff;
+				orderItem.MindboxLineId = item.Id.ToString();
 			}
 		}
 
