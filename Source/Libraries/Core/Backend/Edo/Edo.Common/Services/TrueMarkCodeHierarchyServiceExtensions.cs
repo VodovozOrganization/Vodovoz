@@ -228,12 +228,80 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(wholeDocumentRootTransportCodeIds));
 			}
 
-			var conflicts = reconciliations
+			reconciliations
 				.Where(x => x.IsUnfit
 					|| x.ChildrenToUnlink.Any()
 					|| (x.CannotBeSpecifiedWhole
 						&& x.Code.IsTrueMarkTransportCode
 						&& wholeDocumentRootTransportCodeIds.Contains(x.Code.TrueMarkTransportCode.Id)))
+				.ThrowIfAnyConflict();
+		}
+
+		/// <summary>
+		/// Сверяет групповые коды с ЧЗ, не меняя базу
+		/// </summary>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
+		/// <param name="groupCodes">Групповые коды</param>
+		/// <param name="statusProvider">Статусы кодов элементов задачи в ЧЗ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результаты сверки групповых кодов</returns>
+		public static async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileGroupCodesAsync(
+			this ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService,
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			EdoTaskItemTrueMarkStatusProvider statusProvider,
+			CancellationToken cancellationToken)
+		{
+			if(trueMarkCodeHierarchyService is null)
+			{
+				throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
+			}
+
+			if(groupCodes is null)
+			{
+				throw new ArgumentNullException(nameof(groupCodes));
+			}
+
+			if(statusProvider is null)
+			{
+				throw new ArgumentNullException(nameof(statusProvider));
+			}
+
+			var aggregateCodes = groupCodes
+				.Select(x => (TrueMarkAnyCode)x)
+				.ToList();
+
+			if(!aggregateCodes.Any())
+			{
+				return Array.Empty<TrueMarkAggregateCodeReconciliation>();
+			}
+
+			return await trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
+				aggregateCodes,
+				await statusProvider.GetItemsStatusesAsync(cancellationToken),
+				cancellationToken);
+		}
+
+		/// <summary>
+		/// Проверяет, что все сверенные агрегатные коды можно указать в документе целиком, не меняя их связи
+		/// </summary>
+		/// <param name="reconciliations">Результаты сверки агрегатных кодов</param>
+		/// <exception cref="TrueMarkAggregateCodeConflictException">Есть конфликты агрегатных кодов</exception>
+		public static void ThrowIfAnyCannotBeSpecifiedWholeWithoutLinkChanges(
+			this IEnumerable<TrueMarkAggregateCodeReconciliation> reconciliations)
+		{
+			if(reconciliations is null)
+			{
+				throw new ArgumentNullException(nameof(reconciliations));
+			}
+
+			reconciliations
+				.Where(x => !x.CanBeSpecifiedWholeWithoutLinkChanges)
+				.ThrowIfAnyConflict();
+		}
+
+		private static void ThrowIfAnyConflict(this IEnumerable<TrueMarkAggregateCodeReconciliation> conflictingReconciliations)
+		{
+			var conflicts = conflictingReconciliations
 				.SelectMany(x =>
 				{
 					var kindName = x.Code.IsTrueMarkTransportCode ? "Паллета" : "Упаковка";

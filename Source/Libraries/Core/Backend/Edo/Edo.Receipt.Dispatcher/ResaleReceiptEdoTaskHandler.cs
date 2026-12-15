@@ -148,7 +148,7 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
-			await PrepareFiscalDocuments(receiptEdoTask, cancellationToken);
+			await PrepareFiscalDocuments(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
 
 			// проверяем все коды по задаче в ЧЗ
 			var taskValidationResult = await _trueMarkTaskCodesValidator.ValidateAsync(
@@ -275,6 +275,11 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
+			await ThrowIfGroupCodesDifferFromTrueMarkAsync(
+				receiptEdoTask.GetFiscalDocumentsGroupCodes(),
+				trueMarkCodesChecker,
+				cancellationToken);
+
 			receiptEdoTask.Status = EdoTaskStatus.InProgress;
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
@@ -291,9 +296,13 @@ namespace Edo.Receipt.Dispatcher
 		/// Подготавливает коды
 		/// </summary>
 		/// <param name="receiptEdoTask"></param>
+		/// <param name="trueMarkCodesChecker">Статусы кодов задачи в ЧЗ</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns></returns>
-		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
+		private async Task PrepareFiscalDocuments(
+			ReceiptEdoTask receiptEdoTask,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
 		{
 			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
 				receiptEdoTask.Items,
@@ -304,13 +313,29 @@ namespace Edo.Receipt.Dispatcher
 			var mainFiscalDocument = UpdateUnmarkedFiscalDocument(receiptEdoTask);
 
 			//создать или обновить маркированные позиции
-			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, cancellationToken);
+			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, trueMarkCodesChecker, cancellationToken);
 
 			//создать или обновить сумму в чеках
 			foreach(var fiscalDocument in receiptEdoTask.FiscalDocuments)
 			{
 				UpdateReceiptMoneyPositions(fiscalDocument);
 			}
+		}
+
+		/// <summary>
+		/// Сверяет с ЧЗ упаковки, которые идут в чек целиком, не меняя коды и связи
+		/// </summary>
+		private async Task ThrowIfGroupCodesDifferFromTrueMarkAsync(
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
+		{
+			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileGroupCodesAsync(
+				groupCodes,
+				trueMarkCodesChecker,
+				cancellationToken);
+
+			reconciliations.ThrowIfAnyCannotBeSpecifiedWholeWithoutLinkChanges();
 		}
 
 		private EdoFiscalDocument UpdateUnmarkedFiscalDocument(ReceiptEdoTask receiptEdoTask)
@@ -345,6 +370,7 @@ namespace Edo.Receipt.Dispatcher
 		private async Task UpdateMarkedFiscalDocuments(
 			ReceiptEdoTask receiptEdoTask,
 			EdoFiscalDocument mainFiscalDocument,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
 			CancellationToken cancellationToken
 			)
 		{
@@ -375,6 +401,7 @@ namespace Edo.Receipt.Dispatcher
 				groupCodesWithTaskItems,
 				order.Id,
 				cancellationToken);
+			await ThrowIfGroupCodesDifferFromTrueMarkAsync(groupCodesWithTaskItems.Keys, trueMarkCodesChecker, cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 

@@ -23,6 +23,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using TrueMark.Codes.Pool;
+using TrueMark.Contracts;
+using TrueMark.Contracts.Responses;
 using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Data.Repositories.Goods;
@@ -113,7 +115,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -184,7 +186,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 			//Ожидаем 4 строки чека: 3 с групповыми кодами, 1 с индивидуальным
@@ -255,7 +257,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -327,7 +329,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -402,7 +404,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -480,7 +482,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -537,7 +539,7 @@ namespace Receipt.Dispatcher.Tests
 				var method = typeof(ResaleReceiptEdoTaskHandler).GetMethod("UpdateMarkedFiscalDocuments",
 					System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 				Func<Task> distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler,
-					new object[] { task, document, CancellationToken.None });
+					new object[] { task, document, CreateStatusProvider(task), CancellationToken.None });
 				if(grouped)
 				{
 					await Assert.ThrowsAsync<Edo.Problems.Exception.EdoExceptions.ResaleMissingCodesException>(distribute);
@@ -549,7 +551,7 @@ namespace Receipt.Dispatcher.Tests
 			}
 			else
 			{
-				await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, default);
+				await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, Array.Empty<int>(), default);
 			}
 
 			Assert.Equal(scannedItems, task.Items.ToArray());
@@ -721,12 +723,12 @@ namespace Receipt.Dispatcher.Tests
 				Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(replacement);
 			var document = new EdoFiscalDocument { Index = 0 };
 			task.FiscalDocuments.Add(document);
-			Func<Task> distribute = () => _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, default);
+			Func<Task> distribute = () => _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, Array.Empty<int>(), default);
 			if(resale)
 			{
 				var method = typeof(ResaleReceiptEdoTaskHandler).GetMethod("UpdateMarkedFiscalDocuments",
 					System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-				distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler, new object[] { task, document, CancellationToken.None });
+				distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler, new object[] { task, document, CreateStatusProvider(task), CancellationToken.None });
 			}
 			if(resale && !hasCheckCode)
 			{
@@ -827,7 +829,7 @@ namespace Receipt.Dispatcher.Tests
 			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			var positions = receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).ToArray();
 			Assert.All(positions, x => Assert.Null(x.GroupCode));
@@ -887,7 +889,7 @@ namespace Receipt.Dispatcher.Tests
 			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
-			await InvokePrivateAsync(_forOwnNeedsReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask);
+			await InvokePrivateAsync(_forOwnNeedsReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, Array.Empty<int>());
 
 			var positions = receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).ToArray();
 			Assert.Equal(6, positions.Length);
@@ -916,7 +918,7 @@ namespace Receipt.Dispatcher.Tests
 			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			var position = Assert.Single(mainFiscalDocument.InventPositions);
 			Assert.Same(scannedItem, position.EdoTaskItem);
@@ -941,7 +943,7 @@ namespace Receipt.Dispatcher.Tests
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
 			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
-				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask));
+				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, CreateStatusProvider(receiptEdoTask)));
 
 			Assert.Contains(bottles[2].IdentificationCode, exception.Message);
 			Assert.Contains(_otherOrderId.ToString(), exception.Message);
@@ -974,7 +976,7 @@ namespace Receipt.Dispatcher.Tests
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
 			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
-				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask));
+				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, CreateStatusProvider(receiptEdoTask)));
 
 			Assert.Equal(
 				$"Упаковка {groupCode.IdentificationCode}: бутылка {bottles[0].IdentificationCode} использована в заказе {_otherOrderId}",
@@ -1039,12 +1041,21 @@ namespace Receipt.Dispatcher.Tests
 			return poolCodes;
 		}
 
-		private static Task InvokePrivateAsync(object handler, string methodName, ReceiptEdoTask receiptEdoTask)
+		private static Task InvokePrivateAsync(object handler, string methodName, ReceiptEdoTask receiptEdoTask, object argument)
 		{
 			var method = handler.GetType().GetMethod(methodName,
 				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
-			return (Task)method.Invoke(handler, new object[] { receiptEdoTask, CancellationToken.None });
+			return (Task)method.Invoke(handler, new object[] { receiptEdoTask, argument, CancellationToken.None });
+		}
+
+		private static EdoTaskItemTrueMarkStatusProvider CreateStatusProvider(ReceiptEdoTask receiptEdoTask)
+		{
+			var trueMarkApi = Substitute.For<ITrueMarkApiClient>();
+			trueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+				.Returns(new ProductInstancesInfoResponse { InstanceStatuses = new List<ProductInstanceStatus>() });
+
+			return new EdoTaskItemTrueMarkStatusProvider(receiptEdoTask, trueMarkApi);
 		}
 
 		private Edo.Documents.ForResaleDocumentEdoTaskHandler CreateForResaleDocumentEdoTaskHandler(

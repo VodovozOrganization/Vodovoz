@@ -66,6 +66,11 @@ namespace Edo.Common.Aggregation
 		public IReadOnlyList<TrueMarkAnyCode> ChildrenToUnlink { get; }
 
 		/// <summary>
+		/// Агрегатный код можно указать в документе целиком, не меняя его связи
+		/// </summary>
+		public bool CanBeSpecifiedWholeWithoutLinkChanges => !IsUnfit && !CannotBeSpecifiedWhole && !ChildrenToUnlink.Any();
+
+		/// <summary>
 		/// Все причины решения
 		/// </summary>
 		public IReadOnlyList<string> Reasons { get; }

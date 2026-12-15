@@ -307,6 +307,20 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
+			var groupCodeReconciliations = await _trueMarkCodeService.ReconcileGroupCodesAsync(
+				receiptEdoTask.GetFiscalDocumentsGroupCodes(),
+				trueMarkCodesChecker,
+				cancellationToken);
+
+			if(groupCodeReconciliations.Any(x => !x.CanBeSpecifiedWholeWithoutLinkChanges))
+			{
+				_logger.LogInformation(
+					"Упаковки чека расходятся с ЧЗ. Задача {EdoTaskId} отправлена на переобработку",
+					receiptEdoTask.Id);
+				await PrepareReceipt(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
+				return;
+			}
+
 			receiptEdoTask.Status = EdoTaskStatus.InProgress;
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
@@ -331,7 +345,10 @@ namespace Edo.Receipt.Dispatcher
 		{
 			// Внутренние попытки подбора выполняются на стадии распределения, а не проверки после трансфера.
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.New;
-			await PrepareFiscalDocuments(receiptEdoTask, cancellationToken);
+
+			// Упаковки сверяются до распределения кодов: коды подбираются по уже исправленным связям
+			var notWholeGroupCodeIds = await ReconcileGroupCodesAsync(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
+			await PrepareFiscalDocuments(receiptEdoTask, notWholeGroupCodeIds, cancellationToken);
 
 			TrueMarkTaskValidationResult taskValidationResult;
 			bool isValid = true;
@@ -342,7 +359,7 @@ namespace Edo.Receipt.Dispatcher
 				if(!isValid)
 				{
 					attempts--;
-					await PrepareFiscalDocuments(receiptEdoTask, cancellationToken);
+					await PrepareFiscalDocuments(receiptEdoTask, notWholeGroupCodeIds, cancellationToken);
 				}
 
 				// проверяем все коды по задаче в ЧЗ
@@ -468,13 +485,52 @@ namespace Edo.Receipt.Dispatcher
 		}
 
 		/// <summary>
+		/// Сверяет с ЧЗ упаковки отсканированных кодов задачи и приводит к ней нашу базу
+		/// </summary>
+		/// <returns>Id упаковок, которые нельзя указать в чеке целиком</returns>
+		private async Task<IReadOnlyCollection<int>> ReconcileGroupCodesAsync(
+			ReceiptEdoTask receiptEdoTask,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
+		{
+			var sourceCodes = receiptEdoTask.Items
+				.Select(x => x.ProductCode.SourceCode)
+				.Where(x => x != null);
+
+			// Паллеты в чек не идут, поэтому не сверяются
+			var groupCodes = _trueMarkCodeService.GetAggregateCodesContaining(_uow, sourceCodes)
+				.Where(x => x.IsTrueMarkGroupCode)
+				.Select(x => x.TrueMarkGroupCode);
+
+			var reconciliations = await _trueMarkCodeService.ReconcileGroupCodesAsync(groupCodes, trueMarkCodesChecker, cancellationToken);
+
+			if(!reconciliations.Any())
+			{
+				return Array.Empty<int>();
+			}
+
+			var applyResult = await _trueMarkCodeService.ApplyAggregateCodesReconciliationAsync(
+				_uow,
+				reconciliations,
+				receiptEdoTask.Id,
+				receiptEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
+			return applyResult.NotWholeGroupCodeIds;
+		}
+
+		/// <summary>
 		/// Создает фискальные документы
 		/// Подготавливает коды
 		/// </summary>
 		/// <param name="receiptEdoTask"></param>
+		/// <param name="notWholeGroupCodeIds">Id упаковок, которые нельзя указать в чеке целиком</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns></returns>
-		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
+		private async Task PrepareFiscalDocuments(
+			ReceiptEdoTask receiptEdoTask,
+			IReadOnlyCollection<int> notWholeGroupCodeIds,
+			CancellationToken cancellationToken)
 		{
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 
@@ -488,7 +544,7 @@ namespace Edo.Receipt.Dispatcher
 
 			//создать или обновить немаркированные позиции
 			var mainFiscalDocument = UpdateUnmarkedFiscalDocument(receiptEdoTask);
-			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, cancellationToken);
+			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, notWholeGroupCodeIds, cancellationToken);
 
 			//создать или обновить сумму в чеках
 			foreach(var fiscalDocument in receiptEdoTask.FiscalDocuments)
@@ -582,6 +638,7 @@ namespace Edo.Receipt.Dispatcher
 		public async Task UpdateMarkedFiscalDocuments(
 			ReceiptEdoTask receiptEdoTask, 
 			EdoFiscalDocument mainFiscalDocument, 
+			IReadOnlyCollection<int> notWholeGroupCodeIds,
 			CancellationToken cancellationToken
 			)
 		{
@@ -601,6 +658,7 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(notWholeGroupCodeIds, unprocessedCodes);
 			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				receiptEdoTask,
 				unprocessedCodes,
