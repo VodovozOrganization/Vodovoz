@@ -283,9 +283,17 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
+		public Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
+			IEnumerable<TrueMarkAnyCode> aggregateCodes,
+			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
+			CancellationToken cancellationToken) =>
+			ReconcileAggregateCodesAsync(aggregateCodes, itemsStatuses, false, cancellationToken);
+
+		/// <inheritdoc/>
 		public async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
 			IEnumerable<TrueMarkAnyCode> aggregateCodes,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
+			bool isOwnerCheckedFirst,
 			CancellationToken cancellationToken)
 		{
 			if(aggregateCodes is null)
@@ -316,7 +324,8 @@ namespace Edo.Common.Services
 					x,
 					aggregateCodeStatuses,
 					itemsStatuses,
-					ourOrganizationInns))
+					ourOrganizationInns,
+					isOwnerCheckedFirst))
 				.ToList();
 		}
 

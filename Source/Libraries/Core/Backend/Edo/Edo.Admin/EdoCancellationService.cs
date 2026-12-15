@@ -355,6 +355,11 @@ namespace Edo.Admin
 		/// </summary>
 		private bool AreCodesPassedThroughTrueMark(int edoTaskId, OrderTaskCancellationSignsNode signs)
 		{
+			if(signs is null)
+			{
+				throw new ArgumentNullException(nameof(signs));
+			}
+
 			if(signs.HasSuccessfulWithdrawal)
 			{
 				LogAggregateCodesDeletedOnCancellation(edoTaskId, "есть успешный вывод из оборота по задаче");

@@ -93,6 +93,63 @@ namespace Receipt.Dispatcher.Tests
 			AssertNotWhole(result, "в ЧЗ принадлежит другой организации");
 		}
 
+		[Fact]
+		public void ForeignOwnerWithPartOfBottlesOutside_ChildrenToUnlink()
+		{
+			var group = Group(2);
+			var bottles = group.InnerIdentificationCodes.ToArray();
+			Answer(group, ProductInstanceStatusEnum.Introduced, new[] { bottles[0].IdentificationCode }, _foreignInn);
+			Known(bottles[1], parentId: "other-group");
+
+			var result = Classify(group);
+
+			Assert.False(result.IsUnfit);
+			Assert.Same(bottles[1], Assert.Single(result.ChildrenToUnlink).TrueMarkIdentificationCode);
+		}
+
+		[Fact]
+		public void ForeignOwnerWithAllBottlesOutside_Unfit()
+		{
+			var group = Group(2);
+			Answer(group, ProductInstanceStatusEnum.Introduced, new[] { "foreign-bottle" }, _foreignInn);
+			foreach(var bottle in group.InnerIdentificationCodes)
+			{
+				Known(bottle, parentId: "other-group");
+			}
+
+			var result = Classify(group);
+
+			Assert.True(result.IsUnfit);
+		}
+
+		[Theory]
+		[InlineData(_foreignInn, "в ЧЗ принадлежит другой организации")]
+		[InlineData(_sellerInn, "в ЧЗ нет состава упаковки")]
+		public void OwnerCheckedFirst_EmptyComposition_ForeignOwnerReasonHasPriority(string ownerInn, string expectedReason)
+		{
+			var group = Group(2);
+			Answer(group, ProductInstanceStatusEnum.Introduced, Enumerable.Empty<string>(), ownerInn);
+
+			var result = Classify(group, isOwnerCheckedFirst: true);
+
+			AssertNotWhole(result, expectedReason);
+		}
+
+		[Fact]
+		public void OwnerCheckedFirst_UnfitStatusOfForeignGroup_Unfit()
+		{
+			var group = Group(2);
+			Answer(
+				group,
+				ProductInstanceStatusEnum.Disaggregated,
+				group.InnerIdentificationCodes.Select(x => x.IdentificationCode),
+				_foreignInn);
+
+			var result = Classify(group, isOwnerCheckedFirst: true);
+
+			Assert.True(result.IsUnfit);
+		}
+
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
@@ -240,12 +297,13 @@ namespace Receipt.Dispatcher.Tests
 			AssertNotWhole(result, $"в ЧЗ нет данных о вложенном коде {bottles[2].IdentificationCode}");
 		}
 
-		private TrueMarkAggregateCodeReconciliation Classify(TrueMarkAnyCode aggregateCode) =>
+		private TrueMarkAggregateCodeReconciliation Classify(TrueMarkAnyCode aggregateCode, bool isOwnerCheckedFirst = false) =>
 			TrueMarkAggregateCodeReconciliation.Create(
 				aggregateCode,
 				_aggregateCodeStatuses,
 				_itemsStatuses,
-				new[] { _sellerInn, _otherOurInn });
+				new[] { _sellerInn, _otherOurInn },
+				isOwnerCheckedFirst);
 
 		private static void AssertNotWhole(TrueMarkAggregateCodeReconciliation result, string expectedReason = null)
 		{

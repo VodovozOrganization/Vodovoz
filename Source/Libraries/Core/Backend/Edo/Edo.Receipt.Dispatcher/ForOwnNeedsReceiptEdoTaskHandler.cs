@@ -317,7 +317,7 @@ namespace Edo.Receipt.Dispatcher
 				_logger.LogInformation(
 					"Упаковки чека расходятся с ЧЗ. Задача {EdoTaskId} отправлена на переобработку",
 					receiptEdoTask.Id);
-				await PrepareReceipt(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
+				await PrepareReceipt(receiptEdoTask, trueMarkCodesChecker, groupCodeReconciliations, cancellationToken);
 				return;
 			}
 
@@ -338,17 +338,44 @@ namespace Edo.Receipt.Dispatcher
 			await _saveCodesService.SaveCodesToPool(receiptEdoTask, cancellationToken);
 		}
 
+		private Task PrepareReceipt(
+			ReceiptEdoTask receiptEdoTask,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken) =>
+			PrepareReceipt(
+				receiptEdoTask,
+				trueMarkCodesChecker,
+				Array.Empty<TrueMarkAggregateCodeReconciliation>(),
+				cancellationToken);
+
 		private async Task PrepareReceipt(
 			ReceiptEdoTask receiptEdoTask,
 			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			IReadOnlyCollection<TrueMarkAggregateCodeReconciliation> receivedGroupCodeReconciliations,
 			CancellationToken cancellationToken)
 		{
+			var isAfterTransfer = receiptEdoTask.ReceiptStatus == EdoReceiptStatus.Transfering;
+
 			// Внутренние попытки подбора выполняются на стадии распределения, а не проверки после трансфера.
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.New;
 
 			// Упаковки сверяются до распределения кодов: коды подбираются по уже исправленным связям
-			var notWholeGroupCodeIds = await ReconcileGroupCodesAsync(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
+			var notWholeGroupCodeIds = await ReconcileGroupCodesAsync(
+				receiptEdoTask,
+				trueMarkCodesChecker,
+				receivedGroupCodeReconciliations,
+				cancellationToken);
 			await PrepareFiscalDocuments(receiptEdoTask, notWholeGroupCodeIds, cancellationToken);
+
+			// После переноса и при повторном подборе статусы кодов запрашиваются заново
+			if(isAfterTransfer)
+			{
+				trueMarkCodesChecker.ClearCache();
+			}
+			else
+			{
+				trueMarkCodesChecker.RefreshCodes();
+			}
 
 			TrueMarkTaskValidationResult taskValidationResult;
 			bool isValid = true;
@@ -360,10 +387,10 @@ namespace Edo.Receipt.Dispatcher
 				{
 					attempts--;
 					await PrepareFiscalDocuments(receiptEdoTask, notWholeGroupCodeIds, cancellationToken);
+					trueMarkCodesChecker.ClearCache();
 				}
 
 				// проверяем все коды по задаче в ЧЗ
-				trueMarkCodesChecker.ClearCache();
 				taskValidationResult = await _localCodesValidator.ValidateAsync(
 					receiptEdoTask, 
 					trueMarkCodesChecker, 
@@ -491,18 +518,19 @@ namespace Edo.Receipt.Dispatcher
 		private async Task<IReadOnlyCollection<int>> ReconcileGroupCodesAsync(
 			ReceiptEdoTask receiptEdoTask,
 			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			IReadOnlyCollection<TrueMarkAggregateCodeReconciliation> receivedReconciliations,
 			CancellationToken cancellationToken)
 		{
-			var sourceCodes = receiptEdoTask.Items
-				.Select(x => x.ProductCode.SourceCode)
-				.Where(x => x != null);
-
 			// Паллеты в чек не идут, поэтому не сверяются
-			var groupCodes = _trueMarkCodeService.GetAggregateCodesContaining(_uow, sourceCodes)
-				.Where(x => x.IsTrueMarkGroupCode)
-				.Select(x => x.TrueMarkGroupCode);
+			var groupCodes = await GetParentGroupCodesAsync(
+				receiptEdoTask.Items.Select(x => x.ProductCode.SourceCode).Where(x => x != null),
+				cancellationToken);
 
-			var reconciliations = await _trueMarkCodeService.ReconcileGroupCodesAsync(groupCodes, trueMarkCodesChecker, cancellationToken);
+			var reconciliations = await ReconcileMissingGroupCodesAsync(
+				groupCodes,
+				receivedReconciliations,
+				trueMarkCodesChecker,
+				cancellationToken);
 
 			if(!reconciliations.Any())
 			{
@@ -517,6 +545,29 @@ namespace Edo.Receipt.Dispatcher
 				cancellationToken);
 
 			return applyResult.NotWholeGroupCodeIds;
+		}
+
+		/// <summary>
+		/// Результаты сверки упаковок: уже полученные используются повторно, по остальным упаковкам запрашивается ЧЗ
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileMissingGroupCodesAsync(
+			IReadOnlyCollection<TrueMarkGroupCode> groupCodes,
+			IReadOnlyCollection<TrueMarkAggregateCodeReconciliation> receivedReconciliations,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
+		{
+			var receivedByGroupCodeId = receivedReconciliations.ToDictionary(x => x.Code.TrueMarkGroupCode.Id);
+
+			var missingReconciliations = await _trueMarkCodeService.ReconcileGroupCodesAsync(
+				groupCodes.Where(x => !receivedByGroupCodeId.ContainsKey(x.Id)),
+				trueMarkCodesChecker,
+				cancellationToken);
+
+			return groupCodes
+				.Where(x => receivedByGroupCodeId.ContainsKey(x.Id))
+				.Select(x => receivedByGroupCodeId[x.Id])
+				.Concat(missingReconciliations)
+				.ToList();
 		}
 
 		/// <summary>
@@ -658,7 +709,6 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(notWholeGroupCodeIds, unprocessedCodes);
 			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				receiptEdoTask,
 				unprocessedCodes,
@@ -670,6 +720,7 @@ namespace Edo.Receipt.Dispatcher
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
+			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(notWholeGroupCodeIds, unprocessedCodes);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -973,9 +1024,9 @@ namespace Edo.Receipt.Dispatcher
 		}
 
 		/// <summary>
-		/// Переносит в поштучный подбор упаковки, бутылка которых использована в другом заказе.
-		/// Связи в нашей базе снимаются после распределения кодов по позициям
+		/// Находит упаковки отсканированных кодов, бутылка которых использована в другом заказе, и переносит их в поштучный подбор
 		/// </summary>
+		/// <returns>Упаковки, связи которых нужно снять после распределения кодов по позициям</returns>
 		private async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>>
 			FindAndMoveGroupCodesWithBottlesInOtherOrdersAsync(
 			ReceiptEdoTask receiptEdoTask,
@@ -985,17 +1036,23 @@ namespace Edo.Receipt.Dispatcher
 		{
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 
+			// Упаковка могла быть отсканирована не целиком, поэтому проверяются все отсканированные коды
 			var aggregateCodesWithBottles = await _trueMarkCodeService.GetAggregateCodesWithBottlesInOtherOrdersAsync(
 				_uow,
-				groupCodesWithTaskItems.Values.SelectMany(x => x).Select(x => x.ProductCode.SourceCode),
+				receiptEdoTask.Items.Select(x => x.ProductCode.SourceCode),
 				order.Id,
 				cancellationToken);
 
-			var movedGroupCodes = groupCodesWithTaskItems.MoveGroupCodesWithBottlesInOtherOrdersToIndividualSelection(
-				aggregateCodesWithBottles,
+			var groupCodesWithBottles = await ExceptGroupCodesInActiveDocumentsAsync(
+				receiptEdoTask,
+				aggregateCodesWithBottles.Where(x => x.Kind == TrueMarkAggregateCodeKind.Group).ToList(),
+				cancellationToken);
+
+			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(
+				groupCodesWithBottles.Select(x => x.Code.TrueMarkGroupCode.Id),
 				unprocessedCodes);
 
-			foreach(var groupCode in movedGroupCodes)
+			foreach(var groupCode in groupCodesWithBottles)
 			{
 				_logger.LogInformation(
 					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: {Reason}",
@@ -1005,7 +1062,31 @@ namespace Edo.Receipt.Dispatcher
 					groupCode.Usage.ToReason());
 			}
 
-			return movedGroupCodes;
+			return groupCodesWithBottles;
+		}
+
+		/// <summary>
+		/// Упаковки, кроме указанных в действующих документах других задач
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder>> ExceptGroupCodesInActiveDocumentsAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IReadOnlyList<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodes,
+			CancellationToken cancellationToken)
+		{
+			if(!groupCodes.Any())
+			{
+				return groupCodes;
+			}
+
+			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodes.Select(x => x.Code.TrueMarkGroupCode.Id).ToArray(),
+				receiptEdoTask.Id,
+				cancellationToken);
+			var groupCodeIdsInActiveDocuments = new HashSet<int>(groupCodesInActiveDocuments.Select(x => x.GroupCodeId));
+
+			return groupCodes
+				.Where(x => !groupCodeIdsInActiveDocuments.Contains(x.Code.TrueMarkGroupCode.Id))
+				.ToList();
 		}
 
 		/// <summary>
@@ -1047,25 +1128,9 @@ namespace Edo.Receipt.Dispatcher
 			// Неполные группы после проверки состава вернутся в индивидуальную обработку.
 			unprocessedTaskItems.RemoveAll(x => codesThatContainedInGroup.Contains(x));
 
-			var groupped = codesThatContainedInGroup
-				.GroupBy(x => x.ProductCode.SourceCode.ParentGroupCodeId);
-
-			var parentCodesIds = groupped
-				.Select(x => x.Key)
-				.Distinct();
-
-			var parentCodes = new List<TrueMarkGroupCode>();
-			foreach(var parentCodesId in parentCodesIds)
-			{
-				var parentCode = await _trueMarkCodeRepository.GetGroupCode(parentCodesId.Value, cancellationToken);
-
-				if(parentCode == null)
-				{
-					continue;
-				}
-
-				parentCodes.Add(parentCode);
-			}
+			var parentCodes = await GetParentGroupCodesAsync(
+				codesThatContainedInGroup.Select(x => x.ProductCode.SourceCode),
+				cancellationToken);
 
 			var result = new Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>();
 
@@ -1087,6 +1152,33 @@ namespace Edo.Receipt.Dispatcher
 			// нашли все групповые коды
 
 			return result;
+		}
+
+		/// <summary>
+		/// Упаковки, с которыми коды связаны напрямую, без повторов
+		/// </summary>
+		private async Task<IReadOnlyList<TrueMarkGroupCode>> GetParentGroupCodesAsync(
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken)
+		{
+			var parentGroupCodeIds = codes
+				.Where(x => x.ParentGroupCodeId != null)
+				.Select(x => x.ParentGroupCodeId.Value)
+				.Distinct();
+
+			var groupCodes = new List<TrueMarkGroupCode>();
+
+			foreach(var parentGroupCodeId in parentGroupCodeIds)
+			{
+				var groupCode = await _trueMarkCodeRepository.GetGroupCode(parentGroupCodeId, cancellationToken);
+
+				if(groupCode != null)
+				{
+					groupCodes.Add(groupCode);
+				}
+			}
+
+			return groupCodes;
 		}
 
 		private void UpdateReceiptMoneyPositions(EdoFiscalDocument currentFiscalDocument)

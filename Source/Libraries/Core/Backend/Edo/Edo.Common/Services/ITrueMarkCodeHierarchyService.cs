@@ -51,6 +51,21 @@ namespace Edo.Common.Services
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Сверяет агрегатные коды с ЧЗ одним запросом с выбором порядка проверок, не меняя базу
+		/// </summary>
+		/// <param name="aggregateCodes">Групповые и транспортные коды</param>
+		/// <param name="itemsStatuses">Уже полученные статусы кодов элементов задачи по коду</param>
+		/// <param name="isOwnerCheckedFirst">Владелец проверяется раньше состава</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результаты сверки агрегатных кодов</returns>
+		/// <exception cref="EdoException">ЧЗ не ответил или вернул ошибку</exception>
+		Task<IReadOnlyList<TrueMarkAggregateCodeReconciliation>> ReconcileAggregateCodesAsync(
+			IEnumerable<TrueMarkAnyCode> aggregateCodes,
+			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
+			bool isOwnerCheckedFirst,
+			CancellationToken cancellationToken);
+
+		/// <summary>
 		/// Приводит нашу базу к результатам сверки с ЧЗ: непригодные агрегатные коды удаляет, кроме групповых кодов
 		/// в действующих документах других задач, вложенные коды, которые по ЧЗ числятся вне агрегатного кода, отвязывает.
 		/// Соседние коды не меняются

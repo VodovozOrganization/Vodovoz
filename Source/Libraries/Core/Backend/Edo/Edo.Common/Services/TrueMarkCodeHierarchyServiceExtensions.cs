@@ -238,7 +238,7 @@ namespace Edo.Common.Services
 		}
 
 		/// <summary>
-		/// Сверяет групповые коды с ЧЗ, не меняя базу
+		/// Сверяет групповые коды с ЧЗ с проверкой владельца раньше состава, не меняя базу
 		/// </summary>
 		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов</param>
 		/// <param name="groupCodes">Групповые коды</param>
@@ -278,6 +278,7 @@ namespace Edo.Common.Services
 			return await trueMarkCodeHierarchyService.ReconcileAggregateCodesAsync(
 				aggregateCodes,
 				await statusProvider.GetItemsStatusesAsync(cancellationToken),
+				true,
 				cancellationToken);
 		}
 

@@ -107,12 +107,14 @@ namespace Edo.Common.Aggregation
 		/// <param name="aggregateCodeStatuses">Ответ ЧЗ по агрегатным кодам по коду</param>
 		/// <param name="itemsStatuses">Статусы кодов элементов задачи по коду; код без ответа ЧЗ доказательством не служит</param>
 		/// <param name="ourOrganizationInns">ИНН наших организаций: владелец агрегатного кода - любая из них</param>
+		/// <param name="isOwnerCheckedFirst">Владелец проверяется раньше состава</param>
 		/// <returns>Результат сверки агрегатного кода</returns>
 		public static TrueMarkAggregateCodeReconciliation Create(
 			TrueMarkAnyCode aggregateCode,
 			IReadOnlyDictionary<string, ProductInstanceStatus> aggregateCodeStatuses,
 			IDictionary<string, EdoTaskItemTrueMarkStatus> itemsStatuses,
-			IReadOnlyCollection<string> ourOrganizationInns)
+			IReadOnlyCollection<string> ourOrganizationInns,
+			bool isOwnerCheckedFirst = false)
 		{
 			if(aggregateCode is null)
 			{
@@ -141,31 +143,23 @@ namespace Edo.Common.Aggregation
 
 			aggregateCodeStatuses.TryGetValue(GetTrueMarkCode(aggregateCode), out var answer);
 
-			var reconciliation = CreateIfAnswerIsUnsuitable(aggregateCode, answer)
-				?? CreateIfCompositionDiffers(aggregateCode, answer, aggregateCodeStatuses, itemsStatuses);
-
-			if(reconciliation != null)
-			{
-				return reconciliation;
-			}
-
-			if(!ourOrganizationInns.Contains(answer.OwnerInn))
-			{
-				return NotWhole(aggregateCode, "в ЧЗ принадлежит другой организации");
-			}
-
-			return new TrueMarkAggregateCodeReconciliation(
-				aggregateCode,
-				false,
-				false,
-				Array.Empty<TrueMarkAnyCode>(),
-				Array.Empty<string>());
+			return CreateIfStatusIsUnsuitable(aggregateCode, answer)
+				?? (isOwnerCheckedFirst ? CreateIfOwnerIsForeign(aggregateCode, answer, ourOrganizationInns) : null)
+				?? CreateIfAnswerIsIncomplete(aggregateCode, answer)
+				?? CreateIfCompositionDiffers(aggregateCode, answer, aggregateCodeStatuses, itemsStatuses)
+				?? CreateIfOwnerIsForeign(aggregateCode, answer, ourOrganizationInns)
+				?? new TrueMarkAggregateCodeReconciliation(
+					aggregateCode,
+					false,
+					false,
+					Array.Empty<TrueMarkAnyCode>(),
+					Array.Empty<string>());
 		}
 
 		/// <summary>
-		/// Результат сверки, если статус агрегатного кода не подходит или ответ ЧЗ неполный, иначе null
+		/// Результат сверки, если ответа ЧЗ нет или статус агрегатного кода не подходит, иначе null
 		/// </summary>
-		private static TrueMarkAggregateCodeReconciliation CreateIfAnswerIsUnsuitable(
+		private static TrueMarkAggregateCodeReconciliation CreateIfStatusIsUnsuitable(
 			TrueMarkAnyCode aggregateCode,
 			ProductInstanceStatus answer)
 		{
@@ -186,6 +180,27 @@ namespace Edo.Common.Aggregation
 				return NotWhole(aggregateCode, $"в ЧЗ статус {statusName}");
 			}
 
+			return null;
+		}
+
+		/// <summary>
+		/// Результат сверки, если ЧЗ указал владельцем агрегатного кода не нашу организацию, иначе null
+		/// </summary>
+		private static TrueMarkAggregateCodeReconciliation CreateIfOwnerIsForeign(
+			TrueMarkAnyCode aggregateCode,
+			ProductInstanceStatus answer,
+			IReadOnlyCollection<string> ourOrganizationInns) =>
+			string.IsNullOrWhiteSpace(answer.OwnerInn) || ourOrganizationInns.Contains(answer.OwnerInn)
+				? null
+				: NotWhole(aggregateCode, "в ЧЗ принадлежит другой организации");
+
+		/// <summary>
+		/// Результат сверки, если в ответе ЧЗ нет состава или владельца агрегатного кода, иначе null
+		/// </summary>
+		private static TrueMarkAggregateCodeReconciliation CreateIfAnswerIsIncomplete(
+			TrueMarkAnyCode aggregateCode,
+			ProductInstanceStatus answer)
+		{
 			var reasons = new List<string>();
 
 			if(answer.Childs is null || !answer.Childs.Any())
