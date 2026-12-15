@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -171,9 +171,9 @@ namespace Vodovoz.Domain.Documents
 				throw new InvalidOperationException("Получение статуса погрузки строки документа погрузки доступно только для товаров сетвых клиентов");
 			}
 
-			if(Nomenclature.Category != NomenclatureCategory.water)
+			if(!Nomenclature.IsAccountableInTrueMark)
 			{
-				throw new InvalidOperationException("Получение статуса погрузки строки документа погрузки доступно только для товаров категории \"Вода\"");
+				throw new InvalidOperationException("Получение статуса погрузки строки документа погрузки доступно только для маркируемых товаров");
 			}
 
 			var state =
