@@ -135,6 +135,37 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
+			if(canceledLinkedOrders != null && canceledLinkedOrders.Count > 0)
+			{
+				var canceledLineIds = new HashSet<string>(
+					canceledLinkedOrders
+						.SelectMany(order => order.OrderItems)
+						.Select(item => string.IsNullOrWhiteSpace(item.MindboxLineId)
+							? $"o{item.Id}"
+							: item.MindboxLineId),
+					StringComparer.Ordinal);
+
+				var canceledLines = current.Lines
+					.Where(line => canceledLineIds.Contains(line.LineId))
+					.ToList();
+
+				if(canceledLines.Count > 0)
+				{
+					await SendStatusAsync(
+						unitOfWork,
+						onlineOrder,
+						snapshot,
+						current,
+						transactionId,
+						CanceledStatus,
+						false,
+						cancellationToken,
+						canceledLines)
+						.ConfigureAwait(false);
+					return;
+				}
+			}
+
 			if(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current))
 			{
 				var recalculated = RecalculateBonuses(snapshot, current);
@@ -249,11 +280,13 @@ namespace Mindbox.Library.Services
 			Guid transactionId,
 			string newStatus,
 			bool updateAll,
-			CancellationToken cancellationToken)
+			CancellationToken cancellationToken,
+			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLinesOverride = null)
 		{
-			var changedLines = updateAll
-				? current.Lines
-				: MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current);
+			var changedLines = changedLinesOverride
+				?? (updateAll
+					? current.Lines
+					: MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current));
 
 			if(!updateAll && changedLines.Count == 0)
 			{

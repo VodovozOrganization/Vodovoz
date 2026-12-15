@@ -16,6 +16,7 @@ namespace Mindbox.Library.Services
 	public sealed class MindboxOnlineOrderStateBuilder : IMindboxOnlineOrderStateBuilder
 	{
 		private const string DefaultLineStatus = "Created";
+		private const string CanceledStatus = "Canceled";
 
 		private readonly IMindboxSettings _settings;
 		private readonly INomenclatureSettings _nomenclatureSettings;
@@ -38,6 +39,15 @@ namespace Mindbox.Library.Services
 			if(onlineOrder is null)
 			{
 				throw new ArgumentNullException(nameof(onlineOrder));
+			}
+
+			var linkedOrders = onlineOrder.Orders?
+				.Where(order => order != null)
+				.ToList() ?? new List<Order>();
+
+			if(linkedOrders.Count > 1)
+			{
+				return BuildStateFromErpOrders(onlineOrder, linkedOrders);
 			}
 
 			var sourceOrder = GetSourceOrder(onlineOrder);
@@ -112,6 +122,71 @@ namespace Mindbox.Library.Services
 				.Where(order => order != null && !undeliveryStatuses.Contains(order.OrderStatus))
 				.OrderByDescending(order => order.Id)
 				.FirstOrDefault();
+		}
+
+		private MindboxOnlineOrderState BuildStateFromErpOrders(OnlineOrder onlineOrder, IReadOnlyCollection<Order> orders)
+		{
+			var sourceOrder = GetSourceOrder(onlineOrder)
+				?? orders.OrderByDescending(order => order.Id).First();
+			var lines = new List<MindboxOnlineOrderStateLine>();
+			var lineNumber = 0;
+			var bonusesWrittenOff = 0;
+
+			foreach(var order in orders.OrderBy(order => order.Id))
+			{
+				var orderStatus = ResolveStatus(order);
+
+				foreach(var item in order.OrderItems.OrderBy(item => item.Id))
+				{
+					if(IsDeliveryItem(item.Nomenclature?.Id))
+					{
+						continue;
+					}
+
+					var product = BuildProductId(item);
+
+					if(product is null)
+					{
+						continue;
+					}
+
+					lineNumber++;
+					var quantity = item.CurrentCount;
+
+					lines.Add(new MindboxOnlineOrderStateLine
+					{
+						LineId = string.IsNullOrWhiteSpace(item.MindboxLineId)
+							? $"o{item.Id}"
+							: item.MindboxLineId,
+						LineNumber = lineNumber,
+						ProductId = product,
+						Quantity = quantity,
+						BasePricePerItem = quantity == 0
+							? 0
+							: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
+						BonusesWrittenOff = item.BonusesWrittenOff,
+						Status = orderStatus
+					});
+
+					bonusesWrittenOff += item.BonusesWrittenOff;
+				}
+			}
+
+			var allCanceled = orders.All(order => order.OrderStatus == OrderStatus.Canceled);
+
+			return new MindboxOnlineOrderState
+			{
+				OnlineOrderId = onlineOrder.Id,
+				Status = allCanceled ? CanceledStatus : ResolveStatus(sourceOrder),
+				DeliveryCost = orders
+					.SelectMany(order => order.OrderItems)
+					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
+					.Sum(item => item.ActualSum),
+				TotalPrice = orders.Sum(order => order.OrderSum),
+				BonusesWrittenOff = bonusesWrittenOff,
+				BonusesToEarn = onlineOrder.BonusesToEarn,
+				Lines = lines
+			};
 		}
 
 		private MindboxOnlineOrderState BuildStateFromErpOrder(OnlineOrder onlineOrder, Order order)
