@@ -1,10 +1,10 @@
-﻿using Gamma.Utilities;
-using QS.ViewModels.Widgets;
+﻿using QS.ViewModels.Widgets;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Vodovoz.Models.Cash;
 using Vodovoz.Reports.Editing.Modifiers;
+using Vodovoz.ViewModels.Cash.Reports;
 using Vodovoz.ViewModels.ReportsParameters.Profitability;
 
 namespace Vodovoz.ViewModels.Factories
@@ -108,23 +108,19 @@ namespace Vodovoz.ViewModels.Factories
 		}
 		
 		/// <inheritdoc/>
-		public LeftRightListViewModel<CashFlowReportGrouping> CreateCashFlowAnalysisReportGroupingsConstructor()
+		public CashFlowReportGroupingsViewModel CreateCashFlowAnalysisReportGroupingsConstructor()
 		{
-			var model = new LeftRightListViewModel<CashFlowReportGrouping>
-			{
-				LeftLabel = "Доступные группировки",
-				RightLabel = "Выбранные группировки",
-				RightItemsMaximum = 3
-			};
-
-			model.SetLeftItems(new[]
+			return new CashFlowReportGroupingsViewModel(new[]
 			{
 				CashFlowReportGrouping.Article,
 				CashFlowReportGrouping.CfoSubdivision,
 				CashFlowReportGrouping.CfzSubdivision
-			}, grouping => grouping.GetEnumTitle());
-
-			return model;
+			})
+			{
+				LeftLabel = "Доступные группировки",
+				RightLabel = "Выбранные группировки (макс. 2)",
+				RightItemsMaximum = 2
+			};
 		}
 
 		public LeftRightListViewModel<GroupingNode> CreateCallCenterMotivationReportGroupingsConstructor()

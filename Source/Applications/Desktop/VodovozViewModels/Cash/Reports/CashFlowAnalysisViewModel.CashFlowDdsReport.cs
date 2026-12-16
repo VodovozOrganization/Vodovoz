@@ -165,7 +165,8 @@ namespace Vodovoz.ViewModels.Cash.Reports
 
 					if(!hideZeroLeaves || children.Length > 0)
 					{
-						yield return new CashFlowReportLine(group.Title, children.Sum(x => x.Money), children, group.Id, group.Numbering);
+						yield return new CashFlowReportLine(
+							group.Title, children.Sum(x => x.Money), children, group.Id, group.Numbering, isArticleGroup: true);
 					}
 				}
 

@@ -49,25 +49,14 @@ namespace Vodovoz.Models.Cash
 			bool hideZeroLeaves)
 		{
 			var expenseTree = new CashFlowReportExpenseTree(groupings, articles, subdivisions, hideZeroLeaves);
-			var articleIds = new HashSet<int>(GetArticleIds(articles));
+			var articleIds = new HashSet<int>(GetArticles(articles).Select(x => x.Id.Value));
 
 			return expenseTree.BuildLevel(0, movements.Where(x => articleIds.Contains(x.ExpenseCategoryId))).ToArray();
 		}
 
-		private static IEnumerable<int> GetArticleIds(IEnumerable<CashFlowReportLine> articles)
+		private static IEnumerable<CashFlowReportLine> GetArticles(IEnumerable<CashFlowReportLine> lines)
 		{
-			foreach(var line in articles)
-			{
-				if(line.IsArticle)
-				{
-					yield return line.Id.Value;
-				}
-
-				foreach(var id in GetArticleIds(line.Children))
-				{
-					yield return id;
-				}
-			}
+			return lines.SelectMany(x => x.IsArticle ? new[] { x } : GetArticles(x.Children));
 		}
 
 		private IEnumerable<CashFlowReportLine> BuildLevel(int level, IEnumerable<CashFlowReportExpenseNode> movements)
@@ -75,7 +64,8 @@ namespace Vodovoz.Models.Cash
 			switch(_groupings[level])
 			{
 				case CashFlowReportGrouping.Article:
-					return BuildArticleLevel(level, _articles, movements.ToLookup(x => x.ExpenseCategoryId));
+					return BuildArticleLevel(
+						level, level == 0 ? _articles : GetArticles(_articles), movements.ToLookup(x => x.ExpenseCategoryId));
 				case CashFlowReportGrouping.CfoSubdivision:
 					return BuildCenterLevel(level, movements.GroupBy(x => x.CfoSubdivisionId));
 				case CashFlowReportGrouping.CfzSubdivision:
@@ -107,22 +97,56 @@ namespace Vodovoz.Models.Cash
 					continue;
 				}
 
-				var children = BuildArticleLevel(level, article.Children, movements).ToArray();
+				var children = BuildArticleLevel(level, GetArticles(article.Children), movements).ToArray();
 
 				if(children.Length > 0)
 				{
-					yield return new CashFlowReportLine(article.Title, children.Sum(x => x.Money), children, article.Id, article.Numbering);
+					yield return new CashFlowReportLine(
+						article.Title, children.Sum(x => x.Money), children, article.Id, article.Numbering, isArticleGroup: true);
 				}
 			}
 		}
 
 		private IEnumerable<CashFlowReportLine> BuildCenterLevel(int level, IEnumerable<IGrouping<int?, CashFlowReportExpenseNode>> centers)
 		{
+			if(level > 0)
+			{
+				return BuildNestedCenterLevel(level, centers);
+			}
+
 			var centerMovements = centers
 				.Select(x => new CenterMovements(GetCenterPath(x.Key), x.ToArray()))
 				.ToArray();
 
 			return BuildSubdivisionLevel(level, 0, centerMovements);
+		}
+
+		private IEnumerable<CashFlowReportLine> BuildNestedCenterLevel(
+			int level, IEnumerable<IGrouping<int?, CashFlowReportExpenseNode>> centers)
+		{
+			return centers
+				.GroupBy(x => GetNestedCenterId(x.Key))
+				.Select(x => new { Id = x.Key, Title = GetCenterTitle(x.Key), Movements = x.SelectMany(center => center) })
+				.OrderBy(x => x.Title)
+				.ThenBy(x => x.Id)
+				.Select(x => CreateMovementLine(level, x.Title, x.Id, null, false, x.Movements))
+				.Where(x => x != null);
+		}
+
+		private int? GetNestedCenterId(int? centerId)
+		{
+			if(!centerId.HasValue
+				|| !_subdivisions.TryGetValue(centerId.Value, out var subdivision)
+				|| string.IsNullOrWhiteSpace(subdivision.Name))
+			{
+				return null;
+			}
+
+			// ЦФО и отдел из полной цепочки не показываются вместо сектора
+			var isAboveSector = subdivision.Level == SubdivisionLevel.Cfo
+				|| (subdivision.Level == SubdivisionLevel.Department && GetCenterPath(centerId).Count > 1);
+
+			return isAboveSector ? null : centerId;
 		}
 
 		private IEnumerable<CashFlowReportLine> BuildSubdivisionLevel(int level, int depth, IEnumerable<CenterMovements> centers)

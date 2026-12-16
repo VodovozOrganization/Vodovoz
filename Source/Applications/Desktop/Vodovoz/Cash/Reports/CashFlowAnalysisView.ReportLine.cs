@@ -15,7 +15,7 @@ namespace Vodovoz.Cash.Reports
 				SecondColumn = parent == null ? null : line.Title;
 				ThirdColumn = line.Money;
 				IsAccented = parent == null;
-				Bold = !line.IsArticle || line.Children.Count > 0;
+				Bold = parent == null || !line.IsLastLevel;
 
 				foreach(var child in line.Children)
 				{

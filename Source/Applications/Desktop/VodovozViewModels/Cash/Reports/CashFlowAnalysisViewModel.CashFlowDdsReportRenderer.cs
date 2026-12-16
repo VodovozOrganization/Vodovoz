@@ -83,7 +83,7 @@ namespace Vodovoz.ViewModels.Cash.Reports
 
 			private static int RenderDetail(IXLWorksheet sheet, int row, CashFlowReportLine line, int depth)
 			{
-				var bold = !line.IsArticle || line.Children.Count > 0;
+				var bold = !line.IsLastLevel;
 				var numberingCell = sheet.Cell(row, _numberingColumn);
 
 				if(!string.IsNullOrEmpty(line.Numbering))

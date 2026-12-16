@@ -7,7 +7,6 @@ using QS.Navigation;
 using QS.Project.Services.FileDialog;
 using QS.Services;
 using QS.ViewModels;
-using QS.ViewModels.Widgets;
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -92,7 +91,7 @@ namespace Vodovoz.ViewModels.Cash.Reports
 		/// <summary>
 		/// Доступные и выбранные группировки отчёта
 		/// </summary>
-		public LeftRightListViewModel<CashFlowReportGrouping> GroupingSelectViewModel { get; }
+		public CashFlowReportGroupingsViewModel GroupingSelectViewModel { get; }
 
 		[PropertyChangedAlso(nameof(CanSaveReport))]
 		public CashFlowDdsReport Report
@@ -224,7 +223,9 @@ namespace Vodovoz.ViewModels.Cash.Reports
 				"Генерация отчета может блокировать работу программы ДВ на время генерации\n" +
 				"Без выбранных группировок отчет разбит по группам статей, затем на типы операций по статьям\n" +
 				"Отчет может генерироваться только при уровне вложенности статей 7 (6 вложенных друг в друга групп и статья, из-за ограничения Excel)\n" +
-				"Можно выбрать до трёх группировок. Их порядок задаёт вложенность. При пустом списке отчёт строится по статьям.",
+				"Можно выбрать до двух группировок. " +
+				"Центр финансовой ответственности и центр финансовых затрат нельзя выбрать одновременно. " +
+				"Порядок группировок задаёт вложенность и детализацию. При пустом списке отчёт строится по статьям.",
 				"Информация по отчету ДДС");
 		}
 

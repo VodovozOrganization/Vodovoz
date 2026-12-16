@@ -1,5 +1,5 @@
 ﻿using QS.ViewModels.Widgets;
-using Vodovoz.Models.Cash;
+using Vodovoz.ViewModels.Cash.Reports;
 using Vodovoz.ViewModels.ReportsParameters.Profitability;
 
 namespace Vodovoz.ViewModels.Factories
@@ -13,7 +13,7 @@ namespace Vodovoz.ViewModels.Factories
 		/// Настраивает список группировок отчёта ДДС и ДДР
 		/// </summary>
 		/// <returns>Модель выбора группировок</returns>
-		LeftRightListViewModel<CashFlowReportGrouping> CreateCashFlowAnalysisReportGroupingsConstructor();
+		CashFlowReportGroupingsViewModel CreateCashFlowAnalysisReportGroupingsConstructor();
 
 		void SetDefaultLeftItemsForSalesWithDynamicsReportGroupings(LeftRightListViewModel<GroupingNode> leftRightListViewModel);
 		void SetDefaultLeftItemsForCallCenterMotivationReportGroupings(LeftRightListViewModel<GroupingNode> leftRightListViewModel);
