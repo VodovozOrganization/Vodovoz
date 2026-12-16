@@ -6,13 +6,13 @@ using QS.HistoryLog;
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Журнал попыток рекуррентного списания средств
+	/// Журнал попыток списания средств по токену
 	/// </summary>
 	[Appellative(Gender = GrammaticalGender.Feminine,
-		NominativePlural = "Попытки рекуррентных списаний",
-		Nominative = "Попытка рекуррентного списания",
-		Prepositional = "Попытке рекуррентного списания",
-		PrepositionalPlural = "Попытках рекуррентных списаний"
+		NominativePlural = "Попытки списаний по токену",
+		Nominative = "Попытка списания по токену",
+		Prepositional = "Попытке списания по токену",
+		PrepositionalPlural = "Попытках списаний по токену"
 	)]
 	[HistoryTrace]
 	public class PaymentByTokenChargeAttempt : PropertyChangedBase, IDomainObject

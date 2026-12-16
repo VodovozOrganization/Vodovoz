@@ -215,7 +215,7 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Failure(OnlineOrderTemplateApiErrors.OrderTemplateArchiveUnavailable);
 			}
 			
-			// Удаление токена рекуррентного платежа
+			// Удаление сохранённого токена
 			if(template.RecurrentPayment != null)
 			{
 				//TODO-6121 удалить его из сервиса, чтобы не было списаний

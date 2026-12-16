@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
@@ -76,7 +76,7 @@ namespace Vodovoz.Core.Domain.Orders
 		public bool IsFastDelivery { get; set; }
 
 		/// <summary>
-		/// Данные рекуррентного платежа по автозаказу
+		/// Данные платежа по токену для автозаказа
 		/// </summary>
 		public TemplatePaymentByTokenData RecurrentPayment { get; set; }
 	}

@@ -22,24 +22,24 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		}
 
 		/// <inheritdoc />
-		public Result ValidateFormat(TemplatePaymentByTokenData recurrentPaymentData)
+		public Result ValidateFormat(TemplatePaymentByTokenData paymentByTokenData)
 		{
-			if(recurrentPaymentData is null)
+			if(paymentByTokenData is null)
 			{
-				_logger.LogWarning("Данные рекуррентного платежа не переданы при привязке к шаблону {TemplateId}",
+				_logger.LogWarning("Данные платежа по токену не переданы при привязке к шаблону {TemplateId}",
 					null);
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyPaymentByToken);
 			}
 
-			if(string.IsNullOrWhiteSpace(recurrentPaymentData.Token))
+			if(string.IsNullOrWhiteSpace(paymentByTokenData.Token))
 			{
-				_logger.LogWarning("Пустой токен рекуррентного платежа при привязке");
+				_logger.LogWarning("Пустой сохранённый токен при привязке");
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyToken);
 			}
 
-			if(string.IsNullOrWhiteSpace(recurrentPaymentData.AccountId))
+			if(string.IsNullOrWhiteSpace(paymentByTokenData.AccountId))
 			{
-				_logger.LogWarning("Пустой accountId рекуррентного платежа при привязке");
+				_logger.LogWarning("Пустой accountId сохранённого токена при привязке");
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyAccountId);
 			}
 
@@ -50,7 +50,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		public Task<Result> ValidateCounterpartyAsync(
 			IUnitOfWork uow,
 			OnlineOrderTemplate template,
-			TemplatePaymentByTokenData recurrentPaymentData,
+			TemplatePaymentByTokenData paymentByTokenData,
 			CancellationToken cancellationToken)
 		{
 			if(template.ExternalCounterpartyId is null)
@@ -60,10 +60,10 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				return Task.FromResult(Result.Success());
 			}
 
-			if(!Guid.TryParse(recurrentPaymentData.AccountId, out var accountExternalId))
+			if(!Guid.TryParse(paymentByTokenData.AccountId, out var accountExternalId))
 			{
 				_logger.LogWarning("AccountId '{AccountId}' не является корректным Guid, сверка аккаунта пропущена",
-					recurrentPaymentData.AccountId);
+					paymentByTokenData.AccountId);
 				return Task.FromResult(Result.Success());
 			}
 
@@ -71,7 +71,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			{
 				_logger.LogWarning(
 					"AccountId '{AccountId}' не совпадает с ExternalCounterpartyId шаблона {TemplateId}: '{TemplateExternalId}'",
-					recurrentPaymentData.AccountId,
+					paymentByTokenData.AccountId,
 					template.Id,
 					template.ExternalCounterpartyId);
 

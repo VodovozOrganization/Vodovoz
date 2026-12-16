@@ -149,16 +149,16 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				from template in uow.Session.Query<OnlineOrderTemplate>()
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
-				join recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
-					on template.RecurrentPayment.Id equals recurrentPayment.Id into recurrentPayments
-				from recurrentPayment in recurrentPayments.DefaultIfEmpty()
+				join paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
+					on template.RecurrentPayment.Id equals paymentByToken.Id into paymentByTokens
+				from paymentByToken in paymentByTokens.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
 					on template.Schedule.DeliveryScheduleId equals deliverySchedule.Id
 				where template.Id == templateId
 
 				let cardInfo =
-					recurrentPayment != null && !string.IsNullOrWhiteSpace(recurrentPayment.Token)
-						? UserCardInfo.Create(recurrentPayment.CardLastFour, recurrentPayment.CardType)
+					paymentByToken != null && !string.IsNullOrWhiteSpace(paymentByToken.Token)
+						? UserCardInfo.Create(paymentByToken.CardLastFour, paymentByToken.CardType)
 						: null
 
 				let firstOnlineOrder =
@@ -241,9 +241,9 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				from template in uow.Session.Query<OnlineOrderTemplate>()
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
-				join recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
-					on template.RecurrentPayment.Id equals recurrentPayment.Id into recurrentPayments
-				from templateRecurrentPayment in recurrentPayments.DefaultIfEmpty()
+				join paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
+					on template.RecurrentPayment.Id equals paymentByToken.Id into paymentByTokens
+				from templatePaymentByToken in paymentByTokens.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
 					on template.Schedule.DeliveryScheduleId equals deliverySchedule.Id
 				where template.CounterpartyId == counterpartyId

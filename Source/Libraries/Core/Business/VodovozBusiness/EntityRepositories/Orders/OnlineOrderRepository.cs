@@ -127,11 +127,11 @@ namespace Vodovoz.EntityRepositories.Orders
 						|| onlineOrder.OnlineOrderStatus == OnlineOrderStatus.AutoOrderDeductionFunds)
 					&& onlineOrder.DeliveryDate >= today
 					&& onlineOrder.DeliveryDate <= horizonEnd
-					&& (from recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
-						where recurrentPayment.OnlineOrderTemplateId == template.Id
-							&& recurrentPayment.Token != null
-							&& recurrentPayment.Token != string.Empty
-						select recurrentPayment.Id).Any()
+					&& (from paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
+						where paymentByToken.OnlineOrderTemplateId == template.Id
+							&& paymentByToken.Token != null
+							&& paymentByToken.Token != string.Empty
+						select paymentByToken.Id).Any()
 				select onlineOrder.Id;
 
 			return onlineOrderIds.ToList();

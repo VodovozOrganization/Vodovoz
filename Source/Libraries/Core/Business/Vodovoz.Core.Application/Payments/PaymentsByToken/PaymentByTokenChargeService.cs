@@ -23,20 +23,20 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		private readonly ILogger<PaymentByTokenChargeService> _logger;
 		private readonly ICloudPaymentsApiClient _cloudPaymentsApiClient;
 		private readonly ITokenProtector _tokenProtector;
-		private readonly IGenericRepository<OnlinePaymentByToken> _recurrentPaymentRepository;
+		private readonly IGenericRepository<OnlinePaymentByToken> _paymentByTokenRepository;
 		private readonly IOptionsSnapshot<CloudPaymentsOptions> _options;
 
 		public PaymentByTokenChargeService(
 			ILogger<PaymentByTokenChargeService> logger,
 			ICloudPaymentsApiClient cloudPaymentsApiClient,
 			ITokenProtector tokenProtector,
-			IGenericRepository<OnlinePaymentByToken> recurrentPaymentRepository,
+			IGenericRepository<OnlinePaymentByToken> paymentByTokenRepository,
 			IOptionsSnapshot<CloudPaymentsOptions> options)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_cloudPaymentsApiClient = cloudPaymentsApiClient ?? throw new ArgumentNullException(nameof(cloudPaymentsApiClient));
 			_tokenProtector = tokenProtector ?? throw new ArgumentNullException(nameof(tokenProtector));
-			_recurrentPaymentRepository = recurrentPaymentRepository ?? throw new ArgumentNullException(nameof(recurrentPaymentRepository));
+			_paymentByTokenRepository = paymentByTokenRepository ?? throw new ArgumentNullException(nameof(paymentByTokenRepository));
 			_options = options ?? throw new ArgumentNullException(nameof(options));
 		}
 
@@ -98,7 +98,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				
 				if(!paymentByTokenOptions.Enabled)
 				{
-					return PaymentByTokenChargeResult.TechnicalError("Рекуррентные списания отключены конфигурацией");
+					return PaymentByTokenChargeResult.TechnicalError("Списания по токену отключены конфигурацией");
 				}
 
 				var template = onlineOrder.Template;
@@ -108,20 +108,20 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 					return PaymentByTokenChargeResult.TechnicalError($"У онлайн заказа {onlineOrder.Id} нет шаблона автозаказа");
 				}
 
-				var recurrentPayment = await GetRecurrentPaymentAsync(uow, template.Id, cancellationToken);
+				var paymentByToken = await GetPaymentByTokenAsync(uow, template.Id, cancellationToken);
 				
-				if(recurrentPayment is null
-					|| string.IsNullOrWhiteSpace(recurrentPayment.Token))
+				if(paymentByToken is null
+					|| string.IsNullOrWhiteSpace(paymentByToken.Token))
 				{
 					return PaymentByTokenChargeResult.TechnicalError(
-						$"Для шаблона {template.Id} не найден рекуррентный платёж с токеном");
+						$"Для шаблона {template.Id} не найден платёж по токену");
 				}
 
-				var token = _tokenProtector.Unprotect(recurrentPayment.Token);
+				var token = _tokenProtector.Unprotect(paymentByToken.Token);
 				if(string.IsNullOrWhiteSpace(token))
 				{
 					return PaymentByTokenChargeResult.TechnicalError(
-						$"Не удалось расшифровать токен рекуррентного платежа шаблона {template.Id}");
+						$"Не удалось расшифровать сохранённый токен шаблона {template.Id}");
 				}
 
 				var amount = onlineOrder.OnlineOrderSum;
@@ -135,7 +135,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				var request = new CloudPaymentsTokenChargeRequest(
 					amount,
 					paymentByTokenOptions.Currency,
-					recurrentPayment.AccountId,
+					paymentByToken.AccountId,
 					token,
 					onlineOrder.Id,
 					paymentByTokenOptions.DefaultDescription);
@@ -145,7 +145,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				if(!response.Success || response.Model is null)
 				{
 					// защита от двойного списания: проверяем, не прошёл ли платёж фактически
-					await CheckPossibleDoubleChargeAsync(onlineOrder.Id, recurrentPayment.AccountId, requestId, cancellationToken);
+					await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, cancellationToken);
 
 					return PaymentByTokenChargeResult.TechnicalError(
 						$"CloudPayments вернул ошибку: {response.Message} ({response.ErrorCode})");
@@ -156,7 +156,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				if(model.Status == CloudPaymentsTransactionStatus.Completed)
 				{
 					_logger.LogInformation(
-						"Рекуррентное списание успешно: заказ {OnlineOrderId}, транзакция {TransactionId}, сумма {Amount}",
+						"Списание по токену успешно: заказ {OnlineOrderId}, транзакция {TransactionId}, сумма {Amount}",
 						onlineOrder.Id,
 						model.TransactionId,
 						model.Amount);
@@ -179,7 +179,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				}
 
 				// Created/Pending/Authorized - статус не определён, проверяем фактическое состояние платежа
-				await CheckPossibleDoubleChargeAsync(onlineOrder.Id, recurrentPayment.AccountId, requestId, cancellationToken);
+				await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, cancellationToken);
 
 				return PaymentByTokenChargeResult.TechnicalError(
 					$"Неопределённый статус списания: {model.Status} ({model.StatusCode})");
@@ -190,17 +190,17 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(ex, "Ошибка рекуррентного списания для заказа {OnlineOrderId}", onlineOrder.Id);
+				_logger.LogError(ex, "Ошибка списания по токену для заказа {OnlineOrderId}", onlineOrder.Id);
 				return PaymentByTokenChargeResult.TechnicalError(ex.Message);
 			}
 		}
 
-		private async Task<OnlinePaymentByToken> GetRecurrentPaymentAsync(
+		private async Task<OnlinePaymentByToken> GetPaymentByTokenAsync(
 			IUnitOfWork uow,
 			int templateId,
 			CancellationToken cancellationToken)
 		{
-			var payments = await _recurrentPaymentRepository.GetAsync(
+			var payments = await _paymentByTokenRepository.GetAsync(
 				uow,
 				x => x.OnlineOrderTemplateId == templateId,
 				cancellationToken: cancellationToken);

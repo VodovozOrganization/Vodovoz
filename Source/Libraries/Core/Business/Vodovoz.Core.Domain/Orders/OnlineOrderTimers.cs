@@ -116,9 +116,9 @@ namespace Vodovoz.Core.Domain.Orders
 		}
 
 		/// <summary>
-		/// Время для привязки рекуррентной ссылки к автозаказу
+		/// Время для привязки платежа по токену к автозаказу
 		/// </summary>
-		[Display(Name = "Время для привязки рекуррентной ссылки к автозаказу(перевод оператором из карточки онлайн заказа)")]
+		[Display(Name = "Время для привязки платежа по токену к автозаказу(перевод оператором из карточки онлайн заказа)")]
 		public virtual TimeSpan AutoOrderPayTimeByOperator
 		{
 			get => _autoOrderPayTimeByOperator;
@@ -126,9 +126,9 @@ namespace Vodovoz.Core.Domain.Orders
 		}
 		
 		/// <summary>
-		/// Время для привязки рекуррентной ссылки к автозаказу
+		/// Время для привязки платежа по токену к автозаказу
 		/// </summary>
-		[Display(Name = "Время для привязки рекуррентной ссылки к автозаказу")]
+		[Display(Name = "Время для привязки платежа по токену к автозаказу")]
 		public virtual TimeSpan AutoOrderPayTime
 		{
 			get => _autoOrderPayTime;

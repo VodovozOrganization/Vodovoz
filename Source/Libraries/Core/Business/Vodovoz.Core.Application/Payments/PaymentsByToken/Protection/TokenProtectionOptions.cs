@@ -1,7 +1,7 @@
 namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 {
 	/// <summary>
-	/// Настройки защиты токенов рекуррентных платежей (секция appsettings "TokenProtection")
+	/// Настройки защиты сохранённых токенов (секция appsettings "TokenProtection")
 	/// </summary>
 	public class TokenProtectionOptions
 	{

@@ -128,7 +128,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(ex, "Ошибка расшифровки токена рекуррентного платежа");
+				_logger.LogError(ex, "Ошибка расшифровки сохранённого токена");
 				return null;
 			}
 		}

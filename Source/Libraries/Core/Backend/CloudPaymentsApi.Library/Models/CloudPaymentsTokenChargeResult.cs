@@ -38,9 +38,9 @@ namespace CloudPaymentsApi.Library.Models
 		public string AcsUrl { get; set; }
 
 		/// <summary>
-		/// Идентификатор рекуррентного платежа в CloudPayments
+		/// Идентификатор платежа по токену в CloudPayments
 		/// </summary>
-		public long? RecurrentPaymentId { get; set; }
+		public long? PaymentByTokenId { get; set; }
 
 		/// <summary>
 		/// Последние четыре цифры карты

@@ -54,7 +54,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			await TryPublishOrderPaidNotificationAsync(uow, onlineOrder, cancellationToken);
 
 			_logger.LogInformation(
-				"Успешное рекуррентное списание по автозаказу: заказ {OnlineOrderId}, шаблон {TemplateId}",
+				"Успешное списание по токену по автозаказу: заказ {OnlineOrderId}, шаблон {TemplateId}",
 				onlineOrder.Id,
 				onlineOrder.Template?.Id);
 

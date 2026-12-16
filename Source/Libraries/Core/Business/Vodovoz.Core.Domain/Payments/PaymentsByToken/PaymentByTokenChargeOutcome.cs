@@ -1,7 +1,7 @@
-﻿namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
+namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Итог попытки рекуррентного списания средств по сохранённому токену
+	/// Итог попытки списания средств по сохранённому токену
 	/// </summary>
 	public enum PaymentByTokenChargeOutcome
 	{

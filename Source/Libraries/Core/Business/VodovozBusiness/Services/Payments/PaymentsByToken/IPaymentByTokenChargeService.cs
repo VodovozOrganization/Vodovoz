@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
@@ -7,13 +7,13 @@ using Vodovoz.Domain.Orders;
 namespace VodovozBusiness.Services.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Сервис рекуррентного списания средств по сохранённому токену карты.
+	/// Сервис списания средств по сохранённому токену карты.
 	/// Вызывается без участия клиента для автозаказов (онлайн заказ, созданный из шаблона).
 	/// </summary>
 	public interface IPaymentByTokenChargeService
 	{
 		/// <summary>
-		/// Пытается списать средства по сохранённому токену рекуррентного платежа для онлайн-заказа.
+		/// Пытается списать средства по сохранённому токену для онлайн-заказа.
 		/// </summary>
 		/// <param name="uow">Единица работы для чтения/сохранения данных.</param>
 		/// <param name="onlineOrder">Онлайн-заказ, по которому выполняется списание.</param>

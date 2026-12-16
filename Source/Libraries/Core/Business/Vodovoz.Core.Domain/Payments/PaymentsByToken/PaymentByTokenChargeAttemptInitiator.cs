@@ -3,7 +3,7 @@
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Инициатор попытки рекуррентного списания
+	/// Инициатор попытки списания по токену
 	/// </summary>
 	public enum PaymentByTokenChargeAttemptInitiator
 	{

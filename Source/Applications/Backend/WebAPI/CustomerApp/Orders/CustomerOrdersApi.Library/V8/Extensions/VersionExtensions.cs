@@ -125,18 +125,18 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 				DeliveryDate = source.DeliveryDate,
 				DeliveryScheduleId = source.DeliveryScheduleId,
 				TransactionId = source.TransactionId,
-				RecurrentPayment = source.RecurrentPayment.ToRecurrentPaymentData()
+				RecurrentPayment = source.RecurrentPayment.ToPaymentByTokenData()
 			};
 		}
 
-		private static TemplatePaymentByTokenData ToRecurrentPaymentData(this TemplatePaymentByTokenDto recurrentPaymentDto)
+		private static TemplatePaymentByTokenData ToPaymentByTokenData(this TemplatePaymentByTokenDto paymentByTokenDto)
 		{
 			return new TemplatePaymentByTokenData
 			{
-				AccountId = recurrentPaymentDto.AccountId,
-				Token = recurrentPaymentDto.Token,
-				CardLastFour = recurrentPaymentDto.CardLastFour,
-				CardType = recurrentPaymentDto.CardType
+				AccountId = paymentByTokenDto.AccountId,
+				Token = paymentByTokenDto.Token,
+				CardLastFour = paymentByTokenDto.CardLastFour,
+				CardType = paymentByTokenDto.CardType
 			};
 		}
 

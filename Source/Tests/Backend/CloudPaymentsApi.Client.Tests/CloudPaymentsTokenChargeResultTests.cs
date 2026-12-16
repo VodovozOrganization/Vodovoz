@@ -24,7 +24,7 @@ namespace CloudPaymentsApi.Client.Tests
 			Assert.Equal(CloudPaymentsTransactionStatus.Completed, result.Status);
 			Assert.Equal(3, result.StatusCode);
 			Assert.Equal(1500.50m, result.Amount);
-			Assert.Equal(777, result.RecurrentPaymentId);
+			Assert.Equal(777, result.PaymentByTokenId);
 			Assert.Equal("4321", result.CardLastFour);
 			Assert.Equal("Visa", result.CardType);
 			Assert.Null(result.ReasonCode);

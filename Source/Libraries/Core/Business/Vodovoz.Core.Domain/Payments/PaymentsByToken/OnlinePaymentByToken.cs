@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 using QS.DomainModel.Entity;
+using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
 
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
@@ -14,6 +15,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		Prepositional = "Онлайн платеже по токену",
 		PrepositionalPlural = "Онлайн платежах по токену"
 	)]
+	[HistoryTrace]
 	public class OnlinePaymentByToken : PropertyChangedBase, IDomainObject
 	{
 		private string _token;
@@ -61,9 +63,10 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		}
 
 		/// <summary>
-		/// Токен рекуррентного платежа
+		/// Сохранённый токен
 		/// </summary>
 		[Display(Name = "Токен")]
+		[IgnoreHistoryTrace]
 		public virtual string Token
 		{
 			get => _token;
@@ -104,16 +107,16 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			Source source,
 			int templateId,
 			Guid? externalCounterpartyId,
-			TemplatePaymentByTokenData recurrentData) =>
+			TemplatePaymentByTokenData paymentByTokenData) =>
 			new OnlinePaymentByToken
 			{
 				Source = source,
 				OnlineOrderTemplateId = templateId,
 				ExternalCounterpartyId = externalCounterpartyId,
-				Token = recurrentData.Token,
-				AccountId = recurrentData.AccountId,
-				CardType = recurrentData.CardType,
-				CardLastFour = recurrentData.CardLastFour
+				Token = paymentByTokenData.Token,
+				AccountId = paymentByTokenData.AccountId,
+				CardType = paymentByTokenData.CardType,
+				CardLastFour = paymentByTokenData.CardLastFour
 			};
 	}
 }

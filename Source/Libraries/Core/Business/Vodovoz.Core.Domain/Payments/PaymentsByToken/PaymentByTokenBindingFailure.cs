@@ -6,14 +6,14 @@ using QS.HistoryLog;
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Журнал клиентских инцидентов привязки рекуррентного платежа.
+	/// Журнал клиентских инцидентов привязки платежа по токену.
 	/// Форматные провалы (пустой token/accountId) сюда не пишутся - только логирование.
 	/// </summary>
 	[Appellative(Gender = GrammaticalGender.Masculine,
-		NominativePlural = "Инциденты привязки рекуррентных платежей",
-		Nominative = "Инцидент привязки рекуррентного платежа",
-		Prepositional = "Инциденте привязки рекуррентного платежа",
-		PrepositionalPlural = "Инцидентах привязки рекуррентных платежей"
+		NominativePlural = "Инциденты привязки платежей по токену",
+		Nominative = "Инцидент привязки платежа по токену",
+		Prepositional = "Инциденте привязки платежа по токену",
+		PrepositionalPlural = "Инцидентах привязки платежей по токену"
 	)]
 	[HistoryTrace]
 	public class PaymentByTokenBindingFailure : PropertyChangedBase, IDomainObject

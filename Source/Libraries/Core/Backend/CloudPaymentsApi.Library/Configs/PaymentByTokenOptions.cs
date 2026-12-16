@@ -1,12 +1,12 @@
-﻿namespace CloudPaymentsApi.Library.Configs
+namespace CloudPaymentsApi.Library.Configs
 {
 	/// <summary>
-	/// Настройки рекуррентных списаний (вложенная секция appsettings "CloudPayments:PaymentByToken")
+	/// Настройки списаний по токену (вложенная секция appsettings "CloudPayments:PaymentByToken")
 	/// </summary>
 	public class PaymentByTokenOptions
 	{
 		/// <summary>
-		/// Включены ли рекуррентные списания. Выключено по умолчанию - для безопасного отката
+		/// Включены ли списания по токену. Выключено по умолчанию - для безопасного отката
 		/// </summary>
 		public bool Enabled { get; set; }
 

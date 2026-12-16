@@ -6,7 +6,7 @@ using Vodovoz.Domain.Orders;
 namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 {
 	/// <summary>
-	/// Общая логика успешного рекуррентного списания (воркер автосписания + ручное списание по кнопке),
+	/// Общая логика успешного списания по токену (воркер автосписания + ручное списание по кнопке),
 	/// чтобы не разъезжалась между сценариями.
 	/// </summary>
 	public interface IPaymentByTokenChargeSuccessHandler

@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
-using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
@@ -19,20 +18,20 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		private readonly ILogger<PaymentByTokenBindingService> _logger;
 		private readonly ITokenProtector _tokenProtector;
 		private readonly IPaymentByTokenDataValidator _validator;
-		private readonly IGenericRepository<OnlinePaymentByToken> _recurrentPaymentRepository;
+		private readonly IGenericRepository<OnlinePaymentByToken> _paymentByTokenRepository;
 		private readonly IGenericRepository<PaymentByTokenBindingFailure> _bindingFailureRepository;
 
 		public PaymentByTokenBindingService(
 			ILogger<PaymentByTokenBindingService> logger,
 			ITokenProtector tokenProtector,
 			IPaymentByTokenDataValidator validator,
-			IGenericRepository<OnlinePaymentByToken> recurrentPaymentRepository,
+			IGenericRepository<OnlinePaymentByToken> paymentByTokenRepository,
 			IGenericRepository<PaymentByTokenBindingFailure> bindingFailureRepository)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_tokenProtector = tokenProtector ?? throw new ArgumentNullException(nameof(tokenProtector));
 			_validator = validator ?? throw new ArgumentNullException(nameof(validator));
-			_recurrentPaymentRepository = recurrentPaymentRepository ?? throw new ArgumentNullException(nameof(recurrentPaymentRepository));
+			_paymentByTokenRepository = paymentByTokenRepository ?? throw new ArgumentNullException(nameof(paymentByTokenRepository));
 			_bindingFailureRepository = bindingFailureRepository ?? throw new ArgumentNullException(nameof(bindingFailureRepository));
 		}
 
@@ -40,7 +39,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		public async Task<Result> TryBindAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
-			TemplatePaymentByTokenData recurrentPaymentData,
+			TemplatePaymentByTokenData paymentByTokenData,
 			CancellationToken cancellationToken)
 		{
 			// привязка возможна только для автозаказа с шаблоном и заполненным внешним контрагентом
@@ -52,14 +51,14 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			var template = onlineOrder.Template;
 
 			// 1. форматная валидация - провал не отменяет обработку заказа, только логирование
-			var formatResult = _validator.ValidateFormat(recurrentPaymentData);
+			var formatResult = _validator.ValidateFormat(paymentByTokenData);
 			if(formatResult.IsFailure)
 			{
 				return Result.Success();
 			}
 
 			// 2. сверка аккаунта - клиентский инцидент, пишем в журнал
-			var counterpartyResult = await _validator.ValidateCounterpartyAsync(uow, template, recurrentPaymentData, cancellationToken);
+			var counterpartyResult = await _validator.ValidateCounterpartyAsync(uow, template, paymentByTokenData, cancellationToken);
 			
 			if(counterpartyResult.IsFailure)
 			{
@@ -68,14 +67,14 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 					template.Id,
 					onlineOrder.Id,
 					template.ExternalCounterpartyId,
-					recurrentPaymentData.AccountId,
+					paymentByTokenData.AccountId,
 					PaymentByTokenBindingFailureCode.AccountIdMismatch,
 					cancellationToken);
 
 				return Result.Success();
 			}
 			
-			var protectedToken = _tokenProtector.Protect(recurrentPaymentData.Token);
+			var protectedToken = _tokenProtector.Protect(paymentByTokenData.Token);
 
 			// 3. идемпотентность: токен уже привязан - пропускаем
 			var existing = await GetExistingAsync(uow, template.Id, cancellationToken);
@@ -85,33 +84,33 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				return Result.Success();
 			}
 
-			// 4. upsert: создаем или обновляем рекуррентный платеж шаблона
+			// 4. upsert: создаем или обновляем платеж по токену шаблона
 			if(existing == null)
 			{
 				var created = OnlinePaymentByToken.Create(
 					onlineOrder.Source,
 					template.Id,
 					template.ExternalCounterpartyId,
-					recurrentPaymentData);
+					paymentByTokenData);
 
 				created.Token = protectedToken;
 
 				await uow.SaveAsync(created, cancellationToken: cancellationToken);
 
 				_logger.LogInformation(
-					"Создан рекуррентный платеж для шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
+					"Создан платеж по токену для шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
 					template.Id,
 					onlineOrder.Id);
 			}
 			else
 			{
 				existing.Token = protectedToken;
-				existing.AccountId = recurrentPaymentData.AccountId;
-				existing.CardLastFour = recurrentPaymentData.CardLastFour;
-				existing.CardType = recurrentPaymentData.CardType;
+				existing.AccountId = paymentByTokenData.AccountId;
+				existing.CardLastFour = paymentByTokenData.CardLastFour;
+				existing.CardType = paymentByTokenData.CardType;
 
 				_logger.LogInformation(
-					"Обновлен рекуррентный платеж шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
+					"Обновлен платеж по токену шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
 					template.Id,
 					onlineOrder.Id);
 			}
@@ -125,7 +124,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			int templateId,
 			CancellationToken cancellationToken)
 		{
-			var payments = await _recurrentPaymentRepository.GetAsync(
+			var payments = await _paymentByTokenRepository.GetAsync(
 				uow,
 				x => x.OnlineOrderTemplateId == templateId,
 				cancellationToken: cancellationToken);
@@ -153,7 +152,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			await uow.SaveAsync(failure, cancellationToken: cancellationToken);
 
 			_logger.LogWarning(
-				"Инцидент привязки рекуррентного платежа {Code}: шаблон {TemplateId}, заказ {OnlineOrderId}",
+				"Инцидент привязки платежа по токену {Code}: шаблон {TemplateId}, заказ {OnlineOrderId}",
 				code,
 				templateId,
 				onlineOrderId);

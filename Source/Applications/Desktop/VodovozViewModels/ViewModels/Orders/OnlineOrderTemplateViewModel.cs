@@ -593,7 +593,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			
 			if(UoW.HasChanges)
 			{
-				// Удаление токена рекуррентного платежа
+				// Удаление сохранённого токена
 				if(Entity.RecurrentPayment != null
 					&& Entity.IsArchive)
 				{

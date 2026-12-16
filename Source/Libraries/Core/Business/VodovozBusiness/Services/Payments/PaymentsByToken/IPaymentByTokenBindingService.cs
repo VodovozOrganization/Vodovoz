@@ -8,18 +8,18 @@ using Vodovoz.Domain.Orders;
 namespace VodovozBusiness.Services.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Привязка токена рекуррентного платежа к шаблону автозаказа
+	/// Привязка сохранённого токена к шаблону автозаказа
 	/// </summary>
 	public interface IPaymentByTokenBindingService
 	{
 		/// <summary>
-		/// Привязать (обновить) рекуррентный платеж шаблона по данным из change request.
+		/// Привязать (обновить) платеж по токену шаблона по данным из change request.
 		/// Провал привязки не отменяет обработку заказа - результат возвращается для логирования.
 		/// </summary>
 		Task<Result> TryBindAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
-			TemplatePaymentByTokenData recurrentPaymentData,
+			TemplatePaymentByTokenData paymentByTokenData,
 			CancellationToken cancellationToken);
 	}
 }

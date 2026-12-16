@@ -1,7 +1,7 @@
 ﻿namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Данные рекуррентного платежа для автозаказа
+	/// Данные платежа по токену для автозаказа
 	/// </summary>
 	public class TemplatePaymentByTokenData
 	{

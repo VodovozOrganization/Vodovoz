@@ -26,7 +26,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 
 		private readonly ILogger<ManualPaymentByTokenChargeService> _logger;
 		private readonly IGenericRepository<OnlineOrder> _onlineOrderRepository;
-		private readonly IGenericRepository<OnlinePaymentByToken> _recurrentPaymentRepository;
+		private readonly IGenericRepository<OnlinePaymentByToken> _paymentByTokenRepository;
 		private readonly IGenericRepository<PaymentByTokenChargeAttempt> _chargeAttemptRepository;
 		private readonly IPaymentByTokenChargeService _chargeService;
 		private readonly IPaymentByTokenDeclineResolver _declineResolver;
@@ -36,7 +36,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 		public ManualPaymentByTokenChargeService(
 			ILogger<ManualPaymentByTokenChargeService> logger,
 			IGenericRepository<OnlineOrder> onlineOrderRepository,
-			IGenericRepository<OnlinePaymentByToken> recurrentPaymentRepository,
+			IGenericRepository<OnlinePaymentByToken> paymentByTokenRepository,
 			IGenericRepository<PaymentByTokenChargeAttempt> chargeAttemptRepository,
 			IPaymentByTokenChargeService chargeService,
 			IPaymentByTokenDeclineResolver declineResolver,
@@ -45,8 +45,8 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_onlineOrderRepository = onlineOrderRepository ?? throw new ArgumentNullException(nameof(onlineOrderRepository));
-			_recurrentPaymentRepository = recurrentPaymentRepository
-				?? throw new ArgumentNullException(nameof(recurrentPaymentRepository));
+			_paymentByTokenRepository = paymentByTokenRepository
+				?? throw new ArgumentNullException(nameof(paymentByTokenRepository));
 			_chargeAttemptRepository = chargeAttemptRepository
 				?? throw new ArgumentNullException(nameof(chargeAttemptRepository));
 			_chargeService = chargeService ?? throw new ArgumentNullException(nameof(chargeService));

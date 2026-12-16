@@ -7,7 +7,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 	public static class TokenProtectionDependencyInjection
 	{
 		/// <summary>
-		/// Регистрация защиты токенов рекуррентных платежей.
+		/// Регистрация защиты сохранённых токенов.
 		/// Ключи читаются из секции appsettings "TokenProtection" (Key Vault - позже)
 		/// </summary>
 		public static IServiceCollection AddTokenProtection(

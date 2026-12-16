@@ -1,7 +1,7 @@
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Коды инцидентов привязки рекуррентного платежа
+	/// Коды инцидентов привязки платежа по токену
 	/// </summary>
 	public enum PaymentByTokenBindingFailureCode
 	{

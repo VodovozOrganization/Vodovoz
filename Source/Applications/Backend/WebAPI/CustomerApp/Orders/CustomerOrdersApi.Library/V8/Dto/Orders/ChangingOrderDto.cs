@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using CustomerOrders.Contracts.V8.Sale.Templates;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Orders;
@@ -76,7 +76,7 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		public string TransactionId { get; set; }
 
 		/// <summary>
-		/// Данные рекуррентного платежа по автозаказу
+		/// Данные платежа по токену для автозаказа
 		/// </summary>
 		public TemplatePaymentByTokenDto RecurrentPayment { get; set; }
 	}

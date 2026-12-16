@@ -410,9 +410,9 @@ namespace Vodovoz.Domain.Orders
 		}
 
 		/// <summary>
-		/// Метка времени для оплаты автозаказа(привязки рекуррентной ссылки)
+		/// Метка времени для оплаты автозаказа(привязки платежа по токену)
 		/// </summary>
-		[Display(Name = "Метка времени для оплаты автозаказа(привязки рекуррентной ссылки)")]
+		[Display(Name = "Метка времени для оплаты автозаказа(привязки платежа по токену)")]
 		public virtual OnlineOrderTimestamp TemplatePayTimestamp
 		{
 			get => _templatePayTimestamp;
@@ -524,7 +524,7 @@ namespace Vodovoz.Domain.Orders
 			OnlineOrderPaymentStatus? paymentStatus,
 			string unPaidReason,
 			int? onlinePayment,
-			TemplatePaymentByTokenData recurrentPaymentData
+			TemplatePaymentByTokenData paymentByTokenData
 		)
 		{
 			if(paymentType is null || paymentStatus is null)
@@ -552,17 +552,17 @@ namespace Vodovoz.Domain.Orders
 				}
 
 				if(Template != null
-					&& recurrentPaymentData != null
-					&& !string.IsNullOrWhiteSpace(recurrentPaymentData.Token))
+					&& paymentByTokenData != null
+					&& !string.IsNullOrWhiteSpace(paymentByTokenData.Token))
 				{
-					var recurrentPayment = OnlineOrderTemplate.CreateRecurrentPayment(
+					var paymentByToken = OnlineOrderTemplate.CreatePaymentByToken(
 						Source,
 						Template.Id,
 						ExternalCounterpartyId,
-						recurrentPaymentData
+						paymentByTokenData
 					);
 					
-					uow.Save(recurrentPayment);
+					uow.Save(paymentByToken);
 				}
 				
 				UnPaidReason = null;

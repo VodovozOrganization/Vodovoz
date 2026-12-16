@@ -1,7 +1,7 @@
 ﻿namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
-	/// Результат попытки рекуррентного списания средств
+	/// Результат попытки списания средств по токену
 	/// </summary>
 	public class PaymentByTokenChargeResult
 	{

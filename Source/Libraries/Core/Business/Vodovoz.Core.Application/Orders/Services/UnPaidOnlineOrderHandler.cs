@@ -40,7 +40,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IRouteListService _routeListService;
 		private readonly ICustomerOrderTransferService _orderTransferLogicService;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _outboxNotificationPublisher;
-		private readonly IPaymentByTokenBindingService _recurrentPaymentBindingService;
+		private readonly IPaymentByTokenBindingService _paymentByTokenBindingService;
 
 		public UnPaidOnlineOrderHandler(
 			ILogger<UnPaidOnlineOrderHandler> logger,
@@ -53,7 +53,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IRouteListService routeListService,
 			ICustomerOrderTransferService orderTransferLogicService,
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher,
-			IPaymentByTokenBindingService recurrentPaymentBindingService
+			IPaymentByTokenBindingService paymentByTokenBindingService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -67,7 +67,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
 			_orderTransferLogicService = orderTransferLogicService ?? throw new ArgumentNullException(nameof(orderTransferLogicService));
 			_outboxNotificationPublisher = outboxNotificationPublisher ?? throw new ArgumentNullException(nameof(outboxNotificationPublisher));
-			_recurrentPaymentBindingService = recurrentPaymentBindingService ?? throw new ArgumentNullException(nameof(recurrentPaymentBindingService));
+			_paymentByTokenBindingService = paymentByTokenBindingService ?? throw new ArgumentNullException(nameof(paymentByTokenBindingService));
 		}
 
 		public async Task TryMoveToManualProcessingWaitingForPaymentOnlineOrders(IUnitOfWork uow, CancellationToken cancellationToken)
@@ -161,11 +161,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderNotFound());
 			}
 			
-			var recurrentPaymentValidationResult = ValidateRecurrentPayment(onlineOrder, data.RecurrentPayment);
+			var paymentByTokenValidationResult = ValidatePaymentByToken(onlineOrder, data.RecurrentPayment);
 
-			if(recurrentPaymentValidationResult.IsFailure)
+			if(paymentByTokenValidationResult.IsFailure)
 			{
-				return Result.Failure(recurrentPaymentValidationResult.Errors);
+				return Result.Failure(paymentByTokenValidationResult.Errors);
 			}
 			
 			if(data.PaymentStatus is OnlineOrderPaymentStatus.Paid && !data.OnlinePayment.HasValue)
@@ -198,7 +198,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					&& data.PaymentStatus is OnlineOrderPaymentStatus.Paid)
 				{
 					//TODO-6115 что делаем в такой ситуации при автозаказе?
-					//TODO-6115 По идее надо обнулять рекуррентный платеж и возвращать деньги
+					//TODO-6115 По идее надо обнулять платеж по токену и возвращать деньги
 					onlineOrder.UpdateOnlineOrderPaymentData(
 						uow,
 						data.OnlineOrderPaymentType,
@@ -269,7 +269,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				);
 			}			
 
-			await TryBindRecurrentPaymentAsync(uow, onlineOrder, data, cancellationToken);
+			await TryBindPaymentByTokenAsync(uow, onlineOrder, data, cancellationToken);
 
 			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 			return Result.Success();
@@ -317,9 +317,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 			await uow.CommitAsync(cancellationToken);
 		}
 
-		private Result ValidateRecurrentPayment(
+		private Result ValidatePaymentByToken(
 			OnlineOrder onlineOrder,
-			TemplatePaymentByTokenData recurrentPayment
+			TemplatePaymentByTokenData paymentByToken
 			)
 		{
 			var onlineOrderV2 = onlineOrder.As<OnlineOrderV2>();
@@ -332,17 +332,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return Result.Success();
 			}
 			
-			if(recurrentPayment is null)
+			if(paymentByToken is null)
 			{
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyPaymentByToken);
 			}
 
-			if(string.IsNullOrWhiteSpace(recurrentPayment.Token))
+			if(string.IsNullOrWhiteSpace(paymentByToken.Token))
 			{
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyToken);
 			}
 			
-			if(string.IsNullOrWhiteSpace(recurrentPayment.AccountId))
+			if(string.IsNullOrWhiteSpace(paymentByToken.AccountId))
 			{
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyAccountId);
 			}
@@ -603,11 +603,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 		}
 
 		/// <summary>
-		/// Привязка токена рекуррентного платежа к шаблону автозаказа.
+		/// Привязка сохранённого токена к шаблону автозаказа.
 		/// Вызывается после успешного обновления заказа, перед сохранением.
 		/// Провал привязки не отменяет обработку заказа - только логирование.
 		/// </summary>
-		private async Task TryBindRecurrentPaymentAsync(
+		private async Task TryBindPaymentByTokenAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			UpdateOnlineOrderFromChangeRequest data,
@@ -621,11 +621,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 			try
 			{
-				await _recurrentPaymentBindingService.TryBindAsync(uow, onlineOrder, data.RecurrentPayment, cancellationToken);
+				await _paymentByTokenBindingService.TryBindAsync(uow, onlineOrder, data.RecurrentPayment, cancellationToken);
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(ex, "Ошибка привязки рекуррентного платежа для заказа {OnlineOrderId}", onlineOrder.Id);
+				_logger.LogError(ex, "Ошибка привязки платежа по токену для заказа {OnlineOrderId}", onlineOrder.Id);
 			}
 		}
 
