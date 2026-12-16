@@ -1,0 +1,33 @@
+using Edo.Diadoc.Worker.Services;
+using NUnit.Framework;
+using Vodovoz.Core.Domain.Documents;
+using Vodovoz.Core.Domain.Edo;
+
+namespace DiadocApi.Sdk.Tests
+{
+	[TestFixture]
+	public class DiadocDocflowStatusMapperTests
+	{
+		[TestCase("Success", EdoDocFlowStatus.Succeed)]
+		[TestCase("Warning", EdoDocFlowStatus.Warning)]
+		[TestCase("Error", EdoDocFlowStatus.Error)]
+		[TestCase("Info", EdoDocFlowStatus.InProgress)]
+		[TestCase(null, EdoDocFlowStatus.InProgress)]
+		public void MapStatus_MapsSeverity(string severity, EdoDocFlowStatus expected)
+		{
+			Assert.That(DiadocDocflowStatusMapper.MapStatus(severity), Is.EqualTo(expected));
+		}
+
+		[TestCase(EdoDocFlowStatus.Succeed, EdoDocumentStatus.Succeed)]
+		[TestCase(EdoDocFlowStatus.Warning, EdoDocumentStatus.Warning)]
+		[TestCase(EdoDocFlowStatus.Error, EdoDocumentStatus.Error)]
+		[TestCase(EdoDocFlowStatus.Cancelled, EdoDocumentStatus.Cancelled)]
+		[TestCase(EdoDocFlowStatus.WaitingForCancellation, EdoDocumentStatus.WaitingForCancellation)]
+		[TestCase(EdoDocFlowStatus.NotAccepted, EdoDocumentStatus.NotAccepted)]
+		[TestCase(EdoDocFlowStatus.InProgress, EdoDocumentStatus.InProgress)]
+		public void MapEdoDocumentStatus_MapsState(EdoDocFlowStatus state, EdoDocumentStatus expected)
+		{
+			Assert.That(DiadocDocflowStatusMapper.MapEdoDocumentStatus(state), Is.EqualTo(expected));
+		}
+	}
+}

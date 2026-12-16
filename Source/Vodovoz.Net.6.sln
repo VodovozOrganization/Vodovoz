@@ -15,6 +15,17 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Libraries", "Libraries", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrueMark.Contracts", "Libraries\Core\Backend\TrueMark\TrueMark.Contracts\TrueMark.Contracts.csproj", "{E63099F0-01B9-1743-88EA-C78524319149}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Diadoc", "Diadoc", "{9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi.Sdk", "Libraries\Core\Backend\Diadoc\DiadocApi.Sdk\DiadocApi.Sdk.csproj", "{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi.CryptoPro", "Libraries\Core\Backend\Diadoc\DiadocApi.CryptoPro\DiadocApi.CryptoPro.csproj", "{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi.Sdk.Tests", "Tests\Edo\DiadocApi.Sdk.Tests\DiadocApi.Sdk.Tests.csproj", "{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Applications", "Applications", "{A10A91C2-6485-6656-963B-F6FCBC812542}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi", "Applications\Backend\WebAPI\DiadocApi\DiadocApi.csproj", "{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Diadoc.Worker", "Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Diadoc.Worker.csproj", "{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}"
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,12 +44,38 @@ Global
 		{E63099F0-01B9-1743-88EA-C78524319149}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E63099F0-01B9-1743-88EA-C78524319149}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E63099F0-01B9-1743-88EA-C78524319149}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{E63099F0-01B9-1743-88EA-C78524319149} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{9B124D57-6152-4E30-CF68-D4A0B7C5E2F9} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{6E8F1A24-6152-4B0D-9C35-A1D7E4F2B9C6} = {9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}
+		{7F902B35-6152-4C1E-AD46-B2E8F5A3C0D7} = {9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}
+		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8} = {9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}
+		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109} = {A10A91C2-6485-6656-963B-F6FCBC812542}
+		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B} = {A10A91C2-6485-6656-963B-F6FCBC812542}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {BED45230-4F1F-4E8E-BBC4-13D4E9C78589}
