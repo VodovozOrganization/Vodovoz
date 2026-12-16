@@ -29,7 +29,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			HasMany(x => x.MindboxAllocations)
 				.KeyColumn("order_item_id")
 				.Inverse()
-				.Cascade.None()
+				.Cascade.AllDeleteOrphan()
 				.LazyLoad();
 			Map(x => x.IsUserPrice).Column("is_user_price");
 			Map(x => x.ValueAddedTax).Column("value_added_tax");
