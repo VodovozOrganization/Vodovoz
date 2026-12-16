@@ -167,16 +167,14 @@ namespace Mindbox.Library.Services
 
 					lines.Add(new MindboxOnlineOrderStateLine
 					{
-						LineId = string.IsNullOrWhiteSpace(item.MindboxLineId)
-							? $"o{item.Id}"
-							: item.MindboxLineId,
+						LineId = GetMindboxLineId(item),
 						LineNumber = lineNumber,
 						ProductId = product,
 						Quantity = quantity,
 						BasePricePerItem = quantity == 0
 							? 0
 							: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
-						BonusesWrittenOff = item.BonusesWrittenOff,
+						BonusesWrittenOff = GetBonusesWrittenOff(item),
 						Status = orderStatus
 					});
 
@@ -227,16 +225,14 @@ namespace Mindbox.Library.Services
 
 				lines.Add(new MindboxOnlineOrderStateLine
 				{
-					LineId = string.IsNullOrWhiteSpace(item.MindboxLineId)
-						? $"o{item.Id}"
-						: item.MindboxLineId,
+					LineId = GetMindboxLineId(item),
 					LineNumber = lineNumber,
 					ProductId = product,
 					Quantity = quantity,
 					BasePricePerItem = quantity == 0
 						? 0
 						: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
-					BonusesWrittenOff = item.BonusesWrittenOff,
+					BonusesWrittenOff = GetBonusesWrittenOff(item),
 					Status = status
 				});
 
@@ -449,6 +445,32 @@ namespace Mindbox.Library.Services
 			}
 
 			return null;
+		}
+
+		private static string GetMindboxLineId(OrderItem item)
+		{
+			var allocation = item.MindboxAllocations?.FirstOrDefault();
+
+			if(allocation != null && !string.IsNullOrWhiteSpace(allocation.MindboxLineId))
+			{
+				return allocation.MindboxLineId;
+			}
+
+			if(!string.IsNullOrWhiteSpace(item.MindboxLineId))
+			{
+				return item.MindboxLineId;
+			}
+
+			return $"o{item.Id}";
+		}
+
+		private static int GetBonusesWrittenOff(OrderItem item)
+		{
+			var allocation = item.MindboxAllocations?.FirstOrDefault();
+
+			return allocation != null
+				? allocation.BonusesWrittenOff
+				: item.BonusesWrittenOff;
 		}
 
 		private string BuildProductId(OrderItem item)

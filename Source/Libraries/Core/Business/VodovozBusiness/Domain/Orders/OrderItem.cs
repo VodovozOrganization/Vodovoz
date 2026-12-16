@@ -49,6 +49,7 @@ namespace Vodovoz.Domain.Orders
 		private string _mindboxLineId;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
 		private IObservableList<DiscountReasonBase> _originalDiscountReasons = new ObservableList<DiscountReasonBase>();
+		private IList<OnlineOrderItemOrderItem> _mindboxAllocations = new List<OnlineOrderItemOrderItem>();
 		private INomenclatureSettings _nomenclatureSettings => ScopeProvider.Scope.Resolve<INomenclatureSettings>();
 
 		protected OrderItem()
@@ -144,6 +145,16 @@ namespace Vodovoz.Domain.Orders
 		{
 			get => _mindboxLineId;
 			set => SetField(ref _mindboxLineId, value);
+		}
+
+		/// <summary>
+		/// Распределения строки по строкам online-заказа
+		/// </summary>
+		[Display(Name = "Распределение по online-заказу")]
+		public virtual IList<OnlineOrderItemOrderItem> MindboxAllocations
+		{
+			get => _mindboxAllocations;
+			set => SetField(ref _mindboxAllocations, value);
 		}
 
 		[Display(Name = "Основания скидки на товар")]
