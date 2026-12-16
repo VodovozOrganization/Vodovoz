@@ -61,6 +61,8 @@ namespace Edo.Diadoc.Worker
 							bus.AddConsumer<DiadocDocflowInformalDocumentSendEventConsumer>();
 							bus.AddConsumer<DiadocDocflowUpdatedEventConsumer>();
 							bus.AddConsumer<DiadocDocumentSendingFailedEventConsumer>();
+							bus.AddConsumer<DiadocDocflowRevocationEventConsumer>();
+							bus.AddConsumer<DiadocDocflowReceiptEventConsumer>();
 						})
 						.AddHostedService<DiadocDocflowUpdaterService>()
 						.AddHostedService<DiadocCounteragentUpdaterService>()
