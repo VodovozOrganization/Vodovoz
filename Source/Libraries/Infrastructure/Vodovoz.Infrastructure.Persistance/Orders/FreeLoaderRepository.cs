@@ -276,5 +276,43 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 				.Take(1)
 				.Any();
 		}
+
+		public IEnumerable<int> GetCounterpartyIdsByPhones(IUnitOfWork uow, IEnumerable<string> phoneNumbers)
+		{
+			var numbers = phoneNumbers?
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Distinct()
+				.ToArray();
+
+			if(numbers == null || numbers.Length == 0)
+			{
+				return Array.Empty<int>();
+			}
+
+			Counterparty counterpartyAlias = null;
+			Phone counterpartyPhoneAlias = null;
+
+			var counterpartyIds = uow.Session.QueryOver(() => counterpartyAlias)
+				.JoinAlias(() => counterpartyAlias.Phones, () => counterpartyPhoneAlias)
+				.WhereRestrictionOn(() => counterpartyPhoneAlias.DigitsNumber).IsInG(numbers)
+				.And(() => !counterpartyPhoneAlias.IsArchive)
+				.Select(Projections.Distinct(Projections.Property(() => counterpartyAlias.Id)))
+				.List<int>();
+
+			DeliveryPoint deliveryPointAlias = null;
+			Phone deliveryPointPhoneAlias = null;
+
+			var deliveryPointCounterpartyIds = uow.Session.QueryOver(() => deliveryPointAlias)
+				.JoinAlias(() => deliveryPointAlias.Phones, () => deliveryPointPhoneAlias)
+				.WhereRestrictionOn(() => deliveryPointPhoneAlias.DigitsNumber).IsInG(numbers)
+				.And(() => !deliveryPointPhoneAlias.IsArchive)
+				.Select(Projections.Distinct(Projections.Property(() => deliveryPointAlias.Counterparty.Id)))
+				.List<int>();
+
+			return counterpartyIds
+				.Concat(deliveryPointCounterpartyIds)
+				.Distinct()
+				.ToArray();
+		}
 	}
 }
