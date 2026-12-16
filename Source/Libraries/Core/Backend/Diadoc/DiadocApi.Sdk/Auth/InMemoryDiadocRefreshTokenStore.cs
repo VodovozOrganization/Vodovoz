@@ -11,6 +11,7 @@ namespace DiadocApi.Sdk.Auth
 	public class InMemoryDiadocRefreshTokenStore : IDiadocRefreshTokenStore
 	{
 		private readonly object _syncRoot = new object();
+		private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
 		private string _refreshToken;
 
 		/// <summary>
@@ -20,6 +21,13 @@ namespace DiadocApi.Sdk.Auth
 		public InMemoryDiadocRefreshTokenStore(string initialRefreshToken = null)
 		{
 			_refreshToken = initialRefreshToken;
+		}
+
+		/// <inheritdoc/>
+		public async Task<System.IDisposable> AcquireLockAsync(CancellationToken cancellationToken = default)
+		{
+			await _lock.WaitAsync(cancellationToken);
+			return new LockReleaser(_lock);
 		}
 
 		/// <inheritdoc/>
@@ -40,6 +48,21 @@ namespace DiadocApi.Sdk.Auth
 			}
 
 			return Task.CompletedTask;
+		}
+
+		private sealed class LockReleaser : System.IDisposable
+		{
+			private readonly SemaphoreSlim _semaphore;
+
+			public LockReleaser(SemaphoreSlim semaphore)
+			{
+				_semaphore = semaphore;
+			}
+
+			public void Dispose()
+			{
+				_semaphore.Release();
+			}
 		}
 	}
 }

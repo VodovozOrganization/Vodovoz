@@ -56,10 +56,13 @@ namespace DiadocApi.Sdk.Auth
 					return accessToken;
 				}
 
-				var token = await RequestAccessTokenAsync(cancellationToken);
-				SaveAccessToken(token);
+				using(await _refreshTokenStore.AcquireLockAsync(cancellationToken))
+				{
+					var token = await RequestAccessTokenAsync(cancellationToken);
+					SaveAccessToken(token);
 
-				return token.AccessToken;
+					return token.AccessToken;
+				}
 			}
 			finally
 			{

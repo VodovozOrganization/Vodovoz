@@ -7,6 +7,8 @@ using Diadoc.Api.Cryptography;
 using Diadoc.Api.Proto.Events;
 using DiadocApi.Sdk.Auth;
 using DiadocApi.Sdk.Configs;
+using Edo.Contracts.Messages.Events;
+using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -30,6 +32,7 @@ namespace Edo.Diadoc.Worker.Services
 		private readonly IDiadocBearerTokenProvider _tokenProvider;
 		private readonly DiadocApiOptions _options;
 		private readonly ILogger<DiadocDocumentSenderService> _logger;
+		private readonly IPublishEndpoint _publishEndpoint;
 
 		public DiadocDocumentSenderService(
 			IServiceScopeFactory scopeFactory,
@@ -37,6 +40,7 @@ namespace Edo.Diadoc.Worker.Services
 			ICrypt crypt,
 			IDiadocBearerTokenProvider tokenProvider,
 			DiadocApiOptions options,
+			IPublishEndpoint publishEndpoint,
 			ILogger<DiadocDocumentSenderService> logger)
 		{
 			_scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
@@ -44,6 +48,7 @@ namespace Edo.Diadoc.Worker.Services
 			_crypt = crypt ?? throw new ArgumentNullException(nameof(crypt));
 			_tokenProvider = tokenProvider ?? throw new ArgumentNullException(nameof(tokenProvider));
 			_options = options ?? throw new ArgumentNullException(nameof(options));
+			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 		}
 
@@ -155,6 +160,12 @@ namespace Edo.Diadoc.Worker.Services
 				{
 					document.Status = "Failed";
 					document.NextAttemptTime = null;
+					await _publishEndpoint.Publish(new DiadocDocumentSendingFailedEvent
+					{
+						EdoOutgoingDocumentId = document.EdoDocumentId,
+						EdoTaskId = document.EdoTaskId,
+						ErrorMessage = exception.Message
+					});
 				}
 				else
 				{

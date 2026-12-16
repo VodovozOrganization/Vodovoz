@@ -11,6 +11,11 @@ namespace DiadocApi.Sdk.Auth
 	public interface IDiadocRefreshTokenStore
 	{
 		/// <summary>
+		/// Захватывает распределённую блокировку на время обновления refresh-токена
+		/// </summary>
+		Task<System.IDisposable> AcquireLockAsync(CancellationToken cancellationToken = default);
+
+		/// <summary>
 		/// Возвращает текущий refresh-токен
 		/// </summary>
 		/// <param name="cancellationToken">Токен отмены</param>
