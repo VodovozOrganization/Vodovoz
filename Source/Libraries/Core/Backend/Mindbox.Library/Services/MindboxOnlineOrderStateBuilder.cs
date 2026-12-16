@@ -57,6 +57,18 @@ namespace Mindbox.Library.Services
 				return BuildStateFromErpOrder(onlineOrder, sourceOrder);
 			}
 
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+			var nonCanceledUndeliveryOrder = linkedOrders
+				.Where(order => order.OrderStatus != OrderStatus.Canceled
+					&& undeliveryStatuses.Contains(order.OrderStatus))
+				.OrderByDescending(order => order.Id)
+				.FirstOrDefault();
+
+			if(nonCanceledUndeliveryOrder != null)
+			{
+				return BuildStateFromErpOrder(onlineOrder, nonCanceledUndeliveryOrder);
+			}
+
 			var status = ResolveStatus(onlineOrder);
 			var lines = new List<MindboxOnlineOrderStateLine>();
 			var lineNumber = 0;

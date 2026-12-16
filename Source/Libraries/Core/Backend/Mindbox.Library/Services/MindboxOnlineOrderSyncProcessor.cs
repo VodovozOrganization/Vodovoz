@@ -162,35 +162,38 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
-			if(canceledLinkedOrders != null && canceledLinkedOrders.Count > 0)
+			var nonCanceledUndeliveryOrders = linkedOrders?
+				.Where(order => order.OrderStatus != OrderStatus.Canceled
+					&& undeliveryStatuses.Contains(order.OrderStatus))
+				.ToList();
+
+			if(snapshot != null
+				&& nonCanceledUndeliveryOrders != null
+				&& nonCanceledUndeliveryOrders.Count > 0
+				&& (snapshot.Lines == null
+					|| !snapshot.Lines.Any(line => string.Equals(line.Status, "OrderCompleted", StringComparison.OrdinalIgnoreCase))))
 			{
-				var canceledLineIds = new HashSet<string>(
-					canceledLinkedOrders
-						.SelectMany(order => order.OrderItems)
-						.Select(item => string.IsNullOrWhiteSpace(item.MindboxLineId)
-							? $"o{item.Id}"
-							: item.MindboxLineId),
-					StringComparer.Ordinal);
+				// Недовоз до доставки: сначала фактическое количество (117), затем OrderCompleted (118).
+				await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+					.ConfigureAwait(false);
 
-				var canceledLines = current.Lines
-					.Where(line => canceledLineIds.Contains(line.LineId))
-					.ToList();
-
-				if(canceledLines.Count > 0)
+				if(onlineOrder.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent)
 				{
+					var updatedSnapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot) ?? snapshot;
+
 					await SendStatusAsync(
 						unitOfWork,
 						onlineOrder,
-						snapshot,
+						updatedSnapshot,
 						current,
 						transactionId,
-						CanceledStatus,
-						false,
-						cancellationToken,
-						canceledLines)
+						"OrderCompleted",
+						true,
+						cancellationToken)
 						.ConfigureAwait(false);
-					return;
 				}
+
+				return;
 			}
 
 			if(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current))
