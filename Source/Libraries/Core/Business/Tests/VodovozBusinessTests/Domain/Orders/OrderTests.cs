@@ -13,6 +13,7 @@ using Vodovoz.Core.Domain.Contacts;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Permissions;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Contacts;
@@ -537,75 +538,142 @@ namespace VodovozBusinessTests.Domain.Orders
 			Assert.That(orderUnderTest.OrderItems.LastOrDefault().PromoSet, Is.Not.Null);
 		}
 
-		[Test(Description = "При добавлении промонабора в заказ, адрес доставки которого не найден среди других заказов с промонаборами, возвращается true")]
-		public void CanAddPromotionalSet_WhenAddPromotionalSetToTheOrderAndNoSameAddressFoundInAnotherOrdersWithPromoSets_ReturnsTrue()
+		[Test(Description = "При добавлении промонабора в заказ, когда проверка на халявщика пройдена, возвращается true")]
+		public void CanAddPromotionalSet_WhenFreeLoaderCheckIsSuccess_ReturnsTrue()
 		{
 			// arrange
-			Order orderUnderTest = new Order();
+			var orderUnderTest = new Order();
 
-			var dict = new Dictionary<int, int[]>();
-			var promotionalSetRepositoryMock = Substitute.For<IPromotionalSetRepository>();
-			promotionalSetRepositoryMock.GetPromotionalSetsAndCorrespondingOrdersForDeliveryPoint(null, orderUnderTest).Returns(dict);
+			var promotionalSetMock = Substitute.For<PromotionalSet>();
+			promotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
+			freeLoaderCheckerMock
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
+				.Returns(Result.Success());
 
 			// act
-			var res = orderUnderTest.CanAddPromotionalSet(
-				Substitute.For<PromotionalSet>(),
-				Substitute.For<IFreeLoaderChecker>(),
-				promotionalSetRepositoryMock);
+			var res = orderUnderTest.CanAddPromotionalSet(promotionalSetMock, freeLoaderCheckerMock);
 
 			// assert
 			Assert.That(res, Is.True);
 		}
 
-		[Test(Description = "При добавлении промонабора в заказ, адрес доставки которого найден среди других заказов с промонаборами, возвращается false")]
-		public void CanAddPromotionalSet_WhenAddPromotionalSetToTheOrderAndSameAddressFoundInAnotherOrdersWithPromoSets_ReturnsFalse()
+		[Test(Description = "При добавлении промонабора в заказ, когда проверка на халявщика не пройдена и оператор отказался, возвращается false")]
+		public void CanAddPromotionalSet_WhenFreeLoaderCheckIsFailureAndOperatorDeclined_ReturnsFalse()
 		{
 			// arrange
-			var intercativeServiceMock = Substitute.For<IInteractiveService>();
+			var interactiveServiceMock = Substitute.For<IInteractiveService>();
+			interactiveServiceMock
+				.Question(Arg.Any<string>(), Arg.Any<string>())
+				.Returns(false);
+
 			var orderUnderTest = new Order {
 				UoW = Substitute.For<IUnitOfWork>(),
-				InteractiveService = intercativeServiceMock
+				InteractiveService = interactiveServiceMock
 			};
-			
-			orderUnderTest.UpdateClient(Substitute.For<Counterparty>(), _contractUpdater, out var updateClientMessage);
-			orderUnderTest.UpdateDeliveryPoint(Substitute.For<DeliveryPoint>(), _contractUpdater);
-			
-			var dict = new Dictionary<int, int[]>
-			{
-				{1, new[]{ 1, 2 }}
-			};
-			
-			var promotionalSetRepositoryMock = Substitute.For<IPromotionalSetRepository>();
-			promotionalSetRepositoryMock.GetPromotionalSetsAndCorrespondingOrdersForDeliveryPoint(
-				orderUnderTest.UoW, orderUnderTest).Returns(dict);
+
+			var promotionalSetMock = Substitute.For<PromotionalSet>();
+			promotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
+			freeLoaderCheckerMock
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
+				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(true);
 
 			// act
-			var res = orderUnderTest.CanAddPromotionalSet(
-				Substitute.For<PromotionalSet>(),
-				Substitute.For<IFreeLoaderChecker>(),
-				promotionalSetRepositoryMock);
+			var res = orderUnderTest.CanAddPromotionalSet(promotionalSetMock, freeLoaderCheckerMock);
 
 			// assert
 			Assert.That(res, Is.False);
 		}
 
-		[Test(Description = "При добавлении второго промонабора в заказ возвращается false")]
-		public void CanAddPromotionalSet_WhenAddSecondPromotionalSetToTheOrder_ReturnsFalse()
+		[Test(Description = "При добавлении промонабора в заказ, когда проверка на халявщика не пройдена, но оператор подтвердил, возвращается true")]
+		public void CanAddPromotionalSet_WhenFreeLoaderCheckIsFailureAndOperatorConfirmed_ReturnsTrue()
 		{
 			// arrange
-			var promotionalSetMock = Substitute.For<PromotionalSet>();
-			var intercativeServiceMock = Substitute.For<IInteractiveService>();
-			var promotionalSetRepositoryMock = Substitute.For<IPromotionalSetRepository>();
+			var interactiveServiceMock = Substitute.For<IInteractiveService>();
+			interactiveServiceMock
+				.Question(Arg.Any<string>(), Arg.Any<string>())
+				.Returns(true);
 
-			Order orderUnderTest = new Order();
-			orderUnderTest.PromotionalSets.Add(promotionalSetMock);
-			orderUnderTest.InteractiveService = intercativeServiceMock;
+			var orderUnderTest = new Order {
+				UoW = Substitute.For<IUnitOfWork>(),
+				InteractiveService = interactiveServiceMock
+			};
+
+			var promotionalSetMock = Substitute.For<PromotionalSet>();
+			promotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
+			freeLoaderCheckerMock
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
+				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSet));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(true);
+
+			// act
+			var res = orderUnderTest.CanAddPromotionalSet(promotionalSetMock, freeLoaderCheckerMock);
+
+			// assert
+			Assert.That(res, Is.True);
+		}
+
+		[Test(Description = "При добавлении промонабора для новых клиентов в самовывоз возвращается false")]
+		public void CanAddPromotionalSet_WhenSelfDeliveryAndPromoSetForNewClients_ReturnsFalse()
+		{
+			// arrange
+			var orderUnderTest = new Order {
+				SelfDelivery = true,
+				InteractiveService = Substitute.For<IInteractiveService>()
+			};
+
+			var promotionalSetMock = Substitute.For<PromotionalSet>();
+			promotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var freeLoaderCheckerMock = Substitute.For<IFreeLoaderChecker>();
+			freeLoaderCheckerMock
+				.CheckFreeLoaderOrder(Arg.Any<FreeLoaderCheckRequest>())
+				.Returns(Result.Failure(Vodovoz.Errors.Orders.OrderErrors.UnableToShipPromoSetForNewClientsFromSelfDelivery));
+
+			freeLoaderCheckerMock
+				.CanOverride(Arg.Any<Result>())
+				.Returns(false);
+
+			// act
+			var res = orderUnderTest.CanAddPromotionalSet(
+				promotionalSetMock,
+				freeLoaderCheckerMock);
+
+			// assert
+			Assert.That(res, Is.False);
+		}
+
+		[Test(Description = "При добавлении второго промонабора для новых клиентов в заказ возвращается false")]
+		public void CanAddPromotionalSet_WhenAddSecondPromotionalSetForNewClients_ReturnsFalse()
+		{
+			// arrange
+			var firstPromotionalSetMock = Substitute.For<PromotionalSet>();
+			firstPromotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var secondPromotionalSetMock = Substitute.For<PromotionalSet>();
+			secondPromotionalSetMock.PromotionalSetForNewClients.Returns(true);
+
+			var orderUnderTest = new Order {
+				InteractiveService = Substitute.For<IInteractiveService>()
+			};
+			orderUnderTest.PromotionalSets.Add(firstPromotionalSetMock);
 
 			// act
 			var result = orderUnderTest.CanAddPromotionalSet(
-				promotionalSetMock,
-				Substitute.For<IFreeLoaderChecker>(),
-				promotionalSetRepositoryMock);
+				secondPromotionalSetMock,
+				Substitute.For<IFreeLoaderChecker>());
 
 			// assert
 			Assert.That(result, Is.False);

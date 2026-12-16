@@ -36,6 +36,29 @@ namespace Edo.Common
 			_codesChecked = false;
 		}
 
+		/// <summary>
+		/// Обновляет коды задачи и сохраняет их полученные статусы, если новых кодов в задаче нет
+		/// </summary>
+		public void RefreshCodes()
+		{
+			var previousStatuses = _codesStatuses;
+			var isPreviousChecked = _codesChecked;
+
+			ClearCache();
+
+			if(!isPreviousChecked || _codesStatuses.Keys.Any(x => !previousStatuses.ContainsKey(x)))
+			{
+				return;
+			}
+
+			foreach(var codeStatus in _codesStatuses)
+			{
+				codeStatus.Value.ProductInstanceStatus = previousStatuses[codeStatus.Key].ProductInstanceStatus;
+			}
+
+			_codesChecked = true;
+		}
+
 		private IEnumerable<KeyValuePair<TrueMarkIdentificationCode, EdoTaskItemTrueMarkStatus>> AggregateAllTaskItemCodes(
 			EdoTaskItem edoTaskItem
 			)
