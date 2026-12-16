@@ -800,14 +800,7 @@ namespace Edo.Receipt.Dispatcher
 
 					inventPosition.EdoTaskItem = null;
 					inventPosition.GroupCode = groupCode;
-					foreach(var taskItem in affectedTaskItems)
-					{
-						if(taskItem.ProductCode.ResultCode == null)
-						{
-							taskItem.ProductCode.ResultCode = taskItem.ProductCode.SourceCode;
-							taskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Accepted;
-						}
-					}
+					AcceptSourceCodes(affectedTaskItems);
 
 					groupFiscalInventPositions.Add(inventPosition);
 
@@ -879,6 +872,8 @@ namespace Edo.Receipt.Dispatcher
 				inventPosition.GroupCode = groupCode;
 				inventPosition.DiscountSum =
 					orderItemsForInventoryPositionDiscountsSum + (inventPosition.Price * inventPosition.Quantity - orderItemsForInventoryPositionPricesSum);
+
+				AcceptSourceCodes(remainGroupCodeItem.Value);
 
 				groupFiscalInventPositions.Add(inventPosition);
 
@@ -982,6 +977,18 @@ namespace Edo.Receipt.Dispatcher
 				await _uow.DeleteAsync(unprocessedCode, cancellationToken);
 			}
 
+		}
+
+		/// <summary>
+		/// Назначает отсканированные коды итоговыми, если итоговый код ещё не назначен
+		/// </summary>
+		private static void AcceptSourceCodes(IEnumerable<EdoTaskItem> taskItems)
+		{
+			foreach(var productCode in taskItems.Select(x => x.ProductCode).Where(x => x.ResultCode == null))
+			{
+				productCode.ResultCode = productCode.SourceCode;
+				productCode.SourceCodeStatus = SourceProductCodeStatus.Accepted;
+			}
 		}
 
 		/// <summary>

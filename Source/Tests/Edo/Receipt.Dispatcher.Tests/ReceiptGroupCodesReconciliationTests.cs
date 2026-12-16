@@ -410,6 +410,21 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task GroupOnSeveralOrderItems_GoesWhole_ResultCodesAssigned(bool isResale)
+		{
+			SplitOrderItem();
+
+			await HandleNewAsync(isResale);
+
+			AssertGoesWhole();
+			Assert.Equal(_bottles, _task.Items.Select(x => x.ProductCode.ResultCode));
+			Assert.All(_task.Items, x => Assert.Equal(SourceProductCodeStatus.Accepted, x.ProductCode.SourceCodeStatus));
+			await AssertSentAsync();
+		}
+
+		[Theory]
 		[InlineData(true, false)]
 		[InlineData(true, true)]
 		[InlineData(false, false)]
@@ -723,6 +738,21 @@ namespace Receipt.Dispatcher.Tests
 		{
 			_task.Items.RemoveAt(1);
 			((OrderItemEntityFixture)_task.FormalEdoRequest.Order.OrderItems.Single()).SetCount(1);
+		}
+
+		/// <summary>
+		/// Товар заказа разделён на две строки по одной бутылке
+		/// </summary>
+		private void SplitOrderItem()
+		{
+			var order = _task.FormalEdoRequest.Order;
+			var orderItem = (OrderItemEntityFixture)order.OrderItems.Single();
+			orderItem.SetCount(1);
+
+			var secondOrderItem = new OrderItemEntityFixture { Id = 2, Order = order, Nomenclature = orderItem.Nomenclature };
+			secondOrderItem.SetCount(1);
+			secondOrderItem.SetPrice(100);
+			order.OrderItems.Add(secondOrderItem);
 		}
 
 		/// <summary>
