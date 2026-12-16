@@ -55,6 +55,10 @@ namespace Vodovoz.Settings.Database.Edo
 		public int GeneralExpireDateCheckAdditinalDays =>
 			_settingsController.GetIntValue("edo.general_expire_date_check_additional_days");
 
+		/// <inheritdoc/>
+		public DateTime TrueMarkTraceabilityStatusStorageStartDate =>
+			_settingsController.GetValue<DateTime>("edo.docflow.true_mark_traceability_status_storage_start_date");
+
 		public IReadOnlyDictionary<int, string> TaxcomOrganizationBaseAddresses
 		{
 			get
