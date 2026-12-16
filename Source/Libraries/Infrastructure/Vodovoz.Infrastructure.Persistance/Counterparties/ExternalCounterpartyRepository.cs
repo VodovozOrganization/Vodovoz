@@ -30,6 +30,7 @@ namespace Vodovoz.Infrastructure.Persistance.Counterparties
 				.Where(ec => ec.CounterpartyFrom == counterpartyFrom)
 				.And(ec => ec.ExternalCounterpartyId == externalCounterpartyId)
 				.And(ec => !ec.IsArchive)
+				.And(() => !phoneAlias.IsArchive)
 				.And(() => phoneAlias.DigitsNumber == phoneNumber)
 				.SingleOrDefault();
 		}
@@ -42,6 +43,7 @@ namespace Vodovoz.Infrastructure.Persistance.Counterparties
 				.JoinAlias(ec => ec.Phone, () => phoneAlias)
 				.Where(ec => ec.CounterpartyFrom == counterpartyFrom)
 				.And(ec => !ec.IsArchive)
+				.And(() => !phoneAlias.IsArchive)
 				.And(() => phoneAlias.DigitsNumber == phoneNumber)
 				.SingleOrDefault();
 		}
