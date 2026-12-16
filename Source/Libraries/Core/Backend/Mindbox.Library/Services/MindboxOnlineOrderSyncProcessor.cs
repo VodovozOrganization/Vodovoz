@@ -9,6 +9,7 @@ using Mindbox.Library.Contracts;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients.Mindbox;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 
@@ -21,6 +22,7 @@ namespace Mindbox.Library.Services
 		private const string TransactionAlreadyProcessedStatus = "TransactionAlreadyProcessed";
 		private const string PriceHasBeenChangedStatus = "PriceHasBeenChanged";
 		private const string CanceledStatus = "Canceled";
+		private const string ReturnedStatus = "Returned";
 
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IMindboxClient _client;
@@ -135,6 +137,31 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+			var returnedOrders = linkedOrders?
+				.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
+				.ToList();
+
+			if(snapshot != null
+				&& returnedOrders != null
+				&& returnedOrders.Count > 0
+				&& snapshot.Lines != null
+				&& snapshot.Lines.Any(line => string.Equals(line.Status, "OrderCompleted", StringComparison.OrdinalIgnoreCase)))
+			{
+				await SendStatusAsync(
+					unitOfWork,
+					onlineOrder,
+					snapshot,
+					current,
+					transactionId,
+					ReturnedStatus,
+					false,
+					cancellationToken,
+					current.Lines)
+					.ConfigureAwait(false);
+				return;
+			}
+
 			if(canceledLinkedOrders != null && canceledLinkedOrders.Count > 0)
 			{
 				var canceledLineIds = new HashSet<string>(
@@ -168,6 +195,17 @@ namespace Mindbox.Library.Services
 
 			if(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current))
 			{
+				if(IsLegacyOrderWithoutLineMapping(onlineOrder))
+				{
+					await MarkDataErrorAsync(
+						unitOfWork,
+						onlineOrder,
+						"Не удалось однозначно сопоставить строки заказа Mindbox: заказ создан до запуска интеграции",
+						cancellationToken)
+						.ConfigureAwait(false);
+					return;
+				}
+
 				var recalculated = RecalculateBonuses(snapshot, current);
 				await SendCreateAsync(unitOfWork, onlineOrder, recalculated, transactionId, cancellationToken)
 					.ConfigureAwait(false);
@@ -463,6 +501,15 @@ namespace Mindbox.Library.Services
 			{
 				line.Status = newStatus;
 			}
+		}
+
+		private bool IsLegacyOrderWithoutLineMapping(OnlineOrder onlineOrder)
+		{
+			var lastExportedCounterpartyId = _settings.LastEnqueuedCounterpartyId;
+
+			return lastExportedCounterpartyId > 0
+				&& onlineOrder.CounterpartyId.HasValue
+				&& onlineOrder.CounterpartyId.Value < lastExportedCounterpartyId;
 		}
 
 		private static bool IsSuccess(MindboxOperationResult result)
