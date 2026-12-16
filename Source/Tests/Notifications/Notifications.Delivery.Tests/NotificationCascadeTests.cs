@@ -236,6 +236,25 @@ namespace Notifications.Delivery.Tests
 		}
 
 		[Fact]
+		public async Task DeliverAsync_RecipientUnavailable_FlagIsPropagatedToAttempt()
+		{
+			var telegram = new RecordingChannel(
+				NotificationChannelKind.TelegramBot,
+				() => NotificationDeliveryResult.Failed("Forbidden: bot was blocked", recipientUnavailable: true));
+			var sms = new RecordingChannel(NotificationChannelKind.Sms, () => NotificationDeliveryResult.Accepted());
+
+			var result = await CreateCascade(
+					new[] { NotificationChannelKind.TelegramBot, NotificationChannelKind.Sms },
+					telegram,
+					sms)
+				.DeliverAsync(Message(), _recipient);
+
+			Assert.True(result.IsDelivered);
+			Assert.True(result.Attempts.First().IsRecipientUnavailable);
+			Assert.False(result.Attempts.Last().IsRecipientUnavailable);
+		}
+
+		[Fact]
 		public async Task DeliverAsync_Cancelled_Throws()
 		{
 			var sms = new RecordingChannel(NotificationChannelKind.Sms);

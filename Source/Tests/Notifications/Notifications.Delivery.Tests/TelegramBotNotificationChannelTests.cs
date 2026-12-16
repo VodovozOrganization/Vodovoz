@@ -80,6 +80,7 @@ namespace Notifications.Delivery.Tests
 
 			Assert.Equal(NotificationDeliveryStatus.Failed, result.Status);
 			Assert.Contains("blocked", result.ErrorDescription);
+			Assert.True(result.IsRecipientUnavailable);
 		}
 
 		[Fact]

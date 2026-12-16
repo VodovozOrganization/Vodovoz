@@ -11,12 +11,14 @@ namespace Notifications.Delivery
 			NotificationDeliveryStatus status,
 			string providerMessageId,
 			string errorDescription,
-			DateTime? retryAfterUtc)
+			DateTime? retryAfterUtc,
+			bool isRecipientUnavailable = false)
 		{
 			Status = status;
 			ProviderMessageId = providerMessageId;
 			ErrorDescription = errorDescription;
 			RetryAfterUtc = retryAfterUtc;
+			IsRecipientUnavailable = isRecipientUnavailable;
 		}
 
 		/// <summary>
@@ -38,6 +40,12 @@ namespace Notifications.Delivery
 		/// Время в UTC, раньше которого повторять попытку по этому каналу не имеет смысла
 		/// </summary>
 		public DateTime? RetryAfterUtc { get; }
+
+		/// <summary>
+		/// Канал сообщил, что получатель недоступен навсегда: бот заблокирован, пользователь
+		/// запретил сообщения, диалог удалён. Привязку к такому каналу нужно снять
+		/// </summary>
+		public bool IsRecipientUnavailable { get; }
 
 		/// <summary>
 		/// Сообщение ушло в канал: либо доставлено, либо принято с отложенным статусом
@@ -87,12 +95,16 @@ namespace Notifications.Delivery
 		/// Постоянная ошибка: каскад переходит к следующему каналу
 		/// </summary>
 		/// <param name="reason">Описание ошибки</param>
-		public static NotificationDeliveryResult Failed(string reason) =>
+		/// <param name="recipientUnavailable">
+		/// Получатель недоступен навсегда, привязку к каналу нужно снять
+		/// </param>
+		public static NotificationDeliveryResult Failed(string reason, bool recipientUnavailable = false) =>
 			new NotificationDeliveryResult(
 				NotificationDeliveryStatus.Failed,
 				null,
 				RequireReason(reason),
-				null);
+				null,
+				recipientUnavailable);
 
 		private static string RequireReason(string reason)
 		{

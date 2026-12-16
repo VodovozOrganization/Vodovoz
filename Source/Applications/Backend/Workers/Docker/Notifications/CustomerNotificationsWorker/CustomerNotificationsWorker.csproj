@@ -25,6 +25,9 @@
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Infrastructure\MessageTransport.MassTransit\MessageTransport.MassTransit.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Business\VodovozBusiness\VodovozBusiness.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Notifications\CustomerNotifications\CustomerNotifications.Contracts\CustomerNotifications.Contracts.csproj" />
+		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Max\Notifications.Delivery.Max.csproj" />
+		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Telegram\Notifications.Delivery.Telegram.csproj" />
+		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Vk\Notifications.Delivery.Vk.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\External\QSProjects\QS.Attachments\QS.Attachments.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Infrastructure\Vodovoz.Infrastructure.Persistance\Vodovoz.Infrastructure.Persistance.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Vodovoz.Data.NHibernate\Vodovoz.Data.NHibernate.csproj" />

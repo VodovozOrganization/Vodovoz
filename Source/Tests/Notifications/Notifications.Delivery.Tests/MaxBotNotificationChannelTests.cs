@@ -92,6 +92,7 @@ namespace Notifications.Delivery.Tests
 
 			Assert.Equal(NotificationDeliveryStatus.Failed, result.Status);
 			Assert.Contains("chat.denied", result.ErrorDescription);
+			Assert.True(result.IsRecipientUnavailable);
 		}
 
 		[Fact]

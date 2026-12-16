@@ -79,6 +79,7 @@ namespace Notifications.Delivery.Tests
 
 			Assert.Equal(NotificationDeliveryStatus.Failed, result.Status);
 			Assert.Contains("901", result.ErrorDescription);
+			Assert.True(result.IsRecipientUnavailable);
 		}
 
 		[Fact]

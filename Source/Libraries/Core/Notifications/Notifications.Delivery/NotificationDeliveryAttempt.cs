@@ -16,13 +16,15 @@ namespace Notifications.Delivery
 			NotificationDeliveryStatus status,
 			string providerMessageId = null,
 			string errorDescription = null,
-			TimeSpan duration = default)
+			TimeSpan duration = default,
+			bool isRecipientUnavailable = false)
 		{
 			ChannelKind = channelKind;
 			Status = status;
 			ProviderMessageId = providerMessageId;
 			ErrorDescription = errorDescription;
 			Duration = duration;
+			IsRecipientUnavailable = isRecipientUnavailable;
 		}
 
 		/// <summary>
@@ -49,6 +51,11 @@ namespace Notifications.Delivery
 		/// Сколько заняла попытка
 		/// </summary>
 		public TimeSpan Duration { get; }
+
+		/// <summary>
+		/// Канал сообщил, что получатель недоступен навсегда (бот заблокирован и т.п.)
+		/// </summary>
+		public bool IsRecipientUnavailable { get; }
 
 		/// <inheritdoc/>
 		public override string ToString() =>

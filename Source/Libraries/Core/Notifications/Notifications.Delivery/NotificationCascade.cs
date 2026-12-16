@@ -163,7 +163,8 @@ namespace Notifications.Delivery
 					result.Status,
 					result.ProviderMessageId,
 					result.ErrorDescription,
-					stopwatch.Elapsed));
+					stopwatch.Elapsed,
+					result.IsRecipientUnavailable));
 
 				switch(result.Status)
 				{

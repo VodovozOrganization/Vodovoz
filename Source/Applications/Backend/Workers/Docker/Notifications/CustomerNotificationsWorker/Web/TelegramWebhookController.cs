@@ -20,18 +20,21 @@ namespace CustomerNotificationsWorker.Web
 	public class TelegramWebhookController : ControllerBase
 	{
 		private readonly IMessengerBindingService _messengerBindingService;
+		private readonly IMessengerReplySender _replySender;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly ILogger<TelegramWebhookController> _logger;
 		private readonly MessengerWebhooksOptions _options;
 
 		public TelegramWebhookController(
 			IMessengerBindingService messengerBindingService,
+			IMessengerReplySender replySender,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			ILogger<TelegramWebhookController> logger,
 			IOptions<MessengerWebhooksOptions> options)
 		{
 			_messengerBindingService = messengerBindingService
 				?? throw new ArgumentNullException(nameof(messengerBindingService));
+			_replySender = replySender ?? throw new ArgumentNullException(nameof(replySender));
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
@@ -71,11 +74,20 @@ namespace CustomerNotificationsWorker.Web
 				return Ok();
 			}
 
-			var token = ExtractStartToken(text);
-
-			if(!string.IsNullOrWhiteSpace(token))
+			if(IsStartCommand(text))
 			{
-				await BindByTokenAsync(chatId, token, cancellationToken);
+				var token = ExtractStartToken(text);
+
+				if(string.IsNullOrWhiteSpace(token))
+				{
+					await ReplyAsync(chatId, BotReplies.StartWithoutLink, cancellationToken);
+				}
+				else
+				{
+					await BindByTokenAsync(chatId, token, cancellationToken);
+				}
+
+				return Ok();
 			}
 
 			var phone = GetContactPhone(message);
@@ -90,67 +102,86 @@ namespace CustomerNotificationsWorker.Web
 
 		private async Task BindByTokenAsync(string chatId, string token, CancellationToken cancellationToken)
 		{
-			using var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController));
+			MessengerBindingResult result;
 
-			var result = await _messengerBindingService.BindByTokenAsync(
-				unitOfWork,
-				NotificationChannelKind.TelegramBot,
-				chatId,
-				token,
-				_options.ConsentVersion,
-				cancellationToken);
-
-			if(result == MessengerBindingResult.Bound)
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController)))
 			{
-				unitOfWork.Commit();
+				result = await _messengerBindingService.BindByTokenAsync(
+					unitOfWork,
+					NotificationChannelKind.TelegramBot,
+					chatId,
+					token,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
 			}
 
 			_logger.LogInformation(
 				"Telegram: привязка для {ChatId} завершилась результатом {Result}",
 				chatId,
 				result);
+
+			await ReplyAsync(chatId, BotReplies.ForBindingResult(result), cancellationToken);
 		}
 
 		private async Task BindByPhoneAsync(string chatId, string phone, CancellationToken cancellationToken)
 		{
-			using var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController));
+			MessengerBindingResult result;
 
-			var result = await _messengerBindingService.BindByPhoneAsync(
-				unitOfWork,
-				NotificationChannelKind.TelegramBot,
-				chatId,
-				phone,
-				_options.ConsentVersion,
-				cancellationToken);
-
-			if(result == MessengerBindingResult.Bound)
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController)))
 			{
-				unitOfWork.Commit();
+				result = await _messengerBindingService.BindByPhoneAsync(
+					unitOfWork,
+					NotificationChannelKind.TelegramBot,
+					chatId,
+					phone,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
 			}
 
 			_logger.LogInformation(
 				"Telegram: привязка по номеру для {ChatId} завершилась результатом {Result}",
 				chatId,
 				result);
+
+			await ReplyAsync(chatId, BotReplies.ForBindingResult(result), cancellationToken);
 		}
 
 		private async Task UnbindAsync(string chatId, CancellationToken cancellationToken)
 		{
-			using var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController));
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController)))
+			{
+				await _messengerBindingService.UnbindAsync(
+					unitOfWork,
+					NotificationChannelKind.TelegramBot,
+					chatId,
+					cancellationToken);
 
-			await _messengerBindingService.UnbindAsync(
-				unitOfWork,
-				NotificationChannelKind.TelegramBot,
-				chatId,
-				cancellationToken);
-
-			unitOfWork.Commit();
+				unitOfWork.Commit();
+			}
 
 			_logger.LogInformation("Telegram: клиент {ChatId} отписался от уведомлений", chatId);
+
+			await ReplyAsync(chatId, BotReplies.Unsubscribed, cancellationToken);
 		}
+
+		private Task ReplyAsync(string chatId, string text, CancellationToken cancellationToken) =>
+			_replySender.SendAsync(NotificationChannelKind.TelegramBot, chatId, text, cancellationToken);
 
 		private static bool IsStopCommand(string text) =>
 			text != null && text.Trim().StartsWith("/stop", StringComparison.OrdinalIgnoreCase);
+
+		private static bool IsStartCommand(string text) =>
+			text != null && text.Trim().StartsWith("/start", StringComparison.OrdinalIgnoreCase);
 
 		private static string ExtractStartToken(string text)
 		{

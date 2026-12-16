@@ -170,9 +170,18 @@ namespace Notifications.Delivery.Telegram
 					{
 						result = NotificationDeliveryResult.RetryLater(description, GetRetryAfter(root));
 					}
-					else if(errorCode == 403 || errorCode == 400)
+					else if(errorCode == 403)
 					{
-						result = NotificationDeliveryResult.Failed(description);
+						// Бот заблокирован пользователем или удалён из чата
+						result = NotificationDeliveryResult.Failed(description, recipientUnavailable: true);
+					}
+					else if(errorCode == 400)
+					{
+						var recipientUnavailable = errorMessage != null
+							&& (errorMessage.IndexOf("chat not found", StringComparison.OrdinalIgnoreCase) >= 0
+								|| errorMessage.IndexOf("user is deactivated", StringComparison.OrdinalIgnoreCase) >= 0);
+
+						result = NotificationDeliveryResult.Failed(description, recipientUnavailable);
 					}
 					else
 					{

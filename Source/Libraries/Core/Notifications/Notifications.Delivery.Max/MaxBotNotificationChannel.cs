@@ -118,10 +118,13 @@ namespace Notifications.Delivery.Max
 			switch(response.StatusCode)
 			{
 				case HttpStatusCode.Unauthorized:
-				case HttpStatusCode.Forbidden:
 				case HttpStatusCode.NotFound:
 				case HttpStatusCode.BadRequest:
 					return NotificationDeliveryResult.Failed(errorDescription);
+
+				case HttpStatusCode.Forbidden:
+					// Бот заблокирован пользователем или у бота нет доступа к диалогу
+					return NotificationDeliveryResult.Failed(errorDescription, recipientUnavailable: true);
 
 				case (HttpStatusCode)429:
 					return NotificationDeliveryResult.RetryLater(errorDescription, GetRetryAfter(response));
@@ -155,8 +158,12 @@ namespace Notifications.Delivery.Max
 					{
 						var errorCode = root.TryGetProperty("code", out var code) ? code.ToString() : null;
 						var errorMessage = root.TryGetProperty("message", out var description) ? description.GetString() : null;
+						var recipientUnavailable = errorCode != null
+							&& errorCode.IndexOf("chat.denied", StringComparison.OrdinalIgnoreCase) >= 0;
 
-						return NotificationDeliveryResult.Failed($"MAX вернул ошибку {errorCode}: {errorMessage}");
+						return NotificationDeliveryResult.Failed(
+							$"MAX вернул ошибку {errorCode}: {errorMessage}",
+							recipientUnavailable);
 					}
 
 					if(root.TryGetProperty("message", out var messageElement)

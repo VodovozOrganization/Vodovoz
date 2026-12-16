@@ -183,6 +183,13 @@ namespace Vodovoz.SmsInformerWorker
 			SaveAttempts(unitOfWork, notification, result);
 			ApplyResult(notification, result);
 
+			await DeactivateUnavailableBindingsAsync(
+				unitOfWork,
+				messengerAccountRepository,
+				recipient,
+				result,
+				cancellationToken);
+
 			unitOfWork.Save(notification);
 
 			_logger.LogInformation(
@@ -190,6 +197,52 @@ namespace Vodovoz.SmsInformerWorker
 				notification.Id,
 				result,
 				result.Attempts.Count);
+		}
+
+		/// <summary>
+		/// Если канал сообщил, что получатель недоступен навсегда (бот заблокирован, диалог удалён),
+		/// снимаем привязку к этому каналу, чтобы каскад больше не тратил на него попытки
+		/// </summary>
+		private async Task DeactivateUnavailableBindingsAsync(
+			IUnitOfWork unitOfWork,
+			IMessengerAccountRepository messengerAccountRepository,
+			NotificationRecipient recipient,
+			NotificationCascadeResult result,
+			CancellationToken cancellationToken)
+		{
+			foreach(var attempt in result.Attempts)
+			{
+				if(!attempt.IsRecipientUnavailable)
+				{
+					continue;
+				}
+
+				var externalUserId = recipient.GetMessengerAccount(attempt.ChannelKind);
+
+				if(string.IsNullOrWhiteSpace(externalUserId))
+				{
+					continue;
+				}
+
+				var account = messengerAccountRepository.GetByChannelAndExternalUserId(
+					unitOfWork,
+					attempt.ChannelKind,
+					externalUserId);
+
+				if(account is null || !account.IsActive)
+				{
+					continue;
+				}
+
+				account.IsActive = false;
+
+				await unitOfWork.SaveAsync(account, cancellationToken: cancellationToken);
+
+				_logger.LogWarning(
+					"Канал {Channel} сообщил, что получатель {ExternalUserId} недоступен. Привязка отключена",
+					attempt.ChannelKind,
+					externalUserId);
+			}
 		}
 
 		/// <summary>

@@ -13,25 +13,28 @@ using Vodovoz.Services.Notifications;
 namespace CustomerNotificationsWorker.Web
 {
 	/// <summary>
-	/// Callback API сообщества ВКонтакте: подтверждение сервера и привязка по deep-link
+	/// Callback API сообщества ВКонтакте: подтверждение сервера, привязка по deep-link и отписка
 	/// </summary>
 	[ApiController]
 	[Route("webhooks/vk")]
 	public class VkWebhookController : ControllerBase
 	{
 		private readonly IMessengerBindingService _messengerBindingService;
+		private readonly IMessengerReplySender _replySender;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly ILogger<VkWebhookController> _logger;
 		private readonly MessengerWebhooksOptions _options;
 
 		public VkWebhookController(
 			IMessengerBindingService messengerBindingService,
+			IMessengerReplySender replySender,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			ILogger<VkWebhookController> logger,
 			IOptions<MessengerWebhooksOptions> options)
 		{
 			_messengerBindingService = messengerBindingService
 				?? throw new ArgumentNullException(nameof(messengerBindingService));
+			_replySender = replySender ?? throw new ArgumentNullException(nameof(replySender));
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
@@ -63,6 +66,10 @@ namespace CustomerNotificationsWorker.Web
 				case "message_allow":
 					_logger.LogInformation("ВКонтакте: пользователь разрешил сообщения от сообщества");
 					break;
+
+				case "message_deny":
+					await HandleMessageDenyAsync(body, cancellationToken);
+					break;
 			}
 
 			return Content("ok");
@@ -83,38 +90,116 @@ namespace CustomerNotificationsWorker.Web
 				return;
 			}
 
+			var peerId = GetId(message, "peer_id") ?? userId;
+			var text = GetString(message, "text");
+
+			if(IsStopCommand(text))
+			{
+				await UnbindAsync(userId, peerId, cancellationToken);
+
+				return;
+			}
+
 			var token = GetString(message, "ref");
 
 			if(string.IsNullOrWhiteSpace(token))
 			{
-				token = ExtractTokenFromText(GetString(message, "text"));
+				token = ExtractTokenFromText(text);
 			}
 
 			if(string.IsNullOrWhiteSpace(token))
 			{
+				if(IsStartCommand(text))
+				{
+					await ReplyAsync(peerId, BotReplies.StartWithoutLink, cancellationToken);
+				}
+
 				return;
 			}
 
-			using var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController));
+			await BindByTokenAsync(userId, peerId, token, cancellationToken);
+		}
 
-			var result = await _messengerBindingService.BindByTokenAsync(
-				unitOfWork,
-				NotificationChannelKind.VkBot,
-				userId,
-				token,
-				_options.ConsentVersion,
-				cancellationToken);
-
-			if(result == MessengerBindingResult.Bound)
+		private async Task HandleMessageDenyAsync(JsonElement body, CancellationToken cancellationToken)
+		{
+			if(!body.TryGetProperty("object", out var objectElement))
 			{
+				return;
+			}
+
+			var userId = GetId(objectElement, "user_id");
+
+			if(userId is null)
+			{
+				return;
+			}
+
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
+			{
+				await _messengerBindingService.UnbindAsync(
+					unitOfWork,
+					NotificationChannelKind.VkBot,
+					userId,
+					cancellationToken);
+
 				unitOfWork.Commit();
+			}
+
+			_logger.LogInformation("ВКонтакте: пользователь {ExternalUserId} запретил сообщения от сообщества", userId);
+		}
+
+		private async Task BindByTokenAsync(
+			string userId,
+			string peerId,
+			string token,
+			CancellationToken cancellationToken)
+		{
+			MessengerBindingResult result;
+
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
+			{
+				result = await _messengerBindingService.BindByTokenAsync(
+					unitOfWork,
+					NotificationChannelKind.VkBot,
+					userId,
+					token,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
 			}
 
 			_logger.LogInformation(
 				"ВКонтакте: привязка для {ExternalUserId} завершилась результатом {Result}",
 				userId,
 				result);
+
+			await ReplyAsync(peerId, BotReplies.ForBindingResult(result), cancellationToken);
 		}
+
+		private async Task UnbindAsync(string userId, string peerId, CancellationToken cancellationToken)
+		{
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
+			{
+				await _messengerBindingService.UnbindAsync(
+					unitOfWork,
+					NotificationChannelKind.VkBot,
+					userId,
+					cancellationToken);
+
+				unitOfWork.Commit();
+			}
+
+			_logger.LogInformation("ВКонтакте: клиент {ExternalUserId} отписался от уведомлений", userId);
+
+			await ReplyAsync(peerId, BotReplies.Unsubscribed, cancellationToken);
+		}
+
+		private Task ReplyAsync(string peerId, string text, CancellationToken cancellationToken) =>
+			_replySender.SendAsync(NotificationChannelKind.VkBot, peerId, text, cancellationToken);
 
 		private bool IsSecretValid(JsonElement body)
 		{
@@ -125,6 +210,12 @@ namespace CustomerNotificationsWorker.Web
 
 			return GetString(body, "secret") == _options.VkSecret;
 		}
+
+		private static bool IsStopCommand(string text) =>
+			text != null && text.Trim().StartsWith("/stop", StringComparison.OrdinalIgnoreCase);
+
+		private static bool IsStartCommand(string text) =>
+			text != null && text.Trim().StartsWith("/start", StringComparison.OrdinalIgnoreCase);
 
 		private static string ExtractTokenFromText(string text)
 		{

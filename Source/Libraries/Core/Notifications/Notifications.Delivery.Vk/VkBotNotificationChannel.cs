@@ -31,6 +31,12 @@ namespace Notifications.Delivery.Vk
 		/// </summary>
 		private static readonly HashSet<int> _temporaryErrorCodes = new HashSet<int> { 6, 9, 10, 14, 29 };
 
+		/// <summary>
+		/// Ошибки VK, при которых получатель недоступен навсегда:
+		/// в чёрном списке, нет разрешения на сообщения, приватность, контакт не найден
+		/// </summary>
+		private static readonly HashSet<int> _recipientUnavailableErrorCodes = new HashSet<int> { 900, 901, 902, 936 };
+
 		private readonly HttpClient _httpClient;
 		private readonly VkBotChannelOptions _options;
 
@@ -178,7 +184,10 @@ namespace Notifications.Delivery.Vk
 				return NotificationDeliveryResult.RetryLater(description);
 			}
 
-			return NotificationDeliveryResult.Failed(description);
+			var recipientUnavailable = errorCode.HasValue
+				&& _recipientUnavailableErrorCodes.Contains(errorCode.Value);
+
+			return NotificationDeliveryResult.Failed(description, recipientUnavailable);
 		}
 
 		/// <summary>

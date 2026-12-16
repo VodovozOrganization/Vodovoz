@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -15,7 +14,7 @@ using Vodovoz.Services.Notifications;
 namespace CustomerNotificationsWorker.Web
 {
 	/// <summary>
-	/// Вебхук бота MAX: старт бота по deep-link и шаринг контакта
+	/// Вебхук бота MAX: старт бота по deep-link, шаринг контакта и отписка
 	/// </summary>
 	[ApiController]
 	[Route("webhooks/max")]
@@ -25,18 +24,21 @@ namespace CustomerNotificationsWorker.Web
 			new Regex(@"TEL[^:]*:([+\d\s\-()]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
 		private readonly IMessengerBindingService _messengerBindingService;
+		private readonly IMessengerReplySender _replySender;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly ILogger<MaxWebhookController> _logger;
 		private readonly MessengerWebhooksOptions _options;
 
 		public MaxWebhookController(
 			IMessengerBindingService messengerBindingService,
+			IMessengerReplySender replySender,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			ILogger<MaxWebhookController> logger,
 			IOptions<MessengerWebhooksOptions> options)
 		{
 			_messengerBindingService = messengerBindingService
 				?? throw new ArgumentNullException(nameof(messengerBindingService));
+			_replySender = replySender ?? throw new ArgumentNullException(nameof(replySender));
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
@@ -73,21 +75,19 @@ namespace CustomerNotificationsWorker.Web
 			var token = GetString(update, "payload");
 			var userId = GetUserId(update);
 
-			if(userId is null || string.IsNullOrWhiteSpace(token))
+			if(userId is null)
 			{
 				return;
 			}
 
-			await BindAsync(
-				NotificationChannelKind.MaxBot,
-				userId,
-				uow => _messengerBindingService.BindByTokenAsync(
-					uow,
-					NotificationChannelKind.MaxBot,
-					userId,
-					token,
-					_options.ConsentVersion,
-					cancellationToken));
+			if(string.IsNullOrWhiteSpace(token))
+			{
+				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken);
+
+				return;
+			}
+
+			await BindByTokenAsync(userId, token, cancellationToken);
 		}
 
 		private async Task HandleMessageCreatedAsync(JsonElement update, CancellationToken cancellationToken)
@@ -99,7 +99,28 @@ namespace CustomerNotificationsWorker.Web
 
 			var userId = message.TryGetProperty("sender", out var sender) ? GetId(sender, "user_id") : null;
 
-			if(userId is null || !message.TryGetProperty("body", out var body)
+			if(userId is null || IsBotSender(sender))
+			{
+				return;
+			}
+
+			var text = message.TryGetProperty("body", out var body) ? GetString(body, "text") : null;
+
+			if(IsStopCommand(text))
+			{
+				await UnbindAsync(userId, cancellationToken);
+
+				return;
+			}
+
+			if(IsStartCommand(text))
+			{
+				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken);
+
+				return;
+			}
+
+			if(!message.TryGetProperty("body", out body)
 				|| !body.TryGetProperty("attachments", out var attachments)
 				|| attachments.ValueKind != JsonValueKind.Array)
 			{
@@ -122,39 +143,86 @@ namespace CustomerNotificationsWorker.Web
 					continue;
 				}
 
-				await BindAsync(
-					NotificationChannelKind.MaxBot,
-					userId,
-					uow => _messengerBindingService.BindByPhoneAsync(
-						uow,
-						NotificationChannelKind.MaxBot,
-						userId,
-						phone,
-						_options.ConsentVersion,
-						cancellationToken));
+				await BindByPhoneAsync(userId, phone, cancellationToken);
 			}
 		}
 
-		private async Task BindAsync(
-			NotificationChannelKind channelKind,
-			string externalUserId,
-			Func<IUnitOfWork, Task<MessengerBindingResult>> bindAction)
+		private async Task BindByTokenAsync(string userId, string token, CancellationToken cancellationToken)
 		{
-			using var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(MaxWebhookController));
+			MessengerBindingResult result;
 
-			var result = await bindAction(unitOfWork);
-
-			if(result == MessengerBindingResult.Bound)
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(MaxWebhookController)))
 			{
-				unitOfWork.Commit();
+				result = await _messengerBindingService.BindByTokenAsync(
+					unitOfWork,
+					NotificationChannelKind.MaxBot,
+					userId,
+					token,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
 			}
 
 			_logger.LogInformation(
-				"MAX: привязка {Channel} для {ExternalUserId} завершилась результатом {Result}",
-				channelKind,
-				externalUserId,
+				"MAX: привязка по ссылке для {ExternalUserId} завершилась результатом {Result}",
+				userId,
 				result);
+
+			await ReplyAsync(userId, BotReplies.ForBindingResult(result), cancellationToken);
 		}
+
+		private async Task BindByPhoneAsync(string userId, string phone, CancellationToken cancellationToken)
+		{
+			MessengerBindingResult result;
+
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(MaxWebhookController)))
+			{
+				result = await _messengerBindingService.BindByPhoneAsync(
+					unitOfWork,
+					NotificationChannelKind.MaxBot,
+					userId,
+					phone,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
+			}
+
+			_logger.LogInformation(
+				"MAX: привязка по номеру для {ExternalUserId} завершилась результатом {Result}",
+				userId,
+				result);
+
+			await ReplyAsync(userId, BotReplies.ForBindingResult(result), cancellationToken);
+		}
+
+		private async Task UnbindAsync(string userId, CancellationToken cancellationToken)
+		{
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(MaxWebhookController)))
+			{
+				await _messengerBindingService.UnbindAsync(
+					unitOfWork,
+					NotificationChannelKind.MaxBot,
+					userId,
+					cancellationToken);
+
+				unitOfWork.Commit();
+			}
+
+			_logger.LogInformation("MAX: клиент {ExternalUserId} отписался от уведомлений", userId);
+
+			await ReplyAsync(userId, BotReplies.Unsubscribed, cancellationToken);
+		}
+
+		private Task ReplyAsync(string userId, string text, CancellationToken cancellationToken) =>
+			_replySender.SendAsync(NotificationChannelKind.MaxBot, userId, text, cancellationToken);
 
 		private bool IsSecretValid()
 		{
@@ -166,6 +234,19 @@ namespace CustomerNotificationsWorker.Web
 			return Request.Headers.TryGetValue("X-Max-Bot-Api-Secret", out var headerValue)
 				&& headerValue.ToString() == _options.MaxSecret;
 		}
+
+		private static bool IsStopCommand(string text) =>
+			text != null
+			&& (text.Trim().Equals("/stop", StringComparison.OrdinalIgnoreCase)
+				|| text.Trim().StartsWith("/stop ", StringComparison.OrdinalIgnoreCase));
+
+		private static bool IsStartCommand(string text) =>
+			text != null
+			&& text.Trim().StartsWith("/start", StringComparison.OrdinalIgnoreCase);
+
+		private static bool IsBotSender(JsonElement sender) =>
+			sender.TryGetProperty("is_bot", out var isBot)
+			&& isBot.ValueKind == JsonValueKind.True;
 
 		private static string GetUserId(JsonElement update) =>
 			update.TryGetProperty("user", out var user) ? GetId(user, "user_id") : null;
