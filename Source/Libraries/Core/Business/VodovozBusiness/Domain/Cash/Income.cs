@@ -138,7 +138,8 @@ namespace Vodovoz.Domain.Cash
 		}
 
 		/// <summary>
-		/// Используется только для отслеживания возвратных возвратных денег с типом операции Return
+		/// Статья расхода, по которой выдан закрываемый аванс.
+		/// Не заполняется, если возврат оформлен статьёй прихода
 		/// </summary>
 		[Display(Name = "Статья расхода")]
 		[HistoryIdentifier(TargetType = typeof(FinancialExpenseCategory))]
@@ -345,10 +346,12 @@ namespace Vodovoz.Domain.Cash
 							new[] { this.GetPropertyName(o => o.Employee) });
 					}
 
-					if(ExpenseCategoryId == null)
+					// Для возврата должна быть указана хотя бы одна статья: расхода, по которой выдавался аванс,
+					// либо прихода — для возвратов, оформляемых отдельной статьёй прихода
+					if(ExpenseCategoryId == null && IncomeCategoryId == null)
 					{
 						yield return new ValidationResult("Статья по которой брались деньги должна быть указана.",
-							new[] { this.GetPropertyName(o => o.ExpenseCategoryId) });
+							new[] { this.GetPropertyName(o => o.ExpenseCategoryId), this.GetPropertyName(o => o.IncomeCategoryId) });
 					}
 
 					if(Id == 0)

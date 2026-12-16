@@ -29,9 +29,9 @@ namespace Edo.Problem.Routine.Options
 		public int DelayBetweenDocumentsMs { get; set; }
 
 		/// <summary>
-		/// Часы планового запуска по московскому времени
+		/// Интервал запуска воркера
 		/// </summary>
-		public int[] ScheduleRunHours { get; set; }
+		public TimeSpan RunInterval { get; set; }
 
 		/// <summary>
 		/// Подстроки критических ошибок фискального накопителя, при которых повторная автоматическая отправка блокируется

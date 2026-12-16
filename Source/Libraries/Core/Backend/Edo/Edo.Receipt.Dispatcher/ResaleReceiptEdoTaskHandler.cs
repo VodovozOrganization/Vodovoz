@@ -1,4 +1,4 @@
-using Edo.Common;
+﻿using Edo.Common;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
@@ -307,7 +307,8 @@ namespace Edo.Receipt.Dispatcher
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 			var pricedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
-				.Where(x => x.Count > 0m);
+				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m);
 
 			var unmarkedOrderItems = pricedOrderItems
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == false);
@@ -340,6 +341,7 @@ namespace Edo.Receipt.Dispatcher
 			var markedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
 				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m)
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == true);
 
 			var expandedMarkedItems = ExpandMarkedOrderItems(markedOrderItems);
@@ -643,7 +645,7 @@ namespace Edo.Receipt.Dispatcher
 			return (netSum * 100m) % quantity == 0;
 		}
 
-		private async Task<IDictionary<TrueMarkWaterGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
+		private async Task<IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>> TakeGroupCodesWithTaskItems(
 			List<EdoTaskItem> unprocessedTaskItems,
 			CancellationToken cancellationToken
 			)
@@ -652,7 +654,7 @@ namespace Edo.Receipt.Dispatcher
 			var codesThatContainedInGroup = unprocessedTaskItems
 				.Where(x => x.ProductCode.SourceCode != null)
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
-				.Where(x => x.ProductCode.SourceCode.ParentWaterGroupCodeId != null)
+				.Where(x => x.ProductCode.SourceCode.ParentGroupCodeId != null)
 				.ToList()
 				;
 
@@ -660,13 +662,13 @@ namespace Edo.Receipt.Dispatcher
 			unprocessedTaskItems.RemoveAll(x => codesThatContainedInGroup.Contains(x));
 
 			var groupped = codesThatContainedInGroup
-				.GroupBy(x => x.ProductCode.SourceCode.ParentWaterGroupCodeId);
+				.GroupBy(x => x.ProductCode.SourceCode.ParentGroupCodeId);
 
 			var parentCodesIds = groupped
 				.Select(x => x.Key)
 				.Distinct();
 
-			var parentCodes = new List<TrueMarkWaterGroupCode>();
+			var parentCodes = new List<TrueMarkGroupCode>();
 			foreach(var parentCodesId in parentCodesIds)
 			{
 				var parentCode = await _trueMarkCodeRepository.GetGroupCode(parentCodesId.Value, cancellationToken);
@@ -679,13 +681,13 @@ namespace Edo.Receipt.Dispatcher
 				parentCodes.Add(parentCode);
 			}
 
-			var result = new Dictionary<TrueMarkWaterGroupCode, IEnumerable<EdoTaskItem>>();
+			var result = new Dictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>>();
 
 			foreach(var parentCode in parentCodes)
 			{
 				var groupCodeIds = new HashSet<int>(parentCode.GetAllCodes()
-					.Where(x => x.IsTrueMarkWaterIdentificationCode)
-					.Select(x => x.TrueMarkWaterIdentificationCode.Id));
+					.Where(x => x.IsTrueMarkIdentificationCode)
+					.Select(x => x.TrueMarkIdentificationCode.Id));
 				var groupItems = codesThatContainedInGroup
 					.Where(x => groupCodeIds.Contains(x.ProductCode.SourceCode.Id)).ToList();
 				if(!groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
@@ -788,7 +790,7 @@ namespace Edo.Receipt.Dispatcher
 			var resultCodes = unprocessedCodes
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -810,7 +812,7 @@ namespace Edo.Receipt.Dispatcher
 				.Where(x => x.ProductCode.SourceCode.IsInvalid == false)
 				.Where(x => x.ProductCode.ResultCode == null)
 				.Where(x => x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCode));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{

@@ -15,10 +15,11 @@
         <DataSourceName>DS1</DataSourceName>
         <CommandText>SELECT
     IF (scldi.item_expiration_date_percent IS NOT NULL
-    	AND n.category = 'water',
+    	AND n.is_accountable_in_chestniy_znak,
     	CONCAT(n.name, " &gt;", scldi.item_expiration_date_percent, "% срока годности"),
     n.name) AS nomenclature,
     n.category,
+    n.is_accountable_in_chestniy_znak AS is_marked,
     measurement_units.name AS unit,
     measurement_units.digits AS digits,
     n.tare_volume,
@@ -63,6 +64,10 @@ ORDER BY clmn_for_sorting;</CommandText>
         <Field Name="category">
           <DataField>category</DataField>
           <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="is_marked">
+          <DataField>is_marked</DataField>
+          <rd:TypeName>System.Boolean</rd:TypeName>
         </Field>
         <Field Name="unit">
           <DataField>unit</DataField>
@@ -226,7 +231,7 @@ WHERE bp.name = 'car_load_document_info_string';</CommandText>
     <ReportItems>
       <Table Name="TableData">
         <DataSetName>Data</DataSetName>
-        <NoRows>Нет отгрузки воды со склада воды</NoRows>
+        <NoRows>Нет отгрузки маркированной продукции</NoRows>
         <Style>
           <BorderStyle>
             <Default>None</Default>
@@ -777,10 +782,10 @@ WHERE bp.name = 'car_load_document_info_string';</CommandText>
         </Footer>
         <Filters>
           <Filter>
-            <FilterExpression>={category}</FilterExpression>
+            <FilterExpression>={is_marked}</FilterExpression>
             <Operator>Equal</Operator>
             <FilterValues>
-              <FilterValue>water</FilterValue>
+<FilterValue>true</FilterValue>
             </FilterValues>
           </Filter>
         </Filters>

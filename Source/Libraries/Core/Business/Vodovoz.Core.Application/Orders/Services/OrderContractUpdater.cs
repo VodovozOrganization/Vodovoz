@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Linq;
+using Microsoft.Extensions.Logging;
 using NHibernate;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Organizations;
@@ -17,15 +19,18 @@ namespace Vodovoz.Core.Application.Orders.Services
 {
 	public class OrderContractUpdater : IOrderContractUpdater
 	{
+		private readonly ILogger<OrderContractUpdater> _logger;
 		private readonly IOrderOrganizationManager _orderOrganizationManager;
 		private readonly IOrderReceiptHandler _orderReceiptHandler;
 		private readonly ICounterpartyContractRepository _contractRepository;
 
 		public OrderContractUpdater(
+			ILogger<OrderContractUpdater> logger,
 			IOrderOrganizationManager orderOrganizationManager,
 			IOrderReceiptHandler orderReceiptHandler,
 			ICounterpartyContractRepository contractRepository)
 		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_orderOrganizationManager = orderOrganizationManager ?? throw new ArgumentNullException(nameof(orderOrganizationManager));
 			_orderReceiptHandler = orderReceiptHandler ?? throw new ArgumentNullException(nameof(orderReceiptHandler));
 			_contractRepository = contractRepository ?? throw new ArgumentNullException(nameof(contractRepository));
@@ -69,6 +74,66 @@ namespace Vodovoz.Core.Application.Orders.Services
 			Organization organization = null)
 		{
 			UpdateOrCreateContract(uow, order, organization);
+		}
+
+		/// <inheritdoc/>
+		public Organization GetOrganizationByPaymentType(IUnitOfWork uow, Order order)
+		{
+			return _orderOrganizationManager.GetOrganizationByPaymentType(
+				uow,
+				DateTime.Now.TimeOfDay,
+				OrderOrganizationChoice.Create(order));
+		}
+
+		/// <inheritdoc/>
+		public Result TryReplaceOrganizationWithoutCashBoxByPaymentType(IUnitOfWork uow, Order order)
+		{
+			if(order is null)
+			{
+				throw new ArgumentNullException(nameof(order));
+			}
+
+			if(!order.IsSendingReceiptExpectedByPaymentType
+				|| order.Contract?.Organization == null
+				|| order.Contract.Organization.CashBoxId.HasValue)
+			{
+				return Result.Success();
+			}
+
+			var oldOrganization = order.Contract.Organization;
+			var organizationByPaymentType = GetOrganizationByPaymentType(uow, order);
+
+			if(organizationByPaymentType == null || !organizationByPaymentType.CashBoxId.HasValue)
+			{
+				_logger.LogWarning(
+					"Не удалось подобрать организацию с кассовым аппаратом по форме оплаты {PaymentType} для заказа {OrderId} (текущая организация: '{OrganizationName}', Id: {OrganizationId}).",
+					order.PaymentType,
+					order.Id,
+					oldOrganization.Name,
+					oldOrganization.Id);
+
+				return Result.Failure(Vodovoz.Errors.Orders.OrderErrors.OrganizationHasNoCashBox);
+			}
+
+			// Сбрасываем явно выбранную в заказе безкассовую организацию, а не записываем туда новую,
+			// чтобы избежать залипания при последующих сменах оплаты или копировании заказа
+			if(order.OurOrganization != null && !order.OurOrganization.CashBoxId.HasValue)
+			{
+				order.OurOrganization = null;
+			}
+
+			ForceUpdateContract(uow, order, organizationByPaymentType);
+
+			_logger.LogInformation(
+				"В заказе {OrderId} организация '{OldOrganizationName}' (Id: {OldOrganizationId}) без кассы заменена на '{NewOrganizationName}' (Id: {NewOrganizationId}) по форме оплаты {PaymentType}.",
+				order.Id,
+				oldOrganization.Name,
+				oldOrganization.Id,
+				organizationByPaymentType.Name,
+				organizationByPaymentType.Id,
+				order.PaymentType);
+
+			return Result.Success();
 		}
 		
 		public void UpdateOrCreateContract(

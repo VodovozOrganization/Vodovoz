@@ -14,7 +14,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using TransactionalOutbox.MassTransit;
 using Vodovoz.Core.Domain.Edo;
-using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 
 namespace Edo.Admin
 {
@@ -24,7 +23,7 @@ namespace Edo.Admin
 		private readonly IUnitOfWork _uow;
 		private readonly IEdoCancellationValidator _edoCancellationValidator;
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
-		private readonly ITrueMarkWaterCodeService _trueMarkWaterCodeService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeService;
 		// UoW передаётся параметром: класс вызывается и с десктопа, где у диалогов свои UoW.
 		// GetPublishEndpoint(uow) пишет сообщение в таблицы outbox в транзакции этого UoW.
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
@@ -34,7 +33,7 @@ namespace Edo.Admin
 			IUnitOfWork uow,
 			IEdoCancellationValidator edoCancellationValidator,
 			EdoProblemRegistrar edoProblemRegistrar,
-			ITrueMarkWaterCodeService trueMarkWaterCodeService,
+			ITrueMarkCodeHierarchyService trueMarkCodeService,
 			IUnitOfWorkOutbox<IBus> outbox
 			)
 		{
@@ -42,7 +41,7 @@ namespace Edo.Admin
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
 			_edoCancellationValidator = edoCancellationValidator ?? throw new ArgumentNullException(nameof(edoCancellationValidator));
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
-			_trueMarkWaterCodeService = trueMarkWaterCodeService ?? throw new ArgumentNullException(nameof(trueMarkWaterCodeService));
+			_trueMarkCodeService = trueMarkCodeService ?? throw new ArgumentNullException(nameof(trueMarkCodeService));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 		}
 
@@ -123,7 +122,7 @@ namespace Edo.Admin
 
 			if(orderDocument == null || orderDocument.Status.IsIn(EdoDocumentStatus.Cancelled, EdoDocumentStatus.Error))
 			{
-				await RejectProductCodesAsync(uow, edoTask, cancellationToken);
+				await _trueMarkCodeService.RejectTaskProductCodesAsync(uow, edoTask, cancellationToken);
 				edoTask.ProcessTaskCancellation(EdoTaskStatus.Cancelled, reason);
 				
 				await uow.SaveAsync(edoTask, cancellationToken: cancellationToken);
@@ -253,27 +252,10 @@ namespace Edo.Admin
 			orderTask.Status = EdoTaskStatus.Cancelled;
 			orderTask.EndTime = DateTime.Now;
 
-			await RejectProductCodesAsync(_uow, orderTask, cancellationToken);
+			await _trueMarkCodeService.RejectTaskProductCodesAsync(_uow, orderTask, cancellationToken);
 
 			await _uow.SaveAsync(orderTask, cancellationToken: cancellationToken);
 			await _uow.CommitAsync(cancellationToken);
-		}
-
-		private async Task RejectProductCodesAsync(
-			IUnitOfWork unitOfWork,
-			OrderEdoTask orderTask,
-			CancellationToken cancellationToken)
-		{
-			foreach(var item in orderTask.Items)
-			{
-				await _trueMarkWaterCodeService.DeleteRelatedGroupAndTransportCodesAsync(
-					unitOfWork,
-					item.ProductCode.SourceCode,
-					cancellationToken);
-
-				item.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Rejected;
-				item.ProductCode.ResultCode = null;
-			}
 		}
 	}
 }

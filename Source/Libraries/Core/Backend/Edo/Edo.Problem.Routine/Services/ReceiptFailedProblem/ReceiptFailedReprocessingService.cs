@@ -61,18 +61,15 @@ namespace Edo.Problem.Routine.Services.ReceiptFailedProblem
 			var lookbackFrom = DateTime.Today.AddDays(-lookbackDays);
 			var closedPeriodDate = _canProcessOrSendEdo.GetCheckingDate();
 
-			var effectiveStartDate = closedPeriodDate > lookbackFrom
-				? closedPeriodDate
-				: lookbackFrom;
-
 			IList<int> failedDocumentIds;
 			using(var queryScope = _serviceScopeFactory.CreateScope())
 			{
 				var uow = queryScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 				failedDocumentIds = await _edoRepository.GetFailedFiscalDocumentIdsForReprocessing(
 					uow,
-					startDate: effectiveStartDate,
+					startDate: lookbackFrom,
 					endDate: failedOlderThan,
+					closedPeriodDate: closedPeriodDate,
 					cancellationToken: cancellationToken);
 			}
 

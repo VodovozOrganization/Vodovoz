@@ -75,6 +75,8 @@ namespace EdoNotificationsWorker.Services.Email
 
 				await unitOfWork.SaveAsync(storedEmail, cancellationToken: cancellationToken);
 
+				var emailBody = message.Replace("\r\n", "<br/>").Replace("\n", "<br/>");
+
 				var sendEmailMessage = _emailMessageFactory.CreateSendEmailMessage(
 					unitOfWork,
 					storedEmail,
@@ -84,7 +86,7 @@ namespace EdoNotificationsWorker.Services.Email
 					null,
 					email,
 					storedEmail.Subject,
-					message);
+					emailBody);
 
 				// Письмо и запись о нём сохраняются одной транзакцией при Commit (таблицы email_*), отправляют email-воркеры
 				await _emailOutbox.GetPublishEndpoint(unitOfWork).Publish(sendEmailMessage, cancellationToken);

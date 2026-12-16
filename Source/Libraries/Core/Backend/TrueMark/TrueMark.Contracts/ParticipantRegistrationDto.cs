@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace TrueMark.Contracts
@@ -39,10 +38,5 @@ namespace TrueMark.Contracts
 		[JsonPropertyName("productGroups")]
 		public IEnumerable<string> ProductGroups { get; set; }
 
-		/// <summary>
-		/// Зарегистрирован для воды?
-		/// </summary>
-		[JsonIgnore]
-		public bool IsRegisteredForWater => ProductGroups != null && ProductGroups.Any(pg => pg == "water") && IsRegistered;
 	}
 }

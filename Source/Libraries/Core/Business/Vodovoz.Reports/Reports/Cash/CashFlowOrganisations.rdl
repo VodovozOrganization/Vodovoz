@@ -192,7 +192,7 @@ FROM
         LEFT JOIN 
     cash_income ci ON codd.cash_income_id = ci.id
         LEFT JOIN
-    financial_categories_groups ON financial_categories_groups.id = ci.financial_expense_category_id
+    financial_categories_groups ON financial_categories_groups.id = COALESCE(ci.financial_expense_category_id, ci.financial_income_category_id)
         LEFT JOIN
     organisation_cash_movement_operations ocmo ON codd.organisation_cash_movement_operation_id = ocmo.id
 WHERE
@@ -201,7 +201,7 @@ WHERE
   AND (@Casher = -1 OR codd.author_id = @Casher)
   AND (@Employee = -1 OR codd.employee_id = @Employee)
   AND codd.organisation_id in (@organisations)
-GROUP BY ci.financial_expense_category_id
+GROUP BY COALESCE(ci.financial_expense_category_id, ci.financial_income_category_id)
 ORDER BY Category;</CommandText>
         <QueryParameters>
           <QueryParameter Name="startDate">

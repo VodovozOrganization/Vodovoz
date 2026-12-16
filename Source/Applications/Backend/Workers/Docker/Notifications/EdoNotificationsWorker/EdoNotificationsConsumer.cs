@@ -49,7 +49,7 @@ namespace EdoNotificationsWorker
 				resultText = Regex.Replace(
 					resultText,
 					Regex.Escape(placeholder),
-					value,
+					_ => value,
 					RegexOptions.IgnoreCase
 				);
 			}

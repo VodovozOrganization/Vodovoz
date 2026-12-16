@@ -1,4 +1,4 @@
-using MySqlConnector;
+﻿using MySqlConnector;
 using NHibernate;
 using QS.DomainModel.UoW;
 using QS.Utilities.Debug;
@@ -64,7 +64,7 @@ namespace TrueMark.Codes.Pool
 					:code_id, 
 					tmic.gtin,
 					CASE 
-						WHEN tmic.check_code IS NOT NULL AND tmic.check_code != '' THEN 1 
+						WHEN tmic.check_code_value IS NOT NULL AND tmic.check_code_value != '' THEN 1 
 						ELSE 0 
 					END
 				FROM true_mark_identification_code tmic

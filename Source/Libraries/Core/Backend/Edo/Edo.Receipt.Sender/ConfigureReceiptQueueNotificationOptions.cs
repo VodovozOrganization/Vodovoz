@@ -24,7 +24,7 @@ namespace Edo.Receipt.Sender
 		public void Configure(ReceiptQueueNotificationOptions options)
 		{
 			options.WorkerInterval = _receiptSettings.ReceiptQueueNotificationWorkerInterval;
-			options.RepeatInterval = _receiptSettings.ReceiptQueueNotificationRepeatInterval;
+			options.MinQueueAge = _receiptSettings.ReceiptQueueNotificationMinQueueAge;
 			options.LookbackDays = _receiptSettings.ReceiptQueueNotificationLookbackDays;
 		}
 	}

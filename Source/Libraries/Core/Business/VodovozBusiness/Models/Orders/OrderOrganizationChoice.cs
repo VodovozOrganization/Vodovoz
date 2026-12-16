@@ -16,6 +16,10 @@ namespace VodovozBusiness.Models.Orders
 	public class OrderOrganizationChoice
 	{
 		public int OrderId { get; private set; }
+		/// <summary>
+		/// Идентификатор контрагента заказа
+		/// </summary>
+		public int? ClientId { get; private set; }
 		public DateTime? DeliveryDate { get; private set; }
 		public Subdivision AuthorSubdivision { get; private set; }
 		public CounterpartyContract Contract { get; private set; }
@@ -36,6 +40,11 @@ namespace VodovozBusiness.Models.Orders
 		/// Заказ уже оплачен онлайн
 		/// </summary>
 		public bool IsOrderPaid { get; private set; }
+
+		/// <summary>
+		/// Предполагает ли форма оплаты заказа отправку чека
+		/// </summary>
+		public bool IsSendingReceiptExpected { get; private set; }
 
 		public static OrderOrganizationChoice Create(IUnitOfWork uow, IOrderSettings orderSettings, OnlineOrder onlineOrder)
 		{
@@ -82,6 +91,7 @@ namespace VodovozBusiness.Models.Orders
 			return new OrderOrganizationChoice
 			{
 				OrderId = 0,
+				ClientId = onlineOrder.Counterparty?.Id,
 				DeliveryDate = onlineOrder.DeliveryDate,
 				AuthorSubdivision = onlineOrder.EmployeeWorkWith?.Subdivision,
 				Contract = null,
@@ -106,6 +116,7 @@ namespace VodovozBusiness.Models.Orders
 			return new OrderOrganizationChoice
 			{
 				OrderId = order.Id,
+				ClientId = order.Client?.Id,
 				DeliveryDate = order.DeliveryDate,
 				AuthorSubdivision = order.Author?.Subdivision,
 				Contract = order.Contract,
@@ -121,7 +132,8 @@ namespace VodovozBusiness.Models.Orders
 				PaymentFrom = order.PaymentByCardFrom,
 				OnlinePaymentNumber = order.OnlinePaymentNumber,
 				IsSplitedOrder = !string.IsNullOrWhiteSpace(order.OrderPartsIds),
-				IsOrderPaid = order.PaymentType == PaymentType.PaidOnline && order.OnlinePaymentNumber.HasValue
+				IsOrderPaid = order.PaymentType == PaymentType.PaidOnline && order.OnlinePaymentNumber.HasValue,
+				IsSendingReceiptExpected = order.IsSendingReceiptExpectedByPaymentType
 			};
 		}
 	}

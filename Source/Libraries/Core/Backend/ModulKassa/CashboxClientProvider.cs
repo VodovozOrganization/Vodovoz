@@ -94,6 +94,44 @@ namespace ModulKassa
 			return cashboxContainer.CashboxClient;
 		}
 
+		/// <summary>
+		/// Возвращает клиента кассы для чтения статуса уже отправленного чека (<see cref="CashboxClient.CheckFiscalDocument(string, CancellationToken)"/>)
+		/// без проверки готовности ККТ к новым фискализациям.
+		/// </summary>
+		/// <remarks>
+		/// В отличие от <see cref="GetCashboxAsync"/>, не вызывает <c>CanFiscalizeAsync</c> и не выбрасывает
+		/// <see cref="CashboxException"/> при неактивной ККТ. Используйте этот метод для опроса статусов уже
+		/// отправленных чеков, иначе при проблеме на кассе (например, закрыта смена или сбой ФН)
+		/// <see cref="GetCashboxAsync"/> упадёт с исключением до вызова <c>CheckFiscalDocument</c> и статусы не обновятся.
+		/// </remarks>
+		/// <param name="cashboxId">Идентификатор кассы</param>
+		/// <returns>Клиент кассы</returns>
+		public CashboxClient GetCashboxForStatusCheck(int cashboxId)
+		{
+			if(!_cashboxes.TryGetValue(cashboxId, out CashboxClientContainer cashboxContainer))
+			{
+				throw new CashboxException($"Не найден кассовый аппарат с идентификатором {cashboxId}.");
+			}
+
+			return cashboxContainer.CashboxClient;
+		}
+
+		/// <summary>
+		/// Возвращает название торговой точки по идентификатору кассы для формирования уведомлений и логов.
+		/// </summary>
+		/// <remarks>
+		/// Читает настройку напрямую из загруженной конфигурации касс без проверки состояния ККТ и без исключения,
+		/// если касса отсутствует или неактивна.
+		/// </remarks>
+		/// <param name="cashboxId">Идентификатор кассы</param>
+		/// <returns>Название кассы или <see langword="null"/>, если касса не найдена в конфигурации</returns>
+		public string TryGetRetailPointName(int cashboxId)
+		{
+			return _cashboxes.TryGetValue(cashboxId, out var container)
+				? container.Setting?.RetailPointName
+				: null;
+		}
+
 		private async Task CheckFiscalization(CashboxClientContainer container, CancellationToken cancellationToken)
 		{
 			var canFiscalize = await container.CashboxClient.CanFiscalizeAsync(cancellationToken);

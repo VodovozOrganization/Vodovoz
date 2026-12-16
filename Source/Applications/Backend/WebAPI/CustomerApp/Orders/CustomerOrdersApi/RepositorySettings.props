@@ -1,6 +1,7 @@
 ﻿<Project>
   <PropertyGroup>
     <ContainerRepository>customer.orders.api</ContainerRepository>
+    <ContainerBaseImage>docker.vod.qsolution.ru:5100/aspnet-5-new-ssl:latest</ContainerBaseImage>
   </PropertyGroup>
 </Project>
 

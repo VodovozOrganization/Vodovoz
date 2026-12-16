@@ -285,6 +285,7 @@ namespace Vodovoz.Views.Goods
 				.AddBinding(ViewModel.Entity, n => n.Unit, w => w.Subject)
 				.AddBinding(ViewModel, vm => vm.CanEdit, w => w.Sensitive)
 				.InitializeFromSource();
+			referenceUnit.CanEditReference = false;
 
 			entityentryRouteColumn.ViewModel = ViewModel.RouteColumnViewModel;
 			entityentryRouteColumn.Binding
