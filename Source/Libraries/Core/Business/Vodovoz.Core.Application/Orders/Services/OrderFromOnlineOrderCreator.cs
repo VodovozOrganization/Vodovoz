@@ -473,6 +473,15 @@ namespace Vodovoz.Core.Application.Orders.Services
 				var orderItem = order.OrderItems.Last();
 				orderItem.BonusesWrittenOff = item.BonusesWrittenOff;
 				orderItem.MindboxLineId = item.Id.ToString();
+
+				order.UoW.Save(new OnlineOrderItemOrderItem
+				{
+					OnlineOrderItem = item,
+					OrderItem = orderItem,
+					MindboxLineId = item.Id.ToString(),
+					Quantity = item.Count,
+					BonusesWrittenOff = item.BonusesWrittenOff
+				});
 			}
 		}
 
