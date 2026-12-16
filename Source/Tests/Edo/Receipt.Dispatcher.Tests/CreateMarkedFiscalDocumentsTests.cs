@@ -815,7 +815,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task ReceiptGroupInActiveDocumentOfAnotherTaskGoesAsBottles()
+		public async Task ReceiptGroupInActiveDocumentOfAnotherTaskGoesAsCodesFromPool()
 		{
 			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
 				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
@@ -824,8 +824,10 @@ namespace Receipt.Dispatcher.Tests
 				new (int?, int, bool, IEnumerable<int>)[] { (null, 1, false, new[] { 1, 2 }) },
 				new[] { 1, 2, 3 });
 			var groupCode = _groupCodeRepository.Data.Single();
-			var groupBottles = receiptEdoTask.Items.Take(2).Select(x => x.ProductCode.SourceCode).ToArray();
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var singleBottle = scannedItems[2].ProductCode.SourceCode;
 			UseGroupCodesInActiveDocuments(_trueMarkCodeRepository, (groupCode.Id, 77));
+			var poolCodes = UsePoolCodes();
 			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
 			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
 
@@ -834,7 +836,10 @@ namespace Receipt.Dispatcher.Tests
 			var positions = receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).ToArray();
 			Assert.All(positions, x => Assert.Null(x.GroupCode));
 			Assert.Equal(3m, positions.Sum(x => x.Quantity));
-			Assert.All(groupBottles, bottle => Assert.Contains(positions, x => x.EdoTaskItem?.ProductCode.ResultCode == bottle));
+			Assert.Equal(2, poolCodes.Count);
+			Assert.Equal(poolCodes, scannedItems.Take(2).Select(x => x.ProductCode.ResultCode));
+			Assert.Same(singleBottle, scannedItems[2].ProductCode.ResultCode);
+			Assert.Equal(scannedItems, receiptEdoTask.Items.ToArray());
 		}
 
 		[Fact]

@@ -410,6 +410,38 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Theory]
+		[InlineData(true, false)]
+		[InlineData(true, true)]
+		[InlineData(false, false)]
+		public async Task OwnNeeds_GroupInActiveDocument_AllBottlesReplacedFromPool_LinksKept(bool hasCheckCodes, bool hasResultCodes)
+		{
+			if(!hasCheckCodes)
+			{
+				ClearCheckCodes();
+			}
+
+			if(hasResultCodes)
+			{
+				foreach(var item in _task.Items)
+				{
+					item.ProductCode.ResultCode = item.ProductCode.SourceCode;
+				}
+			}
+
+			UseGroupInActiveDocument();
+
+			await HandleNewAsync(false);
+
+			Assert.Equal(2, _poolCodes.Count);
+			Assert.Equal(_task.Items, _document.InventPositions.Select(x => x.EdoTaskItem));
+			Assert.Equal(_poolCodes, _task.Items.Select(x => x.ProductCode.ResultCode));
+			Assert.Equal(_bottles, _task.Items.Select(x => x.ProductCode.SourceCode));
+			Assert.All(_task.Items, x => Assert.Equal(SourceProductCodeStatus.Changed, x.ProductCode.SourceCodeStatus));
+			AssertGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Theory]
 		[InlineData(true)]
 		[InlineData(false)]
 		public async Task OwnNeeds_GroupInActiveDocumentWithBottleInOtherOrder_LinksKept(bool isWholeGroupInTask)

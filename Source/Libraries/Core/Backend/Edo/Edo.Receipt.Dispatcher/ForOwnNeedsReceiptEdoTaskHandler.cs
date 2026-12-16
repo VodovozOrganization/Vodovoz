@@ -709,12 +709,13 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			var groupCodesInActiveDocuments = await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				receiptEdoTask,
 				unprocessedCodes,
 				_trueMarkCodeRepository,
 				_logger,
 				cancellationToken);
+			var groupCodeIdsInActiveDocuments = new HashSet<int>(groupCodesInActiveDocuments.Select(x => x.Id));
 			var groupCodesWithBottlesInOtherOrders = await FindAndMoveGroupCodesWithBottlesInOtherOrdersAsync(
 				receiptEdoTask,
 				groupCodesWithTaskItems,
@@ -948,6 +949,7 @@ namespace Edo.Receipt.Dispatcher
 						receiptEdoTask,
 						processingPosition.OrderItem,
 						unprocessedCodes,
+						groupCodeIdsInActiveDocuments,
 						cancellationToken
 					);
 					inventPosition.DiscountSum = processingPosition.DiscountPerSingleItem;
@@ -1256,10 +1258,12 @@ namespace Edo.Receipt.Dispatcher
 		/// </summary>
 		/// <param name="unprocessedCodes">Список всех отсканированных кодов еще необработанных данным методом,
 		/// после подбора код исключается из него</param>
+		/// <param name="groupCodeIdsInActiveDocuments">Id групповых кодов, указанных в действующих документах других задач</param>
 		private async Task<FiscalInventPosition> PrepareMarkedInventPosition(
 			ReceiptEdoTask receiptEdoTask,
 			OrderItemEntity orderItem,
 			List<EdoTaskItem> unprocessedCodes,
+			ISet<int> groupCodeIdsInActiveDocuments,
 			CancellationToken cancellationToken
 			)
 		{
@@ -1275,7 +1279,8 @@ namespace Edo.Receipt.Dispatcher
 			var resultCodes = unprocessedCodes
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
-				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue));
+				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue))
+				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1297,7 +1302,7 @@ namespace Edo.Receipt.Dispatcher
 					&& x.ProductCode.SourceCode.IsInvalid == false
 					&& x.ProductCode.ResultCode == null
 					&& x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool
-					&& !string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue));
+					&& !IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments));
 			
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1319,7 +1324,7 @@ namespace Edo.Receipt.Dispatcher
 
 			// затем у кого заполнен Source код,
 			// но дефектный или задублированный или сохранен в пул
-			// или без криптохвоста (бутылка без криптохвоста в чек не идёт)
+			// или его собственный код нельзя указать поштучно
 			// и заполняем у него Result кодом из пула
 			var ddCodes = unprocessedCodes
 				.Where(x => x.ProductCode.SourceCode != null
@@ -1327,8 +1332,7 @@ namespace Edo.Receipt.Dispatcher
 					&& (x.ProductCode.ResultCode == null
 						&& (x.ProductCode.Problem.IsIn(ProductCodeProblem.Defect, ProductCodeProblem.Duplicate)
 							|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.SavedToPool)
-						|| string.IsNullOrEmpty(x.ProductCode.SourceCode.CheckCodeValue)
-							&& (x.ProductCode.ResultCode == null || x.ProductCode.ResultCode.Id == x.ProductCode.SourceCode.Id)));
+						|| IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments)));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1425,6 +1429,22 @@ namespace Edo.Receipt.Dispatcher
 
 			inventPosition.EdoTaskItem = matchEdoTaskItem;
 			return inventPosition;
+		}
+
+		/// <summary>
+		/// Отсканированный код не заменён, и указать его поштучно нельзя
+		/// </summary>
+		private static bool IsOwnCodeUnavailable(TrueMarkProductCode productCode, ISet<int> groupCodeIdsInActiveDocuments)
+		{
+			var sourceCode = productCode.SourceCode;
+
+			if(sourceCode == null || productCode.ResultCode != null && productCode.ResultCode.Id != sourceCode.Id)
+			{
+				return false;
+			}
+
+			return string.IsNullOrEmpty(sourceCode.CheckCodeValue)
+				|| sourceCode.ParentGroupCodeId != null && groupCodeIdsInActiveDocuments.Contains(sourceCode.ParentGroupCodeId.Value);
 		}
 
 		private async Task<TrueMarkIdentificationCode> LoadCodeFromPool(

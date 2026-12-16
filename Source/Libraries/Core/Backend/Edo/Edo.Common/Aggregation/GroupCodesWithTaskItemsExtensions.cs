@@ -52,7 +52,8 @@ namespace Edo.Common.Aggregation
 		/// <param name="trueMarkCodeRepository">Репозиторий кодов</param>
 		/// <param name="logger">Логгер</param>
 		/// <param name="cancellationToken">Токен отмены</param>
-		public static async Task MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+		/// <returns>Перенесённые групповые коды</returns>
+		public static async Task<IReadOnlyList<TrueMarkGroupCode>> MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
 			OrderEdoTask edoTask,
 			List<EdoTaskItem> unprocessedTaskItems,
@@ -81,6 +82,8 @@ namespace Edo.Common.Aggregation
 					edoTask.FormalEdoRequest.Order.Id,
 					blockingEdoTaskId);
 			}
+
+			return movedGroupCodes;
 		}
 
 		/// <summary>
