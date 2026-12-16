@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using DiadocApi.Sdk;
+using DiadocApi.Sdk.Auth;
 using DiadocApi.CryptoPro;
 using DiadocApi.Services;
 using Edo.Diadoc.Worker.Consumers;
@@ -48,6 +49,7 @@ namespace Edo.Diadoc.Worker
 						.AddCore()
 						.AddTrackedUoW()
 						.AddDiadocCryptoProCrypt(hostContext.Configuration)
+						.AddSingleton<IDiadocRefreshTokenStore, DbDiadocRefreshTokenStore>()
 						.AddDiadocSdk(hostContext.Configuration)
 						.AddScoped<DiadocUpdPreparationService>()
 						.AddScoped<DiadocRecipientBoxResolver>()

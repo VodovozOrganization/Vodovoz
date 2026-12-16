@@ -1,4 +1,6 @@
 using DiadocApi.Sdk;
+using DiadocApi.Sdk.Auth;
+using DiadocApi.Services;
 using DiadocApi.CryptoPro;
 using QS.Project.Core;
 using QS.Project.Domain;
@@ -42,6 +44,7 @@ namespace DiadocApi
 				.AddCore()
 				.AddTrackedUoW();
 			services.AddDiadocCryptoProCrypt(Configuration);
+			services.AddSingleton<IDiadocRefreshTokenStore, DbDiadocRefreshTokenStore>();
 			services.AddDiadocSdk(Configuration);
 			services.AddScoped<Services.DiadocUpdPreparationService>();
 			services.AddScoped<Services.DiadocRecipientBoxResolver>();
