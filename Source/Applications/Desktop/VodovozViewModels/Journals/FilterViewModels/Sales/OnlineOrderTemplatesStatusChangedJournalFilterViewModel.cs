@@ -17,7 +17,7 @@ namespace Vodovoz.ViewModels.Journals.FilterViewModels.Sales
 		public OnlineOrderTemplatesStatusChangedJournalFilterViewModel()
 		{
 			var today = DateTime.Today;
-			var daysInMonth = today.GetDaysInMonth();
+			var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
 			
 			_startDate = new DateTime(today.Year, today.Month, 1);
 			_endDate = new DateTime(today.Year, today.Month, daysInMonth);
