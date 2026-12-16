@@ -9,6 +9,7 @@ using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 
 namespace Vodovoz.Core.Domain.Sale
 {
@@ -50,7 +51,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private TemplateDeliveryScheduleData _schedule;
 		private OnlineOrderTemplateStatus _status;
 		private bool _hasDiscrepancies;
-		private OnlineRecurrentPayment _recurrentPayment;
+		private OnlinePaymentByToken _recurrentPayment;
 		private LogisticsRequirements _logisticsRequirements;
 
 		public OnlineOrderTemplate() { }
@@ -339,7 +340,7 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Рекуррентный платеж
 		/// </summary>
 		[Display(Name = "Рекуррентный платеж")]
-		public virtual OnlineRecurrentPayment RecurrentPayment
+		public virtual OnlinePaymentByToken RecurrentPayment
 		{
 			get => _recurrentPayment;
 			set => SetField(ref _recurrentPayment, value);
@@ -504,11 +505,11 @@ namespace Vodovoz.Core.Domain.Sale
 				sourceOnlineOrderId
 				);
 
-		public static OnlineRecurrentPayment CreateRecurrentPayment(
+		public static OnlinePaymentByToken CreateRecurrentPayment(
 			Source source,
 			int templateId,
 			Guid? externalCounterpartyId,
-			TemplateRecurrentPaymentData recurrentData)
-			=> OnlineRecurrentPayment.Create(source, templateId, externalCounterpartyId, recurrentData);
+			TemplatePaymentByTokenData recurrentData)
+			=> OnlinePaymentByToken.Create(source, templateId, externalCounterpartyId, recurrentData);
 	}
 }

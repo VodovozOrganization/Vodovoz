@@ -6,6 +6,7 @@ using Core.Infrastructure;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
@@ -218,7 +219,7 @@ namespace Vodovoz.Core.Application.Sale
 			if(template.RecurrentPayment != null)
 			{
 				//TODO-6121 удалить его из сервиса, чтобы не было списаний
-				var payment = uow.GetById<OnlineRecurrentPayment>(template.RecurrentPayment.Id);
+				var payment = uow.GetById<OnlinePaymentByToken>(template.RecurrentPayment.Id);
 				
 				if(payment != null)
 				{

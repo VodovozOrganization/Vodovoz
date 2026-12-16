@@ -14,6 +14,7 @@ using CustomerOrdersApi.Library.V8.Services.Comparers;
 using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
@@ -148,7 +149,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				from template in uow.Session.Query<OnlineOrderTemplate>()
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
-				join recurrentPayment in uow.Session.Query<OnlineRecurrentPayment>()
+				join recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
 					on template.RecurrentPayment.Id equals recurrentPayment.Id into recurrentPayments
 				from recurrentPayment in recurrentPayments.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
@@ -240,7 +241,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				from template in uow.Session.Query<OnlineOrderTemplate>()
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
-				join recurrentPayment in uow.Session.Query<OnlineRecurrentPayment>()
+				join recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
 					on template.RecurrentPayment.Id equals recurrentPayment.Id into recurrentPayments
 				from templateRecurrentPayment in recurrentPayments.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()

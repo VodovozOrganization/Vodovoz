@@ -1,5 +1,5 @@
 ﻿using FluentNHibernate.Mapping;
-using Vodovoz.Core.Domain.Payments.RecurrentPayments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Payments
 {

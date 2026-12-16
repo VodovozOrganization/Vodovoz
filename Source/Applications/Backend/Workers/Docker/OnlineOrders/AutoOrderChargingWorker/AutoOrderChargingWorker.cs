@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QS.DomainModel.UoW;
-using Vodovoz.Core.Application.Payments.RecurrentPayments.AutoCharging;
+using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Sale;
@@ -95,7 +95,7 @@ namespace AutoOrderChargingWorker
 
 			var uowFactory = serviceProvider.GetService<IUnitOfWorkFactory>();
 			var onlineOrderRepository = serviceProvider.GetService<IOnlineOrderRepository>();
-			var processor = serviceProvider.GetService<IRecurrentPaymentChargeProcessor>();
+			var processor = serviceProvider.GetService<IPaymentByTokenChargeProcessor>();
 
 			IEnumerable<int> autoOrderIds;
 

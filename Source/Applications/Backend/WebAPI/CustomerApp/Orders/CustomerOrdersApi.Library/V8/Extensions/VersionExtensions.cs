@@ -15,6 +15,7 @@ using RabbitMQ.Client;
 using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
@@ -128,9 +129,9 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 			};
 		}
 
-		private static TemplateRecurrentPaymentData ToRecurrentPaymentData(this TemplateRecurrentPaymentDto recurrentPaymentDto)
+		private static TemplatePaymentByTokenData ToRecurrentPaymentData(this TemplatePaymentByTokenDto recurrentPaymentDto)
 		{
-			return new TemplateRecurrentPaymentData
+			return new TemplatePaymentByTokenData
 			{
 				AccountId = recurrentPaymentDto.AccountId,
 				Token = recurrentPaymentDto.Token,

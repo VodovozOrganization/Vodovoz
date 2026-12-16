@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
@@ -23,7 +24,7 @@ using Vodovoz.Settings.Orders;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Services.Orders;
-using VodovozBusiness.Services.Payments.RecurrentPayments;
+using VodovozBusiness.Services.Payments.PaymentsByToken;
 
 namespace Vodovoz.Core.Application.Orders.Services
 {
@@ -39,7 +40,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IRouteListService _routeListService;
 		private readonly ICustomerOrderTransferService _orderTransferLogicService;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _outboxNotificationPublisher;
-		private readonly IRecurrentPaymentBindingService _recurrentPaymentBindingService;
+		private readonly IPaymentByTokenBindingService _recurrentPaymentBindingService;
 
 		public UnPaidOnlineOrderHandler(
 			ILogger<UnPaidOnlineOrderHandler> logger,
@@ -52,7 +53,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IRouteListService routeListService,
 			ICustomerOrderTransferService orderTransferLogicService,
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher,
-			IRecurrentPaymentBindingService recurrentPaymentBindingService
+			IPaymentByTokenBindingService recurrentPaymentBindingService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -318,7 +319,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 		private Result ValidateRecurrentPayment(
 			OnlineOrder onlineOrder,
-			TemplateRecurrentPaymentData recurrentPayment
+			TemplatePaymentByTokenData recurrentPayment
 			)
 		{
 			var onlineOrderV2 = onlineOrder.As<OnlineOrderV2>();
@@ -333,17 +334,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 			
 			if(recurrentPayment is null)
 			{
-				return Result.Failure(OnlineOrderErrors.RecurrentPayment.IsEmptyRecurrentPayment);
+				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyPaymentByToken);
 			}
 
 			if(string.IsNullOrWhiteSpace(recurrentPayment.Token))
 			{
-				return Result.Failure(OnlineOrderErrors.RecurrentPayment.IsEmptyToken);
+				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyToken);
 			}
 			
 			if(string.IsNullOrWhiteSpace(recurrentPayment.AccountId))
 			{
-				return Result.Failure(OnlineOrderErrors.RecurrentPayment.IsEmptyAccountId);
+				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyAccountId);
 			}
 			
 			//уточнить по поводу последних двух параметров

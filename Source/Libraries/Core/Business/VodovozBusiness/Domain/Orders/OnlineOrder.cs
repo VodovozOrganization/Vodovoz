@@ -9,6 +9,7 @@ using QS.HistoryLog;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OnlineOrders;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
@@ -523,7 +524,7 @@ namespace Vodovoz.Domain.Orders
 			OnlineOrderPaymentStatus? paymentStatus,
 			string unPaidReason,
 			int? onlinePayment,
-			TemplateRecurrentPaymentData recurrentPaymentData
+			TemplatePaymentByTokenData recurrentPaymentData
 		)
 		{
 			if(paymentType is null || paymentStatus is null)

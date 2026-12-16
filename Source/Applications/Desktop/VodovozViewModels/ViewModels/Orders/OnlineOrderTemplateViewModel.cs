@@ -26,6 +26,7 @@ using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Domain.Client;
@@ -597,7 +598,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 					&& Entity.IsArchive)
 				{
 					//TODO-6121 удалить его из сервиса оплат, чтобы не было списаний
-					var payment = UoW.GetById<OnlineRecurrentPayment>(Entity.RecurrentPayment.Id);
+					var payment = UoW.GetById<OnlinePaymentByToken>(Entity.RecurrentPayment.Id);
 				
 					if(payment != null)
 					{

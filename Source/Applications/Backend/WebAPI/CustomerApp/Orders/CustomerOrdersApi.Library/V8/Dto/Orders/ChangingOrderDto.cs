@@ -78,6 +78,6 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// <summary>
 		/// Данные рекуррентного платежа по автозаказу
 		/// </summary>
-		public TemplateRecurrentPaymentDto RecurrentPayment { get; set; }
+		public TemplatePaymentByTokenDto RecurrentPayment { get; set; }
 	}
 }

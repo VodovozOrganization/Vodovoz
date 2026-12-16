@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using Vodovoz.Core.Application.Payments.RecurrentPayments.AutoCharging;
+using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
 using Xunit;
 
 namespace AutoOrderCharging.Tests

@@ -1,7 +1,4 @@
 ﻿using DriverApi.Notifications.Client;
-using Vodovoz.Core.Application.Payments.RecurrentPayments;
-using Vodovoz.Core.Application.Payments.RecurrentPayments.AutoCharging;
-using VodovozBusiness.Services.Payments.RecurrentPayments;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QS.Permissions;
@@ -25,6 +22,8 @@ using Vodovoz.Core.Application.Orders.Services.OrderCancellation;
 using Vodovoz.Core.Application.Payments;
 using Vodovoz.Core.Application.Payments.OnlinePayments;
 using Vodovoz.Core.Application.Payments.OnlinePayments.Builders;
+using Vodovoz.Core.Application.Payments.PaymentsByToken;
+using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
 using Vodovoz.Core.Application.Receipts;
 using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Application.Services.Subdivisions;
@@ -34,7 +33,7 @@ using Vodovoz.Core.Application.Validators;
 using Vodovoz.Core.Application.Warehouses;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Interfaces.Sale;
-using Vodovoz.Core.Domain.Payments.RecurrentPayments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Core.Domain.Sale.Converters;
 using Vodovoz.Core.Domain.Users;
@@ -57,7 +56,7 @@ using VodovozBusiness.Services.Clients;
 using VodovozBusiness.Services.Clients.DeliveryPoints;
 using VodovozBusiness.Services.Logistics;
 using VodovozBusiness.Services.Orders;
-using VodovozBusiness.Services.Payments.RecurrentPayments;
+using VodovozBusiness.Services.Payments.PaymentsByToken;
 using VodovozBusiness.Services.Receipts;
 using VodovozBusiness.Services.Sale;
 using VodovozBusiness.Services.Subdivisions;
@@ -151,14 +150,14 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOrderConfirmationService, OrderConfirmationService>()
 				.AddScoped<IPartitioningOrderService, PartitioningOrderService>()
 				.AddScoped<IUnPaidOnlineOrderHandler, UnPaidOnlineOrderHandler>()
-				.AddScoped<IRecurrentPaymentDataValidator, RecurrentPaymentDataValidator>()
-				.AddScoped<IRecurrentPaymentBindingService, RecurrentPaymentBindingService>()
-				.AddScoped<IRecurrentPaymentChargeService, RecurrentPaymentChargeService>()
-				.AddScoped<IRecurrentPaymentDeclineResolver, RecurrentPaymentDeclineResolver>()
+				.AddScoped<IPaymentByTokenDataValidator, PaymentByTokenDataValidator>()
+				.AddScoped<IPaymentByTokenBindingService, PaymentByTokenBindingService>()
+				.AddScoped<IPaymentByTokenChargeService, PaymentByTokenChargeService>()
+				.AddScoped<IPaymentByTokenDeclineResolver, PaymentByTokenDeclineResolver>()
 				.AddScoped<IAutoOrderChargeScheduleSelector, AutoOrderChargeScheduleSelector>()
-				.AddScoped<IRecurrentPaymentChargeSuccessHandler, RecurrentPaymentChargeSuccessHandler>()
-				.AddScoped<IRecurrentPaymentChargeProcessor, RecurrentPaymentChargeProcessor>()
-				.AddScoped<IManualRecurrentPaymentChargeService, ManualRecurrentPaymentChargeService>()
+				.AddScoped<IPaymentByTokenChargeSuccessHandler, PaymentByTokenChargeSuccessHandler>()
+				.AddScoped<IPaymentByTokenChargeProcessor, PaymentByTokenChargeProcessor>()
+				.AddScoped<IManualPaymentByTokenChargeService, ManualPaymentByTokenChargeService>()
 				.AddScoped<IPendingAutoOrderSettingsOnlineOrderHandler, PendingAutoOrderSettingsOnlineOrderHandler>()
 				.AddScoped<ICustomerOrderTransferService, CustomerOrderTransferService>()
 				.AddScoped<IOrderOnlinePaymentAcceptanceHandler, OrderOnlinePaymentAcceptanceHandler>()

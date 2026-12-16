@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
-using Vodovoz.Core.Application.Payments.RecurrentPayments.AutoCharging;
+using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Sale;
 using Xunit;

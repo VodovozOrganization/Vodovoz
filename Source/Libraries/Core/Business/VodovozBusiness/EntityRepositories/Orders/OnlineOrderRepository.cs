@@ -4,6 +4,7 @@ using System.Linq;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
@@ -126,7 +127,7 @@ namespace Vodovoz.EntityRepositories.Orders
 						|| onlineOrder.OnlineOrderStatus == OnlineOrderStatus.AutoOrderDeductionFunds)
 					&& onlineOrder.DeliveryDate >= today
 					&& onlineOrder.DeliveryDate <= horizonEnd
-					&& (from recurrentPayment in uow.Session.Query<OnlineRecurrentPayment>()
+					&& (from recurrentPayment in uow.Session.Query<OnlinePaymentByToken>()
 						where recurrentPayment.OnlineOrderTemplateId == template.Id
 							&& recurrentPayment.Token != null
 							&& recurrentPayment.Token != string.Empty

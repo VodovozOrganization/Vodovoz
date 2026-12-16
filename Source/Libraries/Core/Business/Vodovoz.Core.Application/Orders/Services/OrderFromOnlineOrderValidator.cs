@@ -10,7 +10,7 @@ using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OnlineOrders;
-using Vodovoz.Core.Domain.Payments.RecurrentPayments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
@@ -243,13 +243,13 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return;
 			}
 
-			var lastAttempt = uow.Session.Query<RecurrentPaymentChargeAttempt>()
+			var lastAttempt = uow.Session.Query<PaymentByTokenChargeAttempt>()
 				.Where(x => x.OnlineOrderId == OnlineOrder.Id)
-				.Where(x => x.Result != RecurrentPaymentChargeOutcome.Charged)
+				.Where(x => x.Result != PaymentByTokenChargeOutcome.Charged)
 				.OrderByDescending(x => x.CreatedOn)
 				.FirstOrDefault();
 
-			if(lastAttempt?.Result == RecurrentPaymentChargeOutcome.TechnicalError)
+			if(lastAttempt?.Result == PaymentByTokenChargeOutcome.TechnicalError)
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeTechnicalError());
 				return;

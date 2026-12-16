@@ -1,4 +1,4 @@
-﻿namespace CloudPaymentsApi.Library.Configs
+namespace CloudPaymentsApi.Library.Configs
 {
 	/// <summary>
 	/// Настройки для CloudPayments
@@ -23,6 +23,6 @@
 		/// <summary>
 		/// Настройки оплат по токену
 		/// </summary>
-		public RecurrentPaymentsOptions RecurrentPaymentsOptions { get; set; } = new RecurrentPaymentsOptions();
+		public PaymentByTokenOptions PaymentByToken { get; set; } = new PaymentByTokenOptions();
 	}
 }

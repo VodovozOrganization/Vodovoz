@@ -1,6 +1,7 @@
 ﻿using System;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 
 namespace Vodovoz.Core.Domain.Orders
 {
@@ -77,6 +78,6 @@ namespace Vodovoz.Core.Domain.Orders
 		/// <summary>
 		/// Данные рекуррентного платежа по автозаказу
 		/// </summary>
-		public TemplateRecurrentPaymentData RecurrentPayment { get; set; }
+		public TemplatePaymentByTokenData RecurrentPayment { get; set; }
 	}
 }
