@@ -1,0 +1,50 @@
+using System;
+using System.Threading.Tasks;
+using Edo.Contracts.Messages.Events;
+using Edo.Problems;
+using Edo.Problems.Custom.Sources;
+using MassTransit;
+using Microsoft.Extensions.Logging;
+
+namespace DiadocApi.Consumers
+{
+	/// <summary>
+	/// Обрабатывает обновления статусов документооборота Диадока
+	/// </summary>
+	public class DiadocDocflowUpdatedEventConsumer : IConsumer<DiadocDocflowUpdatedEvent>
+	{
+		private readonly ILogger<DiadocDocflowUpdatedEventConsumer> _logger;
+		private readonly EdoProblemRegistrar _problemRegistrar;
+
+		public DiadocDocflowUpdatedEventConsumer(
+			ILogger<DiadocDocflowUpdatedEventConsumer> logger,
+			EdoProblemRegistrar problemRegistrar)
+		{
+			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+			_problemRegistrar = problemRegistrar ?? throw new ArgumentNullException(nameof(problemRegistrar));
+		}
+
+		public async Task Consume(ConsumeContext<DiadocDocflowUpdatedEvent> context)
+		{
+			var message = context.Message;
+
+			if(message.EdoTaskId <= 0)
+			{
+				return;
+			}
+
+			if(message.DocFlowState == "Error")
+			{
+				_logger.LogWarning(
+					"Документооборот Диадока по задаче {EdoTaskId} завершился ошибкой: {Error}",
+					message.EdoTaskId,
+					message.ErrorMessage);
+
+				await _problemRegistrar.RegisterCustomProblem<DiadocDocumentSendingFail>(
+					message.EdoTaskId,
+					context.CancellationToken,
+					message.ErrorMessage);
+			}
+		}
+	}
+}
