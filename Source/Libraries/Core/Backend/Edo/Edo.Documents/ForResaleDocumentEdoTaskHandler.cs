@@ -391,11 +391,9 @@ namespace Edo.Documents
 			List<EdoTaskItem> unprocessedCodes,
 			CancellationToken cancellationToken)
 		{
-			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			await groupCodesWithTaskItems.ThrowIfGroupCodesInActiveDocumentsAsync(
 				documentEdoTask,
-				unprocessedCodes,
 				_trueMarkCodeRepository,
-				_logger,
 				cancellationToken);
 
 			MoveGroupCodesNotWholeByTrueMarkToIndividualSelection(

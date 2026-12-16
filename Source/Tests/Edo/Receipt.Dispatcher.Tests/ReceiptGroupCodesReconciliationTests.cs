@@ -459,6 +459,27 @@ namespace Receipt.Dispatcher.Tests
 		[Theory]
 		[InlineData(true)]
 		[InlineData(false)]
+		public async Task Resale_GroupInActiveDocument_CodeDuplicated_CodesAndLinksKept(bool hasCheckCodes)
+		{
+			if(!hasCheckCodes)
+			{
+				ClearCheckCodes();
+			}
+
+			UseGroupInActiveDocument();
+
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(() => HandleNewAsync(true));
+
+			Assert.Equal($"Упаковка {_group.IdentificationCode} указана в документе задачи 77", exception.Message);
+			Assert.Empty(_document.InventPositions);
+			Assert.All(_task.Items, x => Assert.Null(x.ProductCode.ResultCode));
+			AssertGroupKept();
+			await AssertNotSentAsync();
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
 		public async Task OwnNeeds_GroupInActiveDocumentWithBottleInOtherOrder_LinksKept(bool isWholeGroupInTask)
 		{
 			if(!isWholeGroupInTask)

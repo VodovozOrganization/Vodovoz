@@ -843,7 +843,7 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
-		public async Task ResaleUpdGroupInActiveDocumentOfAnotherTaskGoesAsBottlesWithoutLinkChanges()
+		public async Task ResaleUpdGroupInActiveDocumentOfAnotherTaskThrowsCodeDuplicatedWithoutLinkChanges()
 		{
 			var receipt = CreateTaskWithUnusedScans(true);
 			((OrderItemEntityFixture)receipt.FormalEdoRequest.Order.OrderItems.Single()).SetPrice(100);
@@ -864,11 +864,11 @@ namespace Receipt.Dispatcher.Tests
 				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
 			var reconciliations = Array.Empty<Edo.Common.Aggregation.TrueMarkAggregateCodeReconciliation>();
-			await (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None });
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None }));
 
-			var codes = Assert.Single(task.Upd.InventPositions).Codes;
-			Assert.All(codes, x => Assert.Null(x.GroupCode));
-			Assert.Equal(bottles.OrderBy(x => x.Id), codes.Select(x => x.IndividualCode).OrderBy(x => x.Id));
+			Assert.Equal($"Упаковка {groupCode.IdentificationCode} указана в документе задачи 77", exception.Message);
+			Assert.Null(task.Upd);
 			Assert.All(bottles, x => Assert.Equal(groupCode.Id, x.ParentGroupCodeId));
 			Assert.Empty(pool.ReceivedCalls());
 		}

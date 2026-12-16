@@ -390,11 +390,9 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			await groupCodesWithTaskItems.ThrowIfGroupCodesInActiveDocumentsAsync(
 				receiptEdoTask,
-				unprocessedCodes,
 				_trueMarkCodeRepository,
-				_logger,
 				cancellationToken);
 			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
 				_uow,

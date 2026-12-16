@@ -444,16 +444,24 @@ namespace Receipt.Dispatcher.Tests
 			AssertLinksKept();
 		}
 
-		[Fact]
-		public async Task R5_GroupInActiveDocument_NoConflict_BottlesIndividually_GroupLinksKept()
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task R5_GroupInActiveDocument_CodeDuplicated_LinksKept(bool isAfterTransfer)
 		{
+			UseResultCodes();
 			_repository.GetGroupCodesInActiveEdoDocumentsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
 				.Returns(Task.FromResult<IReadOnlyCollection<GroupCodeInEdoDocumentNode>>(
 					new List<GroupCodeInEdoDocumentNode> { new GroupCodeInEdoDocumentNode { GroupCodeId = _groups[0].Id, EdoTaskId = 77 } }));
 
-			await _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default);
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(() => isAfterTransfer
+				? _handler.HandleTransferedForResaleFormalDocument(_task, _statusProvider, default)
+				: _handler.HandleNewForResaleFormalDocument(_task, _statusProvider, default));
 
-			await AssertGroupGoesAsBottles(_groups[0]);
+			Assert.Equal($"Упаковка {_groups[0].IdentificationCode} указана в документе задачи 77", exception.Message);
+			Assert.Null(_task.Upd);
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			await AssertNotSavedAndLinksKept();
 		}
 
 		[Theory]

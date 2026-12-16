@@ -87,6 +87,39 @@ namespace Edo.Common.Aggregation
 		}
 
 		/// <summary>
+		/// Проверить, что групповые коды не указаны в действующих документах других задач
+		/// </summary>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="edoTask">Задача, которая подбирает коды</param>
+		/// <param name="trueMarkCodeRepository">Репозиторий кодов</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <exception cref="CodeDuplicatedException">Групповой код указан в действующем документе другой задачи</exception>
+		public static async Task ThrowIfGroupCodesInActiveDocumentsAsync(
+			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			OrderEdoTask edoTask,
+			ITrueMarkCodeRepository trueMarkCodeRepository,
+			CancellationToken cancellationToken)
+		{
+			var groupCodesInActiveDocuments = await trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodesWithTaskItems.Keys.Select(x => x.Id).ToArray(),
+				edoTask.Id,
+				cancellationToken);
+
+			var messages = groupCodesWithTaskItems.Keys
+				.Join(
+					groupCodesInActiveDocuments,
+					groupCode => groupCode.Id,
+					usage => usage.GroupCodeId,
+					(groupCode, usage) => $"Упаковка {groupCode.IdentificationCode} указана в документе задачи {usage.EdoTaskId}")
+				.ToList();
+
+			if(messages.Any())
+			{
+				throw new CodeDuplicatedException(messages);
+			}
+		}
+
+		/// <summary>
 		/// Перенести в поштучный подбор групповые коды, бутылка которых использована в другом заказе:
 		/// убрать их из целого назначения, их элементы задачи вернуть в необработанные. Коды и связи не меняются
 		/// </summary>
