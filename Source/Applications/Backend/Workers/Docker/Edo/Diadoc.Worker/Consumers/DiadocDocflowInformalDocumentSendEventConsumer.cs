@@ -1,13 +1,13 @@
 using System;
 using System.Threading.Tasks;
-using DiadocApi.Models;
+using DiadocApi.Services;
 using Edo.Contracts.Messages.Events;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Documents;
 
-namespace DiadocApi.Consumers
+namespace Edo.Diadoc.Worker.Consumers
 {
 	/// <summary>
 	/// Обрабатывает событие отправки неформализованного документа или счёта через Диадок
@@ -17,13 +17,13 @@ namespace DiadocApi.Consumers
 		private readonly ILogger<DiadocDocflowInformalDocumentSendEventConsumer> _logger;
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly DiadocApi.Sdk.Configs.DiadocApiOptions _options;
-		private readonly Services.DiadocRecipientBoxResolver _recipientBoxResolver;
+		private readonly DiadocApi.Services.DiadocRecipientBoxResolver _recipientBoxResolver;
 
 		public DiadocDocflowInformalDocumentSendEventConsumer(
 			ILogger<DiadocDocflowInformalDocumentSendEventConsumer> logger,
 			IUnitOfWorkFactory uowFactory,
 			DiadocApi.Sdk.Configs.DiadocApiOptions options,
-			Services.DiadocRecipientBoxResolver recipientBoxResolver)
+			DiadocApi.Services.DiadocRecipientBoxResolver recipientBoxResolver)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));

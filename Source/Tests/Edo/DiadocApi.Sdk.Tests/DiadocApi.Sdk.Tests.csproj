@@ -19,7 +19,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="..\..\..\Applications\Backend\WebAPI\DiadocApi\Services\DiadocUpdDataXmlMapper.cs" Link="Linked\DiadocUpdDataXmlMapper.cs" />
+		<Compile Include="..\..\..\Libraries\Core\Backend\Diadoc\DiadocApi.Documents\Services\DiadocUpdDataXmlMapper.cs" Link="Linked\DiadocUpdDataXmlMapper.cs" />
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocumentTypeMapper.cs" Link="Linked\DiadocDocumentTypeMapper.cs" />
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocumentTypeSettings.cs" Link="Linked\DiadocDocumentTypeSettings.cs" />
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocflowStatusMapper.cs" Link="Linked\DiadocDocflowStatusMapper.cs" />

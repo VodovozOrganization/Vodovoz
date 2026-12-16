@@ -2,6 +2,9 @@ using System;
 using System.Text;
 using DiadocApi.Sdk;
 using DiadocApi.CryptoPro;
+using DiadocApi.Services;
+using Edo.Diadoc.Worker.Consumers;
+using Edo.Problems;
 using Edo.Transport;
 using MassTransit;
 using MessageTransport;
@@ -46,8 +49,16 @@ namespace Edo.Diadoc.Worker
 						.AddTrackedUoW()
 						.AddDiadocCryptoProCrypt(hostContext.Configuration)
 						.AddDiadocSdk(hostContext.Configuration)
+						.AddScoped<DiadocUpdPreparationService>()
+						.AddScoped<DiadocRecipientBoxResolver>()
+						.AddEdoProblemRegistration()
 						.AddMessageTransportSettings()
-						.AddEdoMassTransit()
+						.AddEdoMassTransit(configureBus: bus =>
+						{
+							bus.AddConsumer<DiadocDocflowSendEventConsumer>();
+							bus.AddConsumer<DiadocDocflowInformalDocumentSendEventConsumer>();
+							bus.AddConsumer<DiadocDocflowUpdatedEventConsumer>();
+						})
 						.AddHostedService<DiadocDocflowUpdaterService>()
 						.AddHostedService<DiadocCounteragentUpdaterService>()
 						.AddHostedService<DiadocDocumentSenderService>();

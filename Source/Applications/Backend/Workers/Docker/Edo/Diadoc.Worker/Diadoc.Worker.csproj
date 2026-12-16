@@ -13,6 +13,8 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Diadoc\DiadocApi.Sdk\DiadocApi.Sdk.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Diadoc\DiadocApi.CryptoPro\DiadocApi.CryptoPro.csproj" />
+		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Diadoc\DiadocApi.Documents\DiadocApi.Documents.csproj" />
+		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Edo\Edo.Problems\Edo.Problems.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Edo\Edo.Transport\Edo.Transport.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Infrastructure\MessageTransport\MessageTransport.csproj" />
 		<ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Infrastructure\BackendInfrastructure\BackendInfrastructure.csproj" />

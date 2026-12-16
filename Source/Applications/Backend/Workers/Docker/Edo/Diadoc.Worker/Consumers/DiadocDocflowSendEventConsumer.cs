@@ -1,11 +1,11 @@
 using System;
 using System.Threading.Tasks;
-using DiadocApi.Models;
+using DiadocApi.Services;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using Edo.Contracts.Messages.Events;
 
-namespace DiadocApi.Consumers
+namespace Edo.Diadoc.Worker.Consumers
 {
 	/// <summary>
 	/// Обрабатывает событие отправки УПД через Диадок
@@ -13,13 +13,13 @@ namespace DiadocApi.Consumers
 	public class DiadocDocflowSendEventConsumer : IConsumer<DiadocDocflowSendEvent>
 	{
 		private readonly ILogger<DiadocDocflowSendEventConsumer> _logger;
-		private readonly Services.DiadocUpdPreparationService _preparationService;
-		private readonly Services.DiadocRecipientBoxResolver _recipientBoxResolver;
+		private readonly DiadocApi.Services.DiadocUpdPreparationService _preparationService;
+		private readonly DiadocApi.Services.DiadocRecipientBoxResolver _recipientBoxResolver;
 
 		public DiadocDocflowSendEventConsumer(
 			ILogger<DiadocDocflowSendEventConsumer> logger,
-			Services.DiadocUpdPreparationService preparationService,
-			Services.DiadocRecipientBoxResolver recipientBoxResolver)
+			DiadocApi.Services.DiadocUpdPreparationService preparationService,
+			DiadocApi.Services.DiadocRecipientBoxResolver recipientBoxResolver)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_preparationService = preparationService ?? throw new ArgumentNullException(nameof(preparationService));

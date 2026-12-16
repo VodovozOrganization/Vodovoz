@@ -26,6 +26,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Applications", "Applications", "{A10A91C2-6485-6656-963B-F6FCBC812542}"
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi", "Applications\Backend\WebAPI\DiadocApi\DiadocApi.csproj", "{DECF51F0-8A12-4F68-AF90-42A3EAC4D109}"
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Diadoc.Worker", "Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Diadoc.Worker.csproj", "{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DiadocApi.Documents", "Libraries\Core\Backend\Diadoc\DiadocApi.Documents\DiadocApi.Documents.csproj", "{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0}"
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -64,6 +65,10 @@ Global
 		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -76,6 +81,7 @@ Global
 		{8A013C46-6152-4D2F-BE57-C3F9A6B4D1E8} = {9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}
 		{DECF51F0-8A12-4F68-AF90-42A3EAC4D109} = {A10A91C2-6485-6656-963B-F6FCBC812542}
 		{D1A2B3C4-6152-4E8F-9A0B-1C2D3E4F5A6B} = {A10A91C2-6485-6656-963B-F6FCBC812542}
+		{9C235E68-6152-4F40-AE79-C5B1D8C6E3F0} = {9B124D57-6152-4E30-CF68-D4A0B7C5E2F9}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {BED45230-4F1F-4E8E-BBC4-13D4E9C78589}

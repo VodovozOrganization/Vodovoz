@@ -6,7 +6,7 @@ using Edo.Problems.Custom.Sources;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
-namespace DiadocApi.Consumers
+namespace Edo.Diadoc.Worker.Consumers
 {
 	/// <summary>
 	/// Обрабатывает обновления статусов документооборота Диадока

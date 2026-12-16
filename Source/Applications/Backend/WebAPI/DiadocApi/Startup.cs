@@ -1,10 +1,5 @@
 using DiadocApi.Sdk;
 using DiadocApi.CryptoPro;
-using DiadocApi.Consumers;
-using Edo.Transport;
-using Edo.Problems;
-using MassTransit;
-using MessageTransport;
 using QS.Project.Core;
 using QS.Project.Domain;
 using QS.Project.HibernateMapping;
@@ -50,14 +45,6 @@ namespace DiadocApi
 			services.AddDiadocSdk(Configuration);
 			services.AddScoped<Services.DiadocUpdPreparationService>();
 			services.AddScoped<Services.DiadocRecipientBoxResolver>();
-			services.AddEdoProblemRegistration();
-			services.AddMessageTransportSettings();
-			services.AddEdoMassTransit(configureBus: bus =>
-			{
-				bus.AddConsumer<DiadocDocflowSendEventConsumer>();
-				bus.AddConsumer<DiadocDocflowInformalDocumentSendEventConsumer>();
-				bus.AddConsumer<DiadocDocflowUpdatedEventConsumer>();
-			});
 		}
 
 		public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
