@@ -1,4 +1,4 @@
-﻿namespace VodovozBusiness.Services.Payments.RecurrentPayments
+﻿namespace Vodovoz.Core.Domain.Payments.RecurrentPayments
 {
 	/// <summary>
 	/// Результат попытки рекуррентного списания средств

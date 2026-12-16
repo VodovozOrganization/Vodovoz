@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using QS.DomainModel.Entity;
@@ -41,6 +42,8 @@ namespace Vodovoz.Core.Domain.Sale
 		private int? _bottlesReturn;
 		private decimal? _trifle;
 		private string _comment;
+		private DateTime _expectedDeliveryDate;
+		private DateTime _nextDeliveryDate;
 		private IObservableList<int> _saleItems = new ObservableList<int>();
 		private IObservableList<int> _promoSets = new ObservableList<int>();
 		private IObservableList<int> _freeRentPackages = new ObservableList<int>();
@@ -390,6 +393,13 @@ namespace Vodovoz.Core.Domain.Sale
 				|| Status == OnlineOrderTemplateStatus.PaymentProblem
 				|| Status == OnlineOrderTemplateStatus.ManualProcessing);
 		
+		/// <summary>
+		/// Получение ближайшей даты доставки
+		/// </summary>
+		public virtual DateTime GetNearestDeliveryDate =>
+			DateTime.Today > Schedule.NearestDeliveryDate
+				? Schedule.NextDeliveryDate
+				: Schedule.NearestDeliveryDate;
 		
 		public override string ToString()
 		{
@@ -433,6 +443,12 @@ namespace Vodovoz.Core.Domain.Sale
 			}
 			
 			return false;
+		}
+		
+		public virtual void UpdateDeliveryDates(IReadOnlyList<DateTime> nextDeliveryDates)
+		{
+			Schedule.NearestDeliveryDate = nextDeliveryDates[0];
+			Schedule.NextDeliveryDate = nextDeliveryDates[1];
 		}
 
 		public static OnlineOrderTemplatePaymentType[] PostPaymentTypes => new OnlineOrderTemplatePaymentType[]

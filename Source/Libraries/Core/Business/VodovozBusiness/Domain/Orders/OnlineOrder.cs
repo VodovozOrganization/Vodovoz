@@ -417,15 +417,6 @@ namespace Vodovoz.Domain.Orders
 			get => _templatePayTimestamp;
 			set => SetField(ref _templatePayTimestamp, value);
 		}
-		
-		/// <summary>
-		/// Ожидаемая дата доставки по шаблону автозаказа
-		/// </summary>
-		public virtual DateTime? TemplateDeliveryDate
-		{
-			get => _templateDeliveryDate;
-			set => SetField(ref _templateDeliveryDate, value);
-		}
 
 		/// <summary>
 		/// Можно ли перевести онлайн заказ в ожидание оплаты автозаказа

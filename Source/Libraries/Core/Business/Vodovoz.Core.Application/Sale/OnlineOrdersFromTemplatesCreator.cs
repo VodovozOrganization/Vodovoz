@@ -18,6 +18,7 @@ using VodovozBusiness.EntityRepositories.Sale;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Nodes;
 using VodovozBusiness.Services.Orders;
+using VodovozBusiness.Services.Sale;
 
 namespace Vodovoz.Core.Application.Sale
 {
@@ -34,6 +35,7 @@ namespace Vodovoz.Core.Application.Sale
 		private readonly ISaleHandler _saleHandler;
 		private readonly IOrderService _orderService;
 		private readonly IRouteListService _routeListService;
+		private readonly ITemplateNextDeliveryDateGenerator _deliveryDateGenerator;
 
 		public OnlineOrdersFromTemplatesCreator(
 			ILogger<OnlineOrdersFromTemplatesCreator> logger,
@@ -46,7 +48,8 @@ namespace Vodovoz.Core.Application.Sale
 			IOnlineOrderStateHandler onlineOrderStateHandler,
 			ISaleHandler saleHandler,
 			IOrderService orderService,
-			IRouteListService routeListService
+			IRouteListService routeListService,
+			ITemplateNextDeliveryDateGenerator deliveryDateGenerator
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -60,6 +63,7 @@ namespace Vodovoz.Core.Application.Sale
 			_saleHandler = saleHandler ?? throw new ArgumentNullException(nameof(saleHandler));
 			_orderService = orderService ?? throw new ArgumentNullException(nameof(orderService));
 			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
+			_deliveryDateGenerator = deliveryDateGenerator ?? throw new ArgumentNullException(nameof(deliveryDateGenerator));
 		}
 		
 		public async Task CreateAsync(IUnitOfWork uow, CancellationToken cancellationToken)
@@ -84,6 +88,10 @@ namespace Vodovoz.Core.Application.Sale
 
 			foreach(var template in templatesWithItems.Templates)
 			{
+				var schedule = template.Schedule;
+				var nextDeliveryDates = _deliveryDateGenerator.GetTemplateNextDeliveryDates(
+					schedule.ScheduleType, schedule.FirstDeliveryDate, schedule.RepeatEveryWeeks, schedule.DayOfMonth);
+				template.UpdateDeliveryDates(nextDeliveryDates as IReadOnlyList<DateTime>);
 				var templateSumAndSaleItemInfo = await ProcessItems(uow, template, templatesWithItems, cancellationToken);
 
 				var onlineOrder = _onlineOrderFactory.Create(

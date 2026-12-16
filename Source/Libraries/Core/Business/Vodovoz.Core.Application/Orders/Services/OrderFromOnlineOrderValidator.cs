@@ -10,6 +10,7 @@ using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OnlineOrders;
+using Vodovoz.Core.Domain.Payments.RecurrentPayments;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
@@ -210,7 +211,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 							OnlineOrder.DeliveryDate.DayOfWeek,
 							template.Schedule.ScheduleType == TemplateDeliveryScheduleType.Weekly
 								? template.Schedule.Weekday.Value.ToDayOfWeek()
-								: OnlineOrder.DeliveryDate.DayOfWeek, // TODO-5696 продумать получение дня недели при месячной периодичности
+								: template.GetNearestDeliveryDate.DayOfWeek,
 							OnlineOrder.DeliveryPoint.Id,
 							OnlineOrder.DeliverySchedule.Id
 						);
@@ -225,12 +226,40 @@ namespace Vodovoz.Core.Application.Orders.Services
 					}
 				}
 				
+				CheckAutoOrderChargeProblems(uow);
 			}
 
 			ValidateOnlineOrderItems(uow);
 			ValidateTotalSum();
 			
 			return !ValidationResults.Any() ? Result.Success() : Result.Failure(ValidationResults);
+		}
+		
+		private void CheckAutoOrderChargeProblems(IUnitOfWork uow)
+		{
+			if(OnlineOrder.Template is null
+				|| OnlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.Paid)
+			{
+				return;
+			}
+
+			var lastAttempt = uow.Session.Query<RecurrentPaymentChargeAttempt>()
+				.Where(x => x.OnlineOrderId == OnlineOrder.Id)
+				.Where(x => x.Result != RecurrentPaymentChargeOutcome.Charged)
+				.OrderByDescending(x => x.CreatedOn)
+				.FirstOrDefault();
+
+			if(lastAttempt?.Result == RecurrentPaymentChargeOutcome.TechnicalError)
+			{
+				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeTechnicalError());
+				return;
+			}
+
+			if(OnlineOrder.Template.Status == OnlineOrderTemplateStatus.PaymentProblem)
+			{
+				ValidationResults.Add(
+					Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeDeclined(lastAttempt?.Decline?.ClientMessage));
+			}
 		}
 
 		protected virtual void ValidateTotalSum()

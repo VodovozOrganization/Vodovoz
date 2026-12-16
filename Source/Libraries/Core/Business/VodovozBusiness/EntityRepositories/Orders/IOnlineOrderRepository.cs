@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using QS.DomainModel.UoW;
@@ -52,5 +52,17 @@ namespace Vodovoz.EntityRepositories.Orders
 		/// <param name="uow">unit of work</param>
 		/// <returns></returns>
 		IEnumerable<OnlineOrder> GetPendingAutoOrderSettingsOnlineOrders(IUnitOfWork uow);
+		
+		/// <summary>
+		/// Получение идентификаторов онлайн заказов автозаказов для автосписания:
+		/// шаблон в статусе Active/Paused, оплата online/sbp, есть токен рекуррентного платежа,
+		/// дата доставки в горизонте [today, today + candidateHorizonDays дней].
+		/// today должен быть датой в московском времени (ТЗ 5904).
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="candidateHorizonDays">горизонт выборки в днях от today</param>
+		/// <param name="today">текущая дата в московском времени</param>
+		/// <returns></returns>
+		IEnumerable<int> GetOnlineOrderIdsForAutoCharge(IUnitOfWork uow, int candidateHorizonDays, DateTime today);
 	}
 }

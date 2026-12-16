@@ -1,7 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
 
@@ -104,6 +107,33 @@ namespace Vodovoz.EntityRepositories.Orders
 				select onlineOrder;
 
 			return onlineOrders.ToList();
+		}
+
+		/// <inheritdoc/>
+		public IEnumerable<int> GetOnlineOrderIdsForAutoCharge(IUnitOfWork uow, int candidateHorizonDays, DateTime today)
+		{
+			var horizonEnd = today.Date.AddDays(candidateHorizonDays);
+
+			var onlineOrderIds = from onlineOrder in uow.Session.Query<OnlineOrder>()
+				join template in uow.Session.Query<OnlineOrderTemplate>()
+					on onlineOrder.Template equals template
+				where (template.Status == OnlineOrderTemplateStatus.Active
+					|| template.Status == OnlineOrderTemplateStatus.Paused)
+					&& (template.PaymentType == OnlineOrderTemplatePaymentType.PaidOnline
+						|| template.PaymentType == OnlineOrderTemplatePaymentType.Sbp)
+					&& onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid
+					&& (onlineOrder.OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment
+						|| onlineOrder.OnlineOrderStatus == OnlineOrderStatus.AutoOrderDeductionFunds)
+					&& onlineOrder.DeliveryDate >= today
+					&& onlineOrder.DeliveryDate <= horizonEnd
+					&& (from recurrentPayment in uow.Session.Query<OnlineRecurrentPayment>()
+						where recurrentPayment.OnlineOrderTemplateId == template.Id
+							&& recurrentPayment.Token != null
+							&& recurrentPayment.Token != string.Empty
+						select recurrentPayment.Id).Any()
+				select onlineOrder.Id;
+
+			return onlineOrderIds.ToList();
 		}
 	}
 }

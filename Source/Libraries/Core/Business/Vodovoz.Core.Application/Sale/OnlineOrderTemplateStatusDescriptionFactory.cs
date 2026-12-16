@@ -37,5 +37,10 @@ namespace Vodovoz.Core.Application.Sale
 	{
 		public string Card { get; set; }
 		public bool NotEnoughFunds { get; set; }
+
+		/// <summary>
+		/// Текст отказа из справочника CloudPayments (для статуса PaymentProblem)
+		/// </summary>
+		public string DeclineClientMessage { get; set; }
 	}
 }

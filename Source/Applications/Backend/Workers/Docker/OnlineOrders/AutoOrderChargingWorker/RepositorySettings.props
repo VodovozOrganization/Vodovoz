@@ -1,0 +1,5 @@
+﻿<Project>
+  <PropertyGroup>
+    <ContainerRepository>auto-order-charging.worker</ContainerRepository>
+  </PropertyGroup>
+</Project>

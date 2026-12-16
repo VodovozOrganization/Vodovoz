@@ -1,4 +1,4 @@
-﻿namespace VodovozBusiness.Services.Payments.RecurrentPayments
+﻿namespace Vodovoz.Core.Domain.Payments.RecurrentPayments
 {
 	/// <summary>
 	/// Итог попытки рекуррентного списания средств по сохранённому токену
@@ -11,7 +11,7 @@
 		Charged,
 
 		/// <summary>
-		/// Отказ банка-эмитента
+		/// Отказ
 		/// </summary>
 		Declined,
 

@@ -1,4 +1,4 @@
-﻿using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Results;
 using VodovozInfrastructure.Extensions;
 
@@ -428,5 +428,28 @@ namespace Vodovoz.Errors.Orders
 				typeof(OnlineOrderErrors),
 				nameof(CantMoveToPendingAutoOrderSettings),
 				"Нельзя перевести онлайн заказ в ожидание настройки автозаказа в этом состоянии");
+		
+		/// <summary>
+		/// Автосписание по автозаказу не прошло (жесткий отказ / 3-D Secure)
+		/// </summary>
+		/// <param name="declineMessage">Текст отказа из справочника (может отсутствовать)</param>
+		/// <returns></returns>
+		public static Error AutoOrderChargeDeclined(string declineMessage) =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(AutoOrderChargeDeclined),
+				string.IsNullOrEmpty(declineMessage)
+					? "Не удалось списать оплату"
+					: $"Не удалось списать оплату: {declineMessage}");
+		
+		/// <summary>
+		/// Техническая ошибка автосписания по автозаказу
+		/// </summary>
+		/// <returns></returns>
+		public static Error AutoOrderChargeTechnicalError() =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(AutoOrderChargeTechnicalError),
+				"Техническая ошибка списания");
 	}
 }

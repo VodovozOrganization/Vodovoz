@@ -84,7 +84,7 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 			DateTime dateTime,
 			CancellationToken cancellationToken)
 		{
-			var targetWeekday = dateTime.DayOfWeek.ConvertToWeekDayName();
+			/*var targetWeekday = dateTime.DayOfWeek.ConvertToWeekDayName();
 			// Последний день предыдущего месяца — для проверки сдвига 29/30/31-го числа
 			var prevMonthLastDay = new DateTime(dateTime.Year, dateTime.Month, 1).AddDays(-1);
 
@@ -98,8 +98,8 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 						&& t.Schedule.Weekday == targetWeekday
 						&& t.Schedule.FirstDeliveryDate != null
 						&& t.Schedule.FirstDeliveryDate.Value <= dateTime
-						/*&& SqlDateFunctions.DateDiffDays(t.Schedule.FirstDeliveryDate.Value, dateTime)
-							% (7 * t.Schedule.RepeatEveryWeeks.Value) == 0*/)
+						//&& SqlDateFunctions.DateDiffDays(t.Schedule.FirstDeliveryDate.Value, dateTime)
+							//% (7 * t.Schedule.RepeatEveryWeeks.Value) == 0)
 					||
 					// Месячный шаблон: либо число совпало, либо 29/30/31 уехали на 1-е число следующего месяца
 					(t.Schedule.ScheduleType == TemplateDeliveryScheduleType.Monthly
@@ -107,9 +107,26 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 							|| (dateTime.Day == 1 && t.Schedule.DayOfMonth > prevMonthLastDay.Day))
 					)
 				)
-				.Select(t => t.Id);
+				.Select(t => t.Id);*/
+			
+			//т.к. сейчас храним ближайшую дату в самом шаблоне, то выбираем по ней
 
-			return await templateIds.ToListAsync(cancellationToken);
+			var query = from template in uow.Session.Query<OnlineOrderTemplate>()
+				where template.Status == OnlineOrderTemplateStatus.Active
+
+				let nearestDeliveryDate = DateTime.Today > template.Schedule.NearestDeliveryDate
+					? template.Schedule.NextDeliveryDate
+					: template.Schedule.NearestDeliveryDate
+
+				let createdTemplate = (from created in uow.Session.Query<OnlineOrder>()
+					where created.Template.Id == template.Id && created.DeliveryDate == dateTime
+					select created.Id)
+					.Any()
+
+				where nearestDeliveryDate == dateTime && !createdTemplate
+				select template.Id;
+			
+			return await query.ToListAsync(cancellationToken);
 		}
 
 		/// <inheritdoc/>

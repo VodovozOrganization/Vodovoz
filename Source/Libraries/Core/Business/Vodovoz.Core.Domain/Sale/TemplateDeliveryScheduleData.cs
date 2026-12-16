@@ -14,6 +14,7 @@ namespace Vodovoz.Core.Domain.Sale
 		private int? _repeatEveryWeeks;
 		private DateTime? _firstDeliveryDate;
 		private DateTime _nearestDeliveryDate;
+		private DateTime _nextDeliveryDate;
 		private int? _dayOfMonth;
 		private int _deliveryScheduleId;
 
@@ -25,6 +26,8 @@ namespace Vodovoz.Core.Domain.Sale
 			WeekDayName? weekday,
 			int? repeatEveryWeeks,
 			DateTime? firstDeliveryDate,
+			DateTime nearestDeliveryDate,
+			DateTime nextDeliveryDate,
 			int? dayOfMonth
 		)
 		{
@@ -33,6 +36,8 @@ namespace Vodovoz.Core.Domain.Sale
 			Weekday = weekday;
 			RepeatEveryWeeks = repeatEveryWeeks;
 			FirstDeliveryDate = firstDeliveryDate;
+			NearestDeliveryDate = nearestDeliveryDate;
+			NextDeliveryDate = nextDeliveryDate;
 			DayOfMonth = dayOfMonth;
 			
 			CheckInitializedProperties();
@@ -115,10 +120,19 @@ namespace Vodovoz.Core.Domain.Sale
 		/// <summary>
 		/// Ближайшая дата доставки
 		/// </summary>
-		public DateTime NearestDeliveryDate
+		public virtual DateTime NearestDeliveryDate
 		{
 			get => _nearestDeliveryDate;
 			set => SetField(ref _nearestDeliveryDate, value);
+		}
+		
+		/// <summary>
+		/// Следующая дата доставки
+		/// </summary>
+		public virtual DateTime NextDeliveryDate
+		{
+			get => _nextDeliveryDate;
+			set => SetField(ref _nextDeliveryDate, value);
 		}
 
 		/// <summary>
@@ -146,7 +160,18 @@ namespace Vodovoz.Core.Domain.Sale
 			WeekDayName? weekday,
 			int? repeatEveryWeeks,
 			DateTime? firstDeliveryDate,
+			DateTime nearestDeliveryDate,
+			DateTime nextDeliveryDate,
 			int? dayOfMonth) =>
-			new TemplateDeliveryScheduleData(scheduleType, deliveryScheduleId, weekday, repeatEveryWeeks, firstDeliveryDate, dayOfMonth);
+			new TemplateDeliveryScheduleData(
+				scheduleType,
+				deliveryScheduleId,
+				weekday,
+				repeatEveryWeeks,
+				firstDeliveryDate,
+				nearestDeliveryDate,
+				nextDeliveryDate,
+				dayOfMonth
+				);
 	}
 }

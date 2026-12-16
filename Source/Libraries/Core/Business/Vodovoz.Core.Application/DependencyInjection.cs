@@ -1,5 +1,6 @@
 ﻿using DriverApi.Notifications.Client;
 using Vodovoz.Core.Application.Payments.RecurrentPayments;
+using Vodovoz.Core.Application.Payments.RecurrentPayments.AutoCharging;
 using VodovozBusiness.Services.Payments.RecurrentPayments;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -153,6 +154,11 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IRecurrentPaymentDataValidator, RecurrentPaymentDataValidator>()
 				.AddScoped<IRecurrentPaymentBindingService, RecurrentPaymentBindingService>()
 				.AddScoped<IRecurrentPaymentChargeService, RecurrentPaymentChargeService>()
+				.AddScoped<IRecurrentPaymentDeclineResolver, RecurrentPaymentDeclineResolver>()
+				.AddScoped<IAutoOrderChargeScheduleSelector, AutoOrderChargeScheduleSelector>()
+				.AddScoped<IRecurrentPaymentChargeSuccessHandler, RecurrentPaymentChargeSuccessHandler>()
+				.AddScoped<IRecurrentPaymentChargeProcessor, RecurrentPaymentChargeProcessor>()
+				.AddScoped<IManualRecurrentPaymentChargeService, ManualRecurrentPaymentChargeService>()
 				.AddScoped<IPendingAutoOrderSettingsOnlineOrderHandler, PendingAutoOrderSettingsOnlineOrderHandler>()
 				.AddScoped<ICustomerOrderTransferService, CustomerOrderTransferService>()
 				.AddScoped<IOrderOnlinePaymentAcceptanceHandler, OrderOnlinePaymentAcceptanceHandler>()

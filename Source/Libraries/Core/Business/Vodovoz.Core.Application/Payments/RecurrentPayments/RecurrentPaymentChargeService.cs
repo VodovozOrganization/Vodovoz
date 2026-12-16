@@ -24,31 +24,79 @@ namespace Vodovoz.Core.Application.Payments.RecurrentPayments
 		private readonly ICloudPaymentsApiClient _cloudPaymentsApiClient;
 		private readonly ITokenProtector _tokenProtector;
 		private readonly IGenericRepository<OnlineRecurrentPayment> _recurrentPaymentRepository;
-		private readonly RecurrentPaymentsOptions _options;
+		private readonly IOptionsSnapshot<CloudPaymentsOptions> _options;
 
 		public RecurrentPaymentChargeService(
 			ILogger<RecurrentPaymentChargeService> logger,
 			ICloudPaymentsApiClient cloudPaymentsApiClient,
 			ITokenProtector tokenProtector,
 			IGenericRepository<OnlineRecurrentPayment> recurrentPaymentRepository,
-			IOptions<RecurrentPaymentsOptions> options)
+			IOptionsSnapshot<CloudPaymentsOptions> options)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_cloudPaymentsApiClient = cloudPaymentsApiClient ?? throw new ArgumentNullException(nameof(cloudPaymentsApiClient));
 			_tokenProtector = tokenProtector ?? throw new ArgumentNullException(nameof(tokenProtector));
 			_recurrentPaymentRepository = recurrentPaymentRepository ?? throw new ArgumentNullException(nameof(recurrentPaymentRepository));
-			_options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+			_options = options ?? throw new ArgumentNullException(nameof(options));
 		}
 
 		/// <inheritdoc />
 		public async Task<RecurrentPaymentChargeResult> TryChargeAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
+			int attemptNumber,
+			CancellationToken cancellationToken)
+		{
+			// X-Request-ID идемпотентен для попытки: один и тот же номер попытки всегда даёт один и тот же ключ (ТЗ 5904, п.3.3).
+			// Ретраи при технической ошибке выполняются с тем же requestId - дубль отклонится на стороне CloudPayments.
+			var requestId = $"autoorder-{onlineOrder.Id}-{attemptNumber}";
+			var recurrentPaymentsOptions = _options.Value.RecurrentPaymentsOptions;
+			
+			RecurrentPaymentChargeResult result = null;
+
+			for(var retry = 0; retry <= recurrentPaymentsOptions.TechnicalErrorRetryCount; retry++)
+			{
+				if(retry > 0)
+				{
+					await Task.Delay(recurrentPaymentsOptions.TechnicalErrorRetryDelaySeconds, cancellationToken);
+				}
+
+				_logger.LogWarning(
+					"Повтор {Retry} из {MaxRetries} списания для заказа {OnlineOrderId}, requestId {RequestId}",
+					retry,
+					recurrentPaymentsOptions.TechnicalErrorRetryCount,
+					onlineOrder.Id,
+					requestId);
+				
+				result = await TryChargeOnceAsync(uow, onlineOrder, requestId, cancellationToken);
+
+				if(result.Outcome != RecurrentPaymentChargeOutcome.TechnicalError)
+				{
+					return result;
+				}
+			}
+
+			_logger.LogError(
+				"Списание для заказа {OnlineOrderId} не удалось после {MaxRetries} повторов, requestId {RequestId}: {Message}",
+				onlineOrder.Id,
+				recurrentPaymentsOptions.TechnicalErrorRetryCount,
+				requestId,
+				result?.Message);
+
+			return result;
+		}
+
+		private async Task<RecurrentPaymentChargeResult> TryChargeOnceAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			string requestId,
 			CancellationToken cancellationToken)
 		{
 			try
 			{
-				if(!_options.Enabled)
+				var recurrentPaymentsOptions = _options.Value.RecurrentPaymentsOptions;
+				
+				if(!recurrentPaymentsOptions.Enabled)
 				{
 					return RecurrentPaymentChargeResult.TechnicalError("Рекуррентные списания отключены конфигурацией");
 				}
@@ -80,19 +128,17 @@ namespace Vodovoz.Core.Application.Payments.RecurrentPayments
 				if(amount <= 0)
 				{
 					return RecurrentPaymentChargeResult.TechnicalError(
-						$"Некорректная сумма заказа {onlineOrder.Id}: {amount}");
+						$"Сумма заказа {onlineOrder.Id} не может быть меньше либо равной нуля: {amount}");
 				}
 
 				// TODO-6115 уточнить, что класть в InvoiceId (открытый вопрос №12)
 				var request = new CloudPaymentsTokenChargeRequest(
 					amount,
-					_options.Currency,
+					recurrentPaymentsOptions.Currency,
 					recurrentPayment.AccountId,
 					token,
 					onlineOrder.Id,
-					_options.DefaultDescription);
-
-				var requestId = $"autoorder-{onlineOrder.Id}-{DateTime.Now:yyyyMMddHHmmssfff}";
+					recurrentPaymentsOptions.DefaultDescription);
 
 				var response = await _cloudPaymentsApiClient.ChargeByTokenAsync(request, requestId, cancellationToken);
 
@@ -145,7 +191,6 @@ namespace Vodovoz.Core.Application.Payments.RecurrentPayments
 			catch(Exception ex)
 			{
 				_logger.LogError(ex, "Ошибка рекуррентного списания для заказа {OnlineOrderId}", onlineOrder.Id);
-
 				return RecurrentPaymentChargeResult.TechnicalError(ex.Message);
 			}
 		}

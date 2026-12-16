@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
@@ -23,7 +23,7 @@ namespace Vodovoz.Core.Domain.Sale
 			int? customerId,
 			int? employeeId,
 			CancellationToken cancellationToken
-			);
+		);
 
 		/// <summary>
 		/// Приостановка шаблона автозаказа(не асинхронный, для ДВ)
@@ -57,7 +57,7 @@ namespace Vodovoz.Core.Domain.Sale
 			int? customerId,
 			int? employeeId,
 			CancellationToken cancellationToken
-			);
+		);
 
 		/// <summary>
 		/// Возобновление шаблона автозаказа(не асинхронный, для ДВ)
@@ -91,7 +91,7 @@ namespace Vodovoz.Core.Domain.Sale
 			int? customerId,
 			int? employeeId,
 			CancellationToken cancellationToken
-			);
+		);
 
 		/// <summary>
 		/// Архивация шаблона(не асинхронный, для ДВ)
@@ -108,6 +108,19 @@ namespace Vodovoz.Core.Domain.Sale
 			int? customerId,
 			int? employeeId,
 			int? archivingReasonId = null
+		);
+
+		/// <summary>
+		/// Перевод шаблона автозаказа в статус "Проблема с оплатой"
+		/// </summary>
+		/// < param name="uow">unit of work</param>
+		/// < param name="template">Шаблон автозаказа</param>
+		/// < param name="cancellationToken">Токен отмены</param>
+		/// <returns></returns>
+		Task<Result> MoveToPaymentProblemAsync(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			CancellationToken cancellationToken
 		);
 	}
 }

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFramework>netstandard2.0</TargetFramework>
@@ -19,6 +19,7 @@
 		<ProjectReference Include="..\..\EdoService\EdoService.Library.csproj" />
 		<ProjectReference Include="..\..\Notifications\CustomerNotifications\CustomerNotifications.Contracts\CustomerNotifications.Contracts.csproj" />
 		<ProjectReference Include="..\..\Notifications\Notifications.Infrastructure\Notifications.Infrastructure.csproj" />
+		<ProjectReference Include="..\..\ResourceLocker\ResourceLocker.Library.csproj" />
 		<ProjectReference Include="..\VodovozBusiness\VodovozBusiness.csproj" />
 	</ItemGroup>
 

@@ -283,7 +283,46 @@ namespace Vodovoz.Core.Application.Sale
 			return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
 		}
 
-		private static string GetInitiatorString(int? customerId, int? employeeId) =>
+		/// <summary>
+		/// Перевод шаблона автозаказа в статус "Проблема с оплатой" (ТЗ 5904).
+		/// </summary>
+		public async Task<Result> MoveToPaymentProblemAsync(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			CancellationToken cancellationToken
+			)
+		{
+			if(template.Status == OnlineOrderTemplateStatus.PaymentProblem)
+			{
+				return Result.Success();
+			}
+			
+			// переводим активный шаблон или шаблон на паузе - на паузе стоящие автозаказы
+			// тоже участвуют в автосписании (ТЗ 5904)
+			if(template.Id <= 0
+				|| (template.Status != OnlineOrderTemplateStatus.Active
+					&& template.Status != OnlineOrderTemplateStatus.Paused))
+			{
+				_logger.LogWarning(
+					"Попытка перевода шаблона {TemplateId} в PaymentProblem не из статуса {TemplateStatus}",
+					template.Id,
+					template.Status.GetEnumDisplayName()
+				);
+
+				return Result.Failure(OnlineOrderTemplateApiErrors.MoveToPaymentProblemUnavailable);
+			}
+
+			template.Status = OnlineOrderTemplateStatus.PaymentProblem;
+			await uow.SaveAsync(template, cancellationToken: cancellationToken);
+
+			_logger.LogInformation(
+				"Шаблон автозаказа {TemplateId} переведен в PaymentProblem",
+				template.Id);
+
+			return Result.Success();
+		}
+		
+		private string GetInitiatorString(int? customerId, int? employeeId) =>
 			customerId.HasValue
 				? $"клиент id {customerId.Value}"
 				: employeeId.HasValue

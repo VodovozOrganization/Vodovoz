@@ -43,6 +43,8 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 					m.Map(x => x.DayOfMonth).Column("day_of_month");
 					m.Map(x => x.DeliveryScheduleId).Column("delivery_schedule_id");
 					m.Map(x => x.FirstDeliveryDate).Column("first_delivery_date");
+					m.Map(x => x.NearestDeliveryDate).Column("nearest_delivery_date");
+					m.Map(x => x.NextDeliveryDate).Column("next_delivery_date");
 					m.Map(x => x.RepeatEveryWeeks).Column("repeat_every_weeks");
 					m.Map(x => x.ScheduleType).Column("schedule_type");
 				});

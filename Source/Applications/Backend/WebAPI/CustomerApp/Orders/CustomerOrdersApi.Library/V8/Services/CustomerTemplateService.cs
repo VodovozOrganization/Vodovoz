@@ -34,6 +34,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 		private readonly ICustomerTemplateFactory _customerTemplateFactory;
 		private readonly IOnlineOrderTemplateCreator _templateCreator;
 		private readonly IOnlineOrderTemplateStatusHandler _templateStatusHandler;
+		private readonly ITemplateNextDeliveryDateGenerator _nextDeliveryDateGenerator;
 
 		public CustomerTemplateService(
 			ILogger<CustomerTemplateService> logger,
@@ -45,7 +46,8 @@ namespace CustomerOrdersApi.Library.V8.Services
 			IRepeatTemplateEveryMonthFactory repeatEveryMonthFactory,
 			ICustomerTemplateFactory customerTemplateFactory,
 			IOnlineOrderTemplateCreator templateCreator,
-			IOnlineOrderTemplateStatusHandler templateStatusHandler
+			IOnlineOrderTemplateStatusHandler templateStatusHandler,
+			ITemplateNextDeliveryDateGenerator nextDeliveryDateGenerator
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -58,6 +60,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			_customerTemplateFactory = customerTemplateFactory ?? throw new ArgumentNullException(nameof(customerTemplateFactory));
 			_templateCreator = templateCreator ?? throw new ArgumentNullException(nameof(templateCreator));
 			_templateStatusHandler = templateStatusHandler ?? throw new ArgumentNullException(nameof(templateStatusHandler));
+			_nextDeliveryDateGenerator = nextDeliveryDateGenerator ?? throw new ArgumentNullException(nameof(nextDeliveryDateGenerator));
 		}
 
 		public Result<GetOrderTemplateScheduleOptionsResponse> GetOrderTemplateScheduleOptions(GetOrderTemplateScheduleOptionsRequest request)
@@ -160,6 +163,16 @@ namespace CustomerOrdersApi.Library.V8.Services
 			}
 
 			var schedule = request.Schedule;
+			var nextDeliveryDates =
+				_nextDeliveryDateGenerator.GetTemplateNextDeliveryDates(
+					schedule.Type.ToTemplateScheduleType(),
+					schedule.FirstDeliveryDate,
+					schedule.RepeatEveryWeeks,
+					schedule.DayOfMonth
+				);
+			
+			var datesList = nextDeliveryDates as IList<DateTime>
+				?? nextDeliveryDates.ToList();
 
 			await _templateCreator.CreateAsync(
 				uow,
@@ -170,6 +183,8 @@ namespace CustomerOrdersApi.Library.V8.Services
 					schedule.WeekDay.ToWeekDayName(),
 					schedule.RepeatEveryWeeks,
 					schedule.FirstDeliveryDate,
+					datesList[0],
+					datesList[1],
 					schedule.DayOfMonth),
 				cancellationToken);
 
