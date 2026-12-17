@@ -28,7 +28,9 @@ namespace Edo.Admin.Consumers
 				message.TaskId, 
 				message.Reason,
 				true,
-				context.CancellationToken
+				context.CancellationToken,
+				// При отмене заказа коды освобождаются, новое сканирование восстановит связи по данным ЧЗ
+				needUnlinkAggregateCodes: true
 			);
 		}
 	}

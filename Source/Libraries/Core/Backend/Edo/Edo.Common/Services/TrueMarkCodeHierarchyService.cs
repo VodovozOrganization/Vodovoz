@@ -117,6 +117,49 @@ namespace Edo.Common.Services
 			}
 		}
 
+		/// <inheritdoc/>
+		public async Task UnlinkAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			var individualCodes = codes
+				.Where(x => x != null)
+				.GroupBy(x => (x.ParentGroupCodeId, x.ParentTransportCodeId))
+				.Select(x => x.First())
+				.ToArray();
+
+			var groupCodes = GetGroupCodesToDelete(unitOfWork, Array.Empty<TrueMarkGroupCode>(), individualCodes);
+			var transportCodes = GetTransportCodesToDelete(unitOfWork, groupCodes, individualCodes);
+
+			var aggregateCodes = groupCodes
+				.Select(x => (TrueMarkAnyCode)x)
+				.Concat(transportCodes.Select(x => (TrueMarkAnyCode)x))
+				.ToArray();
+
+			if(!aggregateCodes.Any())
+			{
+				return;
+			}
+
+			foreach(var aggregateCode in aggregateCodes)
+			{
+				await UnlinkInnerCodesAsync(unitOfWork, aggregateCode, aggregateCode.GetInnerCodes(), cancellationToken);
+			}
+
+			_logger.LogInformation(
+				"Сняты связи агрегатных кодов задачи {EdoTaskId}: групповых {GroupCodesCount}, транспортных {TransportCodesCount}",
+				edoTaskId,
+				groupCodes.Count,
+				transportCodes.Count);
+		}
+
 		/// <summary>
 		/// Упаковки, указанные в документе, и упаковки указанных поштучно бутылок, без повторов
 		/// </summary>
