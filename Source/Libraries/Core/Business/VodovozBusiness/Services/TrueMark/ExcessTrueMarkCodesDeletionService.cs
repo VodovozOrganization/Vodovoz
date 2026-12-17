@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using Edo.Common.Services;
 using QS.DomainModel.UoW;
 using QS.Services;
 using TrueMark.Codes.Pool;
@@ -22,19 +24,24 @@ namespace VodovozBusiness.Services.TrueMark
 		private readonly TrueMarkCodesPoolFactory _poolFactory;
 		private readonly ITrueMarkRepository _repository;
 		private readonly IEdoRepository _edoRepository;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 
 		/// <summary>Конструктор.</summary>
 		/// <param name="permissions">Права текущего пользователя.</param>
 		/// <param name="poolFactory">Фабрика пула в транзакции операции.</param>
 		/// <param name="repository">Репозиторий кодов маркировки.</param>
 		/// <param name="edoRepository">Репозиторий документов ЭДО.</param>
+		/// <param name="trueMarkCodeHierarchyService">Сервис иерархии кодов маркировки</param>
 		public ExcessTrueMarkCodesDeletionService(ICurrentPermissionService permissions,
-			TrueMarkCodesPoolFactory poolFactory, ITrueMarkRepository repository, IEdoRepository edoRepository)
+			TrueMarkCodesPoolFactory poolFactory, ITrueMarkRepository repository, IEdoRepository edoRepository,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService)
 		{
 			_permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
 			_poolFactory = poolFactory ?? throw new ArgumentNullException(nameof(poolFactory));
 			_repository = repository ?? throw new ArgumentNullException(nameof(repository));
 			_edoRepository = edoRepository ?? throw new ArgumentNullException(nameof(edoRepository));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 		}
 
 		/// <summary>
@@ -94,6 +101,13 @@ namespace VodovozBusiness.Services.TrueMark
 			{
 				pool.PutCode(code.Id);
 			}
+
+			// Упаковки и паллеты кодов, возвращаемых в пул, удаляются в той же транзакции
+			_trueMarkCodeHierarchyService
+				.DeleteParentAggregateCodesAsync(uow, taskId, codes, CancellationToken.None)
+				.GetAwaiter()
+				.GetResult();
+
 			foreach(var item in items)
 			{
 				item.ProductCode.ResultCode = null;
