@@ -101,7 +101,7 @@ namespace Edo.Common.Services
 				await unitOfWork.DeleteAsync(groupCode, cancellationToken);
 
 				_logger.LogInformation(
-					"Упаковка {AggregateCode} удалена при отмене задачи {EdoTaskId}",
+					"Упаковка {AggregateCode} удалена при обработке задачи {EdoTaskId}",
 					groupCode.IdentificationCode,
 					edoTaskId);
 			}
@@ -111,10 +111,30 @@ namespace Edo.Common.Services
 				await unitOfWork.DeleteAsync(transportCode, cancellationToken);
 
 				_logger.LogInformation(
-					"Паллета {AggregateCode} удалена при отмене задачи {EdoTaskId}",
+					"Паллета {AggregateCode} удалена при обработке задачи {EdoTaskId}",
 					transportCode.RawCode,
 					edoTaskId);
 			}
+		}
+
+		/// <inheritdoc/>
+		public Task DeleteParentAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			return DeleteDocumentAggregateCodesAsync(
+				unitOfWork,
+				edoTaskId,
+				Array.Empty<TrueMarkGroupCode>(),
+				codes,
+				cancellationToken);
 		}
 
 		/// <inheritdoc/>
@@ -229,7 +249,7 @@ namespace Edo.Common.Services
 				await unitOfWork.SaveAsync(groupCode, cancellationToken: cancellationToken);
 
 				_logger.LogInformation(
-					"Упаковка {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при отмене задачи {EdoTaskId}",
+					"Упаковка {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при обработке задачи {EdoTaskId}",
 					groupCode.IdentificationCode,
 					transportCode.RawCode,
 					edoTaskId);
