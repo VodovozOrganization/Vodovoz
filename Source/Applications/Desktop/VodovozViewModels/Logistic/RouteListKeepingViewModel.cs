@@ -971,6 +971,7 @@ namespace Vodovoz
 					changedOrderStates.Add(changeState);
 
 					if(order.IsSendingReceiptExpectedByPaymentType
+						&& order.OrderSum > 0
 						&& order.Contract?.Organization != null
 						&& !order.Contract.Organization.CashBoxId.HasValue)
 					{
