@@ -99,7 +99,7 @@ namespace Mindbox.Library.Services
 					BasePricePerItem = item.PriceWithoutBonuses
 						?? (item.Count == 0
 							? 0
-							: Math.Round(item.CurrentSum / item.Count, 2)),
+							: Math.Round((item.CurrentSum + item.BonusesWrittenOff) / item.Count, 2)),
 					BonusesWrittenOff = item.BonusesWrittenOff,
 					Status = status
 				});
@@ -173,7 +173,7 @@ namespace Mindbox.Library.Services
 						Quantity = quantity,
 						BasePricePerItem = quantity == 0
 							? 0
-							: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
+							: Math.Round(item.ActualSum / quantity, 2),
 						BonusesWrittenOff = GetBonusesWrittenOff(item),
 						Status = orderStatus
 					});
@@ -231,7 +231,7 @@ namespace Mindbox.Library.Services
 					Quantity = quantity,
 					BasePricePerItem = quantity == 0
 						? 0
-						: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
+						: Math.Round(item.ActualSum / quantity, 2),
 					BonusesWrittenOff = GetBonusesWrittenOff(item),
 					Status = status
 				});

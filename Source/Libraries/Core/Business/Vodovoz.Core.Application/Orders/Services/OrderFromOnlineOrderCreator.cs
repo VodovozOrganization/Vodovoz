@@ -474,7 +474,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				orderItem.BonusesWrittenOff = item.BonusesWrittenOff;
 				orderItem.MindboxLineId = item.Id.ToString();
 
-				order.UoW.Save(new OnlineOrderItemOrderItem
+				orderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
 				{
 					OnlineOrderItem = item,
 					OrderItem = orderItem,

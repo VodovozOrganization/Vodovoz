@@ -29,12 +29,22 @@ namespace Mindbox.Library.Services
 		/// <returns>Задача обработки сообщения</returns>
 		public async Task Consume(ConsumeContext<MindboxOnlineOrderSyncMessage> context)
 		{
+			_logger.LogInformation(
+				"Получено сообщение синхронизации онлайн-заказа с Mindbox: onlineOrderId={OnlineOrderId}, transactionId={TransactionId}",
+				context.Message.OnlineOrderId,
+				context.Message.TransactionId);
+
 			try
 			{
 				await _processor.SyncAsync(
 					context.Message.OnlineOrderId,
 					context.Message.TransactionId,
 					context.CancellationToken).ConfigureAwait(false);
+
+				_logger.LogInformation(
+					"Синхронизация онлайн-заказа с Mindbox завершена: onlineOrderId={OnlineOrderId}, transactionId={TransactionId}",
+					context.Message.OnlineOrderId,
+					context.Message.TransactionId);
 			}
 			catch(MindboxTransientException)
 			{

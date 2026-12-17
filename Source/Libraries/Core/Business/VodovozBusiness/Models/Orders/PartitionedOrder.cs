@@ -263,28 +263,14 @@ namespace Vodovoz.Models.Orders
 
 			foreach(var sourceAllocation in sourceAllocations)
 			{
-				var allocation = sourceAllocation;
-
-				if(isNewOrder)
+				newOrderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
 				{
-					allocation = new OnlineOrderItemOrderItem
-					{
-						OnlineOrderItem = sourceAllocation.OnlineOrderItem,
-						OrderItem = newOrderItem,
-						MindboxLineId = newOrderItem.MindboxLineId,
-						Quantity = newOrderItem.Count,
-						BonusesWrittenOff = newOrderItem.BonusesWrittenOff
-					};
-				}
-				else
-				{
-					allocation.OrderItem = newOrderItem;
-					allocation.Quantity = newOrderItem.Count;
-					allocation.BonusesWrittenOff = newOrderItem.BonusesWrittenOff;
-					allocation.MindboxLineId = newOrderItem.MindboxLineId;
-				}
-
-				_uow.Save(allocation);
+					OnlineOrderItem = sourceAllocation.OnlineOrderItem,
+					OrderItem = newOrderItem,
+					MindboxLineId = newOrderItem.MindboxLineId,
+					Quantity = newOrderItem.Count,
+					BonusesWrittenOff = newOrderItem.BonusesWrittenOff
+				});
 			}
 		}
 

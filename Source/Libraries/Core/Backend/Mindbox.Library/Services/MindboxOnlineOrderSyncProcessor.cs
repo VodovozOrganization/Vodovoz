@@ -89,6 +89,16 @@ namespace Mindbox.Library.Services
 
 			var now = DateTime.UtcNow;
 			var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
+
+			if(snapshot is null
+				&& onlineOrder.MindboxOrderId > 0
+				&& onlineOrder.MindboxTransactionId.HasValue)
+			{
+				// Заказ мог быть создан синхронно в registrar. Повторяем с тем же transactionId,
+				// чтобы Mindbox вернул TransactionAlreadyProcessed, а не создавал заказ заново.
+				transactionId = onlineOrder.MindboxTransactionId.Value;
+			}
+
 			var current = _stateBuilder.BuildState(onlineOrder);
 			var linkedOrders = onlineOrder.Orders?.ToList();
 			var canceledLinkedOrders = linkedOrders?

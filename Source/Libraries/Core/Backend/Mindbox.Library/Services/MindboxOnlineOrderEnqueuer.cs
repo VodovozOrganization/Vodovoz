@@ -82,7 +82,18 @@ namespace Mindbox.Library.Services
 
 			if(onlineOrder.MindboxSyncRequestedAt is null)
 			{
-				onlineOrder.MindboxTransactionId = Guid.NewGuid();
+				// Для заказа с бонусами registrar уже создал его в Mindbox, но snapshot ещё не сохранён.
+				// Не меняем transactionId, иначе worker выполнит повторный Create вместо получения
+				// TransactionAlreadyProcessed с исходным transactionId.
+				var keepInitialTransaction = onlineOrder.MindboxSnapshot is null
+					&& onlineOrder.MindboxOrderId > 0
+					&& onlineOrder.MindboxTransactionId.HasValue;
+
+				if(!keepInitialTransaction)
+				{
+					onlineOrder.MindboxTransactionId = Guid.NewGuid();
+				}
+
 				onlineOrder.MindboxSyncRequestedAt = now;
 			}
 
