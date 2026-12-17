@@ -237,6 +237,8 @@ namespace VodovozHealthCheck.Helpers
 			var stopwatch = Stopwatch.StartNew();
 
 			using var request = new HttpRequestMessage(httpMethod, requestUri);
+			// Не переиспользуем keep-alive соединения из пула, чтобы избежать IOException на закрытых сокетах за reverse-proxy
+			request.Headers.ConnectionClose = true;
 			request.Content = requestContent;
 
 			if(accessToken != null)
@@ -327,6 +329,8 @@ namespace VodovozHealthCheck.Helpers
 			try
 			{
 				request = new HttpRequestMessage(HttpMethod.Get, uri);
+				// Не переиспользуем keep-alive соединения из пула, чтобы избежать IOException на закрытых сокетах за reverse-proxy
+				request.Headers.ConnectionClose = true;
 
 				if(isHealthCheck)
 				{
