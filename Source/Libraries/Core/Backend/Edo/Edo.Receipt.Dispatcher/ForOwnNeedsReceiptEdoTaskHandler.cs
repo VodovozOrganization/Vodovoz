@@ -715,13 +715,19 @@ namespace Edo.Receipt.Dispatcher
 				_trueMarkCodeRepository,
 				_logger,
 				cancellationToken);
-			var groupCodeIdsInActiveDocuments = new HashSet<int>(groupCodesInActiveDocuments.Select(x => x.Id));
 			var groupCodesWithBottlesInOtherOrders = await FindAndMoveGroupCodesWithBottlesInOtherOrdersAsync(
 				receiptEdoTask,
 				groupCodesWithTaskItems,
 				unprocessedCodes,
 				cancellationToken);
 			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(notWholeGroupCodeIds, unprocessedCodes);
+
+			// Множество собирается до подбора: при подборе связи кодов меняются
+			var sourceCodeIdsWithUnavailableOwnCodes = GetSourceCodeIdsWithUnavailableOwnCodes(
+				receiptEdoTask,
+				groupCodesInActiveDocuments,
+				notWholeGroupCodeIds,
+				groupCodesWithBottlesInOtherOrders);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -944,7 +950,7 @@ namespace Edo.Receipt.Dispatcher
 						receiptEdoTask,
 						processingPosition.OrderItem,
 						unprocessedCodes,
-						groupCodeIdsInActiveDocuments,
+						sourceCodeIdsWithUnavailableOwnCodes,
 						cancellationToken
 					);
 					inventPosition.DiscountSum = processingPosition.DiscountPerSingleItem;
@@ -1265,12 +1271,12 @@ namespace Edo.Receipt.Dispatcher
 		/// </summary>
 		/// <param name="unprocessedCodes">Список всех отсканированных кодов еще необработанных данным методом,
 		/// после подбора код исключается из него</param>
-		/// <param name="groupCodeIdsInActiveDocuments">Id групповых кодов, указанных в действующих документах других задач</param>
+		/// <param name="sourceCodeIdsWithUnavailableOwnCodes">Id исходных кодов, которые нельзя указать своими кодами</param>
 		private async Task<FiscalInventPosition> PrepareMarkedInventPosition(
 			ReceiptEdoTask receiptEdoTask,
 			OrderItemEntity orderItem,
 			List<EdoTaskItem> unprocessedCodes,
-			ISet<int> groupCodeIdsInActiveDocuments,
+			ISet<int> sourceCodeIdsWithUnavailableOwnCodes,
 			CancellationToken cancellationToken
 			)
 		{
@@ -1287,7 +1293,7 @@ namespace Edo.Receipt.Dispatcher
 				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
 				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue))
-				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments));
+				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1309,7 +1315,7 @@ namespace Edo.Receipt.Dispatcher
 					&& x.ProductCode.SourceCode.IsInvalid == false
 					&& x.ProductCode.ResultCode == null
 					&& x.ProductCode.SourceCodeStatus != SourceProductCodeStatus.SavedToPool
-					&& !IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments));
+					&& !IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes));
 			
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1339,7 +1345,7 @@ namespace Edo.Receipt.Dispatcher
 					&& (x.ProductCode.ResultCode == null
 						&& (x.ProductCode.Problem.IsIn(ProductCodeProblem.Defect, ProductCodeProblem.Duplicate)
 							|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.SavedToPool)
-						|| IsOwnCodeUnavailable(x.ProductCode, groupCodeIdsInActiveDocuments)));
+						|| IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes)));
 
 			foreach(var gtin in orderItem.Nomenclature.Gtins)
 			{
@@ -1441,7 +1447,7 @@ namespace Edo.Receipt.Dispatcher
 		/// <summary>
 		/// Отсканированный код не заменён, и указать его поштучно нельзя
 		/// </summary>
-		private static bool IsOwnCodeUnavailable(TrueMarkProductCode productCode, ISet<int> groupCodeIdsInActiveDocuments)
+		private static bool IsOwnCodeUnavailable(TrueMarkProductCode productCode, ISet<int> sourceCodeIdsWithUnavailableOwnCodes)
 		{
 			var sourceCode = productCode.SourceCode;
 
@@ -1451,7 +1457,30 @@ namespace Edo.Receipt.Dispatcher
 			}
 
 			return string.IsNullOrEmpty(sourceCode.CheckCodeValue)
-				|| sourceCode.ParentGroupCodeId != null && groupCodeIdsInActiveDocuments.Contains(sourceCode.ParentGroupCodeId.Value);
+				|| sourceCodeIdsWithUnavailableOwnCodes.Contains(sourceCode.Id);
+		}
+
+		/// <summary>
+		/// Id исходных кодов задачи, которые нельзя указать своими кодами из-за упаковки, в которой они лежат
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека</param>
+		/// <param name="groupCodesInActiveDocuments">Упаковки, указанные в действующих документах других задач</param>
+		/// <param name="notWholeGroupCodeIds">Id упаковок, которые нельзя указать в чеке целиком</param>
+		/// <param name="groupCodesWithBottlesInOtherOrders">Упаковки, бутылка которых использована в другом заказе</param>
+		private static ISet<int> GetSourceCodeIdsWithUnavailableOwnCodes(
+			ReceiptEdoTask receiptEdoTask,
+			IEnumerable<TrueMarkGroupCode> groupCodesInActiveDocuments,
+			IEnumerable<int> notWholeGroupCodeIds,
+			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodesWithBottlesInOtherOrders)
+		{
+			var groupCodeIds = new HashSet<int>(notWholeGroupCodeIds);
+			groupCodeIds.ExceptWith(groupCodesWithBottlesInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id));
+			groupCodeIds.UnionWith(groupCodesInActiveDocuments.Select(x => x.Id));
+
+			return new HashSet<int>(receiptEdoTask.Items
+				.Select(x => x.ProductCode.SourceCode)
+				.Where(x => x?.ParentGroupCodeId != null && groupCodeIds.Contains(x.ParentGroupCodeId.Value))
+				.Select(x => x.Id));
 		}
 
 		private async Task<TrueMarkIdentificationCode> LoadCodeFromPool(
