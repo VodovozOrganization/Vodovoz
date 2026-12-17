@@ -168,7 +168,8 @@ namespace CustomerOnlineOrdersRegistrar.V8.Factories
 				discounts,
 				nomenclature,
 				onlineOrder,
-				onlineOrderItemDto.GiftItem
+				onlineOrderItemDto.GiftItem,
+				onlineOrderItemDto.PriceWithoutBonuses
 				);
 
 			onlineOrderItem.BonusesWrittenOff = onlineOrderItemDto.BonusesWrittenOff ?? 0;

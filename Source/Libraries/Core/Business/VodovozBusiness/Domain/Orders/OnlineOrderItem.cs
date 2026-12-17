@@ -372,7 +372,8 @@ namespace Vodovoz.Domain.Orders
 			IEnumerable<DiscountReasonBase> discountReasons,
 			Nomenclature nomenclature,
 			OnlineOrder onlineOrder,
-			bool giftItem = false
+			bool giftItem = false,
+			decimal? priceWithoutBonuses = null
 		)
 		{
 			var onlineOrderItem = new OnlineOrderItem
@@ -383,7 +384,8 @@ namespace Vodovoz.Domain.Orders
 				Price = price,
 				Nomenclature = nomenclature,
 				OnlineOrder = onlineOrder,
-				GiftItem = giftItem
+				GiftItem = giftItem,
+				PriceWithoutBonuses = priceWithoutBonuses
 			};
 			
 			if(discountReasons != null)
@@ -398,7 +400,9 @@ namespace Vodovoz.Domain.Orders
 			}
 
 			var currentPrice = onlineOrderItem.CurrentRawPrice;
-			var discountMoney = currentPrice - currentSum;
+			var discountMoney = priceWithoutBonuses.HasValue
+				? currentPrice - priceWithoutBonuses.Value * count
+				: currentPrice - currentSum;
 			onlineOrderItem.IsDiscountInMoney = onlineOrderItem.DiscountReasons.Any(x => x.ValueType == DiscountUnits.money);
 
 			var discount = currentPrice == 0
