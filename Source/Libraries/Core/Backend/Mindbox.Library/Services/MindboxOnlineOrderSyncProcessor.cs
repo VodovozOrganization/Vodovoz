@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Mindbox.Library.Contracts;
+using NHibernate;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients.Mindbox;
 using Vodovoz.Core.Domain.Orders;
@@ -49,6 +50,27 @@ namespace Mindbox.Library.Services
 
 		/// <inheritdoc />
 		public async Task SyncAsync(int onlineOrderId, Guid transactionId, CancellationToken cancellationToken)
+		{
+			// Сохранение результата после HTTP-запроса может столкнуться с параллельным
+			// изменением онлайн-заказа (registrar, ERP-статус и т.п.).
+			// Повторяем весь цикл с тем же transactionId: запрос в Mindbox идемпотентен.
+			for(var attempt = 0; attempt < 2; attempt++)
+			{
+				try
+				{
+					await SyncCoreAsync(onlineOrderId, transactionId, cancellationToken).ConfigureAwait(false);
+					return;
+				}
+				catch(StaleObjectStateException) when(attempt == 0)
+				{
+					_logger.LogWarning(
+						"Онлайн-заказ {OnlineOrderId} изменён параллельно во время синхронизации Mindbox. Повторяем.",
+						onlineOrderId);
+				}
+			}
+		}
+
+		private async Task SyncCoreAsync(int onlineOrderId, Guid transactionId, CancellationToken cancellationToken)
 		{
 			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Синхронизация онлайн-заказа с Mindbox"))
 			{
