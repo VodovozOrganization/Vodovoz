@@ -168,6 +168,51 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Fact]
+		public async Task UnlinkAggregateCodes_GroupAndPalletReleased_NeighbourGroupKeepsBottles_NothingDeleted()
+		{
+			var pallet = Pallet();
+			var group = Group(pallet, bottlesCount: 3);
+			var neighbourGroup = Group(pallet);
+			var groupBottles = group.InnerIdentificationCodes.ToArray();
+			var neighbourBottles = neighbourGroup.InnerIdentificationCodes.ToArray();
+
+			await UnlinkAsync(null, groupBottles[0], groupBottles[1]);
+
+			Assert.Empty(_deleted);
+			Assert.All(groupBottles, x => Assert.Null(x.ParentGroupCodeId));
+			Assert.Empty(group.InnerIdentificationCodes);
+			Assert.Null(group.ParentTransportCodeId);
+			Assert.Null(neighbourGroup.ParentTransportCodeId);
+			Assert.Empty(pallet.InnerGroupCodes);
+			Assert.Equal(neighbourBottles, neighbourGroup.InnerIdentificationCodes);
+			Assert.All(neighbourBottles, x => Assert.Equal(neighbourGroup.Id, x.ParentGroupCodeId));
+			await _uow.Received(1).SaveAsync(
+				Arg.Is<TrueMarkGroupCode>(x => x.Id == group.Id),
+				cancellationToken: Arg.Any<CancellationToken>());
+			await _uow.Received(1).SaveAsync(
+				Arg.Is<TrueMarkGroupCode>(x => x.Id == neighbourGroup.Id),
+				cancellationToken: Arg.Any<CancellationToken>());
+		}
+
+		[Fact]
+		public async Task UnlinkAggregateCodes_BottlesDirectlyInPallet_AllBottlesReleased()
+		{
+			var pallet = Pallet();
+			var bottles = Enumerable.Range(0, 4).Select(_ => Bottle()).ToArray();
+
+			foreach(var bottle in bottles)
+			{
+				pallet.AddInnerIdentificationCode(bottle);
+			}
+
+			await UnlinkAsync(bottles[0]);
+
+			Assert.Empty(_deleted);
+			Assert.Empty(pallet.InnerIdentificationCodes);
+			Assert.All(bottles, x => Assert.Null(x.ParentTransportCodeId));
+		}
+
+		[Fact]
 		public async Task RejectTaskProductCodes_CodesRejected_AggregatesNotDeleted()
 		{
 			var pallet = Pallet();
@@ -191,6 +236,9 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(group.Id, bottle.ParentGroupCodeId);
 			Assert.Equal(pallet.Id, group.ParentTransportCodeId);
 		}
+
+		private Task UnlinkAsync(params TrueMarkIdentificationCode[] bottles) =>
+			_service.UnlinkAggregateCodesAsync(_uow, _edoTaskId, bottles, CancellationToken.None);
 
 		private Task DeleteAsync(
 			IEnumerable<TrueMarkGroupCode> groups = null,

@@ -62,7 +62,8 @@ namespace Edo.Admin
 			bool needPublish,
 			CancellationToken cancellationToken = default,
 			IUnitOfWork uow = null,
-			bool needCommit = true
+			bool needCommit = true,
+			bool needUnlinkAggregateCodes = false
 		)
 		{
 			var unitOfWork = uow ?? _uow;
@@ -86,7 +87,17 @@ namespace Edo.Admin
 			}
 			else
 			{
-				await CancelOrderTask(unitOfWork, (OrderEdoTask)edoTask, reason, needPublish, cancellationToken);
+				var orderTask = (OrderEdoTask)edoTask;
+				await CancelOrderTask(unitOfWork, orderTask, reason, needPublish, cancellationToken);
+
+				if(needUnlinkAggregateCodes)
+				{
+					await _trueMarkCodeService.UnlinkAggregateCodesAsync(
+						unitOfWork,
+						orderTask.Id,
+						orderTask.Items.Select(x => x.ProductCode?.SourceCode),
+						cancellationToken);
+				}
 			}
 
 			if(needCommit)
