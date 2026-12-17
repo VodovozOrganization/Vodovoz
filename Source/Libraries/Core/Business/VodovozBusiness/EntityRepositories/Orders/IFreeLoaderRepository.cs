@@ -70,5 +70,13 @@ namespace VodovozBusiness.EntityRepositories.Orders
 		/// <param name="deliveryPointId">Id точки доставки</param>
 		/// <returns></returns>
 		bool HasOnlineOrderWithPromoSetForNewClients(IUnitOfWork uow, int deliveryPointId);
+		/// <summary>
+		/// Получение идентификаторов контрагентов, у которых найден хотя бы один из указанных телефонов
+		/// в активных телефонах контрагента или его точек доставки
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="phoneNumbers">Номера телефонов в формате XXXXXXXXXX(только цифры)</param>
+		/// <returns>Идентификаторы уникальных контрагентов</returns>
+		IEnumerable<int> GetCounterpartyIdsByPhones(IUnitOfWork uow, IEnumerable<string> phoneNumbers);
 	}
 }

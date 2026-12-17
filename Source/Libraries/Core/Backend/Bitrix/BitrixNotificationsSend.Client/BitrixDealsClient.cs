@@ -19,6 +19,7 @@ namespace BitrixNotificationsSend.Client
 		private const string _dealAddMethod = "crm.deal.add";
 		private const string _dealUpdateMethod = "crm.deal.update";
 		private const string _dealGetMethod = "crm.deal.get";
+		private const string _itemAddMethod = "crm.item.add";
 		private const string _dealStageFieldName = "STAGE_ID";
 		private const string _dealStageCommandKeyPrefix = "deal_stage_";
 		private const string _notFoundMessage = "not found";
@@ -153,6 +154,25 @@ namespace BitrixNotificationsSend.Client
 			foreach(var chainStoreDelayDeal in chainStoreDelayDeals)
 			{
 				commands.Add(chainStoreDelayDeal.DealCommandKey, BitrixCommandBuilder.CreateCommand(_dealAddMethod, chainStoreDelayDeal));
+			}
+
+			return await SendBatch(commands, cancellationToken);
+		}
+
+		public async Task<Result<BitrixBatchResult>> SendMovementDocumentDeals(
+			IEnumerable<MovementDocumentDealDto> movementDocumentDeals,
+			CancellationToken cancellationToken)
+		{
+			var commands = new Dictionary<string, string>();
+
+			foreach(var movementDocumentDeal in movementDocumentDeals)
+			{
+				commands.Add(
+					movementDocumentDeal.DealCommandKey,
+					BitrixCommandBuilder.CreateCommand(
+						_itemAddMethod,
+						movementDocumentDeal,
+						$"entityTypeId={movementDocumentDeal.EntityTypeId}"));
 			}
 
 			return await SendBatch(commands, cancellationToken);
@@ -391,6 +411,12 @@ namespace BitrixNotificationsSend.Client
 					return value.TryGetInt64(out entityId);
 				case JsonValueKind.String:
 					return long.TryParse(value.GetString(), out entityId);
+				case JsonValueKind.Object
+					when value.TryGetProperty("item", out var item)
+						&& item.ValueKind == JsonValueKind.Object
+						&& item.TryGetProperty("id", out var itemId)
+						&& itemId.ValueKind != JsonValueKind.Object:
+					return TryGetCreatedEntityId(itemId, out entityId);
 				default:
 					entityId = default;
 					return false;
