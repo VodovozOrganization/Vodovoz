@@ -21,7 +21,7 @@
 		/// <summary>
 		/// Название района
 		/// </summary>
-		public string DistrictName = "невский 2";
+		public string DistrictName { get; set; } = "невский 2";
 
 		/// <summary>
 		/// Доступность
