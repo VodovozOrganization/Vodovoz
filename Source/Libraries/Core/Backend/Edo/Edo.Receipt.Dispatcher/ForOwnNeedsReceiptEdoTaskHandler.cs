@@ -976,9 +976,20 @@ namespace Edo.Receipt.Dispatcher
 			// Связи в нашей базе снимаются после распределения кодов по позициям: решения о составе принимаются до изменений иерархии
 			await UnlinkGroupCodesWithBottlesInOtherOrdersAsync(receiptEdoTask, groupCodesWithBottlesInOtherOrders, cancellationToken);
 
-			// Очистка неиспользованных элементов без исходного скана
-			foreach(var unprocessedCode in unprocessedCodes.Where(x => x.ProductCode.SourceCode == null))
+			// Очистка неиспользованных элементов: коды, не попавшие ни в одну позицию чека, в чек не идут.
+			// Для собственных нужд лишние коды удаляются из задачи, иначе они не дают перевести чек в отправку,
+			// а трансфер их не переносит, так как это исходные коды
+			foreach(var unprocessedCode in unprocessedCodes)
 			{
+				if(unprocessedCode.ProductCode.SourceCode != null)
+				{
+					_logger.LogInformation(
+						"Код {IdentificationCode} задачи {EdoTaskId} заказа {OrderId} не подошел ни к одной позиции чека и удаляется из задачи",
+						unprocessedCode.ProductCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id,
+						order.Id);
+				}
+
 				receiptEdoTask.Items.Remove(unprocessedCode);
 				await _uow.DeleteAsync(unprocessedCode, cancellationToken);
 			}
@@ -1288,10 +1299,13 @@ namespace Edo.Receipt.Dispatcher
 
 			// Пытаемся найти совпадающий по Gtin код:
 
-			// сначала у кого заполнен Result код
+			// сначала у кого заполнен Result код: принятый без проблем или ранее назначенный из пула.
+			// Назначенный из пула код не меняется при повторном подборе, иначе после трансфера
+			// берется новый код, который снова требует трансфера
 			var resultCodes = unprocessedCodes
-				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
+				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None
+					|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.Changed)
 				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue))
 				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes));
 

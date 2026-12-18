@@ -354,7 +354,9 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			Assert.All(scannedItems, item => Assert.Contains(item, receiptEdoTask.Items));
+			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			Assert.Equal(12, receiptEdoTask.Items.Count);
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
 			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
@@ -429,7 +431,9 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			Assert.All(scannedItems, item => Assert.Contains(item, receiptEdoTask.Items));
+			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			Assert.Equal(3, receiptEdoTask.Items.Count);
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
 			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
@@ -510,12 +514,92 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			Assert.All(scannedItems, item => Assert.Contains(item, receiptEdoTask.Items));
+			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			Assert.Equal(6, receiptEdoTask.Items.Count);
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
 			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
+		[Fact]
+		public async Task OwnNeedsReceiptDistributionDeletesUnusedScans()
+		{
+			var task = CreateTaskWithUnusedScans(false);
+			var scannedItems = task.Items.ToArray();
+			var document = new EdoFiscalDocument { Index = 0 };
+			task.FiscalDocuments.Add(document);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, Array.Empty<int>(), default);
+
+			Assert.Empty(task.Items);
+			Assert.Empty(document.InventPositions);
+			AssertOnlyUnusedItemsDeleted(task, scannedItems);
+			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+		}
+
+		// Код, ранее назначенный из пула, после трансфера остаётся прежним: новый код снова потребовал бы трансфера
+		[Fact]
+		public async Task OwnNeedsReceiptKeepsAssignedPoolCodeOfUnscannedItem()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 1m, 100m, 0m) },
+				Array.Empty<(bool, int)>(),
+				Array.Empty<(int?, int, bool, IEnumerable<int>)>(),
+				Array.Empty<int>());
+			var assignedCode = CreateTrueMarkIdentificationCode(50, CreateNewGtinCode(1), false);
+			var autoItem = new EdoTaskItem
+			{
+				Id = 1,
+				CustomerEdoTask = receiptEdoTask,
+				ProductCode = new AutoTrueMarkProductCode
+				{
+					Id = 1,
+					Problem = ProductCodeProblem.Unscanned,
+					SourceCodeStatus = SourceProductCodeStatus.Changed,
+					ResultCode = assignedCode
+				}
+			};
+			receiptEdoTask.Items.Add(autoItem);
+			UsePoolCodes();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			var position = Assert.Single(mainFiscalDocument.InventPositions);
+			Assert.Same(autoItem, position.EdoTaskItem);
+			Assert.Same(autoItem, Assert.Single(receiptEdoTask.Items));
+			Assert.Same(assignedCode, autoItem.ProductCode.ResultCode);
+			Assert.Empty(_codesPoolProvider.ReceivedCalls());
+		}
+
+		// Отсканированный код, GTIN которого нет в заказе, удаляется из задачи, подходящий код остаётся
+		[Fact]
+		public async Task OwnNeedsReceiptDeletesScannedCodeNotMatchingAnyOrderItem()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 1m, 100m, 0m) },
+				new[] { (false, 3), (false, 1) },
+				Array.Empty<(int?, int, bool, IEnumerable<int>)>(),
+				new[] { 1, 2 });
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var matchingItem = scannedItems[1];
+			UsePoolCodes();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			Assert.Same(matchingItem, Assert.Single(receiptEdoTask.Items));
+			Assert.Same(matchingItem, Assert.Single(mainFiscalDocument.InventPositions).EdoTaskItem);
+			Assert.Same(matchingItem.ProductCode.SourceCode, matchingItem.ProductCode.ResultCode);
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
+			Assert.Empty(_codesPoolProvider.ReceivedCalls());
+		}
+
+		// Для собственных нужд без упаковок отсканированные коды не сохраняются: см. OwnNeedsReceiptDistributionDeletesUnusedScans
 		[Theory]
-		[InlineData(false, false)]
 		[InlineData(false, true)]
 		[InlineData(true, false)]
 		[InlineData(true, true)]
@@ -1105,6 +1189,25 @@ namespace Receipt.Dispatcher.Tests
 			builder.CreateInventPosition(Arg.Any<OrderEntity>(), Arg.Any<OrderItemEntity>())
 				.Returns(call => new UpdInventPosition { AssignedOrderItem = call.ArgAt<OrderItemEntity>(1) });
 			return builder;
+		}
+
+		/// <summary>
+		/// Удалены ровно те исходные элементы, которых больше нет в задаче, а все указанные в чеке остались
+		/// </summary>
+		private void AssertOnlyUnusedItemsDeleted(ReceiptEdoTask receiptEdoTask, IEnumerable<EdoTaskItem> initialItems)
+		{
+			var expectedDeletedItems = initialItems.Where(x => !receiptEdoTask.Items.Contains(x)).OrderBy(x => x.Id).ToArray();
+			var deletedItems = _unitOfWork.ReceivedCalls()
+				.Where(call => call.GetMethodInfo().Name == "DeleteAsync")
+				.Select(call => (EdoTaskItem)call.GetArguments()[0])
+				.OrderBy(x => x.Id)
+				.ToArray();
+
+			Assert.NotEmpty(deletedItems);
+			Assert.Equal(expectedDeletedItems, deletedItems);
+			Assert.All(
+				receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).Where(x => x.EdoTaskItem != null),
+				x => Assert.Contains(x.EdoTaskItem, receiptEdoTask.Items));
 		}
 
 		private ReceiptEdoTask CreateTaskWithUnusedScans(bool grouped)
