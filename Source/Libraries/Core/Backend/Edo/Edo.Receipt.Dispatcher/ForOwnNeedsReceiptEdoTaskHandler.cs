@@ -994,6 +994,66 @@ namespace Edo.Receipt.Dispatcher
 				await _uow.DeleteAsync(unprocessedCode, cancellationToken);
 			}
 
+			await ReturnUnusedCodesToPoolAsync(
+				receiptEdoTask,
+				unprocessedCodes,
+				sourceCodeIdsWithUnavailableOwnCodes,
+				cancellationToken);
+		}
+
+		/// <summary>
+		/// Возвращает в пул отсканированные коды, удалённые из задачи. <br/>
+		/// Не возвращаются коды недействительные, с проблемой, заменённые, уже сохранённые в пул
+		/// и занятые: в этом чеке, в другой строке кодов товара или в упаковке, которую нельзя указать поштучно
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека, из которой неиспользованные элементы уже удалены</param>
+		/// <param name="unusedItems">Элементы, удалённые из задачи</param>
+		/// <param name="sourceCodeIdsWithUnavailableOwnCodes">Id исходных кодов, которые нельзя указать своими кодами</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		private async Task ReturnUnusedCodesToPoolAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IEnumerable<EdoTaskItem> unusedItems,
+			ISet<int> sourceCodeIdsWithUnavailableOwnCodes,
+			CancellationToken cancellationToken)
+		{
+			var taskCodeIds = new HashSet<int>(receiptEdoTask.Items
+				.SelectMany(x => new[] { x.ProductCode.SourceCode, x.ProductCode.ResultCode })
+				.Where(x => x != null)
+				.Select(x => x.Id));
+
+			var productCodes = unusedItems
+				.Select(x => x.ProductCode)
+				.Where(x => x.SourceCode != null
+					&& !x.SourceCode.IsInvalid
+					&& x.Problem == ProductCodeProblem.None
+					&& x.SourceCodeStatus.IsIn(SourceProductCodeStatus.New, SourceProductCodeStatus.Accepted)
+					&& !taskCodeIds.Contains(x.SourceCode.Id)
+					&& !sourceCodeIdsWithUnavailableOwnCodes.Contains(x.SourceCode.Id))
+				.ToList();
+
+			if(!productCodes.Any())
+			{
+				return;
+			}
+
+			var usages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(
+				productCodes.Select(x => x.SourceCode.Id),
+				cancellationToken);
+
+			foreach(var productCode in productCodes)
+			{
+				if(usages.Any(x => x.Code.Id == productCode.SourceCode.Id && x.ProductCodeId != productCode.Id))
+				{
+					continue;
+				}
+
+				await _saveCodesService.SaveCodeToPool(productCode, cancellationToken);
+
+				_logger.LogInformation(
+					"Код {IdentificationCode}, удаленный из задачи {EdoTaskId}, возвращен в пул",
+					productCode.SourceCode.IdentificationCode,
+					receiptEdoTask.Id);
+			}
 		}
 
 		/// <summary>

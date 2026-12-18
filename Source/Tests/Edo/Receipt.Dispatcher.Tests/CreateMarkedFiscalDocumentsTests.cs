@@ -354,10 +354,10 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			// лишние отсканированные коды удалены из задачи и возвращены в пул
 			Assert.Equal(12, receiptEdoTask.Items.Count);
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
-			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 		}
 
 		// Проверка расформирования группы, один групповой код в одной строке заказа: количества в строке заказа
@@ -431,10 +431,10 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			// лишние отсканированные коды удалены из задачи и возвращены в пул
 			Assert.Equal(3, receiptEdoTask.Items.Count);
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
-			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 		}
 
 		// Проверка расформирования группы, два групповых кода в одной строке заказа: количества хватает на два
@@ -514,10 +514,10 @@ namespace Receipt.Dispatcher.Tests
 					.Sum(x => x.Sum),
 				inventPositions.Sum(x => x.Price * x.Quantity - x.DiscountSum));
 
-			// лишние отсканированные коды удалены из задачи, в пул ничего не возвращается
+			// лишние отсканированные коды удалены из задачи и возвращены в пул
 			Assert.Equal(6, receiptEdoTask.Items.Count);
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
-			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 		}
 
 		[Fact]
@@ -533,7 +533,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Empty(task.Items);
 			Assert.Empty(document.InventPositions);
 			AssertOnlyUnusedItemsDeleted(task, scannedItems);
-			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+			AssertDeletedScansReturnedToPool(task, scannedItems);
 		}
 
 		// Код, ранее назначенный из пула, после трансфера остаётся прежним: новый код снова потребовал бы трансфера
@@ -573,7 +573,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Empty(_codesPoolProvider.ReceivedCalls());
 		}
 
-		// Отсканированный код, GTIN которого нет в заказе, удаляется из задачи, подходящий код остаётся
+		// Отсканированный код, GTIN которого нет в заказе, удаляется из задачи и возвращается в пул, подходящий код остаётся
 		[Fact]
 		public async Task OwnNeedsReceiptDeletesScannedCodeNotMatchingAnyOrderItem()
 		{
@@ -595,7 +595,67 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Same(matchingItem, Assert.Single(mainFiscalDocument.InventPositions).EdoTaskItem);
 			Assert.Same(matchingItem.ProductCode.SourceCode, matchingItem.ProductCode.ResultCode);
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
+			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 			Assert.Empty(_codesPoolProvider.ReceivedCalls());
+		}
+
+		// Удалённый из задачи код не возвращается в пул, если он непригоден, уже был в пуле или занят
+		[Theory]
+		[InlineData("defect")]
+		[InlineData("invalid")]
+		[InlineData("savedToPool")]
+		[InlineData("changed")]
+		[InlineData("usedInOtherProductCode")]
+		[InlineData("usedInSameReceipt")]
+		public async Task OwnNeedsReceiptDoesNotReturnUnavailableCodeToPool(string reason)
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 1m, 100m, 0m) },
+				new[] { (false, 1), (false, 3) },
+				Array.Empty<(int?, int, bool, IEnumerable<int>)>(),
+				new[] { 1, 2 });
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var matchingItem = scannedItems[0];
+			var unusedProductCode = scannedItems[1].ProductCode;
+			switch(reason)
+			{
+				case "defect":
+					unusedProductCode.Problem = ProductCodeProblem.Defect;
+					break;
+				case "invalid":
+					unusedProductCode.SourceCode.IsInvalid = true;
+					break;
+				case "savedToPool":
+					unusedProductCode.SourceCodeStatus = SourceProductCodeStatus.SavedToPool;
+					break;
+				case "changed":
+					unusedProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
+					unusedProductCode.ResultCode = CreateTrueMarkIdentificationCode(50, CreateNewGtinCode(3), false);
+					break;
+				case "usedInOtherProductCode":
+					_trueMarkCodeRepository
+						.GetResultCodeUsagesAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
+						.Returns(new[] { new TrueMarkResultCodeUsageNode { Code = unusedProductCode.SourceCode, ProductCodeId = 500 } });
+					break;
+				case "usedInSameReceipt":
+					scannedItems[1].ProductCode = new CarLoadDocumentItemTrueMarkProductCode
+					{
+						Id = 60,
+						SourceCode = matchingItem.ProductCode.SourceCode
+					};
+					break;
+				default:
+					throw new ArgumentOutOfRangeException(nameof(reason));
+			}
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			Assert.Same(matchingItem, Assert.Single(receiptEdoTask.Items));
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
+			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
 		// Для собственных нужд без упаковок отсканированные коды не сохраняются: см. OwnNeedsReceiptDistributionDeletesUnusedScans
@@ -1208,6 +1268,23 @@ namespace Receipt.Dispatcher.Tests
 			Assert.All(
 				receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).Where(x => x.EdoTaskItem != null),
 				x => Assert.Contains(x.EdoTaskItem, receiptEdoTask.Items));
+		}
+
+		/// <summary>
+		/// В пул возвращены ровно коды удалённых из задачи сканов
+		/// </summary>
+		private void AssertDeletedScansReturnedToPool(ReceiptEdoTask receiptEdoTask, IEnumerable<EdoTaskItem> scannedItems)
+		{
+			var deletedProductCodes = scannedItems.Where(x => !receiptEdoTask.Items.Contains(x)).Select(x => x.ProductCode).ToArray();
+			var returnedCodeIds = _trueMarkCodesPool.ReceivedCalls()
+				.Where(call => call.GetMethodInfo().Name == nameof(ITrueMarkCodesPool.PutCodeAsync))
+				.Select(call => (int)call.GetArguments()[0])
+				.OrderBy(x => x)
+				.ToArray();
+
+			Assert.Equal(deletedProductCodes.Select(x => x.SourceCode.Id).OrderBy(x => x).ToArray(), returnedCodeIds);
+			Assert.All(deletedProductCodes, x => Assert.Equal(SourceProductCodeStatus.SavedToPool, x.SourceCodeStatus));
+			Assert.All(deletedProductCodes, x => Assert.Null(x.ResultCode));
 		}
 
 		private ReceiptEdoTask CreateTaskWithUnusedScans(bool grouped)
