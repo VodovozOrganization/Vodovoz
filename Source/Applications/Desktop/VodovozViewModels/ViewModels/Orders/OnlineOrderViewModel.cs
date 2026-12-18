@@ -5,7 +5,9 @@ using System.Linq;
 using System.Text;
 using Autofac;
 using Core.Infrastructure;
+using CustomerNotifications.Contracts;
 using Microsoft.Extensions.Logging;
+using Notifications.Infrastructure;
 using QS.Commands;
 using QS.DomainModel.UoW;
 using QS.Extensions.Observable.Collections.List;
@@ -77,7 +79,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			IOrderOrganizationManager orderOrganizationManager,
 			MangoManager mangoManager,
 			IOnlineOrderStateHandler onlineOrderStateHandler,
-			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository
+			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository,
+			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> customerNotificationPublisher
 			)
 			: base(viewModelContext.UowFactory, commonServices?.InteractiveService, navigation)
 		{
@@ -113,6 +116,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			_lifetimeScope = scope ?? throw new ArgumentNullException(nameof(scope));
 			GtkTabsOpener = gtkTabsOpener ?? throw new ArgumentNullException(nameof(gtkTabsOpener));
 			OrderOrganizationManager = orderOrganizationManager ?? throw new ArgumentNullException(nameof(orderOrganizationManager));
+			CustomerNotificationPublisher = customerNotificationPublisher
+				?? throw new ArgumentNullException(nameof(customerNotificationPublisher));
 		}
 
 		protected virtual void InitializeEntity(IEntityViewModelContext viewModelContext)
@@ -172,6 +177,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		public IExternalCounterpartyMatchingRepository ExternalCounterpartyMatchingRepository { get; }
 		public IDiscountController DiscountController { get; }
 		public IOrderOrganizationManager OrderOrganizationManager { get; }
+		public IOutboxNotificationPublisher<CustomerNotificationDomainEvent> CustomerNotificationPublisher { get; }
 
 		public bool CanShowId => Entity.Id > 0;
 

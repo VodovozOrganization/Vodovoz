@@ -1,5 +1,7 @@
 ﻿using Autofac;
+using CustomerNotifications.Contracts;
 using Microsoft.Extensions.Logging;
+using Notifications.Infrastructure;
 using QS.Navigation;
 using QS.Services;
 using QS.ViewModels.Control.EEVM;
@@ -39,7 +41,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			IOrderOrganizationManager orderOrganizationManager,
 			MangoManager mangoManager,
 			IOnlineOrderStateHandler onlineOrderStateHandler,
-			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository
+			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository,
+			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> customerNotificationPublisher
 		)
 			: base(
 				logger,
@@ -57,7 +60,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				orderOrganizationManager,
 				mangoManager,
 				onlineOrderStateHandler,
-				autoOrderChargeAttemptsRepository
+				autoOrderChargeAttemptsRepository,
+				customerNotificationPublisher
 			)
 		{
 			Initialize();

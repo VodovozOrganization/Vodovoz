@@ -1,10 +1,14 @@
-﻿using System.Linq;
+using System;
+using System.Linq;
 using System.Windows.Input;
+using CustomerNotifications.Contracts;
+using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
 using QS.Tdi;
 using Vodovoz.Core.Domain.Interfaces;
+using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.ViewModels.ViewModels.Common;
 using VodovozBusiness.Nodes;
@@ -62,6 +66,20 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		/// Команда перевода в оплату шаблона автозаказа 
 		/// </summary>
 		public ICommand ToPayTemplateCommand { get; private set; }
+		
+		/// <summary>
+		/// Пуш клиенту о том, что менеджер обработал автозаказ и создал на его основе заказ (ТЗ 6115).
+		/// Вызывается при выставлении заказа по онлайн заказу.
+		/// </summary>
+		public void TryPublishManagerProcessedAutoOrderNotification()
+		{
+			if(!IsTemplateOrder)
+			{
+				return;
+			}
+			
+			TryPublishAutoOrderNotification(CustomerNotificationEventType.ManagerProcessedAutoOrder);
+		}
 		
 		private void CreateArchiveTemplateCommand()
 		{
@@ -139,6 +157,10 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				ShowWarningMessage(toPendingSettingsResult.GetErrorsString(), "Не удалось перевести в ожидание настройки автозаказа");
 			}
+			else
+			{
+				TryPublishAutoOrderNotification(CustomerNotificationEventType.AutoOrderSettingsOpenedByManager);
+			}
 
 			Save();
 		}
@@ -161,8 +183,28 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			{
 				ShowWarningMessage(toPayTemplateResult.GetErrorsString(), "Не удалось перевести в оплату");
 			}
+			else
+			{
+				TryPublishAutoOrderNotification(CustomerNotificationEventType.PaymentOpenedByManager);
+			}
 
 			Save();
+		}
+		
+		/// <summary>
+		/// Публикация пуша клиенту по событию автозаказа (ТЗ 6115).
+		/// Сбой публикации не должен прерывать работу менеджера.
+		/// </summary>
+		private void TryPublishAutoOrderNotification(CustomerNotificationEventType eventType)
+		{
+			try
+			{
+				CustomerNotificationPublisher.TryPublish(UoW, new CustomerNotificationDomainEvent(eventType, Entity.Source, Entity.Id));
+			}
+			catch(Exception ex)
+			{
+				Logger.LogError(ex, "Не удалось отправить пуш {EventType} по онлайн заказу {OnlineOrderId}", eventType, Entity.Id);
+			}
 		}
 		
 		private void GetAutoOrderChargeAttempts()

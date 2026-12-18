@@ -1,11 +1,13 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CustomerNotifications.Contracts;
 using Microsoft.Extensions.Logging;
+using Notifications.Infrastructure;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Employees;
@@ -23,18 +25,21 @@ namespace Vodovoz.Core.Application.Sale
 		private readonly IEmployeeRepository _employeeRepository;
 		private readonly IUnPaidOnlineOrderHandler _unPaidOnlineOrderHandler;
 		private readonly IOnlineOrderStateHandler _onlineOrderStateHandler;
-
+		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _notificationPublisher;
+ 
 		public OnlineOrderTemplateCreator(
 			ILogger<OnlineOrderTemplateCreator> logger, 
 			IEmployeeRepository employeeRepository,
 			IUnPaidOnlineOrderHandler unPaidOnlineOrderHandler,
-			IOnlineOrderStateHandler onlineOrderStateHandler
+			IOnlineOrderStateHandler onlineOrderStateHandler,
+			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> notificationPublisher
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_employeeRepository = employeeRepository ?? throw new ArgumentNullException(nameof(employeeRepository));
 			_unPaidOnlineOrderHandler = unPaidOnlineOrderHandler ?? throw new ArgumentNullException(nameof(unPaidOnlineOrderHandler));
 			_onlineOrderStateHandler = onlineOrderStateHandler ?? throw new ArgumentNullException(nameof(onlineOrderStateHandler));
+			_notificationPublisher = notificationPublisher ?? throw new ArgumentNullException(nameof(notificationPublisher));
 		}
 
 		public async Task<OnlineOrderTemplate> CreateAsync(
@@ -91,9 +96,34 @@ namespace Vodovoz.Core.Application.Sale
 				await _unPaidOnlineOrderHandler.ProcessPostPaymentOnlineOrderWithTemplate(uow, onlineOrder, cancellationToken);
 			}
 			
-			//TODO-6115 отправка уведомления с пушем о подключении автозаказа
+			await TryPublishAutoOrderEnabledNotificationAsync(uow, onlineOrder, cancellationToken);
 
 			return template;
+		}
+
+		private async Task TryPublishAutoOrderEnabledNotificationAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			CancellationToken cancellationToken
+			)
+		{
+			try
+			{
+				var notificationEvent = new CustomerNotificationDomainEvent(
+					CustomerNotificationEventType.AutoOrderEnabled,
+					onlineOrder.Source,
+					onlineOrder.Id);
+				
+				await _notificationPublisher.TryPublishAsync(uow, notificationEvent, cancellationToken);
+			}
+			catch(Exception ex)
+			{
+				_logger.LogError(
+					ex,
+					"Не удалось отправить пуш {EventType} по онлайн заказу {OnlineOrderId}",
+					CustomerNotificationEventType.AutoOrderEnabled,
+					onlineOrder.Id);
+			}
 		}
 
 		private async Task ProcessAdvancePaymentOnlineOrder(
