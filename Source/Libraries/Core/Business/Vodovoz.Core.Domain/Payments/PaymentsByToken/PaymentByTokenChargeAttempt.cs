@@ -28,6 +28,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		private long? _transactionId;
 		private string _errorMessage;
 		private DateTime _createdOn;
+		private DateTime? _paidDate;
 		private int? _employeeInitiatorId;
 
 		/// <summary>
@@ -141,6 +142,16 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		}
 		
 		/// <summary>
+		/// Дата и время оплаты
+		/// </summary>
+		[Display(Name = "Дата и время оплаты")]
+		public virtual DateTime? PaidDate
+		{
+			get => _paidDate;
+			set => SetField(ref _paidDate, value);
+		}
+		
+		/// <summary>
 		/// Идентификатор сотрудника инициатора
 		/// </summary>
 		[Display(Name = "Идентификатор сотрудника инициатора")]
@@ -158,7 +169,8 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			int? employeeId,
 			decimal amount,
 			PaymentByTokenChargeOutcome result,
-			DateTime createdOn)
+			DateTime createdOn,
+			DateTime? paidDate = null)
 		{
 			return new PaymentByTokenChargeAttempt
 			{
@@ -169,7 +181,8 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 				EmployeeInitiatorId = employeeId,
 				Amount = amount,
 				Result = result,
-				CreatedOn = createdOn
+				CreatedOn = createdOn,
+				PaidDate = paidDate
 			};
 		}
 	}

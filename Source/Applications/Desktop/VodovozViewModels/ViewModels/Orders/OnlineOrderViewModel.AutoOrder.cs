@@ -1,11 +1,13 @@
 ﻿using System.Linq;
 using System.Windows.Input;
 using QS.Commands;
+using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
 using QS.Tdi;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.ViewModels.ViewModels.Common;
+using VodovozBusiness.Nodes;
 
 namespace Vodovoz.ViewModels.ViewModels.Orders
 {
@@ -35,6 +37,11 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		/// Время на оплату шаблона автозаказа в минутах
 		/// </summary>
 		public int AutoOrderPayTimeByOperatorMinutes { get; private set; }
+		
+		/// <summary>
+		/// Список попыток списаний по автозаказу
+		/// </summary>
+		public IObservableList<PaymentByTokenChargeAttemptNode> AutoOrderChargeAttempts { get; protected set; }
 
 		/// <summary>
 		/// Команда открытия шаблона автозаказа
@@ -156,6 +163,20 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			}
 
 			Save();
+		}
+		
+		private void GetAutoOrderChargeAttempts()
+		{
+			if(Entity.Id > 0 && IsTemplateOrder)
+			{
+				AutoOrderChargeAttempts = 
+					new ObservableList<PaymentByTokenChargeAttemptNode>(
+						_autoOrderChargeAttemptsRepository.GetPaymentsByTokenChargeAttempts(UoW, Entity.Id));
+				
+				return;
+			}
+
+			AutoOrderChargeAttempts = new ObservableList<PaymentByTokenChargeAttemptNode>();
 		}
 	}
 }

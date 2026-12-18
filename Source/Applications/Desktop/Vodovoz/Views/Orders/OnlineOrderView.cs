@@ -14,6 +14,7 @@ using QS.Views;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Infrastructure;
+using Vodovoz.ViewModels.Journals.JournalNodes.Payments;
 using Vodovoz.ViewModels.ViewModels.Orders;
 using VodovozBusiness.Nodes;
 
@@ -303,6 +304,41 @@ namespace Vodovoz.Views.Orders
 			
 			ybuttonCopyOnlinePaymentNumber.Clicked += OnCopyOnlinePaymentNumberClicked;
 			ybuttonCopyContactPhone.Clicked += OnCopyContactPhoneClicked;
+
+			ConfigureAutoOrderChargeAttemptsWidgets();
+		}
+
+		private void ConfigureAutoOrderChargeAttemptsWidgets()
+		{
+			vboxAutoOrderChargeAttempts.Visible = ViewModel.IsTemplateOrder;
+			
+			autoOrderChargeAttemptsTreeview.ColumnsConfig = FluentColumnsConfig<PaymentsByTokenChargeAttemptsJournalNode>
+				.Create()
+				.AddColumn("Код")
+					.AddNumericRenderer(node => node.Id)
+				.AddColumn("Дата и время")
+					.AddTextRenderer(node => node.CreatedAt.ToString())
+				.AddColumn("Номер попытки")
+					.AddNumericRenderer(node => node.Attempt)
+				.AddColumn("Инициатор")
+					.AddTextRenderer(node => node.InitiatorText)
+				.AddColumn("Сумма")
+					.AddNumericRenderer(node => node.Amount)
+					.Digits(2)
+				.AddColumn("Результат")
+					.AddEnumRenderer(node => node.Result)
+				.AddColumn("Время оплаты")
+					.AddTextRenderer(node => node.PaidDate.ToString())
+				.AddColumn("Информация по отказу")
+					.AddTextRenderer(node => node.DeclineText)
+					.WrapMode(Pango.WrapMode.Word)
+					.WidthChars(350)
+				.AddColumn("Транзакция")
+					.AddTextRenderer(node => node.TransactionId)
+				.AddColumn("")
+				.Finish();
+
+			autoOrderChargeAttemptsTreeview.ItemsDataSource = ViewModel.AutoOrderChargeAttempts;
 		}
 
 		private void ConfigureItemsWidgets()

@@ -18,6 +18,7 @@ using Vodovoz.TempAdapters;
 using Vodovoz.ViewModels.Dialogs.Mango;
 using VodovozBusiness.Controllers;
 using VodovozBusiness.Domain.Orders;
+using VodovozBusiness.EntityRepositories.Payments;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Nodes;
 using VodovozBusiness.Services.Orders;
@@ -49,7 +50,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			MangoManager mangoManager,
 			IPromotionalSetRepository promoSetRepository,
 			IOrderDiscountsController discountsController,
-			IOnlineOrderStateHandler onlineOrderStateHandler
+			IOnlineOrderStateHandler onlineOrderStateHandler,
+			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository
 		)
 			: base(
 				logger,
@@ -66,7 +68,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				discountController,
 				orderOrganizationManager,
 				mangoManager,
-				onlineOrderStateHandler
+				onlineOrderStateHandler,
+				autoOrderChargeAttemptsRepository
 			)
 		{
 			_promoSetRepository = promoSetRepository ?? throw new ArgumentNullException(nameof(promoSetRepository));

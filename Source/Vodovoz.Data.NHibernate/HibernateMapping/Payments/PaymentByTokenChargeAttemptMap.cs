@@ -7,7 +7,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Payments
 	{
 		public PaymentByTokenChargeAttemptMap()
 		{
-			Table("recurrent_payment_charge_attempts");
+			Table("payments_by_token_charge_attempts");
 
 			Id(x => x.Id)
 				.Column("id")
@@ -46,6 +46,9 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Payments
 			Map(x => x.CreatedOn)
 				.Column("created_on")
 				.Not.Nullable();
+			
+			Map(x => x.PaidDate)
+				.Column("paid_date");
 
 			Map(x => x.EmployeeInitiatorId)
 				.Column("employee_initiator_id");

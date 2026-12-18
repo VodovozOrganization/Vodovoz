@@ -8,6 +8,7 @@ using Core.Infrastructure;
 using Microsoft.Extensions.Logging;
 using QS.Commands;
 using QS.DomainModel.UoW;
+using QS.Extensions.Observable.Collections.List;
 using QS.Navigation;
 using QS.Project.Domain;
 using QS.Services;
@@ -15,6 +16,7 @@ using QS.ViewModels;
 using QS.ViewModels.Control.EEVM;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Orders;
@@ -25,11 +27,13 @@ using Vodovoz.TempAdapters;
 using Vodovoz.Validation;
 using Vodovoz.ViewModels.Dialogs.Counterparties;
 using Vodovoz.ViewModels.Dialogs.Mango;
+using Vodovoz.ViewModels.Journals.JournalNodes.Payments;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Client;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Orders;
 using Vodovoz.ViewModels.ViewModels.Counterparty;
 using VodovozBusiness.Controllers;
 using VodovozBusiness.Domain.Orders;
+using VodovozBusiness.EntityRepositories.Payments;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Services.Orders;
 
@@ -46,6 +50,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private readonly DeliveryPointJournalFilterViewModel _deliveryPointJournalFilterViewModel;
 		private readonly MangoManager _mangoManager;
 		private readonly IOnlineOrderStateHandler _onlineOrderStateHandler;
+		private readonly IPaymentByTokenChargeAttemptRepository _autoOrderChargeAttemptsRepository;
 		private readonly ILifetimeScope _lifetimeScope;
 		private readonly Employee _currentEmployee;
 		private readonly ICommonServices _commonServices;
@@ -71,7 +76,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			IDiscountController discountController,
 			IOrderOrganizationManager orderOrganizationManager,
 			MangoManager mangoManager,
-			IOnlineOrderStateHandler onlineOrderStateHandler
+			IOnlineOrderStateHandler onlineOrderStateHandler,
+			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository
 			)
 			: base(viewModelContext.UowFactory, commonServices?.InteractiveService, navigation)
 		{
@@ -98,6 +104,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				deliveryPointJournalFilterViewModel ?? throw new ArgumentNullException(nameof(deliveryPointJournalFilterViewModel));
 			_mangoManager = mangoManager ?? throw new ArgumentNullException(nameof(mangoManager));
 			_onlineOrderStateHandler = onlineOrderStateHandler ?? throw new ArgumentNullException(nameof(onlineOrderStateHandler));
+			_autoOrderChargeAttemptsRepository = autoOrderChargeAttemptsRepository
+				?? throw new ArgumentNullException(nameof(autoOrderChargeAttemptsRepository));
 			DiscountController = discountController ?? throw new ArgumentNullException(nameof(discountController));
 			Logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			ExternalCounterpartyMatchingRepository =
@@ -339,10 +347,11 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			
 			TryValidateOnlineOrder();
 			GetOnlineOrderItems();
+			GetAutoOrderChargeAttempts();
 			ConfigureEntryViewModels();
 			InitializeOperatorComments();
 		}
-		
+
 		private void GetTimers()
 		{
 			_onlineOrderTimers = UoW.GetAll<OnlineOrderTimers>().FirstOrDefault();

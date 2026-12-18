@@ -1,4 +1,6 @@
-﻿namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
+﻿using System;
+
+namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
 	/// Результат попытки списания средств по токену
@@ -11,7 +13,8 @@
 			string reasonCode,
 			string acsUrl,
 			string message,
-			decimal amount)
+			decimal amount,
+			DateTime? paidDate = null)
 		{
 			Outcome = outcome;
 			TransactionId = transactionId;
@@ -19,6 +22,7 @@
 			AcsUrl = acsUrl;
 			Message = message;
 			Amount = amount;
+			PaidDate = paidDate;
 		}
 
 		public PaymentByTokenChargeOutcome Outcome { get; }
@@ -27,15 +31,17 @@
 		public string AcsUrl { get; }
 		public string Message { get; }
 		public decimal Amount { get; }
+		public DateTime? PaidDate { get; }
 
-		public static PaymentByTokenChargeResult Charged(long transactionId, decimal amount)
+		public static PaymentByTokenChargeResult Charged(long transactionId, decimal amount, DateTime paidDate)
 			=> new PaymentByTokenChargeResult(
 				PaymentByTokenChargeOutcome.Charged,
 				transactionId,
 				null,
 				null,
 				null,
-				amount);
+				amount,
+				paidDate);
 
 		public static PaymentByTokenChargeResult Declined(string reasonCode, string message)
 			=> new PaymentByTokenChargeResult(

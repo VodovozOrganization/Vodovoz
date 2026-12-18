@@ -12,6 +12,7 @@ using Vodovoz.TempAdapters;
 using Vodovoz.ViewModels.Dialogs.Mango;
 using VodovozBusiness.Controllers;
 using VodovozBusiness.Domain.Orders;
+using VodovozBusiness.EntityRepositories.Payments;
 using VodovozBusiness.Factories;
 using VodovozBusiness.Services.Orders;
 
@@ -37,7 +38,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			IDiscountController discountController,
 			IOrderOrganizationManager orderOrganizationManager,
 			MangoManager mangoManager,
-			IOnlineOrderStateHandler onlineOrderStateHandler
+			IOnlineOrderStateHandler onlineOrderStateHandler,
+			IPaymentByTokenChargeAttemptRepository autoOrderChargeAttemptsRepository
 		)
 			: base(
 				logger,
@@ -54,7 +56,8 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				discountController,
 				orderOrganizationManager,
 				mangoManager,
-				onlineOrderStateHandler
+				onlineOrderStateHandler,
+				autoOrderChargeAttemptsRepository
 			)
 		{
 			Initialize();

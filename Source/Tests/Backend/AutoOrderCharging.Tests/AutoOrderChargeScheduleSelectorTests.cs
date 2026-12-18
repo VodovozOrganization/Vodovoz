@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Sale;
+using VodovozBusiness.Domain.Orders;
 using Xunit;
 
 namespace AutoOrderCharging.Tests
@@ -27,7 +28,7 @@ namespace AutoOrderCharging.Tests
 				new TestSettings { AttemptsTimeline = timeline });
 
 		private static OnlineOrder CreateOrder(DateTime deliveryDate) =>
-			new OnlineOrder
+			new OnlineOrderV2
 			{
 				Id = 1,
 				DeliveryDate = deliveryDate
