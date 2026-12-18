@@ -23,6 +23,8 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using TrueMark.Codes.Pool;
+using TrueMark.Contracts;
+using TrueMark.Contracts.Responses;
 using TrueMarkApi.Client;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Data.Repositories.Goods;
@@ -47,6 +49,8 @@ namespace Receipt.Dispatcher.Tests
 	{
 		private readonly ITrueMarkCodesPoolCodeProvider _codesPoolProvider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 		private readonly GenericRepositoryFixture<TrueMarkGroupCode> _groupCodeRepository;
+		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository = Substitute.For<ITrueMarkCodeRepository>();
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService = Substitute.For<ITrueMarkCodeHierarchyService>();
 		private readonly ForOwnNeedsReceiptEdoTaskHandler _forOwnNeedsReceiptEdoTaskHandler;
 		private ReceiptTrueMarkCodesPool _trueMarkCodesPool;
 		private ResaleReceiptEdoTaskHandler _resaleReceiptEdoTaskHandler;
@@ -111,7 +115,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -182,7 +186,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 			//Ожидаем 4 строки чека: 3 с групповыми кодами, 1 с индивидуальным
@@ -253,7 +257,7 @@ namespace Receipt.Dispatcher.Tests
 
 			// Act
 
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -325,7 +329,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -400,7 +404,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -478,7 +482,7 @@ namespace Receipt.Dispatcher.Tests
 			// Act
 
 			var scannedItems = receiptEdoTask.Items.ToArray();
-			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, default);
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
 
 			// Assert
 
@@ -535,7 +539,7 @@ namespace Receipt.Dispatcher.Tests
 				var method = typeof(ResaleReceiptEdoTaskHandler).GetMethod("UpdateMarkedFiscalDocuments",
 					System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 				Func<Task> distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler,
-					new object[] { task, document, CancellationToken.None });
+					new object[] { task, document, CreateStatusProvider(task), CancellationToken.None });
 				if(grouped)
 				{
 					await Assert.ThrowsAsync<Edo.Problems.Exception.EdoExceptions.ResaleMissingCodesException>(distribute);
@@ -547,7 +551,7 @@ namespace Receipt.Dispatcher.Tests
 			}
 			else
 			{
-				await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, default);
+				await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, Array.Empty<int>(), default);
 			}
 
 			Assert.Equal(scannedItems, task.Items.ToArray());
@@ -596,7 +600,7 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ITrueMarkCodesPoolCodeProvider>(), Substitute.For<IUpdTransportCodeService>());
 			UpdDocumentBuilderFixture.PrepareForUpd(task);
 
-			await builder.BuildForOwnNeedUpdDocumentAsync(task, default);
+			await builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default);
 
 			Assert.Equal(scans, task.Items.ToArray());
 			Assert.Empty(task.Upd.InventPositions);
@@ -653,13 +657,14 @@ namespace Receipt.Dispatcher.Tests
 
 			if(poolEmpty)
 			{
-				await Assert.ThrowsAsync<EdoCodePoolMissingCodeException>(() => builder.BuildForOwnNeedUpdDocumentAsync(task, default));
+				await Assert.ThrowsAsync<EdoCodePoolMissingCodeException>(
+					() => builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default));
 				Assert.Equal(originalItems, task.Items.ToArray());
 				Assert.Same(source, originalItems[0].ProductCode.SourceCode);
 				Assert.Null(task.Upd);
 				return;
 			}
-			await builder.BuildForOwnNeedUpdDocumentAsync(task, default);
+			await builder.BuildForOwnNeedUpdDocumentAsync(task, Array.Empty<int>(), default);
 
 			Assert.Equal(originalItems, task.Items.ToArray());
 			Assert.Same(source, originalItems[0].ProductCode.SourceCode);
@@ -718,12 +723,12 @@ namespace Receipt.Dispatcher.Tests
 				Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(replacement);
 			var document = new EdoFiscalDocument { Index = 0 };
 			task.FiscalDocuments.Add(document);
-			Func<Task> distribute = () => _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, default);
+			Func<Task> distribute = () => _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(task, document, Array.Empty<int>(), default);
 			if(resale)
 			{
 				var method = typeof(ResaleReceiptEdoTaskHandler).GetMethod("UpdateMarkedFiscalDocuments",
 					System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-				distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler, new object[] { task, document, CancellationToken.None });
+				distribute = () => (Task)method.Invoke(_resaleReceiptEdoTaskHandler, new object[] { task, document, CreateStatusProvider(task), CancellationToken.None });
 			}
 			if(resale && !hasCheckCode)
 			{
@@ -777,19 +782,13 @@ namespace Receipt.Dispatcher.Tests
 			var repository = Substitute.For<ITrueMarkCodeRepository>();
 			repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 				.Returns(call => Task.FromResult(_groupCodeRepository.Data.First(x => x.Id == (int)call[0])));
-			var factory = Substitute.For<IUnitOfWorkFactory>();
-			var registrar = new EdoProblemRegistrar(_unitOfWork, factory,
-				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
-				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
-				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
+			UseGroupCodesInActiveDocuments(repository);
 			var pool = Substitute.For<ITrueMarkCodesPool>();
-			var handler = new Edo.Documents.ForResaleDocumentEdoTaskHandler(_unitOfWork, repository,
-				Substitute.For<ITrueMarkCodesValidator>(), new TransferRequestCreator(Substitute.For<IEdoRepository>()),
-				pool, CreateUpdDocumentBuilderForResale(), registrar, Substitute.For<IPublishEndpoint>(),
-				new UpdTransportCodeService(_unitOfWork, Substitute.For<ITrueMarkCodeHierarchyService>()));
+			var handler = CreateForResaleDocumentEdoTaskHandler(repository, pool);
 			var method = typeof(Edo.Documents.ForResaleDocumentEdoTaskHandler).GetMethod("CreateUpdDocument",
 				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-			Func<Task> distribute = () => (Task)method.Invoke(handler, new object[] { task, CancellationToken.None });
+			var reconciliations = Array.Empty<Edo.Common.Aggregation.TrueMarkAggregateCodeReconciliation>();
+			Func<Task> distribute = () => (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None });
 			if(!completeGroup && string.IsNullOrEmpty(checkCode))
 			{
 				await Assert.ThrowsAsync<Edo.Problems.Exception.EdoExceptions.ResaleMissingCodesOnFillInventPositionsException>(distribute);
@@ -813,6 +812,290 @@ namespace Receipt.Dispatcher.Tests
 			}
 			Assert.Equal(items, task.Items.ToArray());
 			Assert.Empty(pool.ReceivedCalls());
+		}
+
+		[Fact]
+		public async Task ReceiptGroupInActiveDocumentOfAnotherTaskGoesAsCodesFromPool()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 3m, 100m, 0m) },
+				new[] { (false, 1), (false, 1), (false, 1) },
+				new (int?, int, bool, IEnumerable<int>)[] { (null, 1, false, new[] { 1, 2 }) },
+				new[] { 1, 2, 3 });
+			var groupCode = _groupCodeRepository.Data.Single();
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var singleBottle = scannedItems[2].ProductCode.SourceCode;
+			UseGroupCodesInActiveDocuments(_trueMarkCodeRepository, (groupCode.Id, 77));
+			var poolCodes = UsePoolCodes();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			var positions = receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).ToArray();
+			Assert.All(positions, x => Assert.Null(x.GroupCode));
+			Assert.Equal(3m, positions.Sum(x => x.Quantity));
+			Assert.Equal(2, poolCodes.Count);
+			Assert.Equal(poolCodes, scannedItems.Take(2).Select(x => x.ProductCode.ResultCode));
+			Assert.Same(singleBottle, scannedItems[2].ProductCode.ResultCode);
+			Assert.Equal(scannedItems, receiptEdoTask.Items.ToArray());
+		}
+
+		[Fact]
+		public async Task ResaleUpdGroupInActiveDocumentOfAnotherTaskThrowsCodeDuplicatedWithoutLinkChanges()
+		{
+			var receipt = CreateTaskWithUnusedScans(true);
+			((OrderItemEntityFixture)receipt.FormalEdoRequest.Order.OrderItems.Single()).SetPrice(100);
+			var task = new DocumentEdoTask { DocumentType = EdoDocumentType.UPD, FormalEdoRequest = receipt.FormalEdoRequest };
+			foreach(var item in receipt.Items)
+			{
+				task.Items.Add(item);
+			}
+			var groupCode = _groupCodeRepository.Data.Single();
+			var bottles = task.Items.Select(x => x.ProductCode.SourceCode).ToArray();
+			var repository = Substitute.For<ITrueMarkCodeRepository>();
+			repository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
+				.Returns(call => Task.FromResult(_groupCodeRepository.Data.First(x => x.Id == (int)call[0])));
+			UseGroupCodesInActiveDocuments(repository, (groupCode.Id, 77));
+			var pool = Substitute.For<ITrueMarkCodesPool>();
+			var handler = CreateForResaleDocumentEdoTaskHandler(repository, pool);
+			var method = typeof(Edo.Documents.ForResaleDocumentEdoTaskHandler).GetMethod("CreateUpdDocument",
+				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+			var reconciliations = Array.Empty<Edo.Common.Aggregation.TrueMarkAggregateCodeReconciliation>();
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => (Task)method.Invoke(handler, new object[] { task, reconciliations, CancellationToken.None }));
+
+			Assert.Equal($"Упаковка {groupCode.IdentificationCode} указана в документе задачи 77", exception.Message);
+			Assert.Null(task.Upd);
+			Assert.All(bottles, x => Assert.Equal(groupCode.Id, x.ParentGroupCodeId));
+			Assert.Empty(pool.ReceivedCalls());
+		}
+
+		[Fact]
+		public async Task OwnNeedsReceiptGroupWithBottleOfAnotherOrderGoesAsCodesFromPool()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 6m, 100m, 0m) },
+				Enumerable.Repeat((false, 1), 6),
+				new (int?, int, bool, IEnumerable<int>)[] { (null, 1, false, new[] { 1, 2, 3, 4, 5, 6 }) },
+				new[] { 1, 2, 3, 4, 5, 6 });
+			var groupCode = _groupCodeRepository.Data.Single();
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var bottles = scannedItems.Select(x => x.ProductCode.SourceCode).ToArray();
+			foreach(var bottle in bottles)
+			{
+				bottle.CheckCodeValue = null;
+			}
+			UseCodeInOtherOrder(bottles[2], groupCode, _otherOrderId);
+			var poolCodes = UsePoolCodes();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await InvokePrivateAsync(_forOwnNeedsReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, Array.Empty<int>());
+
+			var positions = receiptEdoTask.FiscalDocuments.SelectMany(x => x.InventPositions).ToArray();
+			Assert.Equal(6, positions.Length);
+			Assert.All(positions, x => Assert.Null(x.GroupCode));
+			Assert.All(positions, x => Assert.Contains(poolCodes, code => ReferenceEquals(code, x.EdoTaskItem.ProductCode.ResultCode)));
+			Assert.Equal(scannedItems, receiptEdoTask.Items.ToArray());
+			Assert.Equal(ProductCodeProblem.Duplicate, scannedItems[2].ProductCode.Problem);
+			await _trueMarkCodeHierarchyService.Received(1).DisaggregateRelatedCodesAsync(
+				_unitOfWork,
+				Arg.Is<TrueMarkAnyCode>(x => x.IsTrueMarkGroupCode && x.TrueMarkGroupCode == groupCode),
+				Arg.Any<CancellationToken>());
+		}
+
+		[Fact]
+		public async Task OwnNeedsReceiptBottleWithoutCheckCodeOutsideGroupIsReplacedFromPoolInSameTaskItem()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 1m, 100m, 0m) },
+				new[] { (false, 1) },
+				Array.Empty<(int?, int, bool, IEnumerable<int>)>(),
+				new[] { 1 });
+			var scannedItem = receiptEdoTask.Items.Single();
+			scannedItem.ProductCode.SourceCode.CheckCodeValue = null;
+			var poolCodes = UsePoolCodes();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			var position = Assert.Single(mainFiscalDocument.InventPositions);
+			Assert.Same(scannedItem, position.EdoTaskItem);
+			Assert.Same(scannedItem, Assert.Single(receiptEdoTask.Items));
+			Assert.Contains(poolCodes, code => ReferenceEquals(code, scannedItem.ProductCode.ResultCode));
+			Assert.Equal(SourceProductCodeStatus.Changed, scannedItem.ProductCode.SourceCodeStatus);
+		}
+
+		[Fact]
+		public async Task ResaleReceiptTaskCodeUsedInOtherOrderThrowsCodeDuplicatedWithoutLinkChanges()
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[] { (new[] { 1, 2 }, new[] { 1, 2 }, true) },
+				new[] { (1, 6m, 100m, 0m) },
+				Enumerable.Repeat((false, 1), 6),
+				new (int?, int, bool, IEnumerable<int>)[] { (null, 1, false, new[] { 1, 2, 3, 4, 5, 6 }) },
+				new[] { 1, 2, 3, 4, 5, 6 });
+			var groupCode = _groupCodeRepository.Data.Single();
+			var bottles = receiptEdoTask.Items.Select(x => x.ProductCode.SourceCode).ToArray();
+			UseCodeInOtherOrder(bottles[2], groupCode, _otherOrderId);
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, CreateStatusProvider(receiptEdoTask)));
+
+			Assert.Contains(bottles[2].IdentificationCode, exception.Message);
+			Assert.Contains(_otherOrderId.ToString(), exception.Message);
+			Assert.Empty(mainFiscalDocument.InventPositions);
+			Assert.All(receiptEdoTask.Items, x => Assert.Null(x.ProductCode.ResultCode));
+			Assert.All(bottles, x => Assert.Equal(groupCode.Id, x.ParentGroupCodeId));
+			await _trueMarkCodeHierarchyService.DidNotReceiveWithAnyArgs().DisaggregateRelatedCodesAsync(default, default, default);
+		}
+
+		[Fact]
+		public async Task ResaleReceiptGroupWithBottleOfAnotherOrderThrowsCodeDuplicatedWithoutCodeAndLinkChanges()
+		{
+			var receiptEdoTask = CreateTaskWithUnusedScans(true);
+			((OrderItemEntityFixture)receiptEdoTask.FormalEdoRequest.Order.OrderItems.Single()).SetPrice(100);
+			var groupCode = _groupCodeRepository.Data.Single();
+			var items = receiptEdoTask.Items.ToArray();
+			var bottles = items.Select(x => x.ProductCode.SourceCode).ToArray();
+			// Итоговый код бутылки уже другой: проверяется он, а занятый исходный код остаётся в упаковке
+			var resultCode = new TrueMarkIdentificationCode
+			{
+				Id = 50,
+				Gtin = bottles[0].Gtin,
+				SerialNumber = "result",
+				RawCode = "result-raw",
+				CheckCodeValue = "check"
+			};
+			items[0].ProductCode.ResultCode = resultCode;
+			UseCodeInOtherOrder(bottles[0], groupCode, _otherOrderId);
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0, ReceiptEdoTask = receiptEdoTask };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(
+				() => InvokePrivateAsync(_resaleReceiptEdoTaskHandler, "PrepareFiscalDocuments", receiptEdoTask, CreateStatusProvider(receiptEdoTask)));
+
+			Assert.Equal(
+				$"Упаковка {groupCode.IdentificationCode}: бутылка {bottles[0].IdentificationCode} использована в заказе {_otherOrderId}",
+				exception.Message);
+			Assert.DoesNotContain(mainFiscalDocument.InventPositions, x => x.EdoTaskItem != null || x.GroupCode != null);
+			Assert.Equal(items, receiptEdoTask.Items);
+			Assert.Same(resultCode, items[0].ProductCode.ResultCode);
+			Assert.Null(items[1].ProductCode.ResultCode);
+			Assert.All(bottles, x => Assert.Equal(groupCode.Id, x.ParentGroupCodeId));
+			await _trueMarkCodeHierarchyService.DidNotReceiveWithAnyArgs().DisaggregateRelatedCodesAsync(default, default, default);
+		}
+
+		private const int _otherOrderId = 77;
+
+		/// <summary>
+		/// Бутылка использована в другом заказе: проверяемый код занят, упаковка над ней - тоже
+		/// </summary>
+		private void UseCodeInOtherOrder(TrueMarkIdentificationCode bottle, TrueMarkGroupCode groupCode, int orderId)
+		{
+			var usage = new TrueMarkResultCodeUsageNode { Code = bottle, OrderId = orderId, ProductCodeId = 500 };
+
+			// Коды сравниваются по Id: Equals кода сравнивает RawCode, а в тестовых кодах он не заполнен
+			_trueMarkCodeHierarchyService
+				.GetCodesUsageInOtherOrdersAsync(
+					Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(codes => codes.Any(x => x.Id == bottle.Id)),
+					Arg.Any<int>(),
+					Arg.Any<CancellationToken>())
+				.Returns(new Dictionary<int, TrueMarkResultCodeUsageNode> { { bottle.Id, usage } });
+
+			_trueMarkCodeHierarchyService
+				.GetAggregateCodesWithBottlesInOtherOrdersAsync(
+					Arg.Any<IUnitOfWork>(),
+					Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(codes => codes.Any(x => x.ParentGroupCodeId == groupCode.Id)),
+					Arg.Any<int>(),
+					Arg.Any<CancellationToken>())
+				.Returns(new[] { new TrueMarkAggregateCodeWithBottleInOtherOrder(groupCode, usage) });
+		}
+
+		/// <summary>
+		/// Пул выдаёт новый код с криптохвостом по запрошенному GTIN
+		/// </summary>
+		private List<TrueMarkIdentificationCode> UsePoolCodes()
+		{
+			var poolCodes = new List<TrueMarkIdentificationCode>();
+
+			_codesPoolProvider
+				.TakeValidCodeAsync(Arg.Any<ITrueMarkCodesPool>(), Arg.Any<GtinEntity>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+				.Returns(call =>
+				{
+					var code = new TrueMarkIdentificationCode
+					{
+						Id = 100 + poolCodes.Count,
+						Gtin = call.ArgAt<GtinEntity>(1).GtinNumber,
+						SerialNumber = $"pool-{poolCodes.Count}",
+						RawCode = $"pool-raw-{poolCodes.Count}",
+						CheckCodeValue = "check"
+					};
+					poolCodes.Add(code);
+					return Task.FromResult(code);
+				});
+
+			return poolCodes;
+		}
+
+		private static Task InvokePrivateAsync(object handler, string methodName, ReceiptEdoTask receiptEdoTask, object argument)
+		{
+			var method = handler.GetType().GetMethod(methodName,
+				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+			return (Task)method.Invoke(handler, new object[] { receiptEdoTask, argument, CancellationToken.None });
+		}
+
+		private static EdoTaskItemTrueMarkStatusProvider CreateStatusProvider(ReceiptEdoTask receiptEdoTask)
+		{
+			var trueMarkApi = Substitute.For<ITrueMarkApiClient>();
+			trueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+				.Returns(new ProductInstancesInfoResponse { InstanceStatuses = new List<ProductInstanceStatus>() });
+
+			return new EdoTaskItemTrueMarkStatusProvider(receiptEdoTask, trueMarkApi);
+		}
+
+		private Edo.Documents.ForResaleDocumentEdoTaskHandler CreateForResaleDocumentEdoTaskHandler(
+			ITrueMarkCodeRepository repository,
+			ITrueMarkCodesPool pool)
+		{
+			var factory = Substitute.For<IUnitOfWorkFactory>();
+			var registrar = new EdoProblemRegistrar(_unitOfWork, factory,
+				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
+				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
+				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
+			// Коды без родителей: корень кода - сам код
+			var transportHierarchyService = Substitute.For<ITrueMarkCodeHierarchyService>();
+			transportHierarchyService.GetParentGroupCode(Arg.Any<IUnitOfWork>(), Arg.Any<TrueMarkAnyCode>())
+				.Returns(call => call.ArgAt<TrueMarkAnyCode>(1));
+
+			return new Edo.Documents.ForResaleDocumentEdoTaskHandler(
+				Substitute.For<ILogger<Edo.Documents.ForResaleDocumentEdoTaskHandler>>(), _unitOfWork, repository,
+				Substitute.For<ITrueMarkCodesValidator>(), new TransferRequestCreator(Substitute.For<IEdoRepository>()),
+				pool, CreateUpdDocumentBuilderForResale(), registrar, Substitute.For<IPublishEndpoint>(),
+				new UpdTransportCodeService(
+					Substitute.For<ILogger<UpdTransportCodeService>>(),
+					_unitOfWork,
+					transportHierarchyService),
+				Substitute.For<ITrueMarkCodeHierarchyService>());
+		}
+
+		private static void UseGroupCodesInActiveDocuments(
+			ITrueMarkCodeRepository repository,
+			params (int GroupCodeId, int EdoTaskId)[] usages)
+		{
+			repository.GetGroupCodesInActiveEdoDocumentsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+				.Returns(Task.FromResult<IReadOnlyCollection<GroupCodeInEdoDocumentNode>>(usages
+					.Select(x => new GroupCodeInEdoDocumentNode { GroupCodeId = x.GroupCodeId, EdoTaskId = x.EdoTaskId })
+					.ToList()));
 		}
 
 		private static IUpdDocumentBuilder CreateUpdDocumentBuilderForResale()
@@ -1095,20 +1378,23 @@ namespace Receipt.Dispatcher.Tests
 			var edoReceiptSettings = Substitute.For<IEdoReceiptSettings>();
 			edoReceiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			var localCodesValidator = CreateTrueMarkTaskCodesValidatorFixture(edoRepository, Substitute.For<INomenclatureRepository>(), Substitute.For<IEdoSettings>(), Substitute.For<ITrueMarkApiClient>());
-			var trueMarkCodeRepository = Substitute.For<ITrueMarkCodeRepository>();
+			var trueMarkCodeRepository = _trueMarkCodeRepository;
 			trueMarkCodeRepository
 				.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 				.Returns(callInfo => Task.FromResult(
 					_groupCodeRepository.Data.FirstOrDefault(x => x.Id == (int)callInfo[0])));
+			UseGroupCodesInActiveDocuments(trueMarkCodeRepository);
 			var bus = Substitute.For<IBus>();
-			var trueMarkCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
+			var trueMarkCodeService = _trueMarkCodeHierarchyService;
 			var edoCancellationService = new EdoCancellationService(
 				Substitute.For<ILogger<EdoCancellationService>>(),
 				unitOfWork,
 				Substitute.For<IEdoCancellationValidator>(),
 				edoProblemRegistrar,
 				trueMarkCodeService,
-				Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>());
+				Substitute.For<TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus>>(),
+				Substitute.For<IEdoRepository>(),
+				Substitute.For<IEdoSettings>());
 			_trueMarkCodesPool = Substitute.For<ReceiptTrueMarkCodesPool>(unitOfWork);
 			var saveCodesService = new SaveCodesService(
 				Substitute.For<ILogger<SaveCodesService>>(),
@@ -1119,7 +1405,7 @@ namespace Receipt.Dispatcher.Tests
 				edoTaskTrueMarkCodeCheckerFactory, transferRequestCreator,
 				localCodesValidator, localCodesValidator, edoReceiptSettings,
 				Substitute.For<IEdoOrderContactProvider>(), saveCodesService,
-				Substitute.For<IOrganizationSettings>(), trueMarkCodeRepository, bus, edoCancellationService);
+				Substitute.For<IOrganizationSettings>(), trueMarkCodeRepository, bus, edoCancellationService, trueMarkCodeService);
 
 			return new ForOwnNeedsReceiptEdoTaskHandler(
 				logger,

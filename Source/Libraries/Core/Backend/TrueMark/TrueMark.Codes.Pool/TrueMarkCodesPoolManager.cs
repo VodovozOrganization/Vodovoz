@@ -20,6 +20,9 @@ namespace TrueMark.Codes.Pool
 	{
 		private const string _poolTableName = "true_mark_codes_pool_new";
 
+		// Регулярное выражение для поиска непробельных символов
+		private const string _nonWhitespacePattern = @"\S";
+
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly IEdoSettings _edoSettings;
 
@@ -180,11 +183,12 @@ namespace TrueMark.Codes.Pool
 			return query;
 		}
 
+		/// <inheritdoc/>
 		public IDictionary<string, long> GetTotalCountByGtin()
 		{
 			using(var uow = CreateUow())
 			{
-				var query = GetTotalCountByGtinQuery(uow);
+				var query = GetCountsByGtinQuery(uow);
 				var objects = query.List<object[]>();
 				var result = objects
 					.Where(x => !string.IsNullOrWhiteSpace((string)x[0]))
@@ -193,29 +197,33 @@ namespace TrueMark.Codes.Pool
 			}
 		}
 
-		public async Task<IDictionary<string, long>> GetTotalCountByGtinAsync(CancellationToken cancellationToken)
+		/// <inheritdoc/>
+		public async Task<IDictionary<string, (long Total, long ForReceipts)>> GetCountsByGtinAsync(CancellationToken cancellationToken)
 		{
 			using(var uow = CreateUow())
 			{
-				var query = GetTotalCountByGtinQuery(uow);
+				var query = GetCountsByGtinQuery(uow);
 				var objects = await query.ListAsync<object[]>(cancellationToken);
 				var result = objects
 					.Where(x => !string.IsNullOrWhiteSpace((string)x[0]))
-					.ToDictionary(x => (string)x[0], x => (long)x[1]);
+					.ToDictionary(x => (string)x[0], x => ((long)x[1], (long)x[2]));
 				return result;
 			}
 		}
 
-		private IQuery GetTotalCountByGtinQuery(IUnitOfWork uow)
+		private IQuery GetCountsByGtinQuery(IUnitOfWork uow)
 		{
 			var sql = $@"
 					SELECT
 						pool.gtin,
-						Count(pool.code_id)
+						Count(pool.code_id),
+						Count(CASE WHEN code.check_code_value REGEXP :nonWhitespacePattern THEN pool.code_id END)
 					FROM {_poolTableName} pool
+					LEFT JOIN true_mark_identification_code code ON code.id = pool.code_id
 					GROUP BY pool.gtin
 					;";
-			var query = uow.Session.CreateSQLQuery(sql);
+			var query = uow.Session.CreateSQLQuery(sql)
+				.SetParameter("nonWhitespacePattern", _nonWhitespacePattern);
 			return query;
 		}
 

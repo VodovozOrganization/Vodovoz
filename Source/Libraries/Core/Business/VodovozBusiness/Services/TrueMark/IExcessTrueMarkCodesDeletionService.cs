@@ -15,7 +15,7 @@ namespace VodovozBusiness.Services.TrueMark
 		/// <returns>Доступно ли удаление лишних кодов.</returns>
 		bool CanDelete(OrderEdoTask task);
 
-		/// <summary>Возвращает выбранные коды в пул и удаляет элементы задачи без фиксации транзакции.</summary>
+		/// <summary>Возвращает выбранные коды в пул, удаляет их упаковки и паллеты и удаляет элементы задачи без фиксации транзакции</summary>
 		/// <param name="uow">UOW.</param>
 		/// <param name="taskId">Номер задачи выбранного документа.</param>
 		/// <param name="productCodeIds">Идентификаторы выбранных кодов товаров.</param>

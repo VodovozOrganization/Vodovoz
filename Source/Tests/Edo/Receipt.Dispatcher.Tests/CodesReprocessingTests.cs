@@ -90,7 +90,9 @@ namespace Receipt.Dispatcher.Tests
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
 			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
-				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus));
+				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus),
+				Substitute.For<IEdoRepository>(),
+				Substitute.For<IEdoSettings>());
 			var receiptSettings = Substitute.For<IEdoReceiptSettings>();
 			receiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			_receiptHandler = new ForOwnNeedsReceiptEdoTaskHandler(
@@ -102,7 +104,7 @@ namespace Receipt.Dispatcher.Tests
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
-				_validator, new TransferRequestCreator(repository), _bus, cancellation);
+				_validator, new TransferRequestCreator(repository), _bus, cancellation, Substitute.For<ITrueMarkCodeHierarchyService>());
 		}
 
 		[Theory]

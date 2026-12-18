@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Data.Bindings.Collections.Generic;
@@ -1019,14 +1019,17 @@ namespace Vodovoz.Domain.Orders
 				}
 			}
 
-			// Запрещаем сохранение заказа в ДВ, если по форме оплаты требуется чек, а у организации нет кассового аппарата
+			// Запрещаем сохранение заказа в ДВ, если по заказу требуется чек (есть сумма к оплате), а у организации нет кассового аппарата
 			if(IsSendingReceiptExpectedByPaymentType
+				&& OrderSum > 0
 				&& !(PaymentType == PaymentType.PaidOnline && PaymentByCardFrom == null)
 				&& Contract?.Organization != null
 				&& !Contract.Organization.CashBoxId.HasValue)
 			{
+				var orderTitle = Id > 0 ? $"заказ №{Id}" : "заказ";
+
 				yield return new ValidationResult(
-					"Невозможно сохранить заказ.\n" +
+					$"Невозможно сохранить {orderTitle}.\n" +
 					$"К нашей организации '{Contract.Organization.Name}' не привязан кассовый аппарат.\n" +
 					"Измените в заказе форму оплаты, нашу организацию или настройку «Работает через организацию» в карточке контрагента",
 					new[] { nameof(Contract.Organization) });
@@ -2334,8 +2337,7 @@ namespace Vodovoz.Domain.Orders
 		/// <param name="proSet">Промонабор (промонабор)</param>
 		public virtual bool CanAddPromotionalSet(
 			PromotionalSet proSet,
-			IFreeLoaderChecker freeLoaderChecker,
-			IPromotionalSetRepository promotionalSetRepository)
+			IFreeLoaderChecker freeLoaderChecker)
 		{
 			if(PromotionalSets.Any(x => x.PromotionalSetForNewClients && proSet.PromotionalSetForNewClients))
 			{
@@ -2345,39 +2347,56 @@ namespace Vodovoz.Domain.Orders
 				return false;
 			}
 
-			if(SelfDelivery)
+			if(!proSet.PromotionalSetForNewClients)
 			{
 				return true;
 			}
 
-			if(proSet.PromotionalSetForNewClients
-				&& freeLoaderChecker.CheckFreeLoaderOrderByNaturalClientToOfficeOrStore(UoW, SelfDelivery, Client, DeliveryPoint))
+			var phoneNumbers = new List<string>();
+
+			if(Client != null)
 			{
-				var message = "По этому адресу уже была ранее отгрузка промонабора на другое физ.лицо.";
-				InteractiveService.ShowMessage(ImportanceLevel.Warning, message);
+				phoneNumbers.AddRange(Client.Phones.Select(x => x.DigitsNumber));
+			}
+
+			if(DeliveryPoint != null)
+			{
+				phoneNumbers.AddRange(DeliveryPoint.Phones.Select(x => x.DigitsNumber));
+			}
+
+			if(ContactPhone != null)
+			{
+				phoneNumbers.Add(ContactPhone.DigitsNumber);
+			}
+
+			var freeLoaderCheckResult = freeLoaderChecker.CheckFreeLoaderOrder(new FreeLoaderCheckRequest
+			{
+				UnitOfWork = UoW,
+				OrderId = Id,
+				IsSelfDelivery = SelfDelivery,
+				DeliveryPoint = DeliveryPoint,
+				PhoneNumbers = phoneNumbers
+			});
+
+			if(freeLoaderCheckResult.IsSuccess)
+			{
+				return true;
+			}
+
+			var errorsString = freeLoaderCheckResult.GetErrorsString();
+
+			if(!freeLoaderChecker.CanOverride(freeLoaderCheckResult))
+			{
+				InteractiveService.ShowMessage(ImportanceLevel.Warning, errorsString);
+
 				return false;
 			}
 
-			var proSetDict = promotionalSetRepository.GetPromotionalSetsAndCorrespondingOrdersForDeliveryPoint(UoW, this);
+			var message =
+				$"{errorsString}" +
+				$"{Environment.NewLine}Продолжить добавление промонабора?";
 
-			if(!proSet.PromotionalSetForNewClients | !proSetDict.Any())
-			{
-				return true;
-			}
-
-			var address = string.Join(", ", DeliveryPoint.City, DeliveryPoint.Street, DeliveryPoint.Building, DeliveryPoint.Room);
-			var sb = new StringBuilder(
-				$"Для адреса \"{address}\", найдены схожие точки доставки, на которые уже создавались заказы с промо-наборами:\n");
-			foreach(var d in proSetDict) {
-				var proSetTitle = UoW.GetById<PromotionalSet>(d.Key).ShortTitle;
-				var orders = string.Join(
-					" ,",
-					UoW.GetById<Order>(d.Value).Select(o => o.Title)
-				);
-				sb.AppendLine($"– {proSetTitle}: {orders}");
-			}
-			sb.AppendLine($"Вы уверены, что хотите добавить \"{proSet.Title}\"");
-			return InteractiveService.Question(sb.ToString());
+			return InteractiveService.Question(message);
 		}
 
 		private CounterpartyContract CreateServiceContractAddMasterNomenclature(
