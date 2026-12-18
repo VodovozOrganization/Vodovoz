@@ -52,6 +52,7 @@ namespace Mindbox.CounterpartySender
 					{
 					var unitOfWorkFactory = scope.ServiceProvider.GetRequiredService<IUnitOfWorkFactory>();
 					var enqueuer = scope.ServiceProvider.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
+					var stateBuilder = scope.ServiceProvider.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
 
 					using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Постановка онлайн-заказов в очередь Mindbox"))
 					{
@@ -69,6 +70,31 @@ namespace Mindbox.CounterpartySender
 
 					foreach(var order in orders)
 					{
+						if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent
+							&& !string.IsNullOrWhiteSpace(order.MindboxState.MindboxSnapshot))
+						{
+							var snapshot = MindboxOnlineOrderStateComparer.DeserializeSnapshot(
+								order.MindboxState.MindboxSnapshot);
+
+							if(snapshot != null
+								&& string.Equals(snapshot.Status, "Canceled", StringComparison.OrdinalIgnoreCase)
+								&& order.Orders.Any()
+								&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled))
+							{
+								continue;
+							}
+
+							if(snapshot != null)
+							{
+								var current = stateBuilder.BuildState(order);
+
+								if(!MindboxOnlineOrderStateComparer.HasChanges(snapshot, current))
+								{
+									continue;
+								}
+							}
+						}
+
 						await enqueuer.EnqueueAsync(
 							unitOfWork,
 							order,

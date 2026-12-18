@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 
 namespace Mindbox.Library.Services
 {
@@ -75,6 +76,26 @@ namespace Mindbox.Library.Services
 		public static bool HasChanges(MindboxOnlineOrderState snapshot, MindboxOnlineOrderState current)
 		{
 			return HasCompositionChanges(snapshot, current) || HasStatusChanges(snapshot, current);
+		}
+
+		/// <summary>
+		/// Восстанавливает снимок состояния онлайн-заказа
+		/// </summary>
+		public static MindboxOnlineOrderState DeserializeSnapshot(string snapshot)
+		{
+			if(string.IsNullOrWhiteSpace(snapshot))
+			{
+				return null;
+			}
+
+			try
+			{
+				return JsonSerializer.Deserialize<MindboxOnlineOrderState>(snapshot);
+			}
+			catch(JsonException)
+			{
+				return null;
+			}
 		}
 
 		/// <summary>
