@@ -6,6 +6,7 @@ using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
+using Edo.Problems.Exception.Sources;
 using Edo.Problems.Validation;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -325,6 +326,7 @@ namespace Edo.Receipt.Dispatcher
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			await _uow.SaveAsync(receiptEdoTask, cancellationToken: cancellationToken);
 
 			var sendReceiptMessage = new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTask.Id };
@@ -461,6 +463,7 @@ namespace Edo.Receipt.Dispatcher
 					);
 
 					receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Transfering;
+					SolveMissingCodeInPoolProblem(receiptEdoTask);
 					
 					TryRecalculateOrderVat(receiptEdoTask);
 
@@ -501,6 +504,7 @@ namespace Edo.Receipt.Dispatcher
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			
 			TryRecalculateOrderVat(receiptEdoTask);
 			
@@ -509,6 +513,21 @@ namespace Edo.Receipt.Dispatcher
 			var sendReceiptMessage = new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTask.Id };
 			await _publishEndpoint.Publish(sendReceiptMessage);
 			await _uow.CommitAsync(cancellationToken);
+		}
+
+		/// <summary>
+		/// Закрывает проблему нехватки кодов в пуле, когда все коды чека подобраны. <br/>
+		/// Сохраняется вместе с задачей: при откате обработки проблема остаётся активной
+		/// </summary>
+		private void SolveMissingCodeInPoolProblem(ReceiptEdoTask receiptEdoTask)
+		{
+			_edoProblemRegistrar.SolveExceptionProblem<MissingCodeInPool>(receiptEdoTask);
+
+			if(receiptEdoTask.Status == EdoTaskStatus.Problem
+				&& receiptEdoTask.Problems.All(x => x.State == TaskProblemState.Solved))
+			{
+				receiptEdoTask.Status = EdoTaskStatus.InProgress;
+			}
 		}
 
 		/// <summary>
