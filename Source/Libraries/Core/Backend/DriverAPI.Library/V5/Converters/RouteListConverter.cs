@@ -60,9 +60,7 @@ namespace DriverAPI.Library.V5.Converters
 					.Where(rla => rla.Status == RouteListItemStatus.Completed
 						&& rla.Order.PaymentType == Vodovoz.Domain.Client.PaymentType.Cash)
 					.Sum(rla => rla.Order.OrderSum);
-				var changeAmount = routeList.Status == RouteListStatus.Closed
-					? routeList.GetCashChangesForOrders().Values.Sum()
-					: 0m;
+				var changeAmount = routeList.GetCashChangesForOrders().Values.Sum();
 
 				result.CompletedRouteList = new CompletedRouteListDto()
 				{
