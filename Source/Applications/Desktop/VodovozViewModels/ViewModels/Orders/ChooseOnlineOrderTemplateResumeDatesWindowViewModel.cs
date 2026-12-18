@@ -65,7 +65,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private void GenerateResumeDates()
 		{
 			var resumeDatesText = new List<(DateTime, string)>();
-			Result<IEnumerable<DateTime>> datesResult = null;
+			Result<IReadOnlyList<DateTime>> datesResult = null;
 			var now = DateTime.Now;
 
 			if(_template.Schedule.ScheduleType == TemplateDeliveryScheduleType.Weekly)

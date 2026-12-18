@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -528,7 +528,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 			(TemplateDeliveryScheduleData DeliverySchedule, DeliveryScheduleData DeliveryInterval, int DeliveryPointId) deliveryScheduleData,
 			DateTime requestTime)
 		{
-			Result<IEnumerable<DateTime>> datesResult = null;
+			Result<IReadOnlyList<DateTime>> datesResult = null;
 			var schedule = deliveryScheduleData.DeliverySchedule.ToTemplateDeliveryScheduleDto();
 
 			if(schedule.Type == CustomerTemplateDeliveryScheduleType.Weekly)

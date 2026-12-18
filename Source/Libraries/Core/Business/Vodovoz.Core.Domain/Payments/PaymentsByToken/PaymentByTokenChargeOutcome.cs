@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 {
 	/// <summary>
@@ -8,21 +10,25 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		/// <summary>
 		/// Списание успешно
 		/// </summary>
+		[Display(Name = "Успешное списание")]
 		Charged,
 
 		/// <summary>
 		/// Отказ
 		/// </summary>
+		[Display(Name = "Отказ")]
 		Declined,
 
 		/// <summary>
 		/// Требуется 3-D Secure аутентификация держателем карты
 		/// </summary>
+		[Display(Name = "Требуется аутентификация")]
 		ThreeDsRequired,
 
 		/// <summary>
 		/// Техническая ошибка (сервис недоступен, таймаут и т.п.)
 		/// </summary>
+		[Display(Name = "ехническая ошибка")]
 		TechnicalError
 	}
 }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using DateTimeHelpers;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Results;
@@ -41,7 +40,7 @@ namespace Vodovoz.Core.Application.Sale
 			return GetNearestWeeklyDeliveryDate(firstDateTime.Value, repeatEveryWeeks.Value);
 		}
 		
-		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+		public IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(
 			TemplateDeliveryScheduleType scheduleType,
 			DateTime? firstDateTime,
 			int? repeatEveryWeeks,
@@ -67,7 +66,7 @@ namespace Vodovoz.Core.Application.Sale
 				);
 		}
 
-		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+		public IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(
 			DateTime firstDateTime,
 			int repeatEveryWeeks
 			)
@@ -77,7 +76,7 @@ namespace Vodovoz.Core.Application.Sale
 			return GenerateWeeklyNextDeliveryDates(repeatEveryWeeks, startDate, countDates);
 		}
 
-		public IEnumerable<DateTime> GetTemplateNextDeliveryDates(int dayOfMonth)
+		public IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(int dayOfMonth)
 		{
 			var firstDate = GetNearestMonthlyDeliveryDate(DateTime.Today, dayOfMonth);
 			var dates = GenerateMonthlyNextDeliveryDates(
@@ -89,7 +88,7 @@ namespace Vodovoz.Core.Application.Sale
 			return dates;
 		}
 
-		public Result<IEnumerable<DateTime>> GetDatesForResumeTemplate(
+		public Result<IReadOnlyList<DateTime>> GetDatesForResumeTemplate(
 			IUnitOfWork uow,
 			DayOfWeek dayOfWeek,
 			DateTime requestTime,
@@ -103,7 +102,7 @@ namespace Vodovoz.Core.Application.Sale
 
 			if(startDateResult.IsFailure)
 			{
-				return Result.Failure<IEnumerable<DateTime>>(startDateResult.Errors);
+				return Result.Failure<IReadOnlyList<DateTime>>(startDateResult.Errors);
 			}
 
 			var startDate = startDateResult.Value;
@@ -114,10 +113,10 @@ namespace Vodovoz.Core.Application.Sale
 				dates.Add(date);
 			}
 			
-			return Result.Success(dates.AsEnumerable());
+			return Result.Success<IReadOnlyList<DateTime>>(dates);
 		}
 
-		public Result<IEnumerable<DateTime>> GetDatesForResumeTemplate(
+		public Result<IReadOnlyList<DateTime>> GetDatesForResumeTemplate(
 			IUnitOfWork uow,
 			int dayOfMonth,
 			DateTime requestTime,
@@ -130,7 +129,7 @@ namespace Vodovoz.Core.Application.Sale
 
 			if(!_deliveryScheduleChecker.IsDeliveryIntervalAvailable(uow, firstDate.DayOfWeek, deliveryPointId, deliveryScheduleId))
 			{
-				return Result.Failure<IEnumerable<DateTime>>(
+				return Result.Failure<IReadOnlyList<DateTime>>(
 					OnlineOrderTemplateApiErrors.OrderTemplateIntervalUnavailable);
 			}
 			
@@ -221,7 +220,7 @@ namespace Vodovoz.Core.Application.Sale
 			return ResolveMonthlyDate(year, month, dayOfMonth);
 		}
 		
-		private IEnumerable<DateTime> GenerateWeeklyNextDeliveryDates(
+		private IReadOnlyList<DateTime> GenerateWeeklyNextDeliveryDates(
 			int repeatEveryWeeks,
 			DateTime startDate,
 			int countDates
@@ -238,7 +237,7 @@ namespace Vodovoz.Core.Application.Sale
 			return dates;
 		}
 		
-		private IEnumerable<DateTime> GenerateMonthlyNextDeliveryDates(
+		private IReadOnlyList<DateTime> GenerateMonthlyNextDeliveryDates(
 			int dayOfMonth,
 			DateTime firstDate,
 			int countDates

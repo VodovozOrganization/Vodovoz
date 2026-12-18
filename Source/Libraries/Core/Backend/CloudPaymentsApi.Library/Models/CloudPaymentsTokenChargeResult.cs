@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+﻿using System;
 
 namespace CloudPaymentsApi.Library.Models
 {
@@ -51,5 +51,10 @@ namespace CloudPaymentsApi.Library.Models
 		/// Тип карты (Visa, MasterCard, Мир и т.д.)
 		/// </summary>
 		public string CardType { get; set; }
+		
+		/// <summary>
+		/// Дата и время создания транзакции
+		/// </summary>
+		public DateTime CreatedDateIso { get; set; }
 	}
 }

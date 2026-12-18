@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using CustomerOrders.Contracts.V8.Sale.Templates;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Goods;
 using VodovozBusiness.Domain.Sale;
@@ -16,6 +17,11 @@ namespace CustomerOrdersApi.Library.V8.Dto.Templates
 		/// </summary>
 		public OrderTemplateInfoDto TemplateInfo { get; set; }
 
+		/// <summary>
+		/// Последний отказ по списаниям <see cref="CloudPaymentsDecline"/>
+		/// </summary>
+		public CloudPaymentsDecline LastDecline { get; set; }
+		
 		/// <summary>
 		/// Данные по доставке из шаблона <see cref="TemplateDeliveryScheduleData"/>
 		/// </summary>

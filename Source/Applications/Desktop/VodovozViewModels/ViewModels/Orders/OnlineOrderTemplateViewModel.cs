@@ -651,6 +651,12 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			Entity.SelfDeliveryGeoGroupId = null;
 			Entity.ExternalCounterpartyId = null;
 			Entity.LogisticsRequirements = null;
+
+			var nextDeliveries = _templateDeliveryDateGenerator.GetTemplateNextDeliveryDates(
+				DeliveryScheduleType,
+				FirstDeliveryDate,
+				SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
+				SelectedDayOfMonth);
 			
 			Entity.Schedule = TemplateDeliveryScheduleData.Create(
 				DeliveryScheduleType,
@@ -658,7 +664,10 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				SelectedWeekday,
 				SelectedRepeatEveryWeeks?.RepeatEveryWeeks,
 				FirstDeliveryDate,
+				nextDeliveries[0],
+				nextDeliveries[1],
 				SelectedDayOfMonth);
+			
 			Entity.Comment = Comment;
 			Entity.Trifle = Trifle;
 			Entity.BottlesReturn = BottlesReturn;

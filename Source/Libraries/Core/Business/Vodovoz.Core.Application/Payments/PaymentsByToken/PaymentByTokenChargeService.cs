@@ -161,7 +161,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 						model.TransactionId,
 						model.Amount);
 
-					return PaymentByTokenChargeResult.Charged(model.TransactionId, model.Amount);
+					return PaymentByTokenChargeResult.Charged(model.TransactionId, model.Amount, model.CreatedDateIso);
 				}
 
 				if(model.Status == CloudPaymentsTransactionStatus.Declined

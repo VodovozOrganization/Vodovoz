@@ -37,7 +37,6 @@ namespace CustomerOrdersApi.Library.V7.Factories
 			PromotionalSet promotionalSet = null;
 			Nomenclature nomenclature = null;
 			
-			//TODO-5967 продумать момент, если придут кривые идентификаторы и тогда обе сущности могут быть null и упадет в проверке на применимость скидки
 			switch(orderedCartItem.ItemType)
 			{
 				case SaleItemType.PromoSet:

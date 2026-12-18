@@ -2,6 +2,7 @@
 using Gtk;
 using QS.Navigation;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Orders;
+using Vodovoz.ViewModels.Journals.JournalViewModels.Payments;
 using Vodovoz.ViewModels.Journals.JournalViewModels.Sale;
 
 namespace Vodovoz.MainMenu.JournalsMenu.Orders
@@ -38,6 +39,9 @@ namespace Vodovoz.MainMenu.JournalsMenu.Orders
 			onlineOrdersSourcesMenu.Add(
 				_concreteMenuItemCreator.CreateMenuItem(
 					"Журнал действий над автозаказами", OnOnlineOrderTemplatesStatusChangedPressed));
+			onlineOrdersSourcesMenu.Add(
+				_concreteMenuItemCreator.CreateMenuItem(
+					"Журнал списаний по автозаказам", OnPaymentsByTokenChargeAttemptsPressed));
 			
 			return onlineOrdersSourcesMenuItem;
 		}
@@ -71,6 +75,17 @@ namespace Vodovoz.MainMenu.JournalsMenu.Orders
 		private void OnOnlineOrderTemplatesStatusChangedPressed(object sender, ButtonPressEventArgs e)
 		{
 			Startup.MainWin.NavigationManager.OpenViewModel<OnlineOrderTemplatesStatusChangedJournalViewModel>(
+				null, OpenPageOptions.IgnoreHash);
+		}
+		
+		/// <summary>
+		/// Журнал списаний по автозаказам
+		/// </summary>
+		/// <param name="sender"></param>
+		/// <param name="e"></param>
+		private void OnPaymentsByTokenChargeAttemptsPressed(object sender, ButtonPressEventArgs e)
+		{
+			Startup.MainWin.NavigationManager.OpenViewModel<PaymentsByTokenChargeAttemptsJournalViewModel>(
 				null, OpenPageOptions.IgnoreHash);
 		}
 	}

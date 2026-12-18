@@ -24,6 +24,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Payments
 
 			Map(x => x.ClientMessage)
 				.Column("client_message")
+				.Not.Nullable()
 				.Length(500);
 		}
 	}

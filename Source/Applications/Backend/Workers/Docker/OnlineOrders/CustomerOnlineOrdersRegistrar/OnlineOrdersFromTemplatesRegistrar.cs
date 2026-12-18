@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CustomerOnlineOrdersRegistrar.Configs;
@@ -40,7 +40,7 @@ namespace CustomerOnlineOrdersRegistrar
 				
 				if(DateTime.Now.Hour < 12)
 				{
-					return;
+					continue;
 				}
 				
 				_logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);

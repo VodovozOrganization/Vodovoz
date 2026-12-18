@@ -351,8 +351,7 @@ namespace Vodovoz.Core.Application.Sale
 
 			if(saleItem.Nomenclature is null)
 			{
-				throw new InvalidOperationException(
-					"Что-то пошло не так, при применении скидки должна быть заполнена номенклатура, если это не промонабор");
+				return Result.Failure(DiscountErrors.DiscountForItemNotAllowed);
 			}
 
 			return (

@@ -31,7 +31,7 @@ namespace VodovozBusiness.Services.Sale
 		/// <param name="repeatEveryWeeks">Периодичность в неделях(раз в неделю, раз в две, три и т.д.)</param>
 		/// <param name="dayOfMonth">Число месяца</param>
 		/// <returns></returns>
-		IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+		IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(
 			TemplateDeliveryScheduleType scheduleType,
 			DateTime? firstDateTime,
 			int? repeatEveryWeeks,
@@ -44,7 +44,7 @@ namespace VodovozBusiness.Services.Sale
 		/// <param name="firstDateTime">Первая дата доставки</param>
 		/// <param name="repeatEveryWeeks">Периодичность в неделях(раз в неделю, раз в две, три и т.д.)</param>
 		/// <returns></returns>
-		IEnumerable<DateTime> GetTemplateNextDeliveryDates(
+		IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(
 			DateTime firstDateTime,
 			int repeatEveryWeeks
 		);
@@ -54,7 +54,7 @@ namespace VodovozBusiness.Services.Sale
 		/// </summary>
 		/// <param name="dayOfMonth">Число месяца</param>
 		/// <returns></returns>
-		IEnumerable<DateTime> GetTemplateNextDeliveryDates(int dayOfMonth);
+		IReadOnlyList<DateTime> GetTemplateNextDeliveryDates(int dayOfMonth);
 
 		/// <summary>
 		/// Получить ближайшие даты по дню недели несмотря на периодичность. Для эндпойнта GetOrderTemplateResumeDates
@@ -65,7 +65,7 @@ namespace VodovozBusiness.Services.Sale
 		/// <param name="deliveryPointId">Идентификатор ТД</param>
 		/// <param name="deliveryScheduleId">Идентификатор интервала доставки</param>
 		/// <returns></returns>
-		Result<IEnumerable<DateTime>> GetDatesForResumeTemplate(
+		Result<IReadOnlyList<DateTime>> GetDatesForResumeTemplate(
 			IUnitOfWork uow,
 			DayOfWeek dayOfWeek,
 			DateTime requestTime,
@@ -82,7 +82,7 @@ namespace VodovozBusiness.Services.Sale
 		/// <param name="deliveryPointId">Идентификатор ТД</param>
 		/// <param name="deliveryScheduleId">Идентификатор интервала доставки</param>
 		/// <returns></returns>
-		Result<IEnumerable<DateTime>> GetDatesForResumeTemplate(
+		Result<IReadOnlyList<DateTime>> GetDatesForResumeTemplate(
 			IUnitOfWork uow,
 			int dayOfMonth,
 			DateTime requestTime,

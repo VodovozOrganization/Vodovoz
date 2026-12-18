@@ -468,6 +468,7 @@
     <Compile Include="JournalColumnsConfigs\OnlineOrdersTemplatesArchivingReasonsJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\OnlineOrderTemplatesJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\OnlineOrderTemplatesStatusChangedJournalViewModelRegistrar.cs" />
+    <Compile Include="JournalColumnsConfigs\PaymentsByTokenChargeAttemptsJournalViewModelRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\ProfitCategoriesJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\RegradingOfGoodsTemplateJournalRegistrar.cs" />
     <Compile Include="JournalColumnsConfigs\ServiceDistrictsSetJournalRegistrar.cs" />
