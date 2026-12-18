@@ -1,13 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Mindbox.Library.Contracts;
 using Mindbox.Library.Services;
 using NHibernate.Linq;
 using QS.DomainModel.UoW;
@@ -56,8 +53,6 @@ namespace Mindbox.CounterpartySender
 					var unitOfWorkFactory = scope.ServiceProvider.GetRequiredService<IUnitOfWorkFactory>();
 					var enqueuer = scope.ServiceProvider.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
 					var stateBuilder = scope.ServiceProvider.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
-					var bus = scope.ServiceProvider.GetRequiredService<IBus>();
-					var queuedMessages = new List<MindboxOnlineOrderSyncMessage>();
 
 					using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Постановка онлайн-заказов в очередь Mindbox"))
 					{
@@ -105,27 +100,11 @@ namespace Mindbox.CounterpartySender
 							order,
 							order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
 							stoppingToken).ConfigureAwait(false);
-
-						if(order.MindboxTransactionId.HasValue)
-						{
-							queuedMessages.Add(new MindboxOnlineOrderSyncMessage
-							{
-								OnlineOrderId = order.Id,
-								TransactionId = order.MindboxTransactionId.Value
-							});
-						}
 					}
 
 					if(orders.Count > 0)
 					{
 						await unitOfWork.CommitAsync(stoppingToken).ConfigureAwait(false);
-					}
-
-					// Сообщения через outbox иногда не доходят до RabbitMQ.
-					// После успешного commit дублируем публикацию напрямую; consumer идемпотентен по transactionId.
-					foreach(var message in queuedMessages)
-					{
-						await bus.Publish(message, stoppingToken).ConfigureAwait(false);
 					}
 					}
 					}
