@@ -118,7 +118,8 @@ namespace DriverAPI.Library.V7.Services
 				_routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeListId),
 				specialConditionsToAccept,
 				permittedDistance,
-				lastSelectedAddress?.NextAddressId);
+				lastSelectedAddress?.NextAddressId,
+				useRoomTypeDisplayName: true);
 		}
 
 		public async Task<IEnumerable<RouteListDto>> GetRouteLists(int[] routeListsIds, CancellationToken cancellationToken = default)
@@ -154,7 +155,8 @@ namespace DriverAPI.Library.V7.Services
 						_routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeList.Id),
 						spectiaConditionsToAccept,
 						permittedDistance,
-						lastSelectedAddress?.NextAddressId);
+						lastSelectedAddress?.NextAddressId,
+						useRoomTypeDisplayName: true);
 
 					routeLists.Add(routeListDto);
 				}
@@ -176,10 +178,10 @@ namespace DriverAPI.Library.V7.Services
 				return Result.Failure<IEnumerable<int>>(Vodovoz.Errors.Employees.DriverErrors.NotFound);
 			}
 
-			return Result.Success(_routeListRepository.GetDriverRouteListsIds(
+			return Result.Success(_routeListRepository.GetDriverRouteListsIdsInStatuses(
 				_unitOfWork,
 				driver,
-				RouteListStatus.EnRoute));
+				new[] { RouteListStatus.EnRoute, RouteListStatus.OnClosing }));
 		}
 
 		public Result RegisterCoordinateForRouteListItem(int routeListAddressId, decimal latitude, decimal longitude, DateTime actionTime, int driverId)

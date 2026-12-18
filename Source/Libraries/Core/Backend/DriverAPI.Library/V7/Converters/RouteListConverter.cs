@@ -44,8 +44,9 @@ namespace DriverAPI.Library.V7.Converters
 		/// <param name="specialConditionsToAccept"></param>
 		/// <param name="permittedDistance">Разрешенное расстояние от ERP</param>
 		/// <param name="lastSelectedAddressId">Последний выбранный следующим для доставки адрес МЛ</param>
-		/// <returns></returns>
-		public RouteListDto ConvertToAPIRouteList(RouteList routeList, IEnumerable<KeyValuePair<string, int>> itemsToReturn, IEnumerable<KeyValuePair<int, string>> specialConditionsToAccept, int permittedDistance, int? lastSelectedAddressId = null)
+		/// <param name="useRoomTypeDisplayName">Использовать отображаемое название типа помещения</param>
+		/// <returns>Данные маршрутного листа</returns>
+		public RouteListDto ConvertToAPIRouteList(RouteList routeList, IEnumerable<KeyValuePair<string, int>> itemsToReturn, IEnumerable<KeyValuePair<int, string>> specialConditionsToAccept, int permittedDistance, int? lastSelectedAddressId = null, bool useRoomTypeDisplayName = false)
 		{
 			var result = new RouteListDto
 			{
@@ -59,15 +60,24 @@ namespace DriverAPI.Library.V7.Converters
 				var fullBottlesToReturn = routeList.ObservableDeliveryFreeBalanceOperations
 					.Where(x => x.Nomenclature.IsWater19L)
 					.Sum(x => x.Amount);
+				var cashMoney = routeList.Addresses
+					.Where(rla => rla.Status == RouteListItemStatus.Completed
+						&& rla.Order.PaymentType == Vodovoz.Domain.Client.PaymentType.Cash)
+					.Sum(rla => rla.Order.OrderSum);
+				var changeAmount = routeList.Status == RouteListStatus.Closed
+					? routeList.GetCashChangesForOrders().Values.Sum()
+					: 0m;
 
 				result.CompletedRouteList = new CompletedRouteListDto
 				{
 					RouteListId = routeList.Id,
 					RouteListStatus = _routeListStatusConverter.ConvertToAPIRouteListStatus(routeList.Status),
-					CashMoney = routeList.Addresses
-						.Where(rla => rla.Status == RouteListItemStatus.Completed
-							&& rla.Order.PaymentType == Vodovoz.Domain.Client.PaymentType.Cash)
-						.Sum(rla => rla.Order.OrderSum),
+					RouteListComment = routeList.Status is RouteListStatus.Delivered or RouteListStatus.OnClosing
+						? routeList.ClosingComment
+						: null,
+					CashMoney = cashMoney,
+					ChangeAmount = changeAmount,
+					MoneyForCashbox = cashMoney + changeAmount,
 					TerminalCardMoney = routeList.Addresses
 						.Where(rla => rla.Status == RouteListItemStatus.Completed
 							&& rla.Order.PaymentType == Vodovoz.Domain.Client.PaymentType.Terminal
@@ -96,7 +106,7 @@ namespace DriverAPI.Library.V7.Converters
 
 					foreach(var address in routeList.Addresses.OrderBy(address => address.IndexInRoute))
 					{
-						routelistAddresses.Add(ConvertToAPIRouteListAddress(address));
+						routelistAddresses.Add(ConvertToAPIRouteListAddress(address, useRoomTypeDisplayName));
 					}
 
 					result.IncompletedRouteList = new IncompletedRouteListDto()
@@ -122,7 +132,7 @@ namespace DriverAPI.Library.V7.Converters
 			return result;
 		}
 
-		private RouteListAddressDto ConvertToAPIRouteListAddress(RouteListItem routeListAddress)
+		private RouteListAddressDto ConvertToAPIRouteListAddress(RouteListItem routeListAddress, bool useRoomTypeDisplayName)
 		{
 			return new RouteListAddressDto()
 			{
@@ -131,7 +141,7 @@ namespace DriverAPI.Library.V7.Converters
 				DeliveryIntervalStart = routeListAddress.Order.DeliveryDate + routeListAddress.Order.DeliverySchedule.From ?? DateTime.MinValue,
 				DeliveryIntervalEnd = routeListAddress.Order.DeliveryDate + routeListAddress.Order.DeliverySchedule.To ?? DateTime.MinValue,
 				OrderId = routeListAddress.Order.Id,
-				Address = _deliveryPointConverter.ExtractAPIAddressFromDeliveryPoint(routeListAddress.Order.DeliveryPoint)
+				Address = _deliveryPointConverter.ExtractAPIAddressFromDeliveryPoint(routeListAddress.Order.DeliveryPoint, useRoomTypeDisplayName)
 			};
 		}
 
