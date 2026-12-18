@@ -1,3 +1,4 @@
+using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ namespace DiadocApi
 					logging.AddNLogWeb();
 					logging.AddConfiguration(hostBuilderContext.Configuration.GetSection("NLog"));
 				})
+				.UseServiceProviderFactory(new AutofacServiceProviderFactory())
 				.ConfigureWebHostDefaults(webBuilder => webBuilder.UseStartup<Startup>());
 	}
 }

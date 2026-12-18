@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using Autofac.Extensions.DependencyInjection;
 using DiadocApi.Sdk;
 using DiadocApi.Sdk.Auth;
 using DiadocApi.CryptoPro;
@@ -33,6 +34,7 @@ namespace Edo.Diadoc.Worker
 
 		public static IHostBuilder CreateHostBuilder(string[] args) =>
 			Host.CreateDefaultBuilder(args)
+				.UseServiceProviderFactory(new AutofacServiceProviderFactory())
 				.ConfigureServices((hostContext, services) =>
 				{
 					services
