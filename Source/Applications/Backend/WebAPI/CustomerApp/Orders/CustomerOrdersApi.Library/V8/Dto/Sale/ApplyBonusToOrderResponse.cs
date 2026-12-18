@@ -18,7 +18,7 @@ namespace CustomerOrdersApi.Library.V8.Dto.Sale
 		public decimal OrderSumBeforeBonuses { get; set; }
 
 		/// <summary>
-		/// Итог к оплате
+		/// Итог к оплате с учетом списанных бонусов
 		/// </summary>
 		public decimal OrderSum { get; set; }
 
