@@ -366,7 +366,7 @@ namespace Vodovoz.Core.Application.Sale
 			int? archivingReasonId = null
 		)
 		{
-			var changed = GetStatusChangedEvent(uow, templateId);
+			var changed = GetStatusChangedEvent(uow, templateId, statusChangedType);
 
 			if(changed is null)
 			{
@@ -391,23 +391,25 @@ namespace Vodovoz.Core.Application.Sale
 		{
 			var changed = await _templateStatusChangedRepository.GetAsync(
 					uow,
-					x => x.TemplateId == templateId,
+					x => x.TemplateId == templateId
+						&& x.Type == statusChangedType,
 					cancellationToken: cancellationToken)
 				;
 			
 			return changed.Value.FirstOrDefault();
 		}
 		
-		//храним только последнее событие
 		private OnlineOrderTemplateStatusChanged GetStatusChangedEvent(
 			IUnitOfWork uow,
-			int templateId
+			int templateId,
+			OnlineOrderTemplateStatusChangedType statusChangedType
 		)
 		{
 			var changed = _templateStatusChangedRepository.Get(
 					uow,
-					x => x.TemplateId == templateId)
-				;
+					x => x.TemplateId == templateId
+						&& x.Type == statusChangedType
+					);
 			
 			return changed.FirstOrDefault();
 		}
