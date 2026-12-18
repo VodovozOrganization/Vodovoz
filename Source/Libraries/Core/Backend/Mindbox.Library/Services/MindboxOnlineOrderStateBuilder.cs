@@ -8,6 +8,7 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 using Vodovoz.Settings.Nomenclature;
+using VodovozBusiness.Converters;
 using VodovozBusiness.Extensions;
 
 namespace Mindbox.Library.Services
@@ -17,6 +18,8 @@ namespace Mindbox.Library.Services
 	{
 		private const string DefaultLineStatus = "Created";
 		private const string CanceledStatus = "Canceled";
+
+		private static readonly IExternalOrderStatusConverter OrderStatusConverter = new ExternalOrderStatusConverter();
 
 		private readonly IMindboxSettings _settings;
 		private readonly INomenclatureSettings _nomenclatureSettings;
@@ -269,11 +272,11 @@ namespace Mindbox.Library.Services
 
 			if(onlineOrder.Orders != null && onlineOrder.Orders.Count > 0)
 			{
-				var orderStatusName = onlineOrder.Orders
+				var orderStatus = onlineOrder.Orders
 					.OrderByDescending(order => order.Id)
 					.First()
-					.OrderStatus
-					.ToString();
+					.OrderStatus;
+				var orderStatusName = OrderStatusConverter.ConvertOrderStatus(orderStatus).ToString();
 
 				if(mapping.TryGetValue(orderStatusName, out var orderStatusValue))
 				{
@@ -491,7 +494,7 @@ namespace Mindbox.Library.Services
 		private string ResolveStatus(Order order)
 		{
 			var mapping = GetMapping();
-			var orderStatusName = order.OrderStatus.ToString();
+			var orderStatusName = OrderStatusConverter.ConvertOrderStatus(order.OrderStatus).ToString();
 
 			if(mapping.TryGetValue(orderStatusName, out var orderStatusValue))
 			{

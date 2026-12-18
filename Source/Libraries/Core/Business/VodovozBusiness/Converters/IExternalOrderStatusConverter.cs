@@ -1,8 +1,7 @@
-﻿using Vodovoz.Core.Data.Orders;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 
-namespace CustomerOrdersApi.Library.Converters
+namespace VodovozBusiness.Converters
 {
 	public interface IExternalOrderStatusConverter
 	{

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CustomerOrdersApi.Library.Config;
-using CustomerOrdersApi.Library.Converters;
+using VodovozBusiness.Converters;
 using CustomerOrdersApi.Library.V8.Dto.Orders;
 using CustomerOrdersApi.Library.V8.Services;
 using Microsoft.Extensions.Options;
