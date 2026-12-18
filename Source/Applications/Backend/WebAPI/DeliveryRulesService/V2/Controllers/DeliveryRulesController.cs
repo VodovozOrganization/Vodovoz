@@ -1,20 +1,22 @@
-﻿using System;
+﻿using DeliveryRulesService.Cache;
+using DeliveryRulesService.Constants;
+using DeliveryRulesService.Factories;
+using DeliveryRulesService.Options;
+using DeliveryRulesService.V2.DTO;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NetTopologySuite.Geometries;
+using QS.DomainModel.Entity;
+using QS.DomainModel.UoW;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using DeliveryRulesService.Cache;
-using DeliveryRulesService.Constants;
-using DeliveryRulesService.Factories;
-using DeliveryRulesService.V2.DTO;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using NetTopologySuite.Geometries;
-using QS.DomainModel.Entity;
-using QS.DomainModel.UoW;
 using Vodovoz.Core.Application.Orders.Delivery;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Logistic;
@@ -46,6 +48,7 @@ namespace DeliveryRulesService.V2.Controllers
 		private readonly ICartItemFactory _cartItemFactory;
 		private readonly IInfoMessageFactory _infoMessageFactory;
 		private readonly IGeneralSettings _generalSettings;
+		private readonly IOptionsSnapshot<DeliveryRulesOptions> _apiOptions;
 		private readonly DeliverySchedule _fastDeliverySchedule;
 		private readonly INamedDomainObject _paidDeliveryNomenclature;
 
@@ -61,7 +64,8 @@ namespace DeliveryRulesService.V2.Controllers
 			IDeliveryRulesHandler deliveryRulesHandler,
 			ICartItemFactory cartItemFactory,
 			IInfoMessageFactory infoMessageFactory,
-			IGeneralSettings generalSettings) : base(logger)
+			IGeneralSettings generalSettings,
+			IOptionsSnapshot<DeliveryRulesOptions> apiOptions) : base(logger)
 		{
 			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
 			_deliveryRepository = deliveryRepository ?? throw new ArgumentNullException(nameof(deliveryRepository));
@@ -76,7 +80,7 @@ namespace DeliveryRulesService.V2.Controllers
 			_cartItemFactory = cartItemFactory ?? throw new ArgumentNullException(nameof(cartItemFactory));
 			_infoMessageFactory = infoMessageFactory ?? throw new ArgumentNullException(nameof(infoMessageFactory));
 			_generalSettings = generalSettings ?? throw new ArgumentNullException(nameof(generalSettings));
-
+			_apiOptions = apiOptions ?? throw new ArgumentNullException(nameof(apiOptions));
 			using var uow = _uowFactory.CreateWithoutRoot("Получение графика быстрой доставки");
 			_fastDeliverySchedule = uow.GetById<DeliverySchedule>(deliveryRulesSettings.FastDeliveryScheduleId);
 			_paidDeliveryNomenclature = _nomenclatureRepository.GetNamedNomenclatureNode(uow, _nomenclatureSettings.PaidDeliveryNomenclatureId);
@@ -104,13 +108,13 @@ namespace DeliveryRulesService.V2.Controllers
 				}
 
 				var fastDeliveryAllowed = await CheckIfFastDeliveryAllowedAsync(
-					uow, 
-					request.Latitude, 
-					request.Longitude, 
-					result.TariffZoneId, 
-					request.SaleItems,
-					cancellationToken
-				);
+						uow,
+						request.Latitude,
+						request.Longitude,
+						result.District,
+						request.SaleItems,
+						cancellationToken
+					);
 
 				if(!_deliveryRulesSettings.IsStoppedOnlineDeliveriesToday && fastDeliveryAllowed)
 				{
@@ -258,7 +262,7 @@ namespace DeliveryRulesService.V2.Controllers
 			return (null, deliveryRules);
 		}
 
-		private async Task<(int? TariffZoneId, ExtendedDeliveryRulesDto DeliveryInfo)> ExecuteGetExtendedRulesByDistrict(
+		private async Task<(District District, ExtendedDeliveryRulesDto DeliveryInfo)> ExecuteGetExtendedRulesByDistrict(
 			DeliveryRulesRequest request,
 			CancellationToken cancellationToken
 		)
@@ -361,7 +365,7 @@ namespace DeliveryRulesService.V2.Controllers
 				response.Status = DeliveryRulesResponseStatus.Ok;
 				response.Message = "";
 
-				return (district.TariffZone?.Id, response);
+				return (district, response);
 			}
 
 			_logger.LogDebug("Невозможно получить информацию о правилах доставки, т.к. по координатам " +
@@ -544,7 +548,7 @@ namespace DeliveryRulesService.V2.Controllers
 			IUnitOfWork uow,
 			decimal latitude,
 			decimal longitude,
-			int? tariffZoneId,
+			District district,
 			SaleItemDto[] saleItems,
 			CancellationToken cancellationToken
 			)
@@ -580,6 +584,16 @@ namespace DeliveryRulesService.V2.Controllers
 				return false;
 			}
 
+			var options = _apiOptions.Value;
+			var districtNameWithFastDeliveryEnabled = options.FastDeliveryDistrictEnabled.DistrictName;
+
+			//для тестов
+			if(district?.DistrictName.ToLower() == districtNameWithFastDeliveryEnabled
+				&& options.FastDeliveryDistrictEnabled.Enabled)
+			{
+				return true;
+			}
+
 			var isFastDelivery19LBottlesLimitActive = _generalSettings.IsFastDelivery19LBottlesLimitActive;
 			if(isFastDelivery19LBottlesLimitActive)
 			{
@@ -601,7 +615,7 @@ namespace DeliveryRulesService.V2.Controllers
 				(double)longitude,
 				isGetClosestByRoute: false,
 				nomenclatureNodes,
-				tariffZoneId,
+				district?.TariffZone?.Id,
 				cancellationToken
 			);
 
