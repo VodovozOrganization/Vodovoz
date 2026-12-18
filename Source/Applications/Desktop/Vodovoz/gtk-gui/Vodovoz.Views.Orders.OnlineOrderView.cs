@@ -22,15 +22,15 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gtk.HSeparator hseparator1;
 
-		private global::Gtk.ScrolledWindow infoScrolledWindow;
-
-		private global::Gamma.GtkWidgets.yVBox vboxInfo;
-
 		private global::Gamma.GtkWidgets.yLabel lblOnlineOrderWarnings;
 
 		private global::Gtk.ScrolledWindow GtkScrolledWarnings;
 
 		private global::Gamma.GtkWidgets.yTextView textViewWarnings;
+
+		private global::Gtk.ScrolledWindow infoScrolledWindow;
+
+		private global::Gamma.GtkWidgets.yVBox vboxInfo;
 
 		private global::Gamma.GtkWidgets.yHBox yhbox2;
 
@@ -126,7 +126,25 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yButton ybuttonCopyOnlinePaymentNumber;
 
-		private global::Gamma.GtkWidgets.yVBox yvbox2;
+		private global::Gamma.GtkWidgets.yVBox vboxAutoOrderChargeAttempts;
+
+		private global::Gamma.GtkWidgets.yLabel lblAutoOrderChargeAttemptsTitle;
+
+		private global::Gtk.ScrolledWindow autoOrderChargeAttemptsScrolledwindow;
+
+		private global::Gamma.GtkWidgets.yTreeView autoOrderChargeAttemptsTreeview;
+
+		private global::Gamma.GtkWidgets.yHBox hboxComments;
+
+		private global::Gamma.GtkWidgets.yVBox vboxOnlineOrderComments;
+
+		private global::Gamma.GtkWidgets.yLabel lblOnlineOrderComment;
+
+		private global::Gtk.ScrolledWindow CommentScrolledWindow;
+
+		private global::Gamma.GtkWidgets.yTextView textViewOnlineOrderComment;
+
+		private global::Gamma.GtkWidgets.yVBox vboxOperatorComments;
 
 		private global::Gamma.GtkWidgets.yLabel lblOnlineOrderOperatorComment;
 
@@ -142,12 +160,6 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yButton buttonAddFailedCallComment;
 
-		private global::Gamma.GtkWidgets.yLabel lblOnlineOrderComment;
-
-		private global::Gtk.ScrolledWindow CommentScrolledWindow;
-
-		private global::Gamma.GtkWidgets.yTextView textViewOnlineOrderComment;
-
 		private global::Gamma.GtkWidgets.yLabel lblOnlineOrderItems;
 
 		private global::Gtk.ScrolledWindow NotPromoItemsScrolledWindow;
@@ -160,17 +172,17 @@ namespace Vodovoz.Views.Orders
 
 		private global::Gamma.GtkWidgets.yTreeView treeViewPromoItems;
 
-		private global::Gamma.GtkWidgets.yHBox hboxBottlesReturn;
-
-		private global::Gamma.GtkWidgets.yLabel lblBottlesReturnTitle;
-
-		private global::Gamma.GtkWidgets.yLabel lblBottlesReturn;
-
 		private global::Gamma.GtkWidgets.yLabel lblOnlineRentPackages;
 
 		private global::Gtk.ScrolledWindow RentPackagesScrolledWindow;
 
 		private global::Gamma.GtkWidgets.yTreeView treeViewOnlineRentPackages;
+
+		private global::Gamma.GtkWidgets.yHBox hboxBottlesReturn;
+
+		private global::Gamma.GtkWidgets.yLabel lblBottlesReturnTitle;
+
+		private global::Gamma.GtkWidgets.yLabel lblBottlesReturn;
 
 		private global::Gamma.GtkWidgets.yHBox hboxOnlineOrderSummary;
 
@@ -278,29 +290,17 @@ namespace Vodovoz.Views.Orders
 			w8.Expand = false;
 			w8.Fill = false;
 			// Container child vboxMain.Gtk.Box+BoxChild
-			this.infoScrolledWindow = new global::Gtk.ScrolledWindow();
-			this.infoScrolledWindow.CanFocus = true;
-			this.infoScrolledWindow.Name = "infoScrolledWindow";
-			this.infoScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
-			// Container child infoScrolledWindow.Gtk.Container+ContainerChild
-			global::Gtk.Viewport w9 = new global::Gtk.Viewport();
-			w9.ShadowType = ((global::Gtk.ShadowType)(0));
-			// Container child GtkViewport.Gtk.Container+ContainerChild
-			this.vboxInfo = new global::Gamma.GtkWidgets.yVBox();
-			this.vboxInfo.Name = "vboxInfo";
-			this.vboxInfo.Spacing = 6;
-			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.lblOnlineOrderWarnings = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOnlineOrderWarnings.Name = "lblOnlineOrderWarnings";
 			this.lblOnlineOrderWarnings.Xalign = 0F;
 			this.lblOnlineOrderWarnings.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Онлайн заказ не прошел проверку(и):</b>");
 			this.lblOnlineOrderWarnings.UseMarkup = true;
-			this.vboxInfo.Add(this.lblOnlineOrderWarnings);
-			global::Gtk.Box.BoxChild w10 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineOrderWarnings]));
-			w10.Position = 0;
-			w10.Expand = false;
-			w10.Fill = false;
-			// Container child vboxInfo.Gtk.Box+BoxChild
+			this.vboxMain.Add(this.lblOnlineOrderWarnings);
+			global::Gtk.Box.BoxChild w9 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.lblOnlineOrderWarnings]));
+			w9.Position = 2;
+			w9.Expand = false;
+			w9.Fill = false;
+			// Container child vboxMain.Gtk.Box+BoxChild
 			this.GtkScrolledWarnings = new global::Gtk.ScrolledWindow();
 			this.GtkScrolledWarnings.Name = "GtkScrolledWarnings";
 			this.GtkScrolledWarnings.ShadowType = ((global::Gtk.ShadowType)(1));
@@ -309,9 +309,23 @@ namespace Vodovoz.Views.Orders
 			this.textViewWarnings.CanFocus = true;
 			this.textViewWarnings.Name = "textViewWarnings";
 			this.GtkScrolledWarnings.Add(this.textViewWarnings);
-			this.vboxInfo.Add(this.GtkScrolledWarnings);
-			global::Gtk.Box.BoxChild w12 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.GtkScrolledWarnings]));
-			w12.Position = 1;
+			this.vboxMain.Add(this.GtkScrolledWarnings);
+			global::Gtk.Box.BoxChild w11 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.GtkScrolledWarnings]));
+			w11.Position = 3;
+			w11.Expand = false;
+			w11.Fill = false;
+			// Container child vboxMain.Gtk.Box+BoxChild
+			this.infoScrolledWindow = new global::Gtk.ScrolledWindow();
+			this.infoScrolledWindow.CanFocus = true;
+			this.infoScrolledWindow.Name = "infoScrolledWindow";
+			this.infoScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
+			// Container child infoScrolledWindow.Gtk.Container+ContainerChild
+			global::Gtk.Viewport w12 = new global::Gtk.Viewport();
+			w12.ShadowType = ((global::Gtk.ShadowType)(0));
+			// Container child GtkViewport.Gtk.Container+ContainerChild
+			this.vboxInfo = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxInfo.Name = "vboxInfo";
+			this.vboxInfo.Spacing = 6;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.yhbox2 = new global::Gamma.GtkWidgets.yHBox();
 			this.yhbox2.Name = "yhbox2";
@@ -896,21 +910,91 @@ namespace Vodovoz.Views.Orders
 			w61.Expand = false;
 			w61.Fill = false;
 			// Container child yhbox2.Gtk.Box+BoxChild
-			this.yvbox2 = new global::Gamma.GtkWidgets.yVBox();
-			this.yvbox2.Name = "yvbox2";
-			this.yvbox2.Spacing = 6;
-			// Container child yvbox2.Gtk.Box+BoxChild
+			this.vboxAutoOrderChargeAttempts = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxAutoOrderChargeAttempts.Name = "vboxAutoOrderChargeAttempts";
+			this.vboxAutoOrderChargeAttempts.Spacing = 6;
+			// Container child vboxAutoOrderChargeAttempts.Gtk.Box+BoxChild
+			this.lblAutoOrderChargeAttemptsTitle = new global::Gamma.GtkWidgets.yLabel();
+			this.lblAutoOrderChargeAttemptsTitle.Name = "lblAutoOrderChargeAttemptsTitle";
+			this.lblAutoOrderChargeAttemptsTitle.Xalign = 0F;
+			this.lblAutoOrderChargeAttemptsTitle.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Попытки списаний по автозаказу:</b>");
+			this.lblAutoOrderChargeAttemptsTitle.UseMarkup = true;
+			this.vboxAutoOrderChargeAttempts.Add(this.lblAutoOrderChargeAttemptsTitle);
+			global::Gtk.Box.BoxChild w62 = ((global::Gtk.Box.BoxChild)(this.vboxAutoOrderChargeAttempts[this.lblAutoOrderChargeAttemptsTitle]));
+			w62.Position = 0;
+			w62.Expand = false;
+			w62.Fill = false;
+			// Container child vboxAutoOrderChargeAttempts.Gtk.Box+BoxChild
+			this.autoOrderChargeAttemptsScrolledwindow = new global::Gtk.ScrolledWindow();
+			this.autoOrderChargeAttemptsScrolledwindow.CanFocus = true;
+			this.autoOrderChargeAttemptsScrolledwindow.Name = "autoOrderChargeAttemptsScrolledwindow";
+			this.autoOrderChargeAttemptsScrolledwindow.ShadowType = ((global::Gtk.ShadowType)(1));
+			// Container child autoOrderChargeAttemptsScrolledwindow.Gtk.Container+ContainerChild
+			this.autoOrderChargeAttemptsTreeview = new global::Gamma.GtkWidgets.yTreeView();
+			this.autoOrderChargeAttemptsTreeview.CanFocus = true;
+			this.autoOrderChargeAttemptsTreeview.Name = "autoOrderChargeAttemptsTreeview";
+			this.autoOrderChargeAttemptsScrolledwindow.Add(this.autoOrderChargeAttemptsTreeview);
+			this.vboxAutoOrderChargeAttempts.Add(this.autoOrderChargeAttemptsScrolledwindow);
+			global::Gtk.Box.BoxChild w64 = ((global::Gtk.Box.BoxChild)(this.vboxAutoOrderChargeAttempts[this.autoOrderChargeAttemptsScrolledwindow]));
+			w64.Position = 1;
+			this.yhbox2.Add(this.vboxAutoOrderChargeAttempts);
+			global::Gtk.Box.BoxChild w65 = ((global::Gtk.Box.BoxChild)(this.yhbox2[this.vboxAutoOrderChargeAttempts]));
+			w65.Position = 1;
+			w65.Expand = false;
+			w65.Fill = false;
+			this.vboxInfo.Add(this.yhbox2);
+			global::Gtk.Box.BoxChild w66 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.yhbox2]));
+			w66.Position = 0;
+			// Container child vboxInfo.Gtk.Box+BoxChild
+			this.hboxComments = new global::Gamma.GtkWidgets.yHBox();
+			this.hboxComments.Name = "hboxComments";
+			this.hboxComments.Spacing = 6;
+			// Container child hboxComments.Gtk.Box+BoxChild
+			this.vboxOnlineOrderComments = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxOnlineOrderComments.Name = "vboxOnlineOrderComments";
+			this.vboxOnlineOrderComments.Spacing = 6;
+			// Container child vboxOnlineOrderComments.Gtk.Box+BoxChild
+			this.lblOnlineOrderComment = new global::Gamma.GtkWidgets.yLabel();
+			this.lblOnlineOrderComment.Name = "lblOnlineOrderComment";
+			this.lblOnlineOrderComment.Xalign = 0F;
+			this.lblOnlineOrderComment.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Комментарий к заказу:</b>");
+			this.lblOnlineOrderComment.UseMarkup = true;
+			this.vboxOnlineOrderComments.Add(this.lblOnlineOrderComment);
+			global::Gtk.Box.BoxChild w67 = ((global::Gtk.Box.BoxChild)(this.vboxOnlineOrderComments[this.lblOnlineOrderComment]));
+			w67.Position = 0;
+			w67.Expand = false;
+			w67.Fill = false;
+			// Container child vboxOnlineOrderComments.Gtk.Box+BoxChild
+			this.CommentScrolledWindow = new global::Gtk.ScrolledWindow();
+			this.CommentScrolledWindow.Name = "CommentScrolledWindow";
+			this.CommentScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
+			// Container child CommentScrolledWindow.Gtk.Container+ContainerChild
+			this.textViewOnlineOrderComment = new global::Gamma.GtkWidgets.yTextView();
+			this.textViewOnlineOrderComment.CanFocus = true;
+			this.textViewOnlineOrderComment.Name = "textViewOnlineOrderComment";
+			this.CommentScrolledWindow.Add(this.textViewOnlineOrderComment);
+			this.vboxOnlineOrderComments.Add(this.CommentScrolledWindow);
+			global::Gtk.Box.BoxChild w69 = ((global::Gtk.Box.BoxChild)(this.vboxOnlineOrderComments[this.CommentScrolledWindow]));
+			w69.Position = 1;
+			this.hboxComments.Add(this.vboxOnlineOrderComments);
+			global::Gtk.Box.BoxChild w70 = ((global::Gtk.Box.BoxChild)(this.hboxComments[this.vboxOnlineOrderComments]));
+			w70.Position = 0;
+			// Container child hboxComments.Gtk.Box+BoxChild
+			this.vboxOperatorComments = new global::Gamma.GtkWidgets.yVBox();
+			this.vboxOperatorComments.Name = "vboxOperatorComments";
+			this.vboxOperatorComments.Spacing = 6;
+			// Container child vboxOperatorComments.Gtk.Box+BoxChild
 			this.lblOnlineOrderOperatorComment = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOnlineOrderOperatorComment.Name = "lblOnlineOrderOperatorComment";
 			this.lblOnlineOrderOperatorComment.Xalign = 0F;
 			this.lblOnlineOrderOperatorComment.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Комментарий оператора:</b>");
 			this.lblOnlineOrderOperatorComment.UseMarkup = true;
-			this.yvbox2.Add(this.lblOnlineOrderOperatorComment);
-			global::Gtk.Box.BoxChild w62 = ((global::Gtk.Box.BoxChild)(this.yvbox2[this.lblOnlineOrderOperatorComment]));
-			w62.Position = 0;
-			w62.Expand = false;
-			w62.Fill = false;
-			// Container child yvbox2.Gtk.Box+BoxChild
+			this.vboxOperatorComments.Add(this.lblOnlineOrderOperatorComment);
+			global::Gtk.Box.BoxChild w71 = ((global::Gtk.Box.BoxChild)(this.vboxOperatorComments[this.lblOnlineOrderOperatorComment]));
+			w71.Position = 0;
+			w71.Expand = false;
+			w71.Fill = false;
+			// Container child vboxOperatorComments.Gtk.Box+BoxChild
 			this.GtkScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.GtkScrolledWindow.Name = "GtkScrolledWindow";
 			this.GtkScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
@@ -920,10 +1004,10 @@ namespace Vodovoz.Views.Orders
 			this.textViewOnlineOrderOperatorComments.Name = "textViewOnlineOrderOperatorComments";
 			this.textViewOnlineOrderOperatorComments.Editable = false;
 			this.GtkScrolledWindow.Add(this.textViewOnlineOrderOperatorComments);
-			this.yvbox2.Add(this.GtkScrolledWindow);
-			global::Gtk.Box.BoxChild w64 = ((global::Gtk.Box.BoxChild)(this.yvbox2[this.GtkScrolledWindow]));
-			w64.Position = 1;
-			// Container child yvbox2.Gtk.Box+BoxChild
+			this.vboxOperatorComments.Add(this.GtkScrolledWindow);
+			global::Gtk.Box.BoxChild w73 = ((global::Gtk.Box.BoxChild)(this.vboxOperatorComments[this.GtkScrolledWindow]));
+			w73.Position = 1;
+			// Container child vboxOperatorComments.Gtk.Box+BoxChild
 			this.yhbox1 = new global::Gamma.GtkWidgets.yHBox();
 			this.yhbox1.Name = "yhbox1";
 			this.yhbox1.Spacing = 6;
@@ -934,22 +1018,24 @@ namespace Vodovoz.Views.Orders
 			this.yentryNewComment.IsEditable = true;
 			this.yentryNewComment.InvisibleChar = '•';
 			this.yhbox1.Add(this.yentryNewComment);
-			global::Gtk.Box.BoxChild w65 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.yentryNewComment]));
-			w65.Position = 0;
+			global::Gtk.Box.BoxChild w74 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.yentryNewComment]));
+			w74.Position = 0;
+			w74.Expand = false;
+			w74.Fill = false;
 			// Container child yhbox1.Gtk.Box+BoxChild
 			this.buttonSave = new global::Gamma.GtkWidgets.yButton();
 			this.buttonSave.CanFocus = true;
 			this.buttonSave.Name = "buttonSave";
 			this.buttonSave.UseUnderline = true;
 			this.buttonSave.Label = global::Mono.Unix.Catalog.GetString("Добавить");
-			global::Gtk.Image w66 = new global::Gtk.Image();
-			w66.Pixbuf = global::Stetic.IconLoader.LoadIcon(this, "gtk-add", global::Gtk.IconSize.Menu);
-			this.buttonSave.Image = w66;
+			global::Gtk.Image w75 = new global::Gtk.Image();
+			w75.Pixbuf = global::Stetic.IconLoader.LoadIcon(this, "gtk-add", global::Gtk.IconSize.Menu);
+			this.buttonSave.Image = w75;
 			this.yhbox1.Add(this.buttonSave);
-			global::Gtk.Box.BoxChild w67 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.buttonSave]));
-			w67.Position = 1;
-			w67.Expand = false;
-			w67.Fill = false;
+			global::Gtk.Box.BoxChild w76 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.buttonSave]));
+			w76.Position = 1;
+			w76.Expand = false;
+			w76.Fill = false;
 			// Container child yhbox1.Gtk.Box+BoxChild
 			this.buttonAddFailedCallComment = new global::Gamma.GtkWidgets.yButton();
 			this.buttonAddFailedCallComment.CanFocus = true;
@@ -957,44 +1043,21 @@ namespace Vodovoz.Views.Orders
 			this.buttonAddFailedCallComment.UseUnderline = true;
 			this.buttonAddFailedCallComment.Label = global::Mono.Unix.Catalog.GetString("Недозвон");
 			this.yhbox1.Add(this.buttonAddFailedCallComment);
-			global::Gtk.Box.BoxChild w68 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.buttonAddFailedCallComment]));
-			w68.Position = 2;
-			w68.Expand = false;
-			w68.Fill = false;
-			this.yvbox2.Add(this.yhbox1);
-			global::Gtk.Box.BoxChild w69 = ((global::Gtk.Box.BoxChild)(this.yvbox2[this.yhbox1]));
-			w69.Position = 2;
-			w69.Expand = false;
-			w69.Fill = false;
-			this.yhbox2.Add(this.yvbox2);
-			global::Gtk.Box.BoxChild w70 = ((global::Gtk.Box.BoxChild)(this.yhbox2[this.yvbox2]));
-			w70.Position = 1;
-			this.vboxInfo.Add(this.yhbox2);
-			global::Gtk.Box.BoxChild w71 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.yhbox2]));
-			w71.Position = 2;
-			// Container child vboxInfo.Gtk.Box+BoxChild
-			this.lblOnlineOrderComment = new global::Gamma.GtkWidgets.yLabel();
-			this.lblOnlineOrderComment.Name = "lblOnlineOrderComment";
-			this.lblOnlineOrderComment.Xalign = 0F;
-			this.lblOnlineOrderComment.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Комментарий к заказу:</b>");
-			this.lblOnlineOrderComment.UseMarkup = true;
-			this.vboxInfo.Add(this.lblOnlineOrderComment);
-			global::Gtk.Box.BoxChild w72 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineOrderComment]));
-			w72.Position = 3;
-			w72.Expand = false;
-			w72.Fill = false;
-			// Container child vboxInfo.Gtk.Box+BoxChild
-			this.CommentScrolledWindow = new global::Gtk.ScrolledWindow();
-			this.CommentScrolledWindow.Name = "CommentScrolledWindow";
-			this.CommentScrolledWindow.ShadowType = ((global::Gtk.ShadowType)(1));
-			// Container child CommentScrolledWindow.Gtk.Container+ContainerChild
-			this.textViewOnlineOrderComment = new global::Gamma.GtkWidgets.yTextView();
-			this.textViewOnlineOrderComment.CanFocus = true;
-			this.textViewOnlineOrderComment.Name = "textViewOnlineOrderComment";
-			this.CommentScrolledWindow.Add(this.textViewOnlineOrderComment);
-			this.vboxInfo.Add(this.CommentScrolledWindow);
-			global::Gtk.Box.BoxChild w74 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.CommentScrolledWindow]));
-			w74.Position = 4;
+			global::Gtk.Box.BoxChild w77 = ((global::Gtk.Box.BoxChild)(this.yhbox1[this.buttonAddFailedCallComment]));
+			w77.Position = 2;
+			w77.Expand = false;
+			w77.Fill = false;
+			this.vboxOperatorComments.Add(this.yhbox1);
+			global::Gtk.Box.BoxChild w78 = ((global::Gtk.Box.BoxChild)(this.vboxOperatorComments[this.yhbox1]));
+			w78.Position = 2;
+			w78.Expand = false;
+			w78.Fill = false;
+			this.hboxComments.Add(this.vboxOperatorComments);
+			global::Gtk.Box.BoxChild w79 = ((global::Gtk.Box.BoxChild)(this.hboxComments[this.vboxOperatorComments]));
+			w79.Position = 1;
+			this.vboxInfo.Add(this.hboxComments);
+			global::Gtk.Box.BoxChild w80 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.hboxComments]));
+			w80.Position = 1;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.lblOnlineOrderItems = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOnlineOrderItems.Name = "lblOnlineOrderItems";
@@ -1002,10 +1065,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlineOrderItems.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Товары:</b>");
 			this.lblOnlineOrderItems.UseMarkup = true;
 			this.vboxInfo.Add(this.lblOnlineOrderItems);
-			global::Gtk.Box.BoxChild w75 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineOrderItems]));
-			w75.Position = 5;
-			w75.Expand = false;
-			w75.Fill = false;
+			global::Gtk.Box.BoxChild w81 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineOrderItems]));
+			w81.Position = 2;
+			w81.Expand = false;
+			w81.Fill = false;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.NotPromoItemsScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.NotPromoItemsScrolledWindow.Name = "NotPromoItemsScrolledWindow";
@@ -1016,8 +1079,8 @@ namespace Vodovoz.Views.Orders
 			this.treeViewNotPromoItems.Name = "treeViewNotPromoItems";
 			this.NotPromoItemsScrolledWindow.Add(this.treeViewNotPromoItems);
 			this.vboxInfo.Add(this.NotPromoItemsScrolledWindow);
-			global::Gtk.Box.BoxChild w77 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.NotPromoItemsScrolledWindow]));
-			w77.Position = 6;
+			global::Gtk.Box.BoxChild w83 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.NotPromoItemsScrolledWindow]));
+			w83.Position = 3;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.lblOnlinePromoSets = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOnlinePromoSets.Name = "lblOnlinePromoSets";
@@ -1025,10 +1088,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlinePromoSets.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Промонаборы:</b>");
 			this.lblOnlinePromoSets.UseMarkup = true;
 			this.vboxInfo.Add(this.lblOnlinePromoSets);
-			global::Gtk.Box.BoxChild w78 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlinePromoSets]));
-			w78.Position = 7;
-			w78.Expand = false;
-			w78.Fill = false;
+			global::Gtk.Box.BoxChild w84 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlinePromoSets]));
+			w84.Position = 4;
+			w84.Expand = false;
+			w84.Fill = false;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.PromoItemsScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.PromoItemsScrolledWindow.Name = "PromoItemsScrolledWindow";
@@ -1039,37 +1102,8 @@ namespace Vodovoz.Views.Orders
 			this.treeViewPromoItems.Name = "treeViewPromoItems";
 			this.PromoItemsScrolledWindow.Add(this.treeViewPromoItems);
 			this.vboxInfo.Add(this.PromoItemsScrolledWindow);
-			global::Gtk.Box.BoxChild w80 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.PromoItemsScrolledWindow]));
-			w80.Position = 8;
-			// Container child vboxInfo.Gtk.Box+BoxChild
-			this.hboxBottlesReturn = new global::Gamma.GtkWidgets.yHBox();
-			this.hboxBottlesReturn.Name = "hboxBottlesReturn";
-			this.hboxBottlesReturn.Spacing = 6;
-			// Container child hboxBottlesReturn.Gtk.Box+BoxChild
-			this.lblBottlesReturnTitle = new global::Gamma.GtkWidgets.yLabel();
-			this.lblBottlesReturnTitle.Name = "lblBottlesReturnTitle";
-			this.lblBottlesReturnTitle.Xalign = 1F;
-			this.lblBottlesReturnTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Планируемая тара:");
-			this.hboxBottlesReturn.Add(this.lblBottlesReturnTitle);
-			global::Gtk.Box.BoxChild w81 = ((global::Gtk.Box.BoxChild)(this.hboxBottlesReturn[this.lblBottlesReturnTitle]));
-			w81.Position = 0;
-			w81.Expand = false;
-			w81.Fill = false;
-			// Container child hboxBottlesReturn.Gtk.Box+BoxChild
-			this.lblBottlesReturn = new global::Gamma.GtkWidgets.yLabel();
-			this.lblBottlesReturn.Name = "lblBottlesReturn";
-			this.lblBottlesReturn.Xalign = 0F;
-			this.lblBottlesReturn.LabelProp = global::Mono.Unix.Catalog.GetString("@BottlesReturn@");
-			this.hboxBottlesReturn.Add(this.lblBottlesReturn);
-			global::Gtk.Box.BoxChild w82 = ((global::Gtk.Box.BoxChild)(this.hboxBottlesReturn[this.lblBottlesReturn]));
-			w82.Position = 1;
-			w82.Expand = false;
-			w82.Fill = false;
-			this.vboxInfo.Add(this.hboxBottlesReturn);
-			global::Gtk.Box.BoxChild w83 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.hboxBottlesReturn]));
-			w83.Position = 9;
-			w83.Expand = false;
-			w83.Fill = false;
+			global::Gtk.Box.BoxChild w86 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.PromoItemsScrolledWindow]));
+			w86.Position = 5;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.lblOnlineRentPackages = new global::Gamma.GtkWidgets.yLabel();
 			this.lblOnlineRentPackages.Name = "lblOnlineRentPackages";
@@ -1077,10 +1111,10 @@ namespace Vodovoz.Views.Orders
 			this.lblOnlineRentPackages.LabelProp = global::Mono.Unix.Catalog.GetString("<b>Пакеты бесплатной аренды:</b>");
 			this.lblOnlineRentPackages.UseMarkup = true;
 			this.vboxInfo.Add(this.lblOnlineRentPackages);
-			global::Gtk.Box.BoxChild w84 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineRentPackages]));
-			w84.Position = 10;
-			w84.Expand = false;
-			w84.Fill = false;
+			global::Gtk.Box.BoxChild w87 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.lblOnlineRentPackages]));
+			w87.Position = 6;
+			w87.Expand = false;
+			w87.Fill = false;
 			// Container child vboxInfo.Gtk.Box+BoxChild
 			this.RentPackagesScrolledWindow = new global::Gtk.ScrolledWindow();
 			this.RentPackagesScrolledWindow.Name = "RentPackagesScrolledWindow";
@@ -1091,9 +1125,43 @@ namespace Vodovoz.Views.Orders
 			this.treeViewOnlineRentPackages.Name = "treeViewOnlineRentPackages";
 			this.RentPackagesScrolledWindow.Add(this.treeViewOnlineRentPackages);
 			this.vboxInfo.Add(this.RentPackagesScrolledWindow);
-			global::Gtk.Box.BoxChild w86 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.RentPackagesScrolledWindow]));
-			w86.Position = 11;
-			// Container child vboxInfo.Gtk.Box+BoxChild
+			global::Gtk.Box.BoxChild w89 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.RentPackagesScrolledWindow]));
+			w89.Position = 7;
+			w12.Add(this.vboxInfo);
+			this.infoScrolledWindow.Add(w12);
+			this.vboxMain.Add(this.infoScrolledWindow);
+			global::Gtk.Box.BoxChild w92 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.infoScrolledWindow]));
+			w92.Position = 4;
+			// Container child vboxMain.Gtk.Box+BoxChild
+			this.hboxBottlesReturn = new global::Gamma.GtkWidgets.yHBox();
+			this.hboxBottlesReturn.Name = "hboxBottlesReturn";
+			this.hboxBottlesReturn.Spacing = 6;
+			// Container child hboxBottlesReturn.Gtk.Box+BoxChild
+			this.lblBottlesReturnTitle = new global::Gamma.GtkWidgets.yLabel();
+			this.lblBottlesReturnTitle.Name = "lblBottlesReturnTitle";
+			this.lblBottlesReturnTitle.Xalign = 1F;
+			this.lblBottlesReturnTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Планируемая тара:");
+			this.hboxBottlesReturn.Add(this.lblBottlesReturnTitle);
+			global::Gtk.Box.BoxChild w93 = ((global::Gtk.Box.BoxChild)(this.hboxBottlesReturn[this.lblBottlesReturnTitle]));
+			w93.Position = 0;
+			w93.Expand = false;
+			w93.Fill = false;
+			// Container child hboxBottlesReturn.Gtk.Box+BoxChild
+			this.lblBottlesReturn = new global::Gamma.GtkWidgets.yLabel();
+			this.lblBottlesReturn.Name = "lblBottlesReturn";
+			this.lblBottlesReturn.Xalign = 0F;
+			this.lblBottlesReturn.LabelProp = global::Mono.Unix.Catalog.GetString("@BottlesReturn@");
+			this.hboxBottlesReturn.Add(this.lblBottlesReturn);
+			global::Gtk.Box.BoxChild w94 = ((global::Gtk.Box.BoxChild)(this.hboxBottlesReturn[this.lblBottlesReturn]));
+			w94.Position = 1;
+			w94.Expand = false;
+			w94.Fill = false;
+			this.vboxMain.Add(this.hboxBottlesReturn);
+			global::Gtk.Box.BoxChild w95 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.hboxBottlesReturn]));
+			w95.Position = 5;
+			w95.Expand = false;
+			w95.Fill = false;
+			// Container child vboxMain.Gtk.Box+BoxChild
 			this.hboxOnlineOrderSummary = new global::Gamma.GtkWidgets.yHBox();
 			this.hboxOnlineOrderSummary.Name = "hboxOnlineOrderSummary";
 			this.hboxOnlineOrderSummary.Spacing = 6;
@@ -1103,58 +1171,53 @@ namespace Vodovoz.Views.Orders
 			this.lblTrifleTitle.Xalign = 1F;
 			this.lblTrifleTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Сдача с:");
 			this.hboxOnlineOrderSummary.Add(this.lblTrifleTitle);
-			global::Gtk.Box.BoxChild w87 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblTrifleTitle]));
-			w87.Position = 0;
-			w87.Expand = false;
-			w87.Fill = false;
+			global::Gtk.Box.BoxChild w96 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblTrifleTitle]));
+			w96.Position = 0;
+			w96.Expand = false;
+			w96.Fill = false;
 			// Container child hboxOnlineOrderSummary.Gtk.Box+BoxChild
 			this.lblTrifle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblTrifle.Name = "lblTrifle";
 			this.lblTrifle.Xalign = 0F;
 			this.lblTrifle.LabelProp = global::Mono.Unix.Catalog.GetString("@Trifle@");
 			this.hboxOnlineOrderSummary.Add(this.lblTrifle);
-			global::Gtk.Box.BoxChild w88 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblTrifle]));
-			w88.Position = 1;
-			w88.Expand = false;
-			w88.Fill = false;
+			global::Gtk.Box.BoxChild w97 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblTrifle]));
+			w97.Position = 1;
+			w97.Expand = false;
+			w97.Fill = false;
 			// Container child hboxOnlineOrderSummary.Gtk.Box+BoxChild
 			this.lblSumTitle = new global::Gamma.GtkWidgets.yLabel();
 			this.lblSumTitle.Name = "lblSumTitle";
 			this.lblSumTitle.Xalign = 1F;
 			this.lblSumTitle.LabelProp = global::Mono.Unix.Catalog.GetString("Сумма онлайн заказа:");
 			this.hboxOnlineOrderSummary.Add(this.lblSumTitle);
-			global::Gtk.Box.BoxChild w89 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblSumTitle]));
-			w89.Position = 2;
-			w89.Expand = false;
-			w89.Fill = false;
+			global::Gtk.Box.BoxChild w98 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblSumTitle]));
+			w98.Position = 2;
+			w98.Expand = false;
+			w98.Fill = false;
 			// Container child hboxOnlineOrderSummary.Gtk.Box+BoxChild
 			this.lblSum = new global::Gamma.GtkWidgets.yLabel();
 			this.lblSum.Name = "lblSum";
 			this.lblSum.Xalign = 1F;
 			this.lblSum.LabelProp = global::Mono.Unix.Catalog.GetString("@Сумма@");
 			this.hboxOnlineOrderSummary.Add(this.lblSum);
-			global::Gtk.Box.BoxChild w90 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblSum]));
-			w90.Position = 3;
-			w90.Expand = false;
-			w90.Fill = false;
-			this.vboxInfo.Add(this.hboxOnlineOrderSummary);
-			global::Gtk.Box.BoxChild w91 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.hboxOnlineOrderSummary]));
-			w91.Position = 12;
-			w91.Expand = false;
-			w91.Fill = false;
-			w9.Add(this.vboxInfo);
-			this.infoScrolledWindow.Add(w9);
-			this.vboxMain.Add(this.infoScrolledWindow);
-			global::Gtk.Box.BoxChild w94 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.infoScrolledWindow]));
-			w94.Position = 2;
+			global::Gtk.Box.BoxChild w99 = ((global::Gtk.Box.BoxChild)(this.hboxOnlineOrderSummary[this.lblSum]));
+			w99.Position = 3;
+			w99.Expand = false;
+			w99.Fill = false;
+			this.vboxMain.Add(this.hboxOnlineOrderSummary);
+			global::Gtk.Box.BoxChild w100 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.hboxOnlineOrderSummary]));
+			w100.Position = 6;
+			w100.Expand = false;
+			w100.Fill = false;
 			// Container child vboxMain.Gtk.Box+BoxChild
 			this.hseparator2 = new global::Gtk.HSeparator();
 			this.hseparator2.Name = "hseparator2";
 			this.vboxMain.Add(this.hseparator2);
-			global::Gtk.Box.BoxChild w95 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.hseparator2]));
-			w95.Position = 3;
-			w95.Expand = false;
-			w95.Fill = false;
+			global::Gtk.Box.BoxChild w101 = ((global::Gtk.Box.BoxChild)(this.vboxMain[this.hseparator2]));
+			w101.Position = 7;
+			w101.Expand = false;
+			w101.Fill = false;
 			this.Add(this.vboxMain);
 			if ((this.Child != null))
 			{
