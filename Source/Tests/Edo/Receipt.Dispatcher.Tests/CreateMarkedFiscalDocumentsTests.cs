@@ -533,7 +533,8 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Empty(task.Items);
 			Assert.Empty(document.InventPositions);
 			AssertOnlyUnusedItemsDeleted(task, scannedItems);
-			AssertDeletedScansReturnedToPool(task, scannedItems);
+			// товар в заказе бесплатный: бутылки переданы клиенту, их коды в пул не возвращаются
+			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
 		// Код, ранее назначенный из пула, после трансфера остаётся прежним: новый код снова потребовал бы трансфера
@@ -597,6 +598,37 @@ namespace Receipt.Dispatcher.Tests
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
 			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 			Assert.Empty(_codesPoolProvider.ReceivedCalls());
+		}
+
+		// Сканы бесплатных товаров удаляются из задачи без возврата в пул. Возвращаются скан сверх их количества и скан товара не из заказа
+		[Theory]
+		[InlineData(0, 0)]
+		[InlineData(100, 200)]
+		public async Task OwnNeedsReceiptDoesNotReturnFreeGoodsCodesToPool(int freeItemPrice, int freeItemDiscount)
+		{
+			var receiptEdoTask = CreateTestReceiptEdoTaskForTest(
+				new (IEnumerable<int>, IEnumerable<int>, bool)[]
+				{
+					(new[] { 1, 2 }, new[] { 1, 2 }, true),
+					(new[] { 3, 4 }, new[] { 3, 4 }, true)
+				},
+				new (int, decimal, decimal, decimal)[] { (1, 1m, 100m, 0m), (2, 2m, freeItemPrice, freeItemDiscount) },
+				new[] { (false, 1), (false, 3), (false, 3), (false, 3), (false, 5) },
+				Array.Empty<(int?, int, bool, IEnumerable<int>)>(),
+				new[] { 1, 2, 3, 4, 5 });
+			var scannedItems = receiptEdoTask.Items.ToArray();
+			var mainFiscalDocument = new EdoFiscalDocument { Index = 0 };
+			receiptEdoTask.FiscalDocuments.Add(mainFiscalDocument);
+
+			await _forOwnNeedsReceiptEdoTaskHandler.UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, Array.Empty<int>(), default);
+
+			Assert.Same(scannedItems[0], Assert.Single(mainFiscalDocument.InventPositions).EdoTaskItem);
+			Assert.Same(scannedItems[0], Assert.Single(receiptEdoTask.Items));
+			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
+			await _trueMarkCodesPool.Received(2).PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+			Assert.Equal(
+				scannedItems.Skip(3),
+				scannedItems.Where(x => x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.SavedToPool));
 		}
 
 		// Удалённый из задачи код не возвращается в пул, если он непригоден, уже был в пуле или занят

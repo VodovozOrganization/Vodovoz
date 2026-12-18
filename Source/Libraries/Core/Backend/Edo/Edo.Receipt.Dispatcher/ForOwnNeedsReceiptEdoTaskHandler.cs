@@ -1004,7 +1004,8 @@ namespace Edo.Receipt.Dispatcher
 		/// <summary>
 		/// Возвращает в пул отсканированные коды, удалённые из задачи. <br/>
 		/// Не возвращаются коды недействительные, с проблемой, заменённые, уже сохранённые в пул
-		/// и занятые: в этом чеке, в другой строке кодов товара или в упаковке, которую нельзя указать поштучно
+		/// и занятые: в этом чеке, в другой строке кодов товара или в упаковке, которую нельзя указать поштучно. <br/>
+		/// Также не возвращаются коды бесплатных товаров заказа: в чек они не идут, но товар передан клиенту
 		/// </summary>
 		/// <param name="receiptEdoTask">Задача чека, из которой неиспользованные элементы уже удалены</param>
 		/// <param name="unusedItems">Элементы, удалённые из задачи</param>
@@ -1031,6 +1032,8 @@ namespace Edo.Receipt.Dispatcher
 					&& !sourceCodeIdsWithUnavailableOwnCodes.Contains(x.SourceCode.Id))
 				.ToList();
 
+			ExcludeFreeOrderItemsCodes(receiptEdoTask, productCodes);
+
 			if(!productCodes.Any())
 			{
 				return;
@@ -1053,6 +1056,40 @@ namespace Edo.Receipt.Dispatcher
 					"Код {IdentificationCode}, удаленный из задачи {EdoTaskId}, возвращен в пул",
 					productCode.SourceCode.IdentificationCode,
 					receiptEdoTask.Id);
+			}
+		}
+
+		/// <summary>
+		/// Исключает из списка коды бесплатных маркированных товаров заказа, не больше количества этих товаров
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека</param>
+		/// <param name="productCodes">Коды, не попавшие в чек</param>
+		private void ExcludeFreeOrderItemsCodes(ReceiptEdoTask receiptEdoTask, List<TrueMarkProductCode> productCodes)
+		{
+			var freeOrderItems = receiptEdoTask.FormalEdoRequest.Order.OrderItems
+				.Where(x => x.Nomenclature.IsAccountableInTrueMark)
+				.Where(x => x.Price == 0m || x.Sum <= 0m);
+
+			foreach(var freeOrderItem in freeOrderItems)
+			{
+				var gtins = new HashSet<string>(freeOrderItem.Nomenclature.Gtins.Select(x => x.GtinNumber));
+
+				for(var i = 0; i < freeOrderItem.CurrentCount; i++)
+				{
+					var freeItemCode = productCodes.FirstOrDefault(x => gtins.Contains(x.SourceCode.Gtin));
+
+					if(freeItemCode == null)
+					{
+						break;
+					}
+
+					productCodes.Remove(freeItemCode);
+
+					_logger.LogInformation(
+						"Код {IdentificationCode} бесплатного товара удален из задачи {EdoTaskId} без возврата в пул",
+						freeItemCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id);
+				}
 			}
 		}
 
