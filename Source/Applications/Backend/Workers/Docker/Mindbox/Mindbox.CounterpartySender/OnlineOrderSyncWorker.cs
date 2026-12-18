@@ -68,8 +68,18 @@ namespace Mindbox.CounterpartySender
 						.Take(BatchSize)
 						.ToList();
 
+					if(orders.Count > 0)
+					{
+						_logger.LogInformation(
+							"Проверка онлайн-заказов Mindbox: выбрано {Count}, ids={OnlineOrderIds}",
+							orders.Count,
+							string.Join(",", orders.Select(order => order.Id)));
+					}
+
 					foreach(var order in orders)
 					{
+						MindboxOnlineOrderState current = null;
+
 						if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent
 							&& !string.IsNullOrWhiteSpace(order.MindboxState.MindboxSnapshot))
 						{
@@ -81,15 +91,23 @@ namespace Mindbox.CounterpartySender
 								&& order.Orders.Any()
 								&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled))
 							{
+								_logger.LogInformation(
+									"Онлайн-заказ {OnlineOrderId}: snapshot Canceled, все связанные ERP-заказы отменены — пропускаем",
+									order.Id);
 								continue;
 							}
 
 							if(snapshot != null)
 							{
-								var current = stateBuilder.BuildState(order);
+								current = stateBuilder.BuildState(order);
 
 								if(!MindboxOnlineOrderStateComparer.HasChanges(snapshot, current))
 								{
+									_logger.LogInformation(
+										"Онлайн-заказ {OnlineOrderId}: изменений нет, snapshot={SnapshotStatus}, current={CurrentStatus} — пропускаем",
+										order.Id,
+										snapshot.Status,
+										current?.Status);
 									continue;
 								}
 							}
@@ -100,6 +118,13 @@ namespace Mindbox.CounterpartySender
 							order,
 							order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
 							stoppingToken).ConfigureAwait(false);
+
+						_logger.LogInformation(
+							"Онлайн-заказ {OnlineOrderId} поставлен в очередь: snapshot={SnapshotStatus}, current={CurrentStatus}, transactionId={TransactionId}",
+							order.Id,
+							MindboxOnlineOrderStateComparer.DeserializeSnapshot(order.MindboxState.MindboxSnapshot)?.Status,
+							current?.Status,
+							order.MindboxTransactionId);
 					}
 
 					if(orders.Count > 0)
