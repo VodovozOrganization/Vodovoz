@@ -336,7 +336,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			}
 
 			var orderSumBeforeBonuses = Math.Round(requestItems.Sum(item => item.CurrentSum), 2);
-			var orderSum = Math.Round(saleItems.Sum(item => item.CurrentSum), 2);
+			var orderSum = Math.Round(orderSumBeforeBonuses - (mindboxResult?.BonusesWrittenOff ?? 0), 2);
 
 			return new ApplyBonusToOrderResponse
 			{
