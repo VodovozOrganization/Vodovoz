@@ -5,7 +5,9 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
+using Edo.Admin.Consumers;
 using Edo.Common.Services;
+using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom;
 using Edo.Problems.Exception;
@@ -334,15 +336,85 @@ namespace EdoServices.Tests
 			await AssertAggregatesNotDeletedAsync();
 		}
 
+		[Theory]
+		[InlineData(null, EdoTaskStatus.Cancelled)]
+		[InlineData(EdoDocumentStatus.InProgress, EdoTaskStatus.InCancellation)]
+		public async Task CancellationRequest_UnlinksSourceCodesFromAggregates(EdoDocumentStatus? documentStatus, EdoTaskStatus expectedStatus)
+		{
+			var task = DocumentTask(ReasonForLeaving.Resale);
+			AddItem(task);
+			UseTask(task, documentStatus.HasValue ? new OrderEdoDocument { Status = documentStatus.Value } : null);
+
+			await ConsumeCancellationRequestAsync(task);
+
+			await _trueMarkCodeService.Received(1).UnlinkAggregateCodesAsync(
+				_uow,
+				_taskId,
+				Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(x => x.SequenceEqual(task.Items.Select(i => i.ProductCode.SourceCode))),
+				Arg.Any<CancellationToken>());
+			await AssertAggregatesNotDeletedAsync();
+			Assert.Equal(expectedStatus, task.Status);
+		}
+
+		[Fact]
+		public async Task CancellationRequest_OwnNeedsUpdTaskWithSign_DeletesAggregatesBeforeUnlink()
+		{
+			var task = DocumentTask();
+			UseCurrentUpd(task, Group());
+			UseTask(task, null);
+
+			await ConsumeCancellationRequestAsync(task);
+
+			Received.InOrder(() =>
+			{
+				_trueMarkCodeService.DeleteDocumentAggregateCodesAsync(
+					_uow,
+					_taskId,
+					Arg.Any<IEnumerable<TrueMarkGroupCode>>(),
+					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
+					Arg.Any<CancellationToken>());
+				_trueMarkCodeService.UnlinkAggregateCodesAsync(
+					_uow,
+					_taskId,
+					Arg.Any<IEnumerable<TrueMarkIdentificationCode>>(),
+					Arg.Any<CancellationToken>());
+			});
+		}
+
+		[Fact]
+		public async Task CancelTaskDirectly_KeepsLinksWithAggregates()
+		{
+			var task = DocumentTask(ReasonForLeaving.Resale);
+			AddItem(task);
+
+			await CancelAsync(task);
+
+			Assert.Equal(EdoTaskStatus.Cancelled, task.Status);
+			await _trueMarkCodeService.DidNotReceiveWithAnyArgs().UnlinkAggregateCodesAsync(default, default, default, default);
+		}
+
 		private async Task CancelAsync(EdoTask task)
+		{
+			UseTask(task, null);
+
+			await _service.CancelTask(task.Id, "Тест", needPublish: false, CancellationToken.None);
+		}
+
+		private async Task ConsumeCancellationRequestAsync(EdoTask task)
+		{
+			var context = Substitute.For<ConsumeContext<RequestTaskCancellationEvent>>();
+			context.Message.Returns(new RequestTaskCancellationEvent { TaskId = task.Id, Reason = "Тест" });
+
+			await new EdoCancellationConsumer(Substitute.For<ILogger<EdoCancellationConsumer>>(), _service).Consume(context);
+		}
+
+		private void UseTask(EdoTask task, OrderEdoDocument document)
 		{
 			_uow.Session.GetAsync<EdoTask>(task.Id, Arg.Any<CancellationToken>()).Returns(task);
 			_uow.Session.QueryOver<OrderEdoDocument>()
 				.Where(Arg.Any<Expression<Func<OrderEdoDocument, bool>>>())
 				.SingleOrDefaultAsync(Arg.Any<CancellationToken>())
-				.Returns((OrderEdoDocument)null);
-
-			await _service.CancelTask(task.Id, "Тест", needPublish: false, CancellationToken.None);
+				.Returns(document);
 		}
 
 		private IReadOnlyList<string> GetLogMessages() =>

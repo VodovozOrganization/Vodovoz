@@ -101,7 +101,7 @@ namespace Edo.Common.Services
 				await unitOfWork.DeleteAsync(groupCode, cancellationToken);
 
 				_logger.LogInformation(
-					"Упаковка {AggregateCode} удалена при отмене задачи {EdoTaskId}",
+					"Упаковка {AggregateCode} удалена при обработке задачи {EdoTaskId}",
 					groupCode.IdentificationCode,
 					edoTaskId);
 			}
@@ -111,10 +111,73 @@ namespace Edo.Common.Services
 				await unitOfWork.DeleteAsync(transportCode, cancellationToken);
 
 				_logger.LogInformation(
-					"Паллета {AggregateCode} удалена при отмене задачи {EdoTaskId}",
+					"Паллета {AggregateCode} удалена при обработке задачи {EdoTaskId}",
 					transportCode.RawCode,
 					edoTaskId);
 			}
+		}
+
+		/// <inheritdoc/>
+		public Task DeleteParentAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			return DeleteDocumentAggregateCodesAsync(
+				unitOfWork,
+				edoTaskId,
+				Array.Empty<TrueMarkGroupCode>(),
+				codes,
+				cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task UnlinkAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken)
+		{
+			if(codes is null)
+			{
+				throw new ArgumentNullException(nameof(codes));
+			}
+
+			var individualCodes = codes
+				.Where(x => x != null)
+				.GroupBy(x => (x.ParentGroupCodeId, x.ParentTransportCodeId))
+				.Select(x => x.First())
+				.ToArray();
+
+			var groupCodes = GetGroupCodesToDelete(unitOfWork, Array.Empty<TrueMarkGroupCode>(), individualCodes);
+			var transportCodes = GetTransportCodesToDelete(unitOfWork, groupCodes, individualCodes);
+
+			var aggregateCodes = groupCodes
+				.Select(x => (TrueMarkAnyCode)x)
+				.Concat(transportCodes.Select(x => (TrueMarkAnyCode)x))
+				.ToArray();
+
+			if(!aggregateCodes.Any())
+			{
+				return;
+			}
+
+			foreach(var aggregateCode in aggregateCodes)
+			{
+				await UnlinkInnerCodesAsync(unitOfWork, aggregateCode, aggregateCode.GetInnerCodes(), cancellationToken);
+			}
+
+			_logger.LogInformation(
+				"Сняты связи агрегатных кодов задачи {EdoTaskId}: групповых {GroupCodesCount}, транспортных {TransportCodesCount}",
+				edoTaskId,
+				groupCodes.Count,
+				transportCodes.Count);
 		}
 
 		/// <summary>
@@ -186,7 +249,7 @@ namespace Edo.Common.Services
 				await unitOfWork.SaveAsync(groupCode, cancellationToken: cancellationToken);
 
 				_logger.LogInformation(
-					"Упаковка {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при отмене задачи {EdoTaskId}",
+					"Упаковка {AggregateCode} отвязана от удаляемой паллеты {TransportCode} при обработке задачи {EdoTaskId}",
 					groupCode.IdentificationCode,
 					transportCode.RawCode,
 					edoTaskId);

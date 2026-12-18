@@ -30,6 +30,34 @@ namespace Edo.Common.Services
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Удаляет упаковки и паллеты, в которые вложены коды, со снятием всех их связей и ссылок документов на удаляемые упаковки,
+		/// соседние упаковки удаляемых паллет сохраняют свой состав
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="edoTaskId">Id задачи, коды которой обрабатываются</param>
+		/// <param name="codes">Экземплярные коды</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		Task DeleteParentAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Снимает связи экземплярных кодов с их групповыми и транспортными кодами, записи агрегатных кодов сохраняются.
+		/// Соседние групповые коды сохраняют свой состав, снимается только их связь с транспортным кодом
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="edoTaskId">Id задачи, коды которой обрабатываются</param>
+		/// <param name="codes">Экземплярные коды</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		Task UnlinkAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkIdentificationCode> codes,
+			CancellationToken cancellationToken);
+
+		/// <summary>
 		/// Агрегатные коды на всех уровнях над кодами по текущим связям в нашей базе, без повторов
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>

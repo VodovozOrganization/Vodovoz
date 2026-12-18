@@ -1019,14 +1019,17 @@ namespace Vodovoz.Domain.Orders
 				}
 			}
 
-			// Запрещаем сохранение заказа в ДВ, если по форме оплаты требуется чек, а у организации нет кассового аппарата
+			// Запрещаем сохранение заказа в ДВ, если по заказу требуется чек (есть сумма к оплате), а у организации нет кассового аппарата
 			if(IsSendingReceiptExpectedByPaymentType
+				&& OrderSum > 0
 				&& !(PaymentType == PaymentType.PaidOnline && PaymentByCardFrom == null)
 				&& Contract?.Organization != null
 				&& !Contract.Organization.CashBoxId.HasValue)
 			{
+				var orderTitle = Id > 0 ? $"заказ №{Id}" : "заказ";
+
 				yield return new ValidationResult(
-					"Невозможно сохранить заказ.\n" +
+					$"Невозможно сохранить {orderTitle}.\n" +
 					$"К нашей организации '{Contract.Organization.Name}' не привязан кассовый аппарат.\n" +
 					"Измените в заказе форму оплаты, нашу организацию или настройку «Работает через организацию» в карточке контрагента",
 					new[] { nameof(Contract.Organization) });
