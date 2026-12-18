@@ -30,6 +30,7 @@ namespace DiadocApi
 		public void ConfigureServices(IServiceCollection services)
 		{
 			services.AddControllers();
+			services.AddSwaggerGen(options => options.CustomSchemaIds(type => type.FullName));
 			services
 				.AddMappingAssemblies(
 					typeof(QS.Project.HibernateMapping.UserBaseMap).Assembly,
@@ -55,6 +56,12 @@ namespace DiadocApi
 			if(env.IsDevelopment())
 			{
 				app.UseDeveloperExceptionPage();
+			}
+
+			if(env.IsDevelopment() || Configuration.GetValue<bool>("Swagger:Enabled"))
+			{
+				app.UseSwagger();
+				app.UseSwaggerUI();
 			}
 
 			app.UseRouting();
