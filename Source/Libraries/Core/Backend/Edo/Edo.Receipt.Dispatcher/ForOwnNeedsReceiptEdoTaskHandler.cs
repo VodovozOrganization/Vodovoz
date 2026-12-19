@@ -6,6 +6,7 @@ using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
+using Edo.Problems.Exception.Sources;
 using Edo.Problems.Validation;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -325,6 +326,7 @@ namespace Edo.Receipt.Dispatcher
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			await _uow.SaveAsync(receiptEdoTask, cancellationToken: cancellationToken);
 
 			var sendReceiptMessage = new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTask.Id };
@@ -461,6 +463,7 @@ namespace Edo.Receipt.Dispatcher
 					);
 
 					receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Transfering;
+					SolveMissingCodeInPoolProblem(receiptEdoTask);
 					
 					TryRecalculateOrderVat(receiptEdoTask);
 
@@ -501,6 +504,7 @@ namespace Edo.Receipt.Dispatcher
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			
 			TryRecalculateOrderVat(receiptEdoTask);
 			
@@ -509,6 +513,21 @@ namespace Edo.Receipt.Dispatcher
 			var sendReceiptMessage = new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTask.Id };
 			await _publishEndpoint.Publish(sendReceiptMessage);
 			await _uow.CommitAsync(cancellationToken);
+		}
+
+		/// <summary>
+		/// Закрывает проблему нехватки кодов в пуле, когда все коды чека подобраны. <br/>
+		/// Сохраняется вместе с задачей: при откате обработки проблема остаётся активной
+		/// </summary>
+		private void SolveMissingCodeInPoolProblem(ReceiptEdoTask receiptEdoTask)
+		{
+			_edoProblemRegistrar.SolveExceptionProblem<MissingCodeInPool>(receiptEdoTask);
+
+			if(receiptEdoTask.Status == EdoTaskStatus.Problem
+				&& receiptEdoTask.Problems.All(x => x.State == TaskProblemState.Solved))
+			{
+				receiptEdoTask.Status = EdoTaskStatus.InProgress;
+			}
 		}
 
 		/// <summary>
@@ -976,13 +995,121 @@ namespace Edo.Receipt.Dispatcher
 			// Связи в нашей базе снимаются после распределения кодов по позициям: решения о составе принимаются до изменений иерархии
 			await UnlinkGroupCodesWithBottlesInOtherOrdersAsync(receiptEdoTask, groupCodesWithBottlesInOtherOrders, cancellationToken);
 
-			// Очистка неиспользованных элементов без исходного скана
-			foreach(var unprocessedCode in unprocessedCodes.Where(x => x.ProductCode.SourceCode == null))
+			// Очистка неиспользованных элементов: коды, не попавшие ни в одну позицию чека, в чек не идут.
+			// Для собственных нужд лишние коды удаляются из задачи, иначе они не дают перевести чек в отправку,
+			// а трансфер их не переносит, так как это исходные коды
+			foreach(var unprocessedCode in unprocessedCodes)
 			{
+				if(unprocessedCode.ProductCode.SourceCode != null)
+				{
+					_logger.LogInformation(
+						"Код {IdentificationCode} задачи {EdoTaskId} заказа {OrderId} не подошел ни к одной позиции чека и удаляется из задачи",
+						unprocessedCode.ProductCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id,
+						order.Id);
+				}
+
 				receiptEdoTask.Items.Remove(unprocessedCode);
 				await _uow.DeleteAsync(unprocessedCode, cancellationToken);
 			}
 
+			await ReturnUnusedCodesToPoolAsync(
+				receiptEdoTask,
+				unprocessedCodes,
+				sourceCodeIdsWithUnavailableOwnCodes,
+				cancellationToken);
+		}
+
+		/// <summary>
+		/// Возвращает в пул отсканированные коды, удалённые из задачи. <br/>
+		/// Не возвращаются коды недействительные, с проблемой, заменённые, уже сохранённые в пул
+		/// и занятые: в этом чеке, в другой строке кодов товара или в упаковке, которую нельзя указать поштучно. <br/>
+		/// Также не возвращаются коды бесплатных товаров заказа: в чек они не идут, но товар передан клиенту
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека, из которой неиспользованные элементы уже удалены</param>
+		/// <param name="unusedItems">Элементы, удалённые из задачи</param>
+		/// <param name="sourceCodeIdsWithUnavailableOwnCodes">Id исходных кодов, которые нельзя указать своими кодами</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		private async Task ReturnUnusedCodesToPoolAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IEnumerable<EdoTaskItem> unusedItems,
+			ISet<int> sourceCodeIdsWithUnavailableOwnCodes,
+			CancellationToken cancellationToken)
+		{
+			var taskCodeIds = new HashSet<int>(receiptEdoTask.Items
+				.SelectMany(x => new[] { x.ProductCode.SourceCode, x.ProductCode.ResultCode })
+				.Where(x => x != null)
+				.Select(x => x.Id));
+
+			var productCodes = unusedItems
+				.Select(x => x.ProductCode)
+				.Where(x => x.SourceCode != null
+					&& !x.SourceCode.IsInvalid
+					&& x.Problem == ProductCodeProblem.None
+					&& x.SourceCodeStatus.IsIn(SourceProductCodeStatus.New, SourceProductCodeStatus.Accepted)
+					&& !taskCodeIds.Contains(x.SourceCode.Id)
+					&& !sourceCodeIdsWithUnavailableOwnCodes.Contains(x.SourceCode.Id))
+				.ToList();
+
+			ExcludeFreeOrderItemsCodes(receiptEdoTask, productCodes);
+
+			if(!productCodes.Any())
+			{
+				return;
+			}
+
+			var usages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(
+				productCodes.Select(x => x.SourceCode.Id),
+				cancellationToken);
+
+			foreach(var productCode in productCodes)
+			{
+				if(usages.Any(x => x.Code.Id == productCode.SourceCode.Id && x.ProductCodeId != productCode.Id))
+				{
+					continue;
+				}
+
+				await _saveCodesService.SaveCodeToPool(productCode, cancellationToken);
+
+				_logger.LogInformation(
+					"Код {IdentificationCode}, удаленный из задачи {EdoTaskId}, возвращен в пул",
+					productCode.SourceCode.IdentificationCode,
+					receiptEdoTask.Id);
+			}
+		}
+
+		/// <summary>
+		/// Исключает из списка коды бесплатных маркированных товаров заказа, не больше количества этих товаров
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека</param>
+		/// <param name="productCodes">Коды, не попавшие в чек</param>
+		private void ExcludeFreeOrderItemsCodes(ReceiptEdoTask receiptEdoTask, List<TrueMarkProductCode> productCodes)
+		{
+			var freeOrderItems = receiptEdoTask.FormalEdoRequest.Order.OrderItems
+				.Where(x => x.Nomenclature.IsAccountableInTrueMark)
+				.Where(x => x.Price == 0m || x.Sum <= 0m);
+
+			foreach(var freeOrderItem in freeOrderItems)
+			{
+				var gtins = new HashSet<string>(freeOrderItem.Nomenclature.Gtins.Select(x => x.GtinNumber));
+
+				for(var i = 0; i < freeOrderItem.CurrentCount; i++)
+				{
+					var freeItemCode = productCodes.FirstOrDefault(x => gtins.Contains(x.SourceCode.Gtin));
+
+					if(freeItemCode == null)
+					{
+						break;
+					}
+
+					productCodes.Remove(freeItemCode);
+
+					_logger.LogInformation(
+						"Код {IdentificationCode} бесплатного товара удален из задачи {EdoTaskId} без возврата в пул",
+						freeItemCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id);
+				}
+			}
 		}
 
 		/// <summary>
@@ -1288,10 +1415,13 @@ namespace Edo.Receipt.Dispatcher
 
 			// Пытаемся найти совпадающий по Gtin код:
 
-			// сначала у кого заполнен Result код
+			// сначала у кого заполнен Result код: принятый без проблем или ранее назначенный из пула.
+			// Назначенный из пула код не меняется при повторном подборе, иначе после трансфера
+			// берется новый код, который снова требует трансфера
 			var resultCodes = unprocessedCodes
-				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
+				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None
+					|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.Changed)
 				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue))
 				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes));
 

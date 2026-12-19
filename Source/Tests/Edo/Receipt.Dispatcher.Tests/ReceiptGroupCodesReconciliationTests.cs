@@ -118,7 +118,7 @@ namespace Receipt.Dispatcher.Tests
 			var uowFactory = Substitute.For<IUnitOfWorkFactory>();
 			var registrar = new EdoProblemRegistrar(_uow, uowFactory,
 				new EdoTaskCustomSourcesPersister(uowFactory, Array.Empty<EdoTaskProblemCustomSource>()),
-				new EdoTaskExceptionSourcesPersister(uowFactory, Array.Empty<EdoTaskProblemExceptionSource>()),
+				new EdoTaskExceptionSourcesPersister(uowFactory, new[] { new Edo.Problems.Exception.Sources.MissingCodeInPool() }),
 				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
 			var taskValidator = new EdoTaskValidator(
 				Substitute.For<ILogger<EdoTaskValidator>>(),
