@@ -1,7 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net5.0</TargetFramework>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);1591</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -13,6 +15,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\CloudPaymentsApi.Client\CloudPaymentsApi.Client.csproj" />
       <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\FastPaymentsApi.Client\FastPaymentsApi.Client.csproj" />
+      <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\Mindbox.Library\Mindbox.Library.csproj" />
       <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\YandexPayApi.Client\YandexPayApi.Client.csproj" />
       <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Backend\YooKassaApi.Client\YooKassaApi.Client.csproj" />
       <ProjectReference Include="..\..\..\..\..\..\Libraries\Core\Business\Vodovoz.Core.Application\Vodovoz.Core.Application.csproj" />

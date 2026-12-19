@@ -167,7 +167,7 @@
     orders.self_delivery,
     IF(delivery_points.lunch_time_from &lt;&gt; delivery_points.lunch_time_to , concat(DATE_FORMAT(delivery_points.lunch_time_from, "%H:%i"), " - ", DATE_FORMAT(delivery_points.lunch_time_to, "%H:%i")), "") AS lunch_time,
    (
-        select IFNULL(sum(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2)), 0)
+        select IFNULL(sum(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0), 2)), 0)
         from order_items oi
         where oi.order_id = orders.id
     ) AS order_sum,
@@ -510,9 +510,9 @@ WHERE
     measurement_units.digits AS digits,
     IFNULL(actual_count, count) AS count,
     order_items.price AS item_price,
-    order_items.discount AS item_discount,
+    order_items.discount_money + IFNULL(order_items.bonuses_written_off, 0) AS item_discount,
     order_items.price * IFNULL(actual_count, count) AS total_wo_disc,
-    order_items.price * IFNULL(actual_count, count) - order_items.discount_money AS total
+    order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) AS total
 FROM
     order_items
         LEFT JOIN
@@ -580,7 +580,7 @@ WHERE NOT EXISTS (
         </Field>
         <Field Name="item_discount">
           <DataField>item_discount</DataField>
-          <TypeName>System.String</TypeName>
+          <TypeName>System.Decimal</TypeName>
         </Field>
         <Field Name="total_wo_disc">
           <DataField>total_wo_disc</DataField>
@@ -1390,7 +1390,7 @@ WHERE stored_resource.id = @id1</CommandText>
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="Textbox73">
-                      <Value>={item_discount}+'%'</Value>
+                      <Value>=Fields!item_discount.Value</Value>
                       <Style xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition">
                         <BorderStyle>
                           <Default>Solid</Default>

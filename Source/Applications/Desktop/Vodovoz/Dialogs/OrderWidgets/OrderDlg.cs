@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using Core.Infrastructure;
 using CustomerNotifications.Contracts;
 using DriverApi.Contracts.V6;
@@ -1147,6 +1147,31 @@ namespace Vodovoz
 				.InitializeFromSource();
 			labelCashToReceive.Binding.AddFuncBinding(Entity, e => CurrencyWorks.GetShortCurrencyString(e.OrderCashSum), w => w.LabelProp)
 				.InitializeFromSource();
+
+			var bonusesToEarnLabel = new yLabel
+			{
+				Xalign = 0f,
+				LabelProp = $"Начислено баллов: {Entity.OnlineOrder?.BonusesToEarn ?? 0}"
+			};
+			var bonusesWrittenOffLabel = new yLabel
+			{
+				Xalign = 0f,
+				LabelProp = $"Списано баллов: {Entity.OrderItems.Sum(item => item.BonusesWrittenOff)}"
+			};
+
+			hbox15.Add(bonusesToEarnLabel);
+			var bonusesToEarnChild = (Box.BoxChild)hbox15[bonusesToEarnLabel];
+			bonusesToEarnChild.Position = 2;
+			bonusesToEarnChild.Expand = false;
+			bonusesToEarnChild.Fill = false;
+
+			hbox15.Add(bonusesWrittenOffLabel);
+			var bonusesWrittenOffChild = (Box.BoxChild)hbox15[bonusesWrittenOffLabel];
+			bonusesWrittenOffChild.Position = 3;
+			bonusesWrittenOffChild.Expand = false;
+			bonusesWrittenOffChild.Fill = false;
+
+			hbox15.ShowAll();
 
 			buttonCopyManagerComment.Clicked += OnButtonCopyManagerCommentClicked;
 			textManagerComments.Binding.AddBinding(Entity, e => e.CommentManager, w => w.Buffer.Text).InitializeFromSource();
@@ -2340,6 +2365,11 @@ namespace Vodovoz
 									: n.OriginalDiscountReasonsNames;
 							}
 						})
+				.AddColumn("Списано бонусов")
+					.HeaderAlignment(0.5f)
+					.AddNumericRenderer(node => node.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Промонаборы").SetTag(nameof(Entity.PromotionalSets))
 					.HeaderAlignment(0.5f)
 					.AddTextRenderer(node => node.PromoSet == null ? "" : node.PromoSet.Name)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using QS.DomainModel.UoW;
@@ -227,6 +227,11 @@ namespace Vodovoz.Models.Orders
 			OrderItem orderItem,
 			bool withDiscounts = false)
 		{
+			var sourceAllocations = orderItem.MindboxAllocations?
+				.ToList() ?? new List<OnlineOrderItemOrderItem>();
+			var sourceCount = orderItem.Count;
+			var isNewOrder = _resultOrder.Id != _copiedOrder.Id;
+
 			var newOrderItem = OrderItem.CreateForSale(
 				_saleHandler,
 				_resultOrder,
@@ -236,6 +241,8 @@ namespace Vodovoz.Models.Orders
 			newOrderItem.PromoSet = orderItem.PromoSet;
 			newOrderItem.IsAlternativePrice = orderItem.IsAlternativePrice;
 			newOrderItem.IncludeNDS = orderItem.IncludeNDS;
+			newOrderItem.BonusesWrittenOff = orderItem.BonusesWrittenOff;
+			newOrderItem.MindboxLineId = orderItem.MindboxLineId;
 			
 			if(withDiscounts)
 			{
@@ -243,6 +250,28 @@ namespace Vodovoz.Models.Orders
 			}
 
 			_resultOrder.AddOrderItem(_uow, _contractUpdater, _saleHandler, newOrderItem);
+
+			var ratio = sourceCount > 0
+				? newOrderItem.Count / sourceCount
+				: 1m;
+
+			if(ratio != 1m)
+			{
+				newOrderItem.BonusesWrittenOff = (int)Math.Round(orderItem.BonusesWrittenOff * ratio, MidpointRounding.AwayFromZero);
+				newOrderItem.MindboxLineId = isNewOrder ? null : orderItem.MindboxLineId;
+			}
+
+			foreach(var sourceAllocation in sourceAllocations)
+			{
+				newOrderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+				{
+					OnlineOrderItem = sourceAllocation.OnlineOrderItem,
+					OrderItem = newOrderItem,
+					MindboxLineId = newOrderItem.MindboxLineId,
+					Quantity = newOrderItem.Count,
+					BonusesWrittenOff = newOrderItem.BonusesWrittenOff
+				});
+			}
 		}
 
 		private void CopyingDiscounts(OrderItem orderItemFrom, OrderItem orderItemTo, bool withStockBottleDiscount)

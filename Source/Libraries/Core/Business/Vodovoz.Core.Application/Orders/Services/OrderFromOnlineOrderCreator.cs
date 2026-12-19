@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -394,6 +394,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 					continue;
 				}
 
+				var orderItemsCountBefore = order.OrderItems.Count;
+
 				if(product is OnlineOrderItem onlineOrderItem
 					&& onlineOrderItem.OnlineOrderErrorState.HasValue
 					&& onlineOrderItem.OnlineOrderErrorState == OnlineOrderErrorState.WrongDiscountParametersOrIsNotApplicable)
@@ -427,6 +429,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 							)
 						);
 				}
+
+				ApplyBonusesWrittenOff(order, product, orderItemsCountBefore);
 			}
 		}
 		
@@ -438,7 +442,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 				{
 					continue;
 				}
-				
+
+				var orderItemsCountBefore = order.OrderItems.Count;
+
 				order.AddNomenclature(
 					uow,
 					_contractUpdater,
@@ -454,6 +460,28 @@ namespace Vodovoz.Core.Application.Orders.Services
 						giftItem: onlineOrderItem.GiftItem
 						)
 					);
+
+				ApplyBonusesWrittenOff(order, onlineOrderItem, orderItemsCountBefore);
+			}
+		}
+
+		private void ApplyBonusesWrittenOff(Order order, IProduct onlineOrderItem, int orderItemsCountBefore)
+		{
+			if(onlineOrderItem is OnlineOrderItem item
+				&& order.OrderItems.Count > orderItemsCountBefore)
+			{
+				var orderItem = order.OrderItems.Last();
+				orderItem.BonusesWrittenOff = item.BonusesWrittenOff;
+				orderItem.MindboxLineId = item.Id.ToString();
+
+				orderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+				{
+					OnlineOrderItem = item,
+					OrderItem = orderItem,
+					MindboxLineId = item.Id.ToString(),
+					Quantity = item.Count,
+					BonusesWrittenOff = item.BonusesWrittenOff
+				});
 			}
 		}
 
