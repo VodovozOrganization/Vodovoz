@@ -195,6 +195,12 @@ namespace Vodovoz.Domain.Orders
 			&& Nomenclature.GetCategoriesForShipment().Contains(Nomenclature.Category);
 
 		public virtual decimal GetDiscount => IsDiscountInMoney ? DiscountMoney : Discount;
+
+		/// <summary>
+		/// Сумма позиции с учетом списанных бонусов
+		/// </summary>
+		public override decimal ActualSum => Math.Round(Price * CurrentCount - DiscountMoney - BonusesWrittenOff, 2);
+
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 
 		public virtual void SetNomenclature(Nomenclature nomenclature)

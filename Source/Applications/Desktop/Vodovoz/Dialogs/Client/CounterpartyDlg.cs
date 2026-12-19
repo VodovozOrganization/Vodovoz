@@ -1,4 +1,6 @@
-﻿using Autofac;
+using Autofac;
+using Mindbox.Library;
+using Mindbox.Library.Services;
 using Core.Infrastructure;
 using Edo.Common.Services;
 using Edo.Transport;
@@ -854,6 +856,7 @@ namespace Vodovoz
 
 			SetVisibilityForCloseDeliveryComments();
 			UpdateCounterpartyClassificationValues();
+			AddBonusesBalanceLabel();
 
 			logisticsRequirementsView.ViewModel = new LogisticsRequirementsViewModel(Entity.LogisticsRequirements ?? new LogisticsRequirements(), _commonServices);
 			logisticsRequirementsView.ViewModel.Entity.PropertyChanged += OnLogisticsRequirementsSelectionChanged;
@@ -903,6 +906,50 @@ namespace Vodovoz
 
 			ylabelClassificationCalculationDate.Text =
 				$"Дата последнего пересчёта: {classification?.CalculationDate ?? "не рассчитывалось"}";
+		}
+
+		private void AddBonusesBalanceLabel()
+		{
+			var bonusesBalanceLabel = new yLabel
+			{
+				Xalign = 0f,
+				LabelProp = "Баланс бонусов: загрузка..."
+			};
+
+			yhboxClassification.Add(bonusesBalanceLabel);
+			var bonusesBalanceChild = (Box.BoxChild)yhboxClassification[bonusesBalanceLabel];
+			bonusesBalanceChild.Position = 5;
+			bonusesBalanceChild.Expand = false;
+			bonusesBalanceChild.Fill = false;
+			yhboxClassification.ShowAll();
+
+			LoadBonusesBalanceAsync(bonusesBalanceLabel);
+		}
+
+		private async void LoadBonusesBalanceAsync(yLabel bonusesBalanceLabel)
+		{
+			try
+			{
+				var balanceService = _lifetimeScope.Resolve<IMindboxBalanceService>();
+				var balance = await balanceService
+					.GetAsync(Entity.Id, _cancellationTokenSource.Token)
+					.ConfigureAwait(false);
+
+				var balanceText = balance.IsAvailable ? balance.Balance.ToString("0.##") : "—";
+
+				Gtk.Application.Invoke((sender, args) =>
+				{
+					bonusesBalanceLabel.LabelProp = $"Баланс бонусов: {balanceText}";
+				});
+			}
+			catch(Exception exception)
+			{
+				_logger.Warn(exception, "Не удалось получить баланс бонусов Mindbox для контрагента {CounterpartyId}", Entity.Id);
+				Gtk.Application.Invoke((sender, args) =>
+				{
+					bonusesBalanceLabel.LabelProp = "Баланс бонусов: —";
+				});
+			}
 		}
 
 		private void ConfigureTabContacts()

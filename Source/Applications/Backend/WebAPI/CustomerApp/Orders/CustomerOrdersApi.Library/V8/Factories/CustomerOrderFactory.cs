@@ -177,9 +177,9 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				DeliveryDate = order.DeliveryDate ?? default,
 				IsFastDelivery = order.IsFastDelivery,
 				IsSelfDelivery = order.SelfDelivery,
-				OrderSumBeforeBonuses = order.OrderSum,
-				OrderSum = order.OrderSum
-					- order.OrderItems.Sum(item => item.BonusesWrittenOff),
+				OrderSum = order.OrderSum,
+				OrderSumBeforeBonuses = order.OrderSum
+					+ order.OrderItems.Sum(item => item.BonusesWrittenOff),
 				OrderStatus = _externalOrderStatusConverter.ConvertOrderStatus(order.OrderStatus),
 				OnlinePaymentSource = null,
 				OnlinePaymentType = null,

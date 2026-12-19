@@ -1,4 +1,4 @@
-﻿using Comparer;
+using Comparer;
 using Core.Infrastructure;
 using CustomerNotifications.Application.Builders;
 using CustomerNotifications.Contracts;
@@ -239,6 +239,7 @@ namespace Vodovoz
 				.AddSingleton<ViewModelWidgetsRegistrar>()
 				.AddApplication()
 				.AddBusiness(configuration)
+				.AddMindbox()
 				.AddDriverApiNotificationsSenders()
 				.AddInfrastructure()
 				.AddCoreDataRepositories()

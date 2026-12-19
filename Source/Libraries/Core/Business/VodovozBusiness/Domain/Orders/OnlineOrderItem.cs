@@ -277,7 +277,7 @@ namespace Vodovoz.Domain.Orders
 		/// </summary>
 		public virtual decimal GetDiscountFromDiscountReasons => IsDiscountInMoneyFromDiscountReasons ? DiscountMoneyFromDiscountReasons : DiscountPercentFromDiscountReasons;
 		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
-		public virtual decimal ActualSum => Sum;
+		public virtual decimal ActualSum => Math.Round(Sum - BonusesWrittenOff, 2);
 		public virtual decimal CurrentCount => Count;
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 

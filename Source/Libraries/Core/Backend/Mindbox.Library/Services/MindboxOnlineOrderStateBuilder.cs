@@ -176,7 +176,7 @@ namespace Mindbox.Library.Services
 						Quantity = quantity,
 						BasePricePerItem = quantity == 0
 							? 0
-							: Math.Round(item.ActualSum / quantity, 2),
+							: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
 						BonusesWrittenOff = GetBonusesWrittenOff(item),
 						Status = orderStatus
 					});
@@ -195,7 +195,8 @@ namespace Mindbox.Library.Services
 					.SelectMany(order => order.OrderItems)
 					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
 					.Sum(item => item.ActualSum),
-				TotalPrice = orders.Sum(order => order.OrderSum),
+				TotalPrice = orders.Sum(order => order.OrderSum
+					+ order.OrderItems.Sum(item => item.BonusesWrittenOff)),
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
@@ -234,7 +235,7 @@ namespace Mindbox.Library.Services
 					Quantity = quantity,
 					BasePricePerItem = quantity == 0
 						? 0
-						: Math.Round(item.ActualSum / quantity, 2),
+						: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
 					BonusesWrittenOff = GetBonusesWrittenOff(item),
 					Status = status
 				});
@@ -249,7 +250,8 @@ namespace Mindbox.Library.Services
 				DeliveryCost = order.OrderItems
 					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
 					.Sum(item => item.ActualSum),
-				TotalPrice = order.OrderSum,
+				TotalPrice = order.OrderSum
+					+ order.OrderItems.Sum(item => item.BonusesWrittenOff),
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
