@@ -177,7 +177,9 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				DeliveryDate = order.DeliveryDate ?? default,
 				IsFastDelivery = order.IsFastDelivery,
 				IsSelfDelivery = order.SelfDelivery,
-				OrderSum = order.OrderSum,
+				OrderSumBeforeBonuses = order.OrderSum,
+				OrderSum = order.OrderSum
+					- order.OrderItems.Sum(item => item.BonusesWrittenOff),
 				OrderStatus = _externalOrderStatusConverter.ConvertOrderStatus(order.OrderStatus),
 				OnlinePaymentSource = null,
 				OnlinePaymentType = null,
@@ -241,7 +243,8 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				DeliveryDate = onlineOrder.DeliveryDate,
 				IsFastDelivery = onlineOrder.IsFastDelivery,
 				IsSelfDelivery = onlineOrder.IsSelfDelivery,
-				OrderSum = onlineOrder.OnlineOrderSum,
+				OrderSum = onlineOrder.OnlineOrderSum - onlineOrder.BonusesWrittenOff,
+				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum,
 				OrderStatus = _externalOrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus),
 				OnlinePaymentSource = onlineOrder.OnlinePaymentSource,
 				OnlinePaymentType = onlineOrder.OnlineOrderPaymentType

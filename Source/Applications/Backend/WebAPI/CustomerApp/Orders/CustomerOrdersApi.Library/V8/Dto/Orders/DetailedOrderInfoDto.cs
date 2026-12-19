@@ -10,6 +10,11 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 	public class DetailedOrderInfoDto : ActiveOrderDto
 	{
 		/// <summary>
+		/// Сумма заказа до списания бонусов
+		/// </summary>
+		public decimal OrderSumBeforeBonuses { get; set; }
+
+		/// <summary>
 		/// Значение таймера для оплаты заказа
 		/// </summary>
 		public int? TimerForPaySeconds { get; set; }
