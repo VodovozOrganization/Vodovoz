@@ -181,11 +181,6 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				OrderSumBeforeBonuses = order.OrderSum
 					+ order.OrderItems.Sum(item => item.BonusesWrittenOff),
 				OrderStatus = _externalOrderStatusConverter.ConvertOrderStatus(order.OrderStatus),
-				OrderPaymentStatus = onlineOrder != null
-					? onlineOrder.OnlineOrderPaymentStatus
-					: order.OnlinePaymentNumber.HasValue
-						? OnlineOrderPaymentStatus.Paid
-						: OnlineOrderPaymentStatus.UnPaid,
 				OnlinePaymentSource = null,
 				OnlinePaymentType = null,
 				//при выставленном заказе не нужны сообщения и передача таймера
@@ -251,7 +246,6 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				OrderSum = onlineOrder.OnlineOrderSum - onlineOrder.BonusesWrittenOff,
 				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum,
 				OrderStatus = _externalOrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus),
-				OrderPaymentStatus = onlineOrder.OnlineOrderPaymentStatus,
 				OnlinePaymentSource = onlineOrder.OnlinePaymentSource,
 				OnlinePaymentType = onlineOrder.OnlineOrderPaymentType
 			};
