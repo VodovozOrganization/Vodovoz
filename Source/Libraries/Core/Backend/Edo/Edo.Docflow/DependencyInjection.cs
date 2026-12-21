@@ -1,6 +1,7 @@
 ﻿using System;
 using Edo.Docflow.Factories;
 using Edo.Docflow.Handlers;
+using Edo.Problems;
 using Edo.Transport;
 using Edo.Transport.Factories;
 using MassTransit;
@@ -17,6 +18,8 @@ namespace Edo.Docflow
 		public static IServiceCollection AddEdoDocflowServices(this IServiceCollection services)
 		{
 			services.TryAddScoped(sp => sp.GetService<IUnitOfWorkFactory>().CreateWithoutRoot());
+
+			services.AddEdoProblemRegistration();
 
 			services.TryAddScoped<DocflowStatusUpdateHandler>();
 			services.TryAddScoped<DocflowSendHandler>();

@@ -14,6 +14,8 @@ using Vodovoz.Infrastructure;
 using Vodovoz.Infrastructure.Persistance;
 using TransactionalOutbox.EntityFrameworkCore;
 using TransactionalOutbox.MassTransit;
+using Vodovoz.Infrastructure.FileStorage;
+using Vodovoz.Infrastructure.FileStorage.Options;
 
 namespace Edo.Docflow
 {
@@ -48,6 +50,8 @@ namespace Edo.Docflow
 						.AddCoreDataRepositories()
 						.AddCore()
 						.AddTrackedUoW()
+						.ConfigureOptions<ConfigureS3Options>()
+						.AddFileStorage()
 						.AddMessageTransportSettings()
 						.AddEdoDocflow(busCfg => busCfg.AddVodovozOutbox(OutboxBusNames.Pacs))
 
