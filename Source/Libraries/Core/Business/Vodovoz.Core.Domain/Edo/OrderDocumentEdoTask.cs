@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Vodovoz.Core.Domain.Edo.Bills;
 
 namespace Vodovoz.Core.Domain.Edo
 {
@@ -8,6 +9,8 @@ namespace Vodovoz.Core.Domain.Edo
 	public class OrderDocumentEdoTask : EdoTask
 	{
 		private InformalEdoRequest _informalEdoRequest;
+		private EdoBillDocument _billDocument;
+
 		public override EdoTaskType TaskType => EdoTaskType.InformalOrderDocument;
 
 		/// <summary>
@@ -18,6 +21,16 @@ namespace Vodovoz.Core.Domain.Edo
 		{
 			get => _informalEdoRequest;
 			set => SetField(ref _informalEdoRequest, value);
+		}
+
+		/// <summary>
+		/// Данные отправленного счета
+		/// </summary>
+		[Display(Name = "Данные отправленного счета")]
+		public virtual EdoBillDocument BillDocument
+		{
+			get => _billDocument;
+			set => SetField(ref _billDocument, value);
 		}
 	}
 }
