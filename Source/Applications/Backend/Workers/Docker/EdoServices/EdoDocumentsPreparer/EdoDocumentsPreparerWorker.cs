@@ -460,7 +460,7 @@ namespace EdoDocumentsPreparer
 			}
 		}
 
-		private Task<InformalEdoRequest> PrepareBillWithoutShipment(OrderWithoutShipmentBase bill, CancellationToken cancellationToken)
+		private Task<InformalEdoRequest> PrepareBillWithoutShipment(IOrderWithoutShipment bill, CancellationToken cancellationToken)
 			=> _billEdoRequestFactory.CreateAsync(bill, CreateBillPdf((IPrintableRDLDocument)bill), cancellationToken);
 
 		private byte[] CreateBillPdf(IPrintableRDLDocument document)

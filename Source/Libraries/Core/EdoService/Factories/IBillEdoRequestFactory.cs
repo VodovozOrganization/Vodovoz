@@ -29,6 +29,6 @@ namespace EdoService.Library.Factories
 		/// <param name="pdf">PDF сохраненного счета без подписи и печати</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Новая заявка со снимком отправляемого счета</returns>
-		Task<InformalEdoRequest> CreateAsync(OrderWithoutShipmentBase bill, byte[] pdf, CancellationToken cancellationToken = default);
+		Task<InformalEdoRequest> CreateAsync(IOrderWithoutShipment bill, byte[] pdf, CancellationToken cancellationToken = default);
 	}
 }

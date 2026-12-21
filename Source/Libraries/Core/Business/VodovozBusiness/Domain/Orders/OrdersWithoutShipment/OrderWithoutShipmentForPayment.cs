@@ -1,8 +1,4 @@
 ﻿using Autofac;
-using QS.DomainModel.Entity;
-using QS.DomainModel.Entity.EntityPermissions;
-using QS.HistoryLog;
-using QS.Print;
 using QS.Report;
 using System;
 using System.Collections.Generic;
@@ -16,6 +12,8 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.Core.Domain.StoredEmails;
 using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Employees;
+using Vodovoz.Domain.Organizations;
 using Vodovoz.Domain.Orders.Documents;
 using Vodovoz.Domain.StoredEmails;
 using Vodovoz.Settings.Delivery;
@@ -24,20 +22,39 @@ using VodovozBusiness.Controllers;
 
 namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 {
-	[Appellative(Gender = GrammaticalGender.Masculine,
-		NominativePlural = "счета без отгрузки на постоплату",
-		Nominative = "счет без отгрузки на постоплату",
-		Prepositional = "счете без отгрузки на постоплату",
-		PrepositionalPlural = "счетах без отгрузки на постоплату")]
-	[EntityPermission]
-	[HistoryTrace]
-	public class OrderWithoutShipmentForPayment : OrderWithoutShipmentBase, IDomainObject, IPrintableRDLDocument, IEmailableDocument, IValidatableObject
+	public class OrderWithoutShipmentForPayment : OrderWithoutShipmentForPaymentEntity, IOrderWithoutShipment, IPrintableRDLDocument, IEmailableDocument, IValidatableObject
 	{
-		public virtual int Id { get; set; }
-		
+		Employee author;
+		[Display(Name = "Создатель заказа")]
+		public virtual new Employee Author {
+			get => author;
+			set => SetField(ref author, value);
+		}
+
+		Counterparty client;
+		[Display(Name = "Клиент")]
+		public virtual new Counterparty Client {
+			get => client;
+			set 
+			{
+				if(value == client)
+					return;
+
+				SetField(ref client, value);
+			}
+		}
+
+		private Organization _organization;
+		[Display(Name = "Организация в счете")]
+		public virtual new Organization Organization
+		{
+			get => _organization;
+			set => SetField(ref _organization, value);
+		}
+
 		IList<OrderWithoutShipmentForPaymentItem> orderWithoutDeliveryForPaymentItems = new List<OrderWithoutShipmentForPaymentItem>();
 		[Display(Name = "Строки счета без отгрузки на постоплату")]
-		public virtual IList<OrderWithoutShipmentForPaymentItem> OrderWithoutDeliveryForPaymentItems {
+		public virtual new IList<OrderWithoutShipmentForPaymentItem> OrderWithoutDeliveryForPaymentItems {
 			get => orderWithoutDeliveryForPaymentItems;
 			set => SetField(ref orderWithoutDeliveryForPaymentItems, value);
 		}
@@ -103,7 +120,7 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 		}
 
 		#region implemented abstract members of IPrintableRDLDocument
-		public virtual ReportInfo GetReportInfo(string connectionString = null)
+		public override ReportInfo GetReportInfo(string connectionString = null)
 		{
 			var settings = ScopeProvider.Scope.Resolve<IOrganizationSettings>();
 			var reportInfoFactory = ScopeProvider.Scope.Resolve<IReportInfoFactory>();
@@ -119,38 +136,11 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 			};
 			return reportInfo;
 		}
-		public virtual Dictionary<object, object> Parameters { get; set; }
 		#endregion
 
-		public virtual string Title => string.Format($"Счет №Ф{Id} от {CreateDate:d} {SpecialContractNumber}");
-
-		public virtual string Name => string.Format($"Счет №Ф{Id}");
-		
-		public virtual string SpecialContractNumber => Client.IsForRetail ? Client.GetSpecialContractString() : string.Empty;
-
-		public virtual DateTime? DocumentDate => CreateDate;
+		public override string SpecialContractNumber => Client.IsForRetail ? Client.GetSpecialContractString() : string.Empty;
 
 		CounterpartyEntity IEmailableDocument.Counterparty => Client;
-
-		public virtual PrinterType PrintType => PrinterType.RDL;
-		public virtual DocumentOrientation Orientation => DocumentOrientation.Portrait;
-
-		int copiesToPrint = 1;
-		public virtual int CopiesToPrint {
-			get => copiesToPrint;
-			set => copiesToPrint = value;
-		}
-		
-		#region Свои свойства
-
-		private bool hideSignature;
-		[Display(Name = "Без подписей и печати")]
-		public virtual bool HideSignature {
-			get => hideSignature;
-			set => SetField(ref hideSignature, value);
-		}
-
-		#endregion
 
 		public virtual EmailTemplate GetEmailTemplate(
 			ICounterpartyEdoAccountEntityController edoAccountController = null,

@@ -1,8 +1,4 @@
 ﻿using Autofac;
-using QS.DomainModel.Entity;
-using QS.DomainModel.Entity.EntityPermissions;
-using QS.HistoryLog;
-using QS.Print;
 using QS.Report;
 using System;
 using System.Collections.Generic;
@@ -12,52 +8,55 @@ using Vodovoz.Core.Domain.Controllers;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.Core.Domain.StoredEmails;
+using Vodovoz.Domain.Client;
+using Vodovoz.Domain.Employees;
+using Vodovoz.Domain.Organizations;
 using Vodovoz.Settings.Delivery;
 using Vodovoz.Settings.Organizations;
 
 namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 {
-	[Appellative(Gender = GrammaticalGender.Masculine,
-		NominativePlural = "счета без отгрузки на долги",
-		Nominative = "счет без отгрузки на долг",
-		Prepositional = "счете без отгрузки на долг",
-		PrepositionalPlural = "счетах без отгрузки на долги")]
-	[EntityPermission]
-	[HistoryTrace]
-	public class OrderWithoutShipmentForDebt : OrderWithoutShipmentBase, IDomainObject, IPrintableRDLDocument, IEmailableDocument, IValidatableObject
+	public class OrderWithoutShipmentForDebt : OrderWithoutShipmentForDebtEntity, IOrderWithoutShipment, IPrintableRDLDocument, IEmailableDocument, IValidatableObject
 	{
-		public virtual int Id { get; set; }
-		
-		private decimal debtSum;
-		[Display(Name = "Сумма долга")]
-		public virtual decimal DebtSum {
-			get => debtSum;
-			set
+		Employee author;
+		[Display(Name = "Создатель заказа")]
+		public virtual new Employee Author {
+			get => author;
+			set => SetField(ref author, value);
+		}
+
+		Counterparty client;
+		[Display(Name = "Клиент")]
+		public virtual new Counterparty Client {
+			get => client;
+			set 
 			{
-				if(SetField(ref debtSum, value))
-					RecalculateNDS();
+				if(value == client)
+					return;
+
+				SetField(ref client, value);
 			}
 		}
-		
-		decimal includeNDS;
-		[Display(Name = "Включая НДС")]
-		public virtual decimal IncludeNDS {
-			get => includeNDS;
-			set => SetField(ref includeNDS, value);
+
+		private Organization _organization;
+		[Display(Name = "Организация в счете")]
+		public virtual new Organization Organization
+		{
+			get => _organization;
+			set => SetField(ref _organization, value);
 		}
 
-		private decimal? valueAddedTax;
-		[Display(Name = "НДС на момент создания")]
-		public virtual decimal? ValueAddedTax {
-			get => valueAddedTax;
-			set => SetField(ref valueAddedTax, value);
-		}
+		[Display(Name = "Сумма долга")]
+		public override decimal DebtSum {
+			get => base.DebtSum;
+			set
+			{
+				if(base.DebtSum == value)
+					return;
 
-		private string debtName = "Задолженность по акту сверки";
-		[Display(Name = "Наименование задолженности")]
-		public virtual string DebtName {
-			get => debtName;
-			set => SetField(ref debtName, value);
+				base.DebtSum = value;
+				RecalculateNDS();
+			}
 		}
 		
 		public virtual void RecalculateNDS()
@@ -113,7 +112,7 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 		}
 
 		#region implemented abstract members of IPrintableRDLDocument
-		public virtual ReportInfo GetReportInfo(string connectionString = null)
+		public override ReportInfo GetReportInfo(string connectionString = null)
 		{
 			var settings = ScopeProvider.Scope.Resolve<IOrganizationSettings>();
 			var reportInfoFactory = ScopeProvider.Scope.Resolve<IReportInfoFactory>();
@@ -129,38 +128,11 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 			};
 			return reportInfo;
 		}
-		public virtual Dictionary<object, object> Parameters { get; set; }
 		#endregion
 
-		public virtual string Title => string.Format($"Счет №Ф{Id} от {CreateDate:d} {SpecialContractNumber}");
-
-		public virtual string Name => string.Format($"Счет №Ф{Id}");
-
-		public virtual string SpecialContractNumber => Client.IsForRetail ? Client.GetSpecialContractString() : string.Empty;
-
-		public virtual DateTime? DocumentDate => CreateDate;
+		public override string SpecialContractNumber => Client.IsForRetail ? Client.GetSpecialContractString() : string.Empty;
 
 		CounterpartyEntity IEmailableDocument.Counterparty => Client;
-
-		public virtual PrinterType PrintType => PrinterType.RDL;
-		public virtual DocumentOrientation Orientation => DocumentOrientation.Portrait;
-
-		int copiesToPrint = 1;
-		public virtual int CopiesToPrint {
-			get => copiesToPrint;
-			set => copiesToPrint = value;
-		}
-
-		#region Свои свойства
-
-		private bool hideSignature;
-		[Display(Name = "Без подписей и печати")]
-		public virtual bool HideSignature {
-			get => hideSignature;
-			set => SetField(ref hideSignature, value);
-		}
-
-		#endregion
 
 		public virtual EmailTemplate GetEmailTemplate(
 			ICounterpartyEdoAccountEntityController edoAccountController = null,

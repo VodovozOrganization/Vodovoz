@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Interfaces.Sale;
+using Vodovoz.Core.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Goods;
 using VodovozBusiness.Domain.Orders;
@@ -12,26 +12,19 @@ using VodovozBusiness.Domain.Sale;
 
 namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 {
-	[Appellative(Gender = GrammaticalGender.Feminine,
-		NominativePlural = "строки счета без отгрузки на предоплату",
-		Nominative = "строка счета без отгрузки на предоплату")]
 	public class OrderWithoutShipmentForAdvancePaymentItem
-		: PropertyChangedBase,
-			IDomainObject,
+		: OrderWithoutShipmentForAdvancePaymentItemEntity,
 			IApplyDiscountReasonItem,
 			IRecalculateTax,
 			ISaleItem
 	{
 		private PersonalDiscount _personalDiscount;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
-		private bool _isAlternativePrice;
 		private bool _isFixedPrice;
-
-		public virtual int Id { get; set; }
 
 		OrderWithoutShipmentForAdvancePayment orderWithoutDeliveryForAdvancePayment;
 		[Display(Name = "Счет без отгрузки на предоплату")]
-		public virtual OrderWithoutShipmentForAdvancePayment OrderWithoutDeliveryForAdvancePayment {
+		public virtual new OrderWithoutShipmentForAdvancePayment OrderWithoutDeliveryForAdvancePayment {
 			get => orderWithoutDeliveryForAdvancePayment;
 			set => SetField(ref orderWithoutDeliveryForAdvancePayment, value);
 		}
@@ -39,75 +32,9 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 		Nomenclature nomenclature;
 
 		[Display(Name = "Номенклатура")]
-		public virtual Nomenclature Nomenclature {
+		public virtual new Nomenclature Nomenclature {
 			get => nomenclature;
 			protected set => SetField(ref nomenclature, value);
-		}
-
-		bool isUserPrice;
-		[Display(Name = "Цена установлена пользователем")]
-		public virtual bool IsUserPrice {
-			get => isUserPrice;
-			set => SetField(ref isUserPrice, value);
-		}
-		
-		decimal price;
-		[Display(Name = "Цена")]
-		public virtual decimal Price
-		{
-			get => price;
-			protected set => SetField(ref price, value);
-		}
-
-		decimal count = -1;
-		[Display(Name = "Количество")]
-		public virtual decimal Count
-		{
-			get => count;
-			protected set => SetField(ref count, value);
-		}
-
-		decimal? includeNDS;
-		[Display(Name = "Включая НДС")]
-		public virtual decimal? IncludeNDS {
-			get => includeNDS;
-			set => SetField(ref includeNDS, value);
-		}
-
-		private bool isDiscountInMoney;
-		[Display(Name = "Скидка деньгами?")]
-		public virtual bool IsDiscountInMoney {
-			get => isDiscountInMoney;
-			protected set => SetField(ref isDiscountInMoney, value);
-		}
-
-		private decimal discount;
-		[Display(Name = "Процент скидки на товар")]
-		public virtual decimal Discount {
-			get => discount;
-			protected set => SetField(ref discount, value);
-		}
-
-		decimal? valueAddedTax;
-		[Display(Name = "НДС на момент создания заказа")]
-		public virtual decimal? ValueAddedTax {
-			get => valueAddedTax;
-			set => SetField(ref valueAddedTax, value);
-		}
-
-		private decimal discountMoney;
-		[Display(Name = "Скидка на товар в деньгах")]
-		public virtual decimal DiscountMoney {
-			get => discountMoney;
-			protected set => SetField(ref discountMoney, value);
-		}
-
-		private decimal discountByStock;
-
-		[Display(Name = "Скидка по акции")]
-		public virtual decimal DiscountByStock {
-			get => discountByStock;
-			set => SetField(ref discountByStock, value);
 		}
 
 		[Display(Name = "Основания скидок на товар")]
@@ -116,13 +43,6 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 			set => SetField(ref _discountReasons, value);
 		}
 
-		[Display(Name = "Альтернативная цена?")]
-		public virtual bool IsAlternativePrice
-		{
-			get => _isAlternativePrice;
-			set => SetField(ref _isAlternativePrice, value);
-		}
-		
 		/// <summary>
 		/// Персональная скидка
 		/// </summary>
@@ -225,8 +145,6 @@ namespace Vodovoz.Domain.Orders.OrdersWithoutShipment
 				return 0;
 			}
 		}
-
-		public virtual decimal Sum => Price * Count - DiscountMoney;
 
 		public virtual decimal ManualChangingDiscount
 		{
