@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using Diadoc.Api.Http;
 using Diadoc.Api.Proto;
 using DiadocApi.Models;
 using DiadocApi.Sdk.Auth;
+using DiadocApi.Sdk.Configs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -23,14 +25,17 @@ namespace DiadocApi.Controllers
 		private readonly IDiadocApi _diadocApi;
 		private readonly IDiadocBearerTokenProvider _tokenProvider;
 		private readonly ILogger<OrganizationsController> _logger;
+		private readonly DiadocApiOptions _options;
 
 		public OrganizationsController(
 			IDiadocApi diadocApi,
 			IDiadocBearerTokenProvider tokenProvider,
+			DiadocApiOptions options,
 			ILogger<OrganizationsController> logger)
 		{
 			_diadocApi = diadocApi ?? throw new ArgumentNullException(nameof(diadocApi));
 			_tokenProvider = tokenProvider ?? throw new ArgumentNullException(nameof(tokenProvider));
+			_options = options ?? throw new ArgumentNullException(nameof(options));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 		}
 
@@ -68,28 +73,51 @@ namespace DiadocApi.Controllers
 		}
 
 		/// <summary>
-		/// Возвращает организацию по идентификатору
+		/// Возвращает организации по списку ИНН
 		/// </summary>
-		[HttpGet("by-id")]
-		public async Task<ActionResult<OrganizationResponse>> GetById(
-			[FromQuery] string orgId,
+		[HttpPost("by-inn-list")]
+		public async Task<ActionResult<List<OrganizationWithCounteragentStatusResponse>>> GetByInnList(
+			[FromBody] DiadocApi.Models.GetOrganizationsByInnListRequest request,
 			CancellationToken cancellationToken)
 		{
-			if(string.IsNullOrWhiteSpace(orgId))
+			if(request?.InnList == null || !request.InnList.Any())
 			{
-				return BadRequest("Не указан идентификатор организации");
+				return BadRequest("Не передан список ИНН");
+			}
+
+			if(string.IsNullOrWhiteSpace(_options.DefaultBoxId))
+			{
+				return Problem(
+					"Для сервиса не настроен ЭДО-аккаунт (DiadocApiOptions:DefaultBoxId)",
+					statusCode: StatusCodes.Status503ServiceUnavailable);
 			}
 
 			try
 			{
 				var token = await _tokenProvider.GetAccessTokenAsync(cancellationToken);
-				var organization = await _diadocApi.GetOrganizationByIdAsync(token, orgId);
+				var sdkRequest = new Diadoc.Api.Proto.GetOrganizationsByInnListRequest();
 
-				return Ok(Map(organization));
+				foreach(var inn in request.InnList.Where(x => !string.IsNullOrWhiteSpace(x)))
+				{
+					sdkRequest.AddInn(inn);
+				}
+
+				var organizations = await _diadocApi.GetOrganizationsByInnListV2Async(
+					token,
+					_options.DefaultBoxId,
+					sdkRequest);
+
+				return Ok(organizations
+					.Select(item => new OrganizationWithCounteragentStatusResponse
+					{
+						Organization = Map(item.Organization),
+						CounteragentStatus = item.CounteragentStatus.ToString()
+					})
+					.ToList());
 			}
 			catch(HttpClientException exception)
 			{
-				_logger.LogError(exception, "Ошибка получения организации Диадока по Id {OrgId}", orgId);
+				_logger.LogError(exception, "Ошибка получения организаций Диадока по списку ИНН");
 
 				return Problem(
 					exception.AdditionalMessage ?? exception.Message,

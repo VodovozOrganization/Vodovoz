@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -46,83 +47,19 @@ namespace DiadocApi.Client
 		}
 
 		/// <inheritdoc/>
-		public Task<OrganizationResponse> GetOrganizationByIdAsync(
-			string orgId,
+		public Task<List<OrganizationWithCounteragentStatusResponse>> GetOrganizationsByInnListAsync(
+			IEnumerable<string> innList,
 			CancellationToken cancellationToken = default)
 		{
-			if(string.IsNullOrWhiteSpace(orgId))
+			if(innList == null)
 			{
-				throw new ArgumentException("Не указан идентификатор организации", nameof(orgId));
+				throw new ArgumentNullException(nameof(innList));
 			}
 
-			return GetAsync<OrganizationResponse>(
-				$"api/organizations/by-id?orgId={Uri.EscapeDataString(orgId)}",
+			return PostAsync<List<OrganizationWithCounteragentStatusResponse>>(
+				"api/organizations/by-inn-list",
+				new GetOrganizationsByInnListRequest { InnList = new List<string>(innList) },
 				cancellationToken);
-		}
-
-		/// <inheritdoc/>
-		public Task<PreparedDocumentResponse> PrepareUpdAsync(
-			PrepareUpdRequest request,
-			CancellationToken cancellationToken = default)
-		{
-			return PostAsync<PreparedDocumentResponse>("api/documents/prepare-upd", request, cancellationToken);
-		}
-
-		/// <inheritdoc/>
-		public Task<SendDocumentResponse> SendDocumentAsync(
-			SendDocumentRequest request,
-			CancellationToken cancellationToken = default)
-		{
-			return PostAsync<SendDocumentResponse>("api/documents/send", request, cancellationToken);
-		}
-
-		/// <inheritdoc/>
-		public Task<string> InviteCounteragentAsync(
-			InviteCounteragentRequest request,
-			CancellationToken cancellationToken = default)
-		{
-			return PostAsync<string>("api/counteragents/invite", request, cancellationToken);
-		}
-
-		/// <inheritdoc/>
-		public Task<DocumentResponse> GetDocumentAsync(
-			string messageId,
-			string entityId,
-			CancellationToken cancellationToken = default)
-		{
-			if(string.IsNullOrWhiteSpace(messageId) || string.IsNullOrWhiteSpace(entityId))
-			{
-				throw new ArgumentException("Не указаны messageId/entityId");
-			}
-
-			return GetAsync<DocumentResponse>(
-				$"api/documents/{Uri.EscapeDataString(messageId)}/{Uri.EscapeDataString(entityId)}",
-				cancellationToken);
-		}
-
-		/// <inheritdoc/>
-		public async Task<byte[]> GetDocumentContentAsync(
-			string messageId,
-			string entityId,
-			CancellationToken cancellationToken = default)
-		{
-			if(string.IsNullOrWhiteSpace(messageId) || string.IsNullOrWhiteSpace(entityId))
-			{
-				throw new ArgumentException("Не указаны messageId/entityId");
-			}
-
-			using var response = await _httpClient.GetAsync(
-				$"api/documents/{Uri.EscapeDataString(messageId)}/{Uri.EscapeDataString(entityId)}/content",
-				cancellationToken);
-
-			if(!response.IsSuccessStatusCode)
-			{
-				throw new DiadocApiClientException(
-					response.StatusCode,
-					await response.Content.ReadAsStringAsync());
-			}
-
-			return await response.Content.ReadAsByteArrayAsync();
 		}
 
 		private async Task<T> GetAsync<T>(string url, CancellationToken cancellationToken)

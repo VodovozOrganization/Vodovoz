@@ -1,0 +1,12 @@
+using System.Collections.Generic;
+
+namespace DiadocApi.Models
+{
+	/// <summary>
+	/// Запрос списка организаций Диадока по ИНН
+	/// </summary>
+	public class GetOrganizationsByInnListRequest
+	{
+		public List<string> InnList { get; set; } = new List<string>();
+	}
+}

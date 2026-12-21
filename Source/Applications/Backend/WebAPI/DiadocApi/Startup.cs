@@ -47,8 +47,6 @@ namespace DiadocApi
 			services.AddDiadocCryptoProCrypt(Configuration);
 			services.AddSingleton<IDiadocRefreshTokenStore, DbDiadocRefreshTokenStore>();
 			services.AddDiadocSdk(Configuration);
-			services.AddScoped<Services.DiadocUpdPreparationService>();
-			services.AddScoped<Services.DiadocRecipientBoxResolver>();
 		}
 
 		public void Configure(IApplicationBuilder app, IWebHostEnvironment env)

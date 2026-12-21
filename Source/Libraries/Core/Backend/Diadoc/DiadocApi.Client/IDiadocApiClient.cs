@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -17,12 +18,9 @@ namespace DiadocApi.Client
 	public interface IDiadocApiClient
 	{
 		Task<OrganizationResponse> GetOrganizationByInnAsync(string inn, string kpp = null, CancellationToken cancellationToken = default);
-		Task<OrganizationResponse> GetOrganizationByIdAsync(string orgId, CancellationToken cancellationToken = default);
-		Task<PreparedDocumentResponse> PrepareUpdAsync(PrepareUpdRequest request, CancellationToken cancellationToken = default);
-		Task<SendDocumentResponse> SendDocumentAsync(SendDocumentRequest request, CancellationToken cancellationToken = default);
-		Task<string> InviteCounteragentAsync(InviteCounteragentRequest request, CancellationToken cancellationToken = default);
-		Task<DocumentResponse> GetDocumentAsync(string messageId, string entityId, CancellationToken cancellationToken = default);
-		Task<byte[]> GetDocumentContentAsync(string messageId, string entityId, CancellationToken cancellationToken = default);
+		Task<List<OrganizationWithCounteragentStatusResponse>> GetOrganizationsByInnListAsync(
+			IEnumerable<string> innList,
+			CancellationToken cancellationToken = default);
 	}
 
 	public static class DiadocApiClientServiceCollectionExtensions
