@@ -194,6 +194,39 @@ namespace Notifications.Delivery.Tests
 		}
 
 		[Fact]
+		public async Task DeliverAsync_UsesChannelOrderOfMessageType()
+		{
+			var sms = new RecordingChannel(NotificationChannelKind.Sms);
+			var gateway = new RecordingChannel(
+				NotificationChannelKind.TelegramGateway,
+				() => NotificationDeliveryResult.Sent("request-1"));
+
+			var settings = new StaticNotificationChannelSettings(
+				new Dictionary<NotificationMessageType, IEnumerable<NotificationChannelKind>>
+				{
+					{
+						NotificationMessageType.Notification,
+						new[] { NotificationChannelKind.Sms }
+					},
+					{
+						NotificationMessageType.OtpPhysical,
+						new[] { NotificationChannelKind.TelegramGateway, NotificationChannelKind.Sms }
+					}
+				});
+
+			var cascade = new NotificationCascade(settings, new INotificationChannel[] { sms, gateway });
+			var message = new NotificationDeliveryMessage(
+				1,
+				"123456",
+				messageType: NotificationMessageType.OtpPhysical);
+
+			var result = await cascade.DeliverAsync(message, _recipient);
+
+			Assert.Equal(NotificationChannelKind.TelegramGateway, result.ChannelKind);
+			Assert.Equal(0, sms.Calls);
+		}
+
+		[Fact]
 		public async Task DeliverAsync_SkippedChannels_AreNotCalled()
 		{
 			var max = new RecordingChannel(NotificationChannelKind.MaxBot, () => NotificationDeliveryResult.Sent("max-1"));

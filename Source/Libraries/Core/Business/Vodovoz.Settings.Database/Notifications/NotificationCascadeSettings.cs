@@ -10,9 +10,19 @@ namespace Vodovoz.Settings.Database.Notifications
 	/// </summary>
 	public class NotificationCascadeSettings : INotificationCascadeSettings
 	{
-		private const string _channelOrderSettingName = "notification_channels_order";
 		private const string _maxAttemptsSettingName = "notification_cascade_max_attempts_per_channel";
 		private const int _defaultMaxAttemptsPerChannel = 2;
+
+		/// <summary>
+		/// Ключи base_parameters с порядком каналов для каждого типа сообщения
+		/// </summary>
+		private static readonly Dictionary<NotificationMessageType, string> _channelOrderSettingNames =
+			new Dictionary<NotificationMessageType, string>
+			{
+				{ NotificationMessageType.Notification, "notification_channels_order" },
+				{ NotificationMessageType.OtpPhysical, "notification_channels_order_otp_physical" },
+				{ NotificationMessageType.OtpLegal, "notification_channels_order_otp_legal" }
+			};
 
 		private readonly ISettingsController _settingsController;
 
@@ -22,22 +32,25 @@ namespace Vodovoz.Settings.Database.Notifications
 		}
 
 		/// <summary>
-		/// Порядок включённых каналов. Формат настройки: список через запятую,
+		/// Порядок включённых каналов для типа сообщения. Формат настройки: список через запятую,
 		/// например <c>MaxBot,VkBot,TelegramBot,Sms</c>. Неизвестные и повторяющиеся значения игнорируются.
-		/// Если настройка не заполнена — используется порядок по умолчанию из постановки задачи.
+		/// Если настройка не заполнена — используется порядок по умолчанию для этого типа.
 		/// </summary>
-		public IReadOnlyList<NotificationChannelKind> GetChannelOrder()
+		public IReadOnlyList<NotificationChannelKind> GetChannelOrder(NotificationMessageType messageType)
 		{
-			if(!_settingsController.ContainsSetting(_channelOrderSettingName))
+			var defaultOrder = StaticNotificationChannelSettings.Default().GetChannelOrder(messageType);
+
+			if(!_channelOrderSettingNames.TryGetValue(messageType, out var settingName)
+				|| !_settingsController.ContainsSetting(settingName))
 			{
-				return StaticNotificationChannelSettings.Default().GetChannelOrder();
+				return defaultOrder;
 			}
 
-			var rawValue = _settingsController.GetStringValue(_channelOrderSettingName);
+			var rawValue = _settingsController.GetStringValue(settingName);
 
 			if(string.IsNullOrWhiteSpace(rawValue))
 			{
-				return StaticNotificationChannelSettings.Default().GetChannelOrder();
+				return defaultOrder;
 			}
 
 			var channelOrder = new List<NotificationChannelKind>();

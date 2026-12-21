@@ -13,7 +13,12 @@ namespace Notifications.Delivery
 		/// <param name="notificationId">Код уведомления в очереди</param>
 		/// <param name="text">Текст сообщения</param>
 		/// <param name="expiredTime">Время, после которого отправка не актуальна</param>
-		public NotificationDeliveryMessage(int notificationId, string text, DateTime? expiredTime = null)
+		/// <param name="messageType">Тип сообщения, определяющий каскад каналов</param>
+		public NotificationDeliveryMessage(
+			int notificationId,
+			string text,
+			DateTime? expiredTime = null,
+			NotificationMessageType messageType = NotificationMessageType.Notification)
 		{
 			if(string.IsNullOrWhiteSpace(text))
 			{
@@ -23,6 +28,7 @@ namespace Notifications.Delivery
 			NotificationId = notificationId;
 			Text = text;
 			ExpiredTime = expiredTime;
+			MessageType = messageType;
 		}
 
 		/// <summary>
@@ -39,6 +45,11 @@ namespace Notifications.Delivery
 		/// Время, после которого отправка не актуальна
 		/// </summary>
 		public DateTime? ExpiredTime { get; }
+
+		/// <summary>
+		/// Тип сообщения, определяющий каскад каналов
+		/// </summary>
+		public NotificationMessageType MessageType { get; }
 
 		/// <summary>
 		/// Проверяет, что сообщение ещё актуально на указанное время

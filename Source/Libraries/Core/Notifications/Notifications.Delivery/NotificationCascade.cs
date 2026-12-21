@@ -92,7 +92,7 @@ namespace Notifications.Delivery
 					errorDescription: "Время отправки уведомления вышло");
 			}
 
-			var channelOrder = _settings.GetChannelOrder();
+			var channelOrder = _settings.GetChannelOrder(message.MessageType);
 
 			if(channelOrder is null || channelOrder.Count == 0)
 			{

@@ -39,6 +39,16 @@ namespace Notifications.Delivery
 		/// <summary>
 		/// СМС
 		/// </summary>
-		Sms = 6
+		Sms = 6,
+
+		/// <summary>
+		/// Telegram Gateway: отправка кодов подтверждения по номеру телефона
+		/// </summary>
+		TelegramGateway = 7,
+
+		/// <summary>
+		/// Электронная почта
+		/// </summary>
+		Email = 8
 	}
 }

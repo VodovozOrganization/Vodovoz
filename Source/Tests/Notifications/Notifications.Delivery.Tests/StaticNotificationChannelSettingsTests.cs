@@ -28,7 +28,9 @@ namespace Notifications.Delivery.Tests
 		[Fact]
 		public void Default_ReturnsChannelsInCascadeOrder()
 		{
-			var order = StaticNotificationChannelSettings.Default().GetChannelOrder();
+			var order = StaticNotificationChannelSettings
+				.Default()
+				.GetChannelOrder(NotificationMessageType.Notification);
 
 			Assert.Equal(
 				new[]
@@ -39,6 +41,59 @@ namespace Notifications.Delivery.Tests
 					NotificationChannelKind.Sms
 				},
 				order);
+		}
+
+		[Fact]
+		public void Default_ForOtpPhysical_IncludesTelegramGateway()
+		{
+			var order = StaticNotificationChannelSettings
+				.Default()
+				.GetChannelOrder(NotificationMessageType.OtpPhysical);
+
+			Assert.Equal(
+				new[]
+				{
+					NotificationChannelKind.MaxBot,
+					NotificationChannelKind.VkBot,
+					NotificationChannelKind.TelegramBot,
+					NotificationChannelKind.TelegramGateway,
+					NotificationChannelKind.Sms
+				},
+				order);
+		}
+
+		[Fact]
+		public void Default_ForOtpLegal_OnlyEmail()
+		{
+			var order = StaticNotificationChannelSettings
+				.Default()
+				.GetChannelOrder(NotificationMessageType.OtpLegal);
+
+			Assert.Equal(new[] { NotificationChannelKind.Email }, order);
+		}
+
+		[Fact]
+		public void Ctor_PerTypeOrders_ReturnsOrderOfRequestedType()
+		{
+			var settings = new StaticNotificationChannelSettings(
+				new Dictionary<NotificationMessageType, IEnumerable<NotificationChannelKind>>
+				{
+					{
+						NotificationMessageType.Notification,
+						new[] { NotificationChannelKind.Sms }
+					},
+					{
+						NotificationMessageType.OtpPhysical,
+						new[] { NotificationChannelKind.TelegramGateway }
+					}
+				});
+
+			Assert.Equal(
+				new[] { NotificationChannelKind.TelegramGateway },
+				settings.GetChannelOrder(NotificationMessageType.OtpPhysical));
+			Assert.Equal(
+				new[] { NotificationChannelKind.Sms },
+				settings.GetChannelOrder(NotificationMessageType.OtpLegal));
 		}
 
 		[Fact]

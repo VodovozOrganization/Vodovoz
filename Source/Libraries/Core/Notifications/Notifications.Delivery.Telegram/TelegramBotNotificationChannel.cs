@@ -3,8 +3,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,6 +25,11 @@ namespace Notifications.Delivery.Telegram
 		/// Ограничение Telegram на длину текста сообщения
 		/// </summary>
 		public const int MaxTextLength = 4096;
+
+		private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
+		{
+			Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+		};
 
 		private readonly HttpClient _httpClient;
 		private readonly TelegramBotChannelOptions _options;
@@ -75,7 +82,8 @@ namespace Notifications.Delivery.Telegram
 					ChatId = chatId,
 					Text = Truncate(message.Text),
 					ParseMode = string.IsNullOrWhiteSpace(_options.ParseMode) ? null : _options.ParseMode
-				});
+				},
+				_jsonOptions);
 
 			using(var request = new HttpRequestMessage(HttpMethod.Post, requestUri))
 			{
@@ -139,7 +147,14 @@ namespace Notifications.Delivery.Telegram
 				{
 					var root = document.RootElement;
 
-					var isOk = !root.TryGetProperty("ok", out var okElement) || okElement.ValueKind != JsonValueKind.False;
+					// Ответ Telegram всегда содержит поле ok. Если его нет, тело не распознано —
+					// решение принимаем по HTTP-статусу, а не считаем сообщение отправленным
+					if(!root.TryGetProperty("ok", out var okElement))
+					{
+						return false;
+					}
+
+					var isOk = okElement.ValueKind != JsonValueKind.False;
 
 					if(isOk)
 					{

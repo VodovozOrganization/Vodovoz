@@ -19,13 +19,16 @@ namespace Notifications.Delivery
 		/// Привязки получателя к мессенджерам: канал → идентификатор чата или пользователя.
 		/// Для каналов, работающих по номеру телефона, привязка не нужна.
 		/// </param>
+		/// <param name="email">Адрес электронной почты получателя</param>
 		public NotificationRecipient(
 			string phoneNumber = null,
 			int? counterpartyId = null,
-			IReadOnlyDictionary<NotificationChannelKind, string> messengerAccounts = null)
+			IReadOnlyDictionary<NotificationChannelKind, string> messengerAccounts = null,
+			string email = null)
 		{
 			PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber;
 			CounterpartyId = counterpartyId;
+			Email = string.IsNullOrWhiteSpace(email) ? null : email;
 			_messengerAccounts = messengerAccounts
 				?? new Dictionary<NotificationChannelKind, string>();
 		}
@@ -44,6 +47,16 @@ namespace Notifications.Delivery
 		/// Есть ли у получателя номер телефона
 		/// </summary>
 		public bool HasPhoneNumber => PhoneNumber != null;
+
+		/// <summary>
+		/// Адрес электронной почты получателя, если известен
+		/// </summary>
+		public string Email { get; }
+
+		/// <summary>
+		/// Есть ли у получателя адрес электронной почты
+		/// </summary>
+		public bool HasEmail => Email != null;
 
 		/// <summary>
 		/// Возвращает идентификатор получателя в мессенджере или <c>null</c>, если привязки нет
@@ -69,6 +82,12 @@ namespace Notifications.Delivery
 		/// </summary>
 		public static NotificationRecipient ByPhone(string phoneNumber, int? counterpartyId = null) =>
 			new NotificationRecipient(phoneNumber, counterpartyId);
+
+		/// <summary>
+		/// Создаёт получателя, которому уведомление доставляется только по электронной почте
+		/// </summary>
+		public static NotificationRecipient ByEmail(string email) =>
+			new NotificationRecipient(email: email);
 
 		/// <inheritdoc/>
 		public override string ToString() =>

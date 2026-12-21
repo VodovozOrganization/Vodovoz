@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -26,7 +28,8 @@ namespace Notifications.Delivery.Max
 
 		private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
 		{
-			PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+			Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
 		};
 
 		private readonly HttpClient _httpClient;

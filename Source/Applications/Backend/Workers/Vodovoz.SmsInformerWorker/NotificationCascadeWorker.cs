@@ -292,7 +292,7 @@ namespace Vodovoz.SmsInformerWorker
 			}
 
 			var currentChannel = notification.CurrentChannel.Value;
-			var channelOrder = _channelSettings.GetChannelOrder();
+			var channelOrder = _channelSettings.GetChannelOrder(NotificationMessageType.Notification);
 
 			var currentChannelIndex = -1;
 
