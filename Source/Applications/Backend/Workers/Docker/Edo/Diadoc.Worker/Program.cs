@@ -55,6 +55,7 @@ namespace Edo.Diadoc.Worker
 						.AddDiadocSdk(hostContext.Configuration)
 						.AddScoped<DiadocUpdPreparationService>()
 						.AddScoped<DiadocRecipientBoxResolver>()
+						.AddHostedService<DiadocTokenKeepAliveService>()
 						.AddEdoProblemRegistration()
 						.AddMessageTransportSettings()
 						.AddEdoMassTransit(configureBus: bus =>

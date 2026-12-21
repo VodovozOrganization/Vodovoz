@@ -59,6 +59,11 @@ namespace DiadocApi.Sdk.Configs
 		public int TokenRefreshMarginSeconds { get; set; } = 300;
 
 		/// <summary>
+		/// Интервал фонового обновления токена в часах (0 — отключено)
+		/// </summary>
+		public int TokenKeepAliveIntervalHours { get; set; } = 12;
+
+		/// <summary>
 		/// Ящик организации по умолчанию (GUID)
 		/// </summary>
 		public string DefaultBoxId { get; set; }
