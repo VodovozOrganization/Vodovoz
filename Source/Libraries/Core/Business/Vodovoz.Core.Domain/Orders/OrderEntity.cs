@@ -9,7 +9,9 @@ using System.ComponentModel.DataAnnotations;
 using Vodovoz.Core.Domain.Attributes;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Clients.DeliveryPoints;
+using Vodovoz.Core.Domain.Contacts;
 using Vodovoz.Core.Domain.Controllers;
+using Vodovoz.Core.Domain.Employees;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Orders.Documents;
@@ -99,6 +101,8 @@ namespace Vodovoz.Core.Domain.Orders
 		private CounterpartyEntity _client;
 		private DeliveryPointEntity _deliveryPoint;
 		private CounterpartyContractEntity _contract;
+		private EmployeeEntity _author;
+		private PhoneEntity _contactPhone;
 		private DeliveryScheduleEntity _deliverySchedule;
 		private string _orderPartsIds;
 		private GeoGroupEntity _selfDeliveryGeoGroup;
@@ -655,6 +659,26 @@ namespace Vodovoz.Core.Domain.Orders
 		{
 			get => _contract;
 			set => SetField(ref _contract, value);
+		}
+
+		/// <summary>
+		/// Создатель заказа
+		/// </summary>
+		[Display(Name = "Создатель заказа")]
+		public virtual EmployeeEntity Author
+		{
+			get => _author;
+			set => SetField(ref _author, value);
+		}
+
+		/// <summary>
+		/// Номер для связи
+		/// </summary>
+		[Display(Name = "Номер для связи")]
+		public virtual PhoneEntity ContactPhone
+		{
+			get => _contactPhone;
+			set => SetField(ref _contactPhone, value);
 		}
 
 		/// <summary>

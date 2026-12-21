@@ -224,6 +224,12 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Orders
 				.Column("counterparty_contract_id")
 				.Cascade.SaveUpdate();
 
+			References(x => x.Author)
+				.Column("author_employee_id");
+
+			References(x => x.ContactPhone)
+				.Column("contact_phone_id");
+
 			References(x => x.DeliverySchedule)
 				.Column("delivery_schedule_id");
 

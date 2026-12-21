@@ -261,6 +261,9 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Counterparty
 			References(x => x.WorksThroughOrganization)
 				.Column("works_through_organization_id");
 
+			References(x => x.OurOrganizationAccountForBills)
+				.Column("our_organization_account_for_bills");
+
 			HasMany(x => x.Emails)
 				.Cascade.AllDeleteOrphan()
 				.LazyLoad()

@@ -163,7 +163,7 @@ namespace Vodovoz.Domain.Orders
 		private Employee author;
 
 		[Display(Name = "Создатель заказа")]
-		public virtual Employee Author {
+		public virtual new Employee Author {
 			get => author;
 			set => SetField(ref author, value, () => Author);
 		}
@@ -270,7 +270,7 @@ namespace Vodovoz.Domain.Orders
 		}
 
 		[Display(Name = "Номер для связи")]
-		public virtual Phone ContactPhone
+		public virtual new Phone ContactPhone
 		{
 			get => _contactPhone;
 			set => SetField(ref _contactPhone, value);

@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using QS.Banks.Domain;
 using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
 using QS.HistoryLog;
@@ -62,7 +61,6 @@ namespace Vodovoz.Domain.Client
 		private ClientCameFrom _cameFrom;
 		private Order _firstOrder;
 		private LogisticsRequirements _logisticsRequirements;
-		private Account _ourOrganizationAccountForBills;
 		private IList<SalesChannel> _salesChannels = new List<SalesChannel>();
 		private GenericObservableList<SalesChannel> _observableSalesChannels;
 		private IList<SupplierPriceItem> _suplierPriceItems = new List<SupplierPriceItem>();
@@ -257,17 +255,6 @@ namespace Vodovoz.Domain.Client
 			get => _logisticsRequirements;
 			set => SetField(ref _logisticsRequirements, value);
 		}
-
-		#region ОсобаяПечать
-
-		[Display(Name = "Расчетный счет для счета на олпату")]
-		public virtual Account OurOrganizationAccountForBills
-		{
-			get => _ourOrganizationAccountForBills;
-			set => SetField(ref _ourOrganizationAccountForBills, value);
-		}
-
-		#endregion ОсобаяПечать
 
 		#region ЭДО и Честный знак
 

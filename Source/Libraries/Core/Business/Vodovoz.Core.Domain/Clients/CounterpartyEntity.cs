@@ -95,6 +95,7 @@ namespace Vodovoz.Core.Domain.Clients
 		private string _specialCustomer;
 		private string _govContract;
 		private string _specialDeliveryAddress;
+		private Account _ourOrganizationAccountForBills;
 		private int? _tTNCount;
 		private int? _torg2Count;
 		private int? _uPDCount;
@@ -625,6 +626,16 @@ namespace Vodovoz.Core.Domain.Clients
 		{
 			get => _specialDeliveryAddress;
 			set => SetField(ref _specialDeliveryAddress, value);
+		}
+
+		/// <summary>
+		/// Расчетный счет нашей организации для счетов на оплату
+		/// </summary>
+		[Display(Name = "Расчетный счет для счета на оплату")]
+		public virtual Account OurOrganizationAccountForBills
+		{
+			get => _ourOrganizationAccountForBills;
+			set => SetField(ref _ourOrganizationAccountForBills, value);
 		}
 
 		/// <summary>

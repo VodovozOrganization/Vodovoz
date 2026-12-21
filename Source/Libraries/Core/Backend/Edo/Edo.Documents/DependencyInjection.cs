@@ -23,6 +23,8 @@ namespace Edo.Documents
 
 			services.TryAddScoped<IUpdDocumentBuilder, UpdDocumentBuilder>();
 			services.TryAddScoped<IUpdTransportCodeService, UpdTransportCodeService>();
+			services.TryAddScoped<IEdoBillDocumentBuilder, EdoBillDocumentBuilder>();
+			services.TryAddScoped<IEdoBillDocumentComparer, EdoBillDocumentComparer>();
 
 			services.TryAddScoped<DocumentEdoTaskHandler>();
 			services.TryAddScoped<ForOwnNeedDocumentEdoTaskHandler>();
