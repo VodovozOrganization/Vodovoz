@@ -8,6 +8,7 @@ using Notifications.Delivery;
 using QS.DomainModel.UoW;
 using Vodovoz.Domain.Notifications;
 using Vodovoz.EntityRepositories.Notifications;
+using Vodovoz.Services.Notifications;
 
 namespace CustomerNotificationsWorker.Web
 {
@@ -22,6 +23,7 @@ namespace CustomerNotificationsWorker.Web
 		private readonly INotificationCascade _notificationCascade;
 		private readonly IMessengerAccountRepository _messengerAccountRepository;
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
+		private readonly IOtpSendGuard _otpSendGuard;
 		private readonly ILogger<OtpSendController> _logger;
 		private readonly OtpApiOptions _options;
 
@@ -29,6 +31,7 @@ namespace CustomerNotificationsWorker.Web
 			INotificationCascade notificationCascade,
 			IMessengerAccountRepository messengerAccountRepository,
 			IUnitOfWorkFactory unitOfWorkFactory,
+			IOtpSendGuard otpSendGuard,
 			ILogger<OtpSendController> logger,
 			IOptions<OtpApiOptions> options)
 		{
@@ -37,6 +40,7 @@ namespace CustomerNotificationsWorker.Web
 			_messengerAccountRepository = messengerAccountRepository
 				?? throw new ArgumentNullException(nameof(messengerAccountRepository));
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
+			_otpSendGuard = otpSendGuard ?? throw new ArgumentNullException(nameof(otpSendGuard));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
 		}
@@ -64,6 +68,24 @@ namespace CustomerNotificationsWorker.Web
 				return BadRequest(new OtpSendResponse
 				{
 					ErrorDescription = "Неизвестный тип клиента. Ожидается Physical или Legal"
+				});
+			}
+
+			if(!string.IsNullOrWhiteSpace(request.RequestId)
+				&& _otpSendGuard.TryGetIdempotentResponse(request.RequestId, out var cachedResponse))
+			{
+				return Ok(cachedResponse);
+			}
+
+			var recipientKey = BuildRecipientKey(request);
+
+			if(_otpSendGuard.IsRateLimitExceeded(recipientKey))
+			{
+				_logger.LogWarning("OTP: превышен лимит запросов кодов для получателя {RecipientKey}", recipientKey);
+
+				return StatusCode(429, new OtpSendResponse
+				{
+					ErrorDescription = "Превышен лимит запросов кодов для получателя"
 				});
 			}
 
@@ -106,14 +128,28 @@ namespace CustomerNotificationsWorker.Web
 				result.Outcome,
 				result.ChannelKind);
 
-			return Ok(new OtpSendResponse
+			var sendResponse = new OtpSendResponse
 			{
 				IsDelivered = result.IsDelivered,
 				Outcome = result.Outcome.ToString(),
 				Channel = result.ChannelKind?.ToString(),
 				ProviderMessageId = result.ProviderMessageId,
 				ErrorDescription = result.ErrorDescription
-			});
+			};
+
+			_otpSendGuard.SaveIdempotentResponse(request.RequestId, sendResponse);
+
+			return Ok(sendResponse);
+		}
+
+		private static string BuildRecipientKey(OtpSendRequest request)
+		{
+			if(!string.IsNullOrWhiteSpace(request.Phone))
+			{
+				return PhoneNumberNormalizer.Normalize(request.Phone) ?? request.Phone.Trim();
+			}
+
+			return request.Email?.Trim().ToLowerInvariant();
 		}
 
 		private bool IsAuthorized()

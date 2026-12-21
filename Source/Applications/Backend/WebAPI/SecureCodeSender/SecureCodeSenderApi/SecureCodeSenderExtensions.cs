@@ -1,8 +1,10 @@
 using System;
+using System.Net.Http;
 using MassTransit;
 using MessageTransport;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using QS.DomainModel.UoW;
 using QS.HistoryLog;
 using QS.Project.Core;
@@ -76,6 +78,24 @@ namespace SecureCodeSenderApi
 			services
 				.Configure<SmsRuConfiguration>(conf => configuration.GetSection("SmsRuConfiguration").Bind(conf))
 				.Configure<SenderOptions>(options => configuration.GetSection(SenderOptions.Path).Bind(options))
+				.Configure<NotificationApiOptions>(options => configuration.GetSection(NotificationApiOptions.Path).Bind(options));
+
+			services.AddHttpClient<INotificationApiClient, NotificationApiClient>((sp, client) =>
+			{
+				var options = sp.GetRequiredService<IOptions<NotificationApiOptions>>().Value;
+
+				client.BaseAddress = string.IsNullOrWhiteSpace(options.BaseUrl)
+					? null
+					: new Uri(options.BaseUrl);
+				client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds > 0 ? options.TimeoutSeconds : 30);
+
+				if(!string.IsNullOrWhiteSpace(options.ApiKey))
+				{
+					client.DefaultRequestHeaders.Add("X-Api-Key", options.ApiKey);
+				}
+			});
+
+			services
 				.AddScoped(sp => sp.GetService<IUnitOfWorkFactory>().CreateWithoutRoot())
 				.AddScoped<ISecureCodeHandler, SecureCodeHandler>()
 				.AddScoped<IEmailSecureCodeSender, EmailSecureCodeSender>()

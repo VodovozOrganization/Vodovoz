@@ -56,6 +56,7 @@ namespace CustomerNotificationsWorker
 
 			services.AddScoped<IMessengerBindingService, MessengerBindingService>();
 			services.AddScoped<IMessengerReplySender, MessengerReplySender>();
+			services.AddSingleton<IOtpSendGuard, OtpSendGuard>();
 			services.AddSingleton<Func<DateTime>>(_ => () => DateTime.UtcNow);
 			services.AddScoped<IEmailMessageSender, MassTransitEmailMessageSender>();
 			services.AddScoped<ISmsSender, SmsRuSendController>();

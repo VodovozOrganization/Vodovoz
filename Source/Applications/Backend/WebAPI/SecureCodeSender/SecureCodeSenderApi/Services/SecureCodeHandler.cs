@@ -1,15 +1,14 @@
 using System;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
-using DateTimeHelpers;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using SecureCodeSender.Contracts.Requests;
 using SecureCodeSender.Contracts.Responses;
 using QS.DomainModel.UoW;
 using SecureCodeSenderApi.Configs;
 using SecureCodeSenderApi.Errors;
-using Sms.External.Interface;
 using Telegram.Contracts.Requests;
 using Telegram.Contracts.Response;
 using Telegram.GatewayApi.Client;
@@ -24,52 +23,67 @@ namespace SecureCodeSenderApi.Services
 	{
 		private readonly ILogger<SecureCodeHandler> _logger;
 		private readonly IUnitOfWork _uow;
-		private readonly SenderOptions _senderOptions;
 		private readonly ISecureCodeSettings _secureCodeSettings;
 		private readonly IGenericRepository<GeneratedSecureCode> _generatedSecureCodeRepository;
 		private readonly ITelegramGatewayApiClient _gatewayApiClient;
-		private readonly IEmailSecureCodeSender _emailSecureCodeSender;
-		private readonly ISmsSender _smsRuSendController;
-		private readonly ISecureCodeSendAttemptLimiter _sendAttemptLimiter;
+		private readonly INotificationApiClient _notificationApiClient;
 
 		public SecureCodeHandler(
 			ILogger<SecureCodeHandler> logger,
 			IUnitOfWork uow,
-			IOptionsSnapshot<SenderOptions> senderOptions,
 			ISecureCodeSettings secureCodeSettings,
 			IGenericRepository<GeneratedSecureCode> generatedSecureCodeRepository,
 			ITelegramGatewayApiClient gatewayApiClient,
-			IEmailSecureCodeSender emailSecureCodeSender,
-			ISmsSender smsRuSendController,
-			ISecureCodeSendAttemptLimiter sendAttemptLimiter)
+			INotificationApiClient notificationApiClient)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
-			_senderOptions = (senderOptions ?? throw new ArgumentNullException(nameof(senderOptions))).Value;
 			_secureCodeSettings = secureCodeSettings ?? throw new ArgumentNullException(nameof(secureCodeSettings));
 			_generatedSecureCodeRepository =
 				generatedSecureCodeRepository ?? throw new ArgumentNullException(nameof(generatedSecureCodeRepository));
 			_gatewayApiClient = gatewayApiClient ?? throw new ArgumentNullException(nameof(gatewayApiClient));
-			_emailSecureCodeSender = emailSecureCodeSender ?? throw new ArgumentNullException(nameof(emailSecureCodeSender));
-			_smsRuSendController = smsRuSendController ?? throw new ArgumentNullException(nameof(smsRuSendController));
-			_sendAttemptLimiter = sendAttemptLimiter ?? throw new ArgumentNullException(nameof(sendAttemptLimiter));
+			_notificationApiClient = notificationApiClient ?? throw new ArgumentNullException(nameof(notificationApiClient));
 		}
 		
 		/// <inheritdoc/>
 		public async Task<Result> GenerateAndSendSecureCode(SendSecureCodeDto sendSecureCodeDto)
 		{
-			switch(sendSecureCodeDto.Method)
+			var code = GenerateSecureCode();
+			UpdateNotUsedCodes(sendSecureCodeDto);
+
+			var isEmailMethod = sendSecureCodeDto.Method == SendTo.Email;
+
+			var request = new NotificationApiSendRequest
 			{
-				case SendTo.Email:
-					return await SendToEmail(sendSecureCodeDto);
-				case SendTo.Telegram:
-					return await SendToTelegram(sendSecureCodeDto);
-				case SendTo.Phone:
-					return GenerateAndSendBySms(sendSecureCodeDto);
+				ClientType = isEmailMethod ? "Legal" : "Physical",
+				Phone = isEmailMethod ? null : BuildPhone(sendSecureCodeDto),
+				Email = isEmailMethod ? sendSecureCodeDto.Target : null,
+				Text = $"{code} - код для входа на сайт vodovoz-spb.ru",
+				ExpiredTime = DateTime.Now.AddSeconds(_secureCodeSettings.CodeLifetimeSeconds)
+			};
+
+			var response = await _notificationApiClient.SendOtpAsync(request);
+
+			if(response is null || !response.IsDelivered)
+			{
+				_logger.LogWarning(
+					"Не удалось отправить код через сервис уведомлений: {ErrorDescription}",
+					response?.ErrorDescription);
+
+				return Result.Failure(
+					new Error(nameof(SecureCodeHandler), ResponseMessage.Error));
 			}
 
-			return Result.Failure(
-				new Error(nameof(SecureCodeHandler), ResponseMessage.Error));
+			var method = MapChannelToMethod(response.Channel, sendSecureCodeDto.Method);
+
+			CreateGeneratedSecureCode(code, sendSecureCodeDto, method, response.ProviderMessageId);
+
+			_logger.LogInformation(
+				"Код отправлен через канал {Channel}, идентификатор запроса {ProviderMessageId}",
+				response.Channel,
+				response.ProviderMessageId);
+
+			return Result.Success();
 		}
 		
 		/// <inheritdoc/>
@@ -158,132 +172,11 @@ namespace SecureCodeSenderApi.Services
 			return CheckSecureCodeResponses.Ok;
 		}
 
-		private async Task<Result> SendToEmail(SendSecureCodeDto sendSecureCodeDto)
-		{
-			var code = GenerateSecureCode();
-			UpdateNotUsedCodes(sendSecureCodeDto);
-			var generatedSecureCodeEntity = CreateGeneratedSecureCode(code, sendSecureCodeDto);
-					
-			var sentResult =
-				await _emailSecureCodeSender.SendCode(_uow, generatedSecureCodeEntity);
-
-			if(!sentResult)
-			{
-				_logger.LogWarning("Не получилось отправить код на почту");
-				UseCode(generatedSecureCodeEntity);
-				return Result.Failure(
-					new Error(nameof(SecureCodeHandler), ResponseMessage.Error));
-			}
-					
-			return Result.Success();
-		}
-		
-		private async Task<Result> SendToTelegram(SendSecureCodeDto sendSecureCodeDto)
-		{
-			var phoneNumber = "+" + sendSecureCodeDto.Target;
-			var checkAttemptsResult = await CheckAttempts(sendSecureCodeDto, phoneNumber);
-			
-			if(checkAttemptsResult.IsFailure)
-			{
-				return checkAttemptsResult;
-			}
-
-			var checkSendToTelegram = (await CheckSendAbilityToTelegram(phoneNumber)).Value;
-
-			if(checkSendToTelegram != null)
-			{
-				if(!checkSendToTelegram.Ok)
-				{
-					_logger.LogWarning(
-						"Не удалось проверить доступность отправки в Телеграм по номеру {PhoneNumber} {ErrorMessage}",
-						phoneNumber,
-						checkSendToTelegram.Error);
-
-					return Result.Failure(SecureCodeSenderErrors.TelegramCheckSendAbilityFailed());
-				}
-
-				return await SendVerificationMessage(sendSecureCodeDto, phoneNumber, checkSendToTelegram);
-			}
-					
-			_logger.LogWarning("Не удалось проверить доступность отправки в Телеграм по номеру {PhoneNumber}", phoneNumber);
-			return Result.Failure(SecureCodeSenderErrors.TelegramCheckSendAbilityFailed(true));
-		}
-
-		private async Task<Result> CheckAttempts(
-			SendSecureCodeDto sendSecureCodeDto,
-			string phoneNumber)
-		{
-			var attemptAllowed = await _sendAttemptLimiter.TryIncrementAsync(sendSecureCodeDto.Target);
-
-			if(!attemptAllowed)
-			{
-				_logger.LogWarning("Исчерпан лимит отправок в Телеграм по номеру {PhoneNumber}", phoneNumber);
-				return Result.Failure(
-					SecureCodeSenderErrors.CodeMaxSentAttemptsExceeded("Телеграм"));
-			}
-
-			return Result.Success();
-		}
-		
-		private async Task<Result<ResponseDto>> CheckSendAbilityToTelegram(string phoneNumber)
-		{
-			ResponseDto checkSendToTelegram = null;
-			
-			try
-			{
-				checkSendToTelegram =
-					await _gatewayApiClient.CheckSendAbility(CheckSendAbilityRequest.Create(phoneNumber));
-			}
-			catch(Exception e)
-			{
-				_logger.LogError(
-					e,
-					"Не удалось проверить доступность отправки в Телеграм по номеру {PhoneNumber}",
-					phoneNumber);
-
-				return Result.Failure<ResponseDto>(SecureCodeSenderErrors.TelegramCheckSendAbilityFailed(true));
-			}
-
-			return Result.Success(checkSendToTelegram);
-		}
-		
-		private async Task<Result> SendVerificationMessage(
-			SendSecureCodeDto sendSecureCodeDto,
-			string phoneNumber,
-			ResponseDto checkSendToTelegram)
-		{
-			ResponseDto sendResponse;
-			
-			try
-			{
-				sendResponse = await _gatewayApiClient.SendVerificationMessage(
-					SendVerificationMessageRequest.Create(
-						phoneNumber,
-						checkSendToTelegram.Result.RequestId,
-						codeLength: _senderOptions.CodeLength,
-						ttl: _secureCodeSettings.CodeLifetimeSeconds));
-			}
-			catch(Exception e)
-			{
-				_logger.LogError(
-					e,
-					"Не удалось отправить код авторизации в Телеграм по номеру {PhoneNumber}",
-					phoneNumber);
-
-				return Result.Failure(SecureCodeSenderErrors.SentFailed());
-			}
-						
-			CreateGeneratedSecureCode(null, sendSecureCodeDto, sendResponse.Result.RequestId);
-			return Result.Success();
-		}
-
 		private string GenerateSecureCode()
 		{
-			//var code = new Random().Next(100000, 999999).ToString();
-			
-			//TODO: На проде удалить
-			var code = 552266.ToString();
-			_logger.LogInformation("Код {Code}", code);
+			var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
+			_logger.LogInformation("Сгенерирован код подтверждения");
+
 			return code;
 		}
 
@@ -312,43 +205,15 @@ namespace SecureCodeSenderApi.Services
 			}
 		}
 
-		private Result GenerateAndSendBySms(SendSecureCodeDto sendSecureCodeDto)
-		{
-			var code = GenerateSecureCode();
-			UpdateNotUsedCodes(sendSecureCodeDto);
-			var generatedCodeEntity = CreateGeneratedSecureCode(code, sendSecureCodeDto);
-			var phoneNumber = "+" + sendSecureCodeDto.Target;
-
-			try
-			{
-				var sendStatus = _smsRuSendController.SendSms(
-					SmsMessage.Create(
-						phoneNumber,
-						generatedCodeEntity.Id.ToString(),
-						$"{code} - код для входа на сайт vodovoz-spb.ru"));
-
-				if(!sendStatus.IsSuccefullStatus())
-				{
-					_logger.LogWarning("Не удалось отправить смс. Причина: {SendSmsWarning}", sendStatus);
-					UseCode(generatedCodeEntity);
-					return Result.Failure(new Error(nameof(SecureCodeHandler), ResponseMessage.Error));
-				}
-			}
-			catch(Exception ex)
-			{
-				_logger.LogError(ex, "Ошибка при отправке смс на {Phone}", phoneNumber);
-				UseCode(generatedCodeEntity);
-				return Result.Failure(new Error(nameof(SecureCodeHandler), ResponseMessage.Error));
-			}
-
-			return Result.Success();
-		}
-
-		private GeneratedSecureCode CreateGeneratedSecureCode(string code, SendSecureCodeDto sendSecureCodeDto, string telegramRequestId = null)
+		private GeneratedSecureCode CreateGeneratedSecureCode(
+			string code,
+			SendSecureCodeDto sendSecureCodeDto,
+			SendTo method,
+			string telegramRequestId = null)
 		{
 			var generatedSecureCode = GeneratedSecureCode.Create(
 				code,
-				sendSecureCodeDto.Method,
+				method,
 				sendSecureCodeDto.Target,
 				sendSecureCodeDto.UserPhone,
 				sendSecureCodeDto.Source,
@@ -357,11 +222,43 @@ namespace SecureCodeSenderApi.Services
 				sendSecureCodeDto.ErpCounterpartyId,
 				sendSecureCodeDto.ExternalCounterpartyId,
 				telegramRequestId);
-			
+
+			generatedSecureCode.IsUsed = false;
+
 			_uow.Save(generatedSecureCode);
 			_uow.Commit();
 
 			return generatedSecureCode;
+		}
+
+		private static string BuildPhone(SendSecureCodeDto sendSecureCodeDto)
+		{
+			var phone = string.IsNullOrWhiteSpace(sendSecureCodeDto.Target)
+				? sendSecureCodeDto.UserPhone
+				: sendSecureCodeDto.Target;
+
+			if(string.IsNullOrWhiteSpace(phone))
+			{
+				return null;
+			}
+
+			phone = phone.Trim();
+
+			return phone.StartsWith("+", StringComparison.Ordinal) ? phone : "+" + phone;
+		}
+
+		private static SendTo MapChannelToMethod(string channel, SendTo requestedMethod)
+		{
+			switch(channel)
+			{
+				case "Email":
+					return SendTo.Email;
+				case "TelegramBot":
+				case "TelegramGateway":
+					return SendTo.Telegram;
+				default:
+					return SendTo.Phone;
+			}
 		}
 		
 		private void UseCode(GeneratedSecureCode savedCodeData)

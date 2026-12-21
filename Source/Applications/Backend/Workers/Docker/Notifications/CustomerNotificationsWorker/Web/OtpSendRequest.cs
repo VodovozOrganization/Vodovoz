@@ -31,5 +31,10 @@ namespace CustomerNotificationsWorker.Web
 		/// Время, после которого код отправлять уже не нужно
 		/// </summary>
 		public DateTime? ExpiredTime { get; set; }
+
+		/// <summary>
+		/// Ключ идемпотентности: повторный запрос с тем же ключом вернёт сохранённый ответ без отправки
+		/// </summary>
+		public string RequestId { get; set; }
 	}
 }
