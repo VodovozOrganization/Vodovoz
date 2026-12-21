@@ -19,6 +19,7 @@ using QS.Project.HibernateMapping;
 using QS.Project.Services;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Core.Data.Repositories;
+using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Infrastructure;
 using Vodovoz.Infrastructure.Persistance;
 
@@ -55,6 +56,7 @@ namespace Edo.Diadoc.Worker
 						.AddDiadocSdk(hostContext.Configuration)
 						.AddScoped<DiadocUpdPreparationService>()
 						.AddScoped<DiadocRecipientBoxResolver>()
+						.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>))
 						.AddHostedService<DiadocTokenKeepAliveService>()
 						.AddEdoProblemRegistration()
 						.AddMessageTransportSettings()
