@@ -6,39 +6,52 @@ namespace Vodovoz.Core.Domain.Edo
 	/// <summary>
 	/// Неформализованная заявка ЭДО
 	/// </summary>
-	public class InformalEdoRequest : EdoRequest
+	public abstract class InformalEdoRequest : EdoRequest
 	{
 		private OrderEntity _order;
 		private OrderDocumentEdoTask _task;
-		private OrderDocumentType _orderDocumentType;
-		private int? _sourceDocumentId;
-		private string _documentSnapshot;
+		private OrderDocumentType? _legacyOrderDocumentType;
+		private int? _legacySourceDocumentId;
+
+		/// <summary>
+		/// Тип заявки
+		/// </summary>
+		[Display(Name = "Тип заявки")]
+		public new abstract InformalEdoRequestType Type { get; }
+
+		/// <summary>
+		/// Тип документа, на который создана заявка, пусто - документ не задан
+		/// </summary>
+		[Display(Name = "Тип документа заявки")]
+		public abstract OrderDocumentType? TargetDocumentType { get; }
 
 		/// <summary>
 		/// Заявка относится к счету на оплату
 		/// </summary>
-		public virtual bool IsBill => OrderDocumentType == OrderDocumentType.Bill
-			|| OrderDocumentType == OrderDocumentType.SpecialBill
-			|| OrderDocumentType == OrderDocumentType.BillWSForDebt
-			|| OrderDocumentType == OrderDocumentType.BillWSForAdvancePayment
-			|| OrderDocumentType == OrderDocumentType.BillWSForPayment;
+		public virtual bool IsBill => TargetDocumentType == OrderDocumentType.Bill
+			|| TargetDocumentType == OrderDocumentType.SpecialBill
+			|| TargetDocumentType == OrderDocumentType.BillWSForDebt
+			|| TargetDocumentType == OrderDocumentType.BillWSForAdvancePayment
+			|| TargetDocumentType == OrderDocumentType.BillWSForPayment;
 
 		/// <summary>
-		/// Идентификатор исходного счета в таблице, определяемой типом документа
+		/// Устаревшее, удаляется: тип документа заказа
 		/// </summary>
-		public virtual int? SourceDocumentId
+		[Display(Name = "Тип документа заказа (устаревшее)")]
+		public virtual OrderDocumentType? LegacyOrderDocumentType
 		{
-			get => _sourceDocumentId;
-			set => SetField(ref _sourceDocumentId, value);
+			get => _legacyOrderDocumentType;
+			set => SetField(ref _legacyOrderDocumentType, value);
 		}
 
 		/// <summary>
-		/// Сохраненные реквизиты отправки счета в формате JSON; MainDocumentId определяет ключ PDF в хранилище
+		/// Устаревшее, удаляется: идентификатор исходного документа в таблице, определяемой типом документа
 		/// </summary>
-		public virtual string DocumentSnapshot
+		[Display(Name = "Код исходного документа (устаревшее)")]
+		public virtual int? LegacySourceDocumentId
 		{
-			get => _documentSnapshot;
-			set => SetField(ref _documentSnapshot, value);
+			get => _legacySourceDocumentId;
+			set => SetField(ref _legacySourceDocumentId, value);
 		}
 
 		/// <summary>
@@ -60,16 +73,8 @@ namespace Vodovoz.Core.Domain.Edo
 			get => _task;
 			set => SetField(ref _task, value);
 		}
-		public override EdoDocumentType DocumentType => EdoDocumentType.InformalOrderDocument;
 
-		/// <summary>
-		/// Тип документа заказа
-		/// </summary>
-		[Display(Name = "Тип документа заказа")]
-		public virtual OrderDocumentType OrderDocumentType
-		{
-			get => _orderDocumentType;
-			protected set => SetField(ref _orderDocumentType, value);
-		}
+		/// <inheritdoc/>
+		public override EdoDocumentType DocumentType => EdoDocumentType.InformalOrderDocument;
 	}
 }

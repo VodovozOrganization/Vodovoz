@@ -1,5 +1,6 @@
-﻿using Edo.Transfer.Routine.Options;
-using Edo.Transport;
+﻿using Edo.Contracts.Messages.Events;
+using Edo.Transfer.Routine.Options;
+using MassTransit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QS.DomainModel.UoW;
@@ -8,9 +9,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using TransactionalOutbox.MassTransit;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.Documents;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Delivery;
 using Vodovoz.Settings.Organizations;
@@ -25,7 +28,7 @@ namespace Edo.Transfer.Routine.Services
 		private readonly IDeliveryScheduleSettings _deliveryScheduleSettings;
 		private readonly IOptionsMonitor<ClosingDocumentsOrdersUpdSendSettings> _optionsMonitor;
 		private readonly IOrderRepository _orderRepository;
-		private readonly IEdoRequestCreatedEventPublisher _edoRequestCreatedEventPublisher;
+		private readonly IUnitOfWorkOutbox<IBus> _outbox;
 
 		private readonly IEnumerable<OrderStatus> _orderStatusesToSendUpd =
 			new[]
@@ -42,7 +45,7 @@ namespace Edo.Transfer.Routine.Services
 			IDeliveryScheduleSettings deliveryScheduleSettings,
 			IOptionsMonitor<ClosingDocumentsOrdersUpdSendSettings> optionsMonitor,
 			IOrderRepository orderRepository,
-			IEdoRequestCreatedEventPublisher edoRequestCreatedEventPublisher
+			IUnitOfWorkOutbox<IBus> outbox
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -51,8 +54,7 @@ namespace Edo.Transfer.Routine.Services
 			_deliveryScheduleSettings = deliveryScheduleSettings ?? throw new ArgumentNullException(nameof(deliveryScheduleSettings));
 			_optionsMonitor = optionsMonitor;
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
-			_edoRequestCreatedEventPublisher = edoRequestCreatedEventPublisher
-				?? throw new ArgumentNullException(nameof(edoRequestCreatedEventPublisher));
+			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 		}
 
 		public async Task Send(CancellationToken cancellationToken)
@@ -87,11 +89,12 @@ namespace Edo.Transfer.Routine.Services
 			return orders;
 		}
 
-		private async Task<IEnumerable<EquipmentTransferEdoRequest>> CreateEquipmentTransferEdoRequests(IUnitOfWork uow, IEnumerable<OrderEntity> orders, CancellationToken cancellationToken)
+		private async Task<IEnumerable<OrderDocumentInformalEdoRequest>> CreateEquipmentTransferEdoRequests(
+			IUnitOfWork uow, IEnumerable<OrderEntity> orders, CancellationToken cancellationToken)
 		{
 			_logger.LogInformation("Создаем заявки на ЭДО акта приёма-передачи оборудования");
 
-			var edoRequests = new List<EquipmentTransferEdoRequest>();
+			var edoRequests = new List<OrderDocumentInformalEdoRequest>();
 
 			foreach(var order in orders)
 			{
@@ -101,7 +104,7 @@ namespace Edo.Transfer.Routine.Services
 				}
 
 				var orderDocument = order.OrderDocuments
-					.Where(doc => doc.Type == OrderDocumentType.EquipmentTransfer).FirstOrDefault();
+					.FirstOrDefault(doc => doc.Type == OrderDocumentType.EquipmentTransfer && doc.Order.Id == order.Id);
 
 				if(orderDocument == null)
 				{
@@ -112,7 +115,7 @@ namespace Edo.Transfer.Routine.Services
 					continue;
 				}
 
-				var edoRequest = CreateEquipmentTransferEdoRequests(order);
+				var edoRequest = CreateEquipmentTransferEdoRequest(order, orderDocument);
 
 				await uow.SaveAsync(edoRequest, cancellationToken: cancellationToken);
 
@@ -125,14 +128,16 @@ namespace Edo.Transfer.Routine.Services
 		}
 
 
-		private EquipmentTransferEdoRequest CreateEquipmentTransferEdoRequests(OrderEntity order)
+		private OrderDocumentInformalEdoRequest CreateEquipmentTransferEdoRequest(OrderEntity order, OrderDocumentEntity orderDocument)
 		{
-			var edoRequest = new EquipmentTransferEdoRequest
+			var edoRequest = new OrderDocumentInformalEdoRequest
 			{
 				Time = DateTime.Now,
 				Source = EdoRequestSource.Manual,
-				DocumentType = EdoDocumentType.InformalOrderDocument,
 				Order = order,
+				OrderDocument = orderDocument,
+				LegacyOrderDocumentType = OrderDocumentType.EquipmentTransfer,
+				LegacySourceDocumentId = orderDocument.Id
 			};
 
 			return edoRequest;
@@ -154,10 +159,8 @@ namespace Edo.Transfer.Routine.Services
 			{
 				_logger.LogInformation("Сохраняем в outbox событие о создании заявки по ЭДО. RequestId: {RequestId}.", edoRequest.Id);
 
-				await _edoRequestCreatedEventPublisher.Publish(
-					uow,
-					edoRequest.Id,
-					"Формирование УПД перемещения оборудования",
+				await _outbox.GetPublishEndpoint(uow).Publish(
+					new InformalEdoRequestCreatedEvent { InformalRequestId = edoRequest.Id },
 					cancellationToken);
 			}
 		}

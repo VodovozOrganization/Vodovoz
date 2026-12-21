@@ -27,7 +27,29 @@ namespace Vodovoz.Infrastructure.Persistance.Edo
 		public IList<EdoDockflowData> GetEdoDocflowDataByOrderWithoutShipmentId(
 			IUnitOfWork uow, int documentId, OrderDocumentType documentType)
 		{
-			return (
+			IQueryable<int> requestIds;
+			switch(documentType)
+			{
+				case OrderDocumentType.BillWSForDebt:
+					requestIds = uow.Session.Query<BillWithoutShipmentForDebtEdoRequest>()
+						.Where(x => x.OrderWithoutShipmentForDebt.Id == documentId)
+						.Select(x => x.Id);
+					break;
+				case OrderDocumentType.BillWSForAdvancePayment:
+					requestIds = uow.Session.Query<BillWithoutShipmentForAdvancePaymentEdoRequest>()
+						.Where(x => x.OrderWithoutShipmentForAdvancePayment.Id == documentId)
+						.Select(x => x.Id);
+					break;
+				case OrderDocumentType.BillWSForPayment:
+					requestIds = uow.Session.Query<BillWithoutShipmentForPaymentEdoRequest>()
+						.Where(x => x.OrderWithoutShipmentForPayment.Id == documentId)
+						.Select(x => x.Id);
+					break;
+				default:
+					throw new ArgumentOutOfRangeException(nameof(documentType), documentType, "Требуется тип счета без отгрузки");
+			}
+
+			var result = (
 				from request in uow.Session.Query<InformalEdoRequest>()
 				join task in uow.Session.Query<OrderDocumentEdoTask>() on request.Task.Id equals task.Id into tasks
 				from task in tasks.DefaultIfEmpty()
@@ -36,12 +58,11 @@ namespace Vodovoz.Infrastructure.Persistance.Edo
 				join docflow in uow.Session.Query<TaxcomDocflow>() on document.Id equals docflow.EdoDocumentId into docflows
 				from docflow in docflows.DefaultIfEmpty()
 
-				where request.SourceDocumentId == documentId && request.OrderDocumentType == documentType
+				where requestIds.Contains(request.Id)
 				orderby request.Time descending
 				select new EdoDockflowData
 				{
 					IsNewDockflow = true,
-					OrderDocumentType = request.OrderDocumentType,
 					EdoDocumentType = EdoDocumentType.InformalOrderDocument,
 					EdoRequestCreationTime = request.Time,
 					TaskId = task == null ? default(int?) : task.Id,
@@ -55,6 +76,13 @@ namespace Vodovoz.Infrastructure.Persistance.Edo
 					ErrorDescription = docflow == null ? default : docflow.ErrorMessage
 				}
 			).ToList();
+
+			foreach(var data in result)
+			{
+				data.OrderDocumentType = documentType;
+			}
+
+			return result;
 		}
 
 		public IList<EdoDockflowData> GetEdoDocflowDataByOrderId(IUnitOfWork uow, int orderId)
@@ -86,9 +114,17 @@ namespace Vodovoz.Infrastructure.Persistance.Edo
 			).ToList();
 
 			var informalDocumentsData = (
-				from edoRequest in uow.Session.Query<InformalEdoRequest>()
+				from edoRequest in uow.Session.Query<OrderDocumentInformalEdoRequest>()
 				join et in uow.Session.Query<OrderDocumentEdoTask>() on edoRequest.Task.Id equals et.Id into informalTasks
 				from edoTask in informalTasks.DefaultIfEmpty()
+				join bd in uow.Session.Query<BillDocumentEntity>() on edoRequest.OrderDocument.Id equals bd.Id into billDocuments
+				from billDocument in billDocuments.DefaultIfEmpty()
+				join sbd in uow.Session.Query<SpecialBillDocumentEntity>() on edoRequest.OrderDocument.Id equals sbd.Id
+					into specialBillDocuments
+				from specialBillDocument in specialBillDocuments.DefaultIfEmpty()
+				join etd in uow.Session.Query<EquipmentTransferDocumentEntity>() on edoRequest.OrderDocument.Id equals etd.Id
+					into equipmentTransferDocuments
+				from equipmentTransferDocument in equipmentTransferDocuments.DefaultIfEmpty()
 				join oid in uow.Session.Query<OutgoingInformalEdoDocument>() on edoTask.Id equals oid.InformalDocumentTaskId into informalEdoDocuments
 				from informalEdoDocument in informalEdoDocuments.DefaultIfEmpty()
 				join td in uow.Session.Query<TaxcomDocflow>() on informalEdoDocument.Id equals td.EdoDocumentId into taxcomDocflows
@@ -111,7 +147,13 @@ namespace Vodovoz.Infrastructure.Persistance.Edo
 					TaskId = edoTask == null ? default(int?) : edoTask.Id,
 					EdoTaskStatus = edoTask == null ? default(EdoTaskStatus?) : edoTask.Status,
 					EdoDocumentStatus = informalEdoDocument == null ? default(EdoDocumentStatus?) : informalEdoDocument.Status,
-					OrderDocumentType = edoRequest == null ? default(OrderDocumentType?) : edoRequest.OrderDocumentType
+					OrderDocumentType = billDocument != null
+						? OrderDocumentType.Bill
+						: specialBillDocument != null
+							? OrderDocumentType.SpecialBill
+							: equipmentTransferDocument != null
+								? OrderDocumentType.EquipmentTransfer
+								: default(OrderDocumentType?)
 				}
 			).ToList();
 
@@ -193,12 +235,12 @@ select
 	eod.document_type as :edo_document_type,
 	et.status as :edo_task_status,
 	eod.status as :edo_document_status,
-	eir.order_document_type as :order_document_type
+	od.type as :order_document_type
 from (
 	select
 		eir.order_id,
 		eir.order_document_task_id,
-		eir.order_document_type,
+		eir.order_document_id,
 		eir.`time`
 	from edo_informal_requests eir
 	join orders o on o.id = eir.order_id
@@ -206,6 +248,7 @@ from (
 	order by eir.`time` desc
 	{maxResultsClause}
 ) eir
+left join order_documents od on od.id = eir.order_document_id
 join edo_tasks et on et.id = eir.order_document_task_id and et.`type` = 'InformalOrderDocument'
 left join edo_outgoing_documents eod on eod.informal_document_task_id = et.id and eod.`type` = 'InformalOrderDocument'
 left join taxcom_docflows td on td.edo_document_id = eod.id

@@ -10,6 +10,8 @@ namespace Vodovoz.ViewModels.Edo
 {
 	public class EdoInOrderDocumentHistoryRowViewModel : ViewModelBase
 	{
+		private const string _deletedOrderDocumentTitle = "Документ заказа (удалён)";
+
 		public EdoInOrderDocumentHistoryRowViewModel(EdoInOrderDocumentNode documentNode)
 		{
 			Document = documentNode;
@@ -21,7 +23,7 @@ namespace Vodovoz.ViewModels.Edo
 			StatusString = Status.GetEnumTitle();
 			EdoDocumentStatus = documentNode.EdoDocumentStatus;
 			DocumentType = MatchDocumentType(documentNode);
-			DocumentTypeString = DocumentType.GetEnumTitle();
+			DocumentTypeString = GetDocumentTypeTitle(documentNode);
 			SourceString = Source == EdoRequestSource.Manual
 				|| (DocumentType == EdoInOrderDocumentType.Bill && !string.IsNullOrWhiteSpace(documentNode.ManualRequestAuthor))
 					? documentNode.ManualRequestAuthor
@@ -99,19 +101,24 @@ namespace Vodovoz.ViewModels.Edo
 
 		private EdoInOrderDocumentType MatchInformalDocuments(EdoInOrderDocumentNode document)
 		{
-			if(document.InformalOrderDocumentType == null)
-			{
-				throw new NotImplementedException($"Пока еще не реализованы не формализованные документы без заказа");
-			}
-
-			switch(document.InformalOrderDocumentType.Value)
+			switch(document.InformalOrderDocumentType)
 			{
 				case OrderDocumentType.Bill:
 				case OrderDocumentType.SpecialBill:
 					return EdoInOrderDocumentType.Bill;
 				default:
-					throw new NotSupportedException($"Не поддерживается отправка документа: {document.InformalOrderDocumentType.Value}.");
+					return EdoInOrderDocumentType.InformalOrderDocument;
 			}
+		}
+
+		private string GetDocumentTypeTitle(EdoInOrderDocumentNode document)
+		{
+			if(DocumentType != EdoInOrderDocumentType.InformalOrderDocument)
+			{
+				return DocumentType.GetEnumTitle();
+			}
+
+			return document.InformalOrderDocumentType?.GetEnumTitle() ?? _deletedOrderDocumentTitle;
 		}
 
 		private EdoInOrderDocumentGroupType MatchDocumentsByGroupType(EdoInOrderDocumentType edoInOrderDocumentType)
@@ -124,6 +131,7 @@ namespace Vodovoz.ViewModels.Edo
 				case EdoInOrderDocumentType.SaveCode:
 					return EdoInOrderDocumentGroupType.Primary;
 				case EdoInOrderDocumentType.Bill:
+				case EdoInOrderDocumentType.InformalOrderDocument:
 					return EdoInOrderDocumentGroupType.Bills;
 				case EdoInOrderDocumentType.Withdrawal:
 					return EdoInOrderDocumentGroupType.Withdrawal;

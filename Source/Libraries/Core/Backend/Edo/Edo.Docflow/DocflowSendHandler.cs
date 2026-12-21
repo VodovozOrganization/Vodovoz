@@ -7,7 +7,6 @@ using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using System;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using TaxcomEdo.Contracts.Documents;
@@ -220,31 +219,10 @@ namespace Edo.Docflow
 
 			if(informalEdoRequest.IsBill)
 			{
-				var snapshot = JsonSerializer.Deserialize<InfoForCreatingEdoInformalOrderDocument>(
-					informalEdoRequest.DocumentSnapshot);
-
-				if(snapshot?.FileData != null && snapshot.FileData.Image == null)
-				{
-					snapshot.FileData.Image = orderDocumentFileData.Image;
-				}
-
-				if(snapshot?.IsBill != true || snapshot.FileData?.Image == null || snapshot.FileData.Image.Length == 0)
-				{
-					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
-				}
-
-				await _publishEndpoint.Publish(
-					new TaxcomDocflowInformalDocumentSendEvent
-					{
-						EdoAccount = snapshot.OrganizationInfoForEdo.TaxcomEdoAccountId,
-						EdoOutgoingDocumentId = document.Id,
-						DocumentInfo = snapshot,
-						EdoTaskId = edoTask.Id
-					},
-					cancellationToken);
-				// Данные не менялись, Commit сохраняет сообщение в outbox
-				await _uow.CommitAsync(cancellationToken);
-				
+				_logger.LogWarning(
+					"Отправка счета по заявке {RequestId} документом {InformalDocumentId} не поддерживается",
+					informalEdoRequest.Id,
+					document.Id);
 				return;
 			}
 
@@ -264,14 +242,15 @@ namespace Edo.Docflow
 
 			try
 			{
+				var documentType = informalEdoRequest.TargetDocumentType;
 				var informalDocument = order.OrderDocuments
-					.FirstOrDefault(x => x.Type == informalEdoRequest.OrderDocumentType);
+					.FirstOrDefault(x => x.Type == documentType);
 
 				if(informalDocument is null)
 				{
 					_logger.LogWarning(
 						"Документ заказа {OrderDocumentType} для заказа {OrderId} не найден",
-						informalEdoRequest.OrderDocumentType,
+						documentType,
 						order.Id);
 
 					return;
@@ -296,7 +275,7 @@ namespace Edo.Docflow
 			}
 			catch(NotSupportedException ex)
 			{
-				_logger.LogWarning(ex, "Неподдерживаемый тип документа: {OrderDocumentType}", informalEdoRequest.OrderDocumentType);
+				_logger.LogWarning(ex, "Неподдерживаемый тип документа: {OrderDocumentType}", informalEdoRequest.TargetDocumentType);
 			}
 			catch(Exception ex)
 			{

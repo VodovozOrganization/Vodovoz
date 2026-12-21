@@ -25,6 +25,7 @@ using Vodovoz.Core.Domain.Controllers;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.Documents;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
@@ -398,9 +399,9 @@ namespace EdoService.Library
 		{
 			using(var uow = _uowFactory.CreateWithoutRoot("Повторная отправка счета через ЭДО"))
 			{
-				var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId
-					&& (x.OrderDocumentType == OrderDocumentType.Bill || x.OrderDocumentType == OrderDocumentType.SpecialBill));
-				if(request?.Order == null)
+				var request = uow.GetAll<InformalEdoRequest>().FirstOrDefault(x => x.Task.Id == taskId);
+				if(request?.Order == null
+					|| (request.TargetDocumentType != OrderDocumentType.Bill && request.TargetDocumentType != OrderDocumentType.SpecialBill))
 				{
 					return Result.Failure<string>(new Error("EdoBillRequestNotFound", "Заявка счета заказа не найдена"));
 				}
@@ -434,9 +435,9 @@ namespace EdoService.Library
 					return Result.Failure<string>(new Error("EdoBillOrderNotFound", "Заказ счета не найден"));
 				}
 
-				if(!QueueBillRequest(uow, order, DocumentContainerType.Bill, request.OrderDocumentType))
+				if(!QueueBillRequest(uow, order, DocumentContainerType.Bill, request.TargetDocumentType))
 				{
-					return Result.Success("Счет уже ожидает подготовки к повторной отправке");
+					return Result.Success("Счет уже ожидает повторной отправки");
 				}
 
 				if(request.Task.Status != EdoTaskStatus.Cancelled)
@@ -1041,6 +1042,7 @@ namespace EdoService.Library
 			OrderDocumentType? orderBillType = null)
 		{
 			InformalEdoRequest request;
+			var documentId = entity.Id;
 			switch(type)
 			{
 				case DocumentContainerType.Bill:
@@ -1049,25 +1051,24 @@ namespace EdoService.Library
 						x.Order.Id == order.Id && (orderBillType.HasValue ? x.Type == orderBillType.Value
 							: x.Type == OrderDocumentType.Bill || x.Type == OrderDocumentType.SpecialBill))
 						?? throw new InvalidOperationException("В заказе отсутствует счет для отправки");
-					request = BillEdoRequestFactory.CreatePending(document.Type, document.Id,
+					documentId = document.Id;
+					request = BillEdoRequestFactory.CreatePending(uow, document.Type, document.Id,
 						uow.Session.Load<OrderEntity>(order.Id));
 					break;
 				case DocumentContainerType.BillWSForDebt:
-					request = BillEdoRequestFactory.CreatePending(OrderDocumentType.BillWSForDebt, entity.Id);
+					request = BillEdoRequestFactory.CreatePending(uow, OrderDocumentType.BillWSForDebt, entity.Id);
 					break;
 				case DocumentContainerType.BillWSForPayment:
-					request = BillEdoRequestFactory.CreatePending(OrderDocumentType.BillWSForPayment, entity.Id);
+					request = BillEdoRequestFactory.CreatePending(uow, OrderDocumentType.BillWSForPayment, entity.Id);
 					break;
 				case DocumentContainerType.BillWSForAdvancePayment:
-					request = BillEdoRequestFactory.CreatePending(OrderDocumentType.BillWSForAdvancePayment, entity.Id);
+					request = BillEdoRequestFactory.CreatePending(uow, OrderDocumentType.BillWSForAdvancePayment, entity.Id);
 					break;
 				default:
 					throw new NotImplementedException($"Не поддерживаемый тип {type.GetEnumDisplayName()}");
 			}
 
-			if(uow.GetAll<InformalEdoRequest>().Any(x => x.SourceDocumentId == request.SourceDocumentId
-				&& x.OrderDocumentType == request.OrderDocumentType && x.DocumentSnapshot == null
-				&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled)))
+			if(HasPendingBillRequest(uow, documentId, request.Type))
 			{
 				return false;
 			}
@@ -1075,8 +1076,37 @@ namespace EdoService.Library
 			request.Source = request.Order == null ? EdoRequestSource.OrderWithoutShipment : EdoRequestSource.Manual;
 			request.Author = _employeeService.GetEmployeeForCurrentUser(uow);
 			uow.Save(request);
+			_outbox.GetPublishEndpoint(uow).Publish(new InformalEdoRequestCreatedEvent { InformalRequestId = request.Id })
+				.GetAwaiter()
+				.GetResult();
 			return true;
 		}
+
+		private static bool HasPendingBillRequest(IUnitOfWork uow, int documentId, InformalEdoRequestType type)
+		{
+			switch(type)
+			{
+				case InformalEdoRequestType.OrderDocument:
+					return HasPendingRequest<OrderDocumentInformalEdoRequest>(uow, x => x.OrderDocument.Id == documentId);
+				case InformalEdoRequestType.BillWithoutShipmentForDebt:
+					return HasPendingRequest<BillWithoutShipmentForDebtEdoRequest>(
+						uow, x => x.OrderWithoutShipmentForDebt.Id == documentId);
+				case InformalEdoRequestType.BillWithoutShipmentForAdvancePayment:
+					return HasPendingRequest<BillWithoutShipmentForAdvancePaymentEdoRequest>(
+						uow, x => x.OrderWithoutShipmentForAdvancePayment.Id == documentId);
+				case InformalEdoRequestType.BillWithoutShipmentForPayment:
+					return HasPendingRequest<BillWithoutShipmentForPaymentEdoRequest>(
+						uow, x => x.OrderWithoutShipmentForPayment.Id == documentId);
+				default:
+					throw new NotSupportedException($"Не поддерживаемый тип заявки {type}");
+			}
+		}
+
+		private static bool HasPendingRequest<TRequest>(IUnitOfWork uow, Expression<Func<TRequest, bool>> documentPredicate)
+			where TRequest : InformalEdoRequest =>
+			uow.Session.Query<TRequest>()
+				.Where(documentPredicate)
+				.Any(x => x.Task == null);
 
 		public Result ValidateEdoContainers(IList<EdoContainer> edoContainers)
 		{
@@ -1201,9 +1231,10 @@ namespace EdoService.Library
 		{
 			const string reason = "Состав заказа был изменен";
 			var requestedAt = DateTime.Now;
-			var requests = unitOfWork.GetAll<InformalEdoRequest>()
+			var requests = unitOfWork.Session.Query<OrderDocumentInformalEdoRequest>()
 				.Where(x => x.Order.Id == order.Id && x.Time <= requestedAt
-					&& (x.OrderDocumentType == OrderDocumentType.Bill || x.OrderDocumentType == OrderDocumentType.SpecialBill))
+					&& (unitOfWork.Session.Query<BillDocumentEntity>().Any(document => document.Id == x.OrderDocument.Id)
+						|| unitOfWork.Session.Query<SpecialBillDocumentEntity>().Any(document => document.Id == x.OrderDocument.Id)))
 				.ToList();
 			foreach(var request in requests)
 			{
@@ -1269,15 +1300,17 @@ namespace EdoService.Library
 
 			using(var uow = _uowFactory.CreateWithoutRoot("Публикация неформализованной заявки ЭДО"))
 			{
-				var informalRequest = uow.GetAll<InformalEdoRequest>()
-					.FirstOrDefault(r => r.Order.Id == order.Id && r.OrderDocumentType == type);
+				InformalEdoRequest informalRequest = uow.Session.Query<OrderDocumentInformalEdoRequest>()
+					.Where(r => r.Order.Id == order.Id)
+					.ToList()
+					.FirstOrDefault(r => r.TargetDocumentType == type);
 				
 				if(informalRequest is null)
 				{
 					var factory = _requestFactories.FirstOrDefault(f => f.CanCreateFor(type))
 						?? throw new NotSupportedException($"Не найден фабричный метод для типа документа {type}");
 
-					informalRequest = factory.Create(order);
+					informalRequest = factory.Create(uow, order);
 					uow.Save(informalRequest);
 				}
 

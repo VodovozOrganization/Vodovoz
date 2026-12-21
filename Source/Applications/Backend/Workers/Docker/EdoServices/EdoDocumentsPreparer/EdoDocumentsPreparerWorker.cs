@@ -24,7 +24,6 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Orders.Documents;
-using Vodovoz.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.Domain.Organizations;
 using Vodovoz.EntityRepositories.Orders;
 using Vodovoz.EntityRepositories.Organizations;
@@ -52,7 +51,6 @@ namespace EdoDocumentsPreparer
 		private readonly IDeliveryScheduleSettings _deliveryScheduleSettings;
 		private readonly IOrderConverter _orderConverter;
 		private readonly IPaymentConverter _paymentConverter;
-		private readonly PrintableDocumentSaver _printableDocumentSaver;
 		private readonly IBillEdoRequestFactory _billEdoRequestFactory;
 		private readonly IBillEdoRequestSender _billEdoRequestSender;
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
@@ -72,7 +70,6 @@ namespace EdoDocumentsPreparer
 			IDeliveryScheduleSettings deliveryScheduleSettings,
 			IOrderConverter orderConverter,
 			IPaymentConverter paymentConverter,
-			PrintableDocumentSaver printableDocumentSaver,
 			IBillEdoRequestFactory billEdoRequestFactory,
 			IBillEdoRequestSender billEdoRequestSender,
 			IUnitOfWorkOutbox<IBus> outbox,
@@ -89,7 +86,6 @@ namespace EdoDocumentsPreparer
 			_deliveryScheduleSettings = deliveryScheduleSettings ?? throw new ArgumentNullException(nameof(deliveryScheduleSettings));
 			_orderConverter = orderConverter ?? throw new ArgumentNullException(nameof(orderConverter));
 			_paymentConverter = paymentConverter ?? throw new ArgumentNullException(nameof(paymentConverter));
-			_printableDocumentSaver = printableDocumentSaver ?? throw new ArgumentNullException(nameof(printableDocumentSaver));
 			_billEdoRequestFactory = billEdoRequestFactory ?? throw new ArgumentNullException(nameof(billEdoRequestFactory));
 			_billEdoRequestSender = billEdoRequestSender ?? throw new ArgumentNullException(nameof(billEdoRequestSender));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
@@ -118,7 +114,6 @@ namespace EdoDocumentsPreparer
 					using var uow = _unitOfWorkFactory.CreateWithoutRoot();
 
 					await PrepareBillsForSend(uow, stoppingToken);
-					await PreparePendingBillsForSend(uow, stoppingToken);
 
 					await _zabbixSender.SendIsHealthyAsync(nameof(EdoDocumentsPreparerWorker), stoppingToken);
 				}
@@ -394,8 +389,7 @@ namespace EdoDocumentsPreparer
 						continue;
 					}
 
-					var request = await _billEdoRequestFactory.CreateAsync(order, document.Type,
-						CreateBillPdf((IPrintableRDLDocument)document), cancellationToken);
+					var request = _billEdoRequestFactory.Create(orderUow, order, document.Type);
 					await _billEdoRequestSender.SendAsync(orderUow, request, EdoRequestSource.None, cancellationToken);
 				}
 				catch(Exception exception)
@@ -403,74 +397,6 @@ namespace EdoDocumentsPreparer
 					_logger.LogError(exception, "Ошибка подготовки счета заказа №{OrderId}", orderId);
 				}
 			}
-		}
-
-		private async Task PreparePendingBillsForSend(IUnitOfWork uow, CancellationToken cancellationToken)
-		{
-			var billTypes = new[] { OrderDocumentType.Bill, OrderDocumentType.SpecialBill,
-				OrderDocumentType.BillWSForDebt, OrderDocumentType.BillWSForAdvancePayment, OrderDocumentType.BillWSForPayment };
-			var requestIds = uow.GetAll<InformalEdoRequest>()
-				.Where(x => billTypes.Contains(x.OrderDocumentType) && x.DocumentSnapshot == null
-					&& (x.Task == null || x.Task.Status != EdoTaskStatus.Cancelled))
-				.Select(x => x.Id)
-				.ToList();
-
-			foreach(var requestId in requestIds)
-			{
-				using var requestUow = _unitOfWorkFactory.CreateWithoutRoot("Подготовка заявки счета ЭДО");
-				try
-				{
-					var request = requestUow.GetById<InformalEdoRequest>(requestId);
-					if(request.DocumentSnapshot != null || request.Task?.Status == EdoTaskStatus.Cancelled)
-					{
-						continue;
-					}
-
-					InformalEdoRequest prepared;
-					switch(request.OrderDocumentType)
-					{
-						case OrderDocumentType.Bill:
-						case OrderDocumentType.SpecialBill:
-							var order = requestUow.GetById<Order>(request.Order.Id);
-							var document = order.OrderDocuments.First(x =>
-								x.Id == request.SourceDocumentId && x.Order.Id == order.Id);
-							prepared = await _billEdoRequestFactory.CreateAsync(order, request.OrderDocumentType,
-								CreateBillPdf((IPrintableRDLDocument)document), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForDebt:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForDebt>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForAdvancePayment:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForAdvancePayment>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						case OrderDocumentType.BillWSForPayment:
-							prepared = await PrepareBillWithoutShipment(requestUow.GetById<OrderWithoutShipmentForPayment>(request.SourceDocumentId.Value), cancellationToken);
-							break;
-						default:
-							throw new NotSupportedException($"Не поддерживается подготовка счета {request.OrderDocumentType}");
-					}
-
-					request.DocumentSnapshot = prepared.DocumentSnapshot;
-					await _billEdoRequestSender.SendAsync(requestUow, request, request.Source, cancellationToken);
-				}
-				catch(Exception exception)
-				{
-					_logger.LogError(exception, "Ошибка подготовки заявки счета ЭДО №{RequestId}", requestId);
-				}
-			}
-		}
-
-		private Task<InformalEdoRequest> PrepareBillWithoutShipment(IOrderWithoutShipment bill, CancellationToken cancellationToken)
-			=> _billEdoRequestFactory.CreateAsync(bill, CreateBillPdf((IPrintableRDLDocument)bill), cancellationToken);
-
-		private byte[] CreateBillPdf(IPrintableRDLDocument document)
-		{
-			if(document is ISignableDocument signableDocument)
-			{
-				signableDocument.HideSignature = true;
-			}
-
-			return _printableDocumentSaver.SaveToPdf(document);
 		}
 
 		private async Task<bool> CheckCounterpartyConsentForEdo(

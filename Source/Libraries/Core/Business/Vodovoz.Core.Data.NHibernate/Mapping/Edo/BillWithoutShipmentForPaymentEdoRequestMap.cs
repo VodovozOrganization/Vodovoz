@@ -1,6 +1,5 @@
 using FluentNHibernate.Mapping;
 using Vodovoz.Core.Domain.Edo;
-using Vodovoz.Core.Domain.Orders;
 
 namespace Vodovoz.Core.Data.NHibernate.Mapping.Edo
 {
@@ -10,12 +9,15 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Edo
 	public class BillWithoutShipmentForPaymentEdoRequestMap : SubclassMap<BillWithoutShipmentForPaymentEdoRequest>
 	{
 		/// <summary>
-		/// Настраивает дискриминатор типа счета
+		/// Настраивает дискриминатор типа заявки и ссылку на счет
 		/// </summary>
 		public BillWithoutShipmentForPaymentEdoRequestMap()
 		{
 			DynamicUpdate();
-			DiscriminatorValue(nameof(OrderDocumentType.BillWSForPayment));
+			DiscriminatorValue(nameof(InformalEdoRequestType.BillWithoutShipmentForPayment));
+
+			References(x => x.OrderWithoutShipmentForPayment)
+				.Column("bill_ws_for_payment_id");
 		}
 	}
 }

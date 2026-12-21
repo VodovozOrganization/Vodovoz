@@ -21,5 +21,8 @@ namespace Vodovoz.ViewModels.Edo
 
 		[Display(Name = "Счет")]
 		Bill,
+
+		[Display(Name = "Неформализованный документ")]
+		InformalOrderDocument,
 	}
 }

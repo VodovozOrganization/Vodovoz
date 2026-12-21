@@ -13,7 +13,7 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Edo
 
 			HibernateMapping.DefaultAccess.CamelCaseField(Prefix.Underscore);
 
-			DiscriminateSubClassesOnColumn("order_document_type");
+			DiscriminateSubClassesOnColumn("document_type");
 
 			Id(x => x.Id)
 				.Column("id")
@@ -26,22 +26,12 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Edo
 			Map(x => x.Source)
 				.Column("source");
 
-			Map(x => x.SourceDocumentId)
+			Map(x => x.LegacyOrderDocumentType)
+				.Column("order_document_type");
+
+			Map(x => x.LegacySourceDocumentId)
 				.Column("source_document_id")
 				.Not.Update();
-
-			Map(x => x.DocumentSnapshot)
-				.Column("document_snapshot")
-				.CustomSqlType("longtext")
-				.Length(int.MaxValue);
-
-			Map(x => x.DocumentType)
-				.Column("document_type")
-				.ReadOnly();
-
-			Map(x => x.OrderDocumentType)
-				.Column("order_document_type")
-				.ReadOnly();
 
 			References(x => x.Task)
 				.Column("order_document_task_id")
@@ -51,7 +41,7 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Edo
 
 			References(x => x.Order)
 				.Column("order_id")
-				.Cascade.All();
+				.Cascade.None();
 
 			References(x => x.Author)
 				.Column("author_id")

@@ -191,20 +191,16 @@ namespace Edo.Scheduler.Service
 
 			if(request.IsBill)
 			{
-				if(string.IsNullOrWhiteSpace(request.DocumentSnapshot))
-				{
-					throw new InvalidOperationException($"У заявки счета №{request.Id} отсутствует снимок документа");
-				}
 				var billTask = new OrderDocumentEdoTask { Status = EdoTaskStatus.New };
 				request.Task = billTask;
 				edoTask = billTask;
 			}
 			else
 			{
-				switch(request.OrderDocumentType)
+				switch(request.TargetDocumentType)
 				{
 					case OrderDocumentType.EquipmentTransfer:
-						edoTask = _equipmentTransferEdoRequestTaskScheduler.CreateTask((EquipmentTransferEdoRequest)request);
+						edoTask = _equipmentTransferEdoRequestTaskScheduler.CreateTask((OrderDocumentInformalEdoRequest)request);
 						break;
 					default:
 						throw new InvalidOperationException($"Неизвестный тип заявки " +

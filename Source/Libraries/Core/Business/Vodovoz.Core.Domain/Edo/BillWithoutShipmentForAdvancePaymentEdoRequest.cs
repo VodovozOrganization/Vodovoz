@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.OrdersWithoutShipment;
 
 namespace Vodovoz.Core.Domain.Edo
 {
@@ -7,9 +9,22 @@ namespace Vodovoz.Core.Domain.Edo
 	/// </summary>
 	public class BillWithoutShipmentForAdvancePaymentEdoRequest : InformalEdoRequest
 	{
+		private OrderWithoutShipmentForAdvancePaymentEntity _orderWithoutShipmentForAdvancePayment;
+
 		/// <summary>
-		/// Тип отправляемого счета
+		/// Отправляемый счет без отгрузки на предоплату
 		/// </summary>
-		public override OrderDocumentType OrderDocumentType => OrderDocumentType.BillWSForAdvancePayment;
+		[Display(Name = "Счет без отгрузки на предоплату")]
+		public virtual OrderWithoutShipmentForAdvancePaymentEntity OrderWithoutShipmentForAdvancePayment
+		{
+			get => _orderWithoutShipmentForAdvancePayment;
+			set => SetField(ref _orderWithoutShipmentForAdvancePayment, value);
+		}
+
+		/// <inheritdoc/>
+		public override InformalEdoRequestType Type => InformalEdoRequestType.BillWithoutShipmentForAdvancePayment;
+
+		/// <inheritdoc/>
+		public override OrderDocumentType? TargetDocumentType => OrderDocumentType.BillWSForAdvancePayment;
 	}
 }

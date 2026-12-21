@@ -12,7 +12,7 @@ namespace Edo.Scheduler
 		/// </summary>
 		/// <param name="edoRequest"></param>
 		/// <returns></returns>
-		public EdoTask CreateTask(EquipmentTransferEdoRequest edoRequest)
+		public EdoTask CreateTask(OrderDocumentInformalEdoRequest edoRequest)
 		{
 			var task = new OrderDocumentEdoTask
 			{

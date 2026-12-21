@@ -45,8 +45,10 @@ using Vodovoz.Settings.Organizations;
 using VodovozBusiness.Domain.Client;
 using VodovozBusiness.Domain.Operations;
 using VodovozBusiness.EntityRepositories.Nodes;
+using BillDocumentEntity = Vodovoz.Core.Domain.Orders.Documents.BillDocumentEntity;
 using DocumentContainerType = Vodovoz.Core.Domain.Documents.DocumentContainerType;
 using Order = Vodovoz.Domain.Orders.Order;
+using SpecialBillDocumentEntity = Vodovoz.Core.Domain.Orders.Documents.SpecialBillDocumentEntity;
 using VodovozOrder = Vodovoz.Domain.Orders.Order;
 
 namespace Vodovoz.Infrastructure.Persistance.Orders
@@ -1447,10 +1449,17 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 			CounterpartyEdoAccount defaultEdoAccountAlias = null;
 
 			var orderStatusesForOrderDocumentCloser = new[] { OrderStatus.Closed, OrderStatus.WaitForPayment };
-			var billRequestSubquery = QueryOver.Of<InformalEdoRequest>()
+			var billDocumentIdsSubquery = QueryOver.Of<BillDocumentEntity>()
+				.Select(document => document.Id);
+			var specialBillDocumentIdsSubquery = QueryOver.Of<SpecialBillDocumentEntity>()
+				.Select(document => document.Id);
+			var billRequestSubquery = QueryOver.Of<OrderDocumentInformalEdoRequest>()
 				.Where(request => request.Order.Id == orderAlias.Id)
-				.Where(request => request.OrderDocumentType == OrderDocumentType.Bill
-					|| request.OrderDocumentType == OrderDocumentType.SpecialBill)
+				.Where(Restrictions.Disjunction()
+					.Add(Subqueries.WhereProperty<OrderDocumentInformalEdoRequest>(request => request.OrderDocument.Id)
+						.In(billDocumentIdsSubquery))
+					.Add(Subqueries.WhereProperty<OrderDocumentInformalEdoRequest>(request => request.OrderDocument.Id)
+						.In(specialBillDocumentIdsSubquery)))
 				.Select(request => request.Id);
 
 			var query = uow.Session.QueryOver(() => orderAlias)
@@ -1533,10 +1542,10 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 		{
 			return uow.GetAll<EdoContainer>()
 				.Any(container => container.Order.Id == orderId && container.Type == DocumentContainerType.Bill)
-				|| uow.GetAll<InformalEdoRequest>()
+				|| uow.Session.Query<OrderDocumentInformalEdoRequest>()
 					.Any(request => request.Order.Id == orderId
-						&& (request.OrderDocumentType == OrderDocumentType.Bill
-							|| request.OrderDocumentType == OrderDocumentType.SpecialBill));
+						&& (uow.Session.Query<BillDocumentEntity>().Any(document => document.Id == request.OrderDocument.Id)
+							|| uow.Session.Query<SpecialBillDocumentEntity>().Any(document => document.Id == request.OrderDocument.Id)));
 		}
 
 		public OrderEntity GetOrderByOrderEdoDocumentId(IUnitOfWork uow, int orderEdoDocumentId)

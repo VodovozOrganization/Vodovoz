@@ -1061,6 +1061,8 @@ select
 	ecr.id as :request_id,
 	ecr.source as :request_source,
 	(select GET_PERSON_NAME_WITH_INITIALS(e.last_name, e.name, e.patronymic) from employees e where e.id = ecr.author_id) as :manual_request_author,
+	null as :request_type,
+	null as :order_document_id,
 	null as :order_document_type,
 	et.id as :task_id,
 	et.`type` as :task_type,
@@ -1076,7 +1078,8 @@ select
 	et.cancellation_reason as :cancellation_reason,
 	eod.id as :edo_document_id,
 	eod.status as :edo_document_status,
-	eod.discrepancy_state as :docflow_discrepancy_state
+	eod.discrepancy_state as :docflow_discrepancy_state,
+	null as :pdf_file_key
 from edo_customer_requests ecr
 left join edo_tasks et on et.id = ecr.order_task_id
 left join edo_outgoing_documents eod on eod.document_task_id = et.id
@@ -1090,8 +1093,10 @@ select
 	(select GET_PERSON_NAME_WITH_INITIALS(e.last_name, e.name, e.patronymic) from employees e
 		where e.id = coalesce(eir.author_id, (select o.author_employee_id from orders o
 			where o.id = eir.order_id and eir.source = 'None'
-				and eir.order_document_type in ('Bill', 'SpecialBill')))) as :manual_request_author,
-	eir.order_document_type as :order_document_type,
+				and od.type in ('Bill', 'SpecialBill')))) as :manual_request_author,
+	eir.document_type as :request_type,
+	eir.order_document_id as :order_document_id,
+	od.type as :order_document_type,
 	et.id as :task_id,
 	coalesce(et.`type`, 'InformalOrderDocument') as :task_type,
 	et.document_type as :formal_document_type,
@@ -1104,13 +1109,15 @@ select
 	et.cancellation_reason as :cancellation_reason,
 	eod.id as :edo_document_id,
 	eod.status as :edo_document_status,
-	eod.discrepancy_state as :docflow_discrepancy_state
+	eod.discrepancy_state as :docflow_discrepancy_state,
+	eod.pdf_file_key as :pdf_file_key
 from edo_informal_requests eir
-left join edo_tasks et on et.id = eir.order_document_task_id 
+left join order_documents od on od.id = eir.order_document_id
+left join edo_tasks et on et.id = eir.order_document_task_id
 left join edo_outgoing_documents eod on eod.informal_document_task_id = et.id
 where eir.order_id = :order_id
 	and (et.`type` in ('Document', 'Receipt', 'Tender', 'InformalOrderDocument', 'SaveCode', 'Withdrawal')
-		or (et.id is null and eir.order_document_type in ('Bill', 'SpecialBill')))
+		or et.id is null)
 ;
 ";
 
@@ -1120,7 +1127,10 @@ where eir.order_id = :order_id
 				.Map("request_id", x => x.RequestId, NHibernateUtil.Int32)
 				.Map("request_source", x => x.RequestSource, new EnumStringType<EdoRequestSource>())
 				.Map("manual_request_author", x => x.ManualRequestAuthor, NHibernateUtil.String)
+				.Map("request_type", x => x.RequestType, new EnumStringType<InformalEdoRequestType>())
+				.Map("order_document_id", x => x.OrderDocumentId, NHibernateUtil.Int32)
 				.Map("order_document_type", x => x.InformalOrderDocumentType, new EnumStringType<OrderDocumentType>())
+				.Map("pdf_file_key", x => x.PdfFileKey, NHibernateUtil.String)
 				.Map("task_id", x => x.TaskId, NHibernateUtil.Int32)
 				.Map("task_type", x => x.TaskType, new EnumStringType<EdoTaskType>())
 				.Map("formal_document_type", x => x.FormalDocumentType, new EnumStringType<EdoDocumentType>())

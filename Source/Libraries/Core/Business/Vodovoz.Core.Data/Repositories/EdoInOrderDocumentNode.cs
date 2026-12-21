@@ -41,6 +41,22 @@ namespace Vodovoz.Core.Data.Repositories
 		public int? CodesUsedInTask { get; set; }
 
 		public OrderDocumentType? InformalOrderDocumentType { get; set; }
+
+		/// <summary>
+		/// Тип неформализованной заявки ЭДО
+		/// </summary>
+		public InformalEdoRequestType? RequestType { get; set; }
+
+		/// <summary>
+		/// Id документа заказа неформализованной заявки
+		/// </summary>
+		public int? OrderDocumentId { get; set; }
+
+		/// <summary>
+		/// Ключ PDF неформализованного документа в хранилище
+		/// </summary>
+		public string PdfFileKey { get; set; }
+
 		public DocumentEdoTaskStage? TaskUpdStage { get; set; }
 		public EdoReceiptStatus? TaskReceiptStage { get; set; }
 		public TenderEdoTaskStage? TaskTenderStage { get; set; }

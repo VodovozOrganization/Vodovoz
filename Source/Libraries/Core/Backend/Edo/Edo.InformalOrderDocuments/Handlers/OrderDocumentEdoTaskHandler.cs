@@ -2,14 +2,12 @@
 using Edo.InformalOrderDocuments.Factories;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
-using EdoService.Library.Services;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using System;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using TaxcomEdo.Contracts.Documents;
@@ -28,15 +26,13 @@ namespace Edo.InformalOrderDocuments.Handlers
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly ILogger<OrderDocumentEdoTaskHandler> _logger;
 		private readonly EdoProblemRegistrar _edoProblemRegistrar;
-		private readonly IBillEdoDocumentFileStorageService _billFileStorageService;
 
 		public OrderDocumentEdoTaskHandler(
 			IUnitOfWork uow,
 			IInformalOrderDocumentHandlerFactory handlerFactory,
 			IPublishEndpoint publishEndpoint,
 			ILogger<OrderDocumentEdoTaskHandler> logger,
-			EdoProblemRegistrar edoProblemRegistrar,
-			IBillEdoDocumentFileStorageService billFileStorageService
+			EdoProblemRegistrar edoProblemRegistrar
 			)
 		{
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -44,7 +40,6 @@ namespace Edo.InformalOrderDocuments.Handlers
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_edoProblemRegistrar = edoProblemRegistrar ?? throw new ArgumentNullException(nameof(edoProblemRegistrar));
-			_billFileStorageService = billFileStorageService ?? throw new ArgumentNullException(nameof(billFileStorageService));
 		}
 
 		/// <summary>
@@ -90,23 +85,7 @@ namespace Edo.InformalOrderDocuments.Handlers
 
 			if(informalEdoRequest.IsBill)
 			{
-				var snapshot = JsonSerializer.Deserialize<InfoForCreatingEdoInformalOrderDocument>(
-					informalEdoRequest.DocumentSnapshot);
-				if(snapshot?.IsBill != true || snapshot.FileData == null)
-				{
-					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
-				}
-
-				if(snapshot.FileData.Image == null)
-				{
-					snapshot.FileData.Image = await _billFileStorageService.GetAsync(snapshot.MainDocumentId, cancellationToken);
-				}
-				if(snapshot.FileData.Image.Length == 0)
-				{
-					throw new InvalidOperationException($"PDF счета заявки №{informalEdoRequest.Id} пустой");
-				}
-
-				await SendDocument(edoTask, snapshot.FileData, cancellationToken);
+				_logger.LogWarning("Отправка счета по задаче ЭДО №{TaskId} не поддерживается, задача остается новой", edoTask.Id);
 				return;
 			}
 
@@ -120,18 +99,19 @@ namespace Edo.InformalOrderDocuments.Handlers
 
 			try
 			{
-				var handler = _handlerFactory.GetHandler(informalEdoRequest.OrderDocumentType);
-
+				var documentType = informalEdoRequest.TargetDocumentType;
 				var orderDocument = order.OrderDocuments
-					.FirstOrDefault(doc => doc.Type == informalEdoRequest.OrderDocumentType);
+					.FirstOrDefault(doc => doc.Type == documentType);
 
 				if(orderDocument == null)
 				{
 					_logger.LogWarning("Документ типа {DocumentType} для заказа №{OrderId} не найден.",
-						informalEdoRequest.OrderDocumentType,
+						documentType,
 						order.Id);
 					return;
 				}
+
+				var handler = _handlerFactory.GetHandler(orderDocument.Type);
 
 				var result = await handler.ProcessDocumentAsync(order, orderDocument.Id, cancellationToken);
 
@@ -143,7 +123,7 @@ namespace Edo.InformalOrderDocuments.Handlers
 				_logger.LogError(ex,
 					 "Ошибка при обработке задачи EDO документа заказа №{OrderId}, тип документа {DocumentType}.",
 					 order.Id,
-					 informalEdoRequest.OrderDocumentType);
+					 informalEdoRequest.TargetDocumentType);
 				throw;
 			}
 			

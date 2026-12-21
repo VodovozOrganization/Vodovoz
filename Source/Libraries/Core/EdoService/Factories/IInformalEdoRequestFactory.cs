@@ -1,4 +1,5 @@
-﻿using Vodovoz.Core.Domain.Edo;
+﻿using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
 using Order = Vodovoz.Domain.Orders.Order;
 
@@ -16,8 +17,9 @@ namespace EdoService.Library.Factories
 		/// <summary>
 		/// Создать заявку
 		/// </summary>
-		/// <param name="order"></param>
-		/// <returns></returns>
-		InformalEdoRequest Create(Order order);
+		/// <param name="uow">Единица работы, в которой сохраняется заявка</param>
+		/// <param name="order">Заказ с отправляемым документом</param>
+		/// <returns>Новая заявка</returns>
+		InformalEdoRequest Create(IUnitOfWork uow, Order order);
 	}
 }

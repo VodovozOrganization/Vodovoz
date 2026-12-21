@@ -10,6 +10,7 @@ using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.Documents;
 using Vodovoz.Core.Domain.Organizations;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
@@ -32,8 +33,6 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Orders
 						   on order.Contract.Id equals contract.Id
 					   join organization in uow.Session.Query<OrganizationEntity>()
 						   on contract.Organization.Id equals organization.Id
-					   join er in uow.Session.Query<EquipmentTransferEdoRequest>() on order.Id equals er.Order.Id into edoRequests
-					   from edoRequest in edoRequests.DefaultIfEmpty()
 					   join defaultEdoAccount in uow.Session.Query<CounterpartyEdoAccountEntity>()
 						   on new { a = client.Id, b = (int?)contract.Organization.Id, c = true }
 						   equals new { a = defaultEdoAccount.Counterparty.Id, b = defaultEdoAccount.OrganizationId, c = defaultEdoAccount.IsDefault }
@@ -47,13 +46,18 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Orders
 						   && client.IsNewEdoProcessing
 						   && edoAccountByOrder.ConsentForEdoStatus == ConsentForEdoStatus.Agree
 						   && !client.IsNotSendEquipmentTransferByEdo
-						   && edoRequest == null
+						   && !uow.Session.Query<OrderDocumentInformalEdoRequest>().Any(edoRequest =>
+							   edoRequest.Order.Id == order.Id
+							   && uow.Session.Query<EquipmentTransferDocumentEntity>().Any(equipmentTransfer =>
+								   equipmentTransfer.Id == edoRequest.OrderDocument.Id
+								   && equipmentTransfer.Order.Id == order.Id))
 					   select order)
 				.Distinct()
 				.ToListAsync(cancellationToken);
 
 			var ordersWithEquipmentTransfer = orders
-				.Where(order => order.OrderDocuments.Any(doc => doc.Type == OrderDocumentType.EquipmentTransfer))
+				.Where(order => order.OrderDocuments.Any(doc =>
+					doc.Type == OrderDocumentType.EquipmentTransfer && doc.Order.Id == order.Id))
 				.ToList();
 
 			return ordersWithEquipmentTransfer;

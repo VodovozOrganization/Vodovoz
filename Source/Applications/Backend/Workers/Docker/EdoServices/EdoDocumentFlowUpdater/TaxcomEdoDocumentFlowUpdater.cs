@@ -29,9 +29,11 @@ using Vodovoz.Domain.Orders.Documents;
 using Vodovoz.EntityRepositories.Edo;
 using Vodovoz.Settings;
 using Vodovoz.Zabbix.Sender;
+using BillDocumentEntity = Vodovoz.Core.Domain.Orders.Documents.BillDocumentEntity;
 using DocumentContainerType = Vodovoz.Core.Domain.Documents.DocumentContainerType;
 using IOrderRepository = Vodovoz.EntityRepositories.Orders.IOrderRepository;
 using IOrganizationRepository = Vodovoz.EntityRepositories.Organizations.IOrganizationRepository;
+using SpecialBillDocumentEntity = Vodovoz.Core.Domain.Orders.Documents.SpecialBillDocumentEntity;
 using TransactionalOutbox.MassTransit;
 
 namespace EdoDocumentFlowUpdater
@@ -954,8 +956,9 @@ namespace EdoDocumentFlowUpdater
 		private async Task CancellationDocFlows(CancellationToken cancellationToken)
 		{
 			using var uow = _unitOfWorkFactory.CreateWithoutRoot("Аннулирование счетов нового ЭДО");
-			var requests = uow.GetAll<InformalEdoRequest>()
-				.Where(x => (x.OrderDocumentType == OrderDocumentType.Bill || x.OrderDocumentType == OrderDocumentType.SpecialBill)
+			var requests = uow.Session.Query<OrderDocumentInformalEdoRequest>()
+				.Where(x => (uow.Session.Query<BillDocumentEntity>().Any(document => document.Id == x.OrderDocument.Id)
+						|| uow.Session.Query<SpecialBillDocumentEntity>().Any(document => document.Id == x.OrderDocument.Id))
 					&& x.Task != null && x.Task.CancellationReason != null
 					&& x.Task.Status != EdoTaskStatus.Cancelled && x.Task.Status != EdoTaskStatus.InCancellation)
 				.ToList();
