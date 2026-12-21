@@ -81,6 +81,7 @@ namespace DiadocApi.Services
 			token.RefreshToken = refreshToken;
 			token.UpdatedTime = DateTime.Now;
 
+			await uow.SaveAsync(token, cancellationToken: cancellationToken);
 			await uow.CommitAsync(cancellationToken);
 		}
 
