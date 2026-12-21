@@ -113,6 +113,36 @@ namespace DiadocApi.Sdk.Auth
 				refreshToken = _options.RefreshToken;
 			}
 
+			try
+			{
+				return await RequestAccessTokenCoreAsync(cancellationToken);
+			}
+			catch(DiadocAuthenticationException exception)
+				when(exception.Message.Contains("invalid_grant"))
+			{
+				// Токен мог быть обновлён другим сервисом/процессом в общем хранилище.
+				// Перечитываем его и делаем одну повторную попытку.
+				var latestRefreshToken = await _refreshTokenStore.GetRefreshTokenAsync(cancellationToken);
+
+				if(!string.IsNullOrWhiteSpace(latestRefreshToken)
+					&& latestRefreshToken != refreshToken)
+				{
+					return await RequestAccessTokenCoreAsync(cancellationToken);
+				}
+
+				throw;
+			}
+		}
+
+		private async Task<ConnectTokenResponse> RequestAccessTokenCoreAsync(CancellationToken cancellationToken)
+		{
+			var refreshToken = await _refreshTokenStore.GetRefreshTokenAsync(cancellationToken);
+
+			if(string.IsNullOrWhiteSpace(refreshToken))
+			{
+				refreshToken = _options.RefreshToken;
+			}
+
 			if(string.IsNullOrWhiteSpace(refreshToken))
 			{
 				throw new DiadocAuthenticationException(
