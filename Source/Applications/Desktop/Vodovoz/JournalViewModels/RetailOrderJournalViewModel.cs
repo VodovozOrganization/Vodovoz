@@ -32,6 +32,7 @@ using VodovozOrder = Vodovoz.Domain.Orders.Order;
 using QS.Deletion;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Settings.Delivery;
+using VodovozBusiness.Factories;
 
 namespace Vodovoz.JournalViewModels
 {
@@ -42,10 +43,10 @@ namespace Vodovoz.JournalViewModels
 		private readonly INomenclatureRepository _nomenclatureRepository;
 		private readonly IUndeliveredOrdersRepository _undeliveredOrdersRepository;
 		private readonly int _closingDocumentDeliveryScheduleId;
-		private ILifetimeScope _lifetimeScope;
+		private IScopeFromRootFactory _scopeFromRootFactory;
 
 		public RetailOrderJournalViewModel(
-			ILifetimeScope lifetimeScope,
+			IScopeFromRootFactory scopeFromRootFactory,
 			OrderJournalFilterViewModel filterViewModel,
 			IUnitOfWorkFactory unitOfWorkFactory,
 			ICommonServices commonServices,
@@ -57,7 +58,7 @@ namespace Vodovoz.JournalViewModels
 			: base(filterViewModel, unitOfWorkFactory, commonServices)
 		{
 			NavigationManager = navigationManager ?? throw new ArgumentNullException(nameof(navigationManager));
-			_lifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
+			_scopeFromRootFactory = scopeFromRootFactory ?? throw new ArgumentNullException(nameof(scopeFromRootFactory));
 			_nomenclatureRepository = nomenclatureRepository ?? throw new ArgumentNullException(nameof(nomenclatureRepository));
 
 			_undeliveredOrdersRepository =
@@ -551,11 +552,23 @@ namespace Vodovoz.JournalViewModels
 			var ordersConfig = RegisterEntity<OrderWithoutShipmentForDebt>(GetOrdersWithoutShipmentForDebtQuery)
 				.AddDocumentConfiguration(
 					//функция диалога создания документа
-					() => _lifetimeScope.Resolve<OrderWithoutShipmentForDebtViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate())),
+					() =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForDebtViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate()),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция диалога открытия документа
-					(RetailOrderJournalNode node) => _lifetimeScope.Resolve<OrderWithoutShipmentForDebtViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id))),
+					(RetailOrderJournalNode node) =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForDebtViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id)),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция идентификации документа 
 					(RetailOrderJournalNode node) => node.EntityType == typeof(OrderWithoutShipmentForDebt),
 					"Счет без отгрузки на долг",
@@ -700,11 +713,23 @@ namespace Vodovoz.JournalViewModels
 			var ordersConfig = RegisterEntity<OrderWithoutShipmentForPayment>(GetOrdersWithoutShipmentForPaymentQuery)
 				.AddDocumentConfiguration(
 					//функция диалога создания документа
-					() => _lifetimeScope.Resolve<OrderWithoutShipmentForPaymentViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate())),
+					() =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForPaymentViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate()),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция диалога открытия документа
-					(RetailOrderJournalNode node) => _lifetimeScope.Resolve<OrderWithoutShipmentForPaymentViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id))),
+					(RetailOrderJournalNode node) =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForPaymentViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id)),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция идентификации документа 
 					(RetailOrderJournalNode node) => node.EntityType == typeof(OrderWithoutShipmentForPayment),
 					"Счет без отгрузки на постоплату",
@@ -839,11 +864,23 @@ namespace Vodovoz.JournalViewModels
 			var ordersConfig = RegisterEntity<OrderWithoutShipmentForAdvancePayment>(GetOrdersWithoutShipmentForAdvancePaymentQuery)
 				.AddDocumentConfiguration(
 					//функция диалога создания документа
-					() => _lifetimeScope.Resolve<OrderWithoutShipmentForAdvancePaymentViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate())),
+					() =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForAdvancePaymentViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForCreate()),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция диалога открытия документа
-					(RetailOrderJournalNode node) => _lifetimeScope.Resolve<OrderWithoutShipmentForAdvancePaymentViewModel>(
-						new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id))),
+					(RetailOrderJournalNode node) =>
+					{
+						var scope = _scopeFromRootFactory.BeginLifetimeScope();
+						
+						return scope.Resolve<OrderWithoutShipmentForAdvancePaymentViewModel>(
+							new TypedParameter(typeof(IEntityUoWBuilder), EntityUoWBuilder.ForOpen(node.Id)),
+							new TypedParameter(typeof(ILifetimeScope), scope));
+					},
 					//функция идентификации документа 
 					(RetailOrderJournalNode node) => node.EntityType == typeof(OrderWithoutShipmentForAdvancePayment),
 					"Счет без отгрузки на предоплату",
@@ -1066,12 +1103,6 @@ namespace Vodovoz.JournalViewModels
 				return true;
 			}
 			return false;
-		}
-
-		public override void Dispose()
-		{
-			_lifetimeScope = null;
-			base.Dispose();
 		}
 	}
 }
