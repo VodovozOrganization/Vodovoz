@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Infrastructure;
@@ -349,7 +349,7 @@ namespace Vodovoz.Views.Orders
 				.AddColumn("Скидка\n(в промонаборе)")
 					.AddNumericRenderer(node => node.DiscountFromPromoSet)
 					.XAlign(0.5f)
-				.AddColumn("Списано бонусов")
+				.AddColumn("Списано \nбонусов")
 					.AddNumericRenderer(node => node.BonusesWrittenOff)
 					.Editing(false)
 					.XAlign(0.5f)
@@ -539,7 +539,7 @@ namespace Vodovoz.Views.Orders
 
 						cell.CellBackgroundGdk = GdkColors.PrimaryBase;
 					})
-				.AddColumn("Списано бонусов")
+				.AddColumn("Списано \nбонусов")
 					.AddNumericRenderer(node => node.BonusesWrittenOff)
 					.Editing(false)
 					.XAlign(0.5f)
