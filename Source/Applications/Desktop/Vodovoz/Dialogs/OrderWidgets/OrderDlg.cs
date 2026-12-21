@@ -1,4 +1,4 @@
-using Autofac;
+﻿using Autofac;
 using Core.Infrastructure;
 using CustomerNotifications.Contracts;
 using DriverApi.Contracts.V6;
@@ -2365,7 +2365,7 @@ namespace Vodovoz
 									: n.OriginalDiscountReasonsNames;
 							}
 						})
-				.AddColumn("Списано бонусов")
+				.AddColumn("Списано \nбонусов")
 					.HeaderAlignment(0.5f)
 					.AddNumericRenderer(node => node.BonusesWrittenOff)
 					.Editing(false)
