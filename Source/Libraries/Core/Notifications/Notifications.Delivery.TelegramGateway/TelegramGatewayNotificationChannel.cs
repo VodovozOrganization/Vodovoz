@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Contracts.Requests;
@@ -18,6 +19,9 @@ namespace Notifications.Delivery.TelegramGateway
 	/// </remarks>
 	public sealed class TelegramGatewayNotificationChannel : INotificationChannel
 	{
+		private static readonly Regex _verificationCodeRegex =
+			new Regex(@"(?<!\d)\d{4,8}(?!\d)", RegexOptions.Compiled);
+
 		private readonly ITelegramGatewayApiClient _gatewayApiClient;
 		private readonly TelegramGatewayChannelOptions _options;
 
@@ -109,11 +113,13 @@ namespace Notifications.Delivery.TelegramGateway
 				return NotificationDeliveryResult.NotApplicable("Получатель не может принять код через Telegram Gateway");
 			}
 
-			var sendRequest = IsVerificationCode(message.Text)
+			var verificationCode = ExtractVerificationCode(message.Text);
+
+			var sendRequest = verificationCode != null
 				? SendVerificationMessageRequest.Create(
 					phoneNumber,
 					requestId,
-					code: message.Text,
+					code: verificationCode,
 					ttl: _options.TtlSeconds)
 				: SendVerificationMessageRequest.Create(
 					phoneNumber,
@@ -155,11 +161,20 @@ namespace Notifications.Delivery.TelegramGateway
 				: NotificationDeliveryResult.Sent(sentRequestId);
 		}
 
-		private static bool IsVerificationCode(string text) =>
-			!string.IsNullOrWhiteSpace(text)
-			&& text.Length >= 4
-			&& text.Length <= 8
-			&& text.All(char.IsDigit);
+		/// <summary>
+		/// Достаёт код подтверждения из текста сообщения: сам текст может содержать пояснение вокруг кода
+		/// </summary>
+		private static string ExtractVerificationCode(string text)
+		{
+			if(string.IsNullOrWhiteSpace(text))
+			{
+				return null;
+			}
+
+			var match = _verificationCodeRegex.Match(text);
+
+			return match.Success ? match.Value : null;
+		}
 
 		private static string ToE164(string phoneNumber)
 		{

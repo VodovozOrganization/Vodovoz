@@ -6,15 +6,22 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Notifications.Delivery;
+using Notifications.Delivery.Email;
 using Notifications.Delivery.Max;
+using Notifications.Delivery.Sms;
 using Notifications.Delivery.Telegram;
+using Notifications.Delivery.TelegramGateway;
 using Notifications.Delivery.Vk;
+using Sms.External.Interface;
+using Sms.External.SmsRu;
+using Telegram.GatewayApi.Client;
+using Vodovoz.Services;
 using Vodovoz.Services.Notifications;
 
 namespace CustomerNotificationsWorker
 {
 	/// <summary>
-	/// Веб-хостинг для приёма вебхуков ботов: привязка клиентов к мессенджерам и ответы ботов
+	/// Веб-хостинг: приём вебхуков ботов, привязка клиентов, ответы ботов и отправка OTP через каскад
 	/// </summary>
 	public class Startup
 	{
@@ -31,15 +38,31 @@ namespace CustomerNotificationsWorker
 
 			services.Configure<MessengerWebhooksOptions>(
 				Configuration.GetSection(MessengerWebhooksOptions.Path));
+			services.Configure<OtpApiOptions>(Configuration.GetSection(OtpApiOptions.Path));
 			services.Configure<MaxBotChannelOptions>(
 				Configuration.GetSection(nameof(MaxBotChannelOptions)));
 			services.Configure<VkBotChannelOptions>(
 				Configuration.GetSection(nameof(VkBotChannelOptions)));
 			services.Configure<TelegramBotChannelOptions>(
 				Configuration.GetSection(nameof(TelegramBotChannelOptions)));
+			services.Configure<EmailChannelOptions>(
+				Configuration.GetSection(nameof(EmailChannelOptions)));
+			services.Configure<TelegramGatewayChannelOptions>(
+				Configuration.GetSection(nameof(TelegramGatewayChannelOptions)));
+			services.Configure<SmsRuConfiguration>(
+				Configuration.GetSection(nameof(SmsRuConfiguration)));
+
+			services.AddTelegramGatewayApiClient(Configuration);
 
 			services.AddScoped<IMessengerBindingService, MessengerBindingService>();
 			services.AddScoped<IMessengerReplySender, MessengerReplySender>();
+			services.AddSingleton<Func<DateTime>>(_ => () => DateTime.UtcNow);
+			services.AddScoped<IEmailMessageSender, MassTransitEmailMessageSender>();
+			services.AddScoped<ISmsSender, SmsRuSendController>();
+
+			services.AddScoped<INotificationChannelSettings>(
+				sp => sp.GetRequiredService<INotificationCascadeSettings>());
+			services.AddScoped<INotificationCascade, NotificationCascade>();
 
 			services.AddScoped<INotificationChannel>(sp =>
 			{
@@ -67,6 +90,18 @@ namespace CustomerNotificationsWorker
 					new HttpClient { Timeout = options.Timeout },
 					options);
 			});
+
+			services.AddScoped<INotificationChannel>(sp =>
+				new EmailNotificationChannel(
+					sp.GetRequiredService<IEmailMessageSender>(),
+					sp.GetRequiredService<IOptions<EmailChannelOptions>>().Value));
+
+			services.AddScoped<INotificationChannel>(sp =>
+				new TelegramGatewayNotificationChannel(
+					sp.GetRequiredService<ITelegramGatewayApiClient>(),
+					sp.GetRequiredService<IOptions<TelegramGatewayChannelOptions>>().Value));
+
+			services.AddScoped<INotificationChannel, SmsNotificationChannel>();
 		}
 
 		public void Configure(IApplicationBuilder app)

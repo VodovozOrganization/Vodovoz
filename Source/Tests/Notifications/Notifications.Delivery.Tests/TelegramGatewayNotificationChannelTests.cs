@@ -65,6 +65,20 @@ namespace Notifications.Delivery.Tests
 		}
 
 		[Fact]
+		public async Task SendAsync_TextWithCode_ExtractsCodeFromText()
+		{
+			_client.CheckSendAbility(Arg.Any<CheckSendAbilityRequest>()).Returns(OkResponse("check-1"));
+			_client.SendVerificationMessage(Arg.Any<SendVerificationMessageRequest>()).Returns(OkResponse("send-1"));
+
+			await CreateChannel().SendAsync(
+				new NotificationDeliveryMessage(1, "Код подтверждения: 123456", messageType: NotificationMessageType.OtpPhysical),
+				Recipient());
+
+			await _client.Received(1).SendVerificationMessage(Arg.Is<SendVerificationMessageRequest>(request =>
+				request.Code == "123456" && request.CodeLength == null));
+		}
+
+		[Fact]
 		public async Task SendAsync_CheckFailed_ReturnsFailed()
 		{
 			_client.CheckSendAbility(Arg.Any<CheckSendAbilityRequest>())

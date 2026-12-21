@@ -1,3 +1,4 @@
+using System;
 using CustomerNotificationsWorker.Config;
 using CustomerNotificationsWorker.Web;
 using MassTransit;
@@ -7,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NLog.Extensions.Logging;
 using QS.Project.Core;
+using RabbitMQ.EmailSending.Contracts;
+using RabbitMQ.MailSending;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Core.Data.NHibernate.Mappings;
 using Vodovoz.Infrastructure.Persistance;
@@ -33,7 +36,14 @@ namespace CustomerNotificationsWorker
 					{
 						x.AddConsumer<CustomerNotificationsConsumer, CustomerNotificationsConsumerDefinition>();
 
-						x.ConfigureRabbitMq(services, hostContext.Configuration, "NotificationTransportSettings");
+						x.AddRequestClient<SendEmailMessage>(
+							new Uri("exchange:email.send_message.publish"));
+
+						x.ConfigureRabbitMq(
+							services,
+							hostContext.Configuration,
+							"NotificationTransportSettings",
+							(rabbitMq, context) => rabbitMq.AddSendEmailMessageTopology(context));
 					});
 
 					services.Configure<NotifierOptions>(hostContext.Configuration.GetSection(NotifierOptions.Path));
