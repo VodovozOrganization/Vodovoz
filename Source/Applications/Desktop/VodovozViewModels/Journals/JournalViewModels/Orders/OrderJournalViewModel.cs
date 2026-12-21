@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using DateTimeHelpers;
 using Gamma.Widgets;
 using MoreLinq;
@@ -665,12 +665,13 @@ namespace Vodovoz.JournalViewModels
 											.Select(
 												Projections.Sum(
 													Projections.SqlFunction(
-														new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4, 2)"),
+														new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5, 2)"),
 														NHibernateUtil.Decimal,
 														Projections.Property<OrderItem>(x => x.ActualCount),
 														Projections.Property<OrderItem>(x => x.Count),
 														Projections.Property<OrderItem>(x => x.Price),
-														Projections.Property<OrderItem>(x => x.DiscountMoney)
+														Projections.Property<OrderItem>(x => x.DiscountMoney),
+														Projections.Property<OrderItem>(x => x.BonusesWrittenOff)
 													)
 												)
 											);

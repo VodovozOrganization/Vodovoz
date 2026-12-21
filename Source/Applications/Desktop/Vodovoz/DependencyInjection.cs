@@ -1,4 +1,4 @@
-using Comparer;
+﻿using Comparer;
 using Core.Infrastructure;
 using CustomerNotifications.Application.Builders;
 using CustomerNotifications.Contracts;
@@ -122,6 +122,7 @@ using Vodovoz.ViewModels.ViewModels.Reports.Payments;
 using VodovozInfrastructure;
 using VodovozInfrastructure.Services;
 using DocumentPrinter = Vodovoz.Core.DocumentPrinter;
+using Mindbox.Library;
 
 namespace Vodovoz
 {

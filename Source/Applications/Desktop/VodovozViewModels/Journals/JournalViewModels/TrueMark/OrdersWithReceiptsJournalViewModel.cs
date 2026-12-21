@@ -1,4 +1,4 @@
-﻿using ClosedXML.Excel;
+using ClosedXML.Excel;
 using Gamma.Binding.Core.RecursiveTreeConfig;
 using NHibernate;
 using NHibernate.Criterion;
@@ -199,12 +199,13 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Roboats
 
 			var orderSumProjection = Projections.Sum(
 				Projections.SqlFunction(
-					new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4, 2)"),
+					new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5, 2)"),
 					NHibernateUtil.Decimal,
 					Projections.Property(() => orderItemAlias.ActualCount),
 					Projections.Property(() => orderItemAlias.Count),
 					Projections.Property(() => orderItemAlias.Price),
-					Projections.Property(() => orderItemAlias.DiscountMoney)
+					Projections.Property(() => orderItemAlias.DiscountMoney),
+					Projections.Property(() => orderItemAlias.BonusesWrittenOff)
 				)
 			);
 
