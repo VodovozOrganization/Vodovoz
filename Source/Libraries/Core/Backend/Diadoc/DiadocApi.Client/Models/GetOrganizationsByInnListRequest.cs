@@ -7,6 +7,9 @@ namespace DiadocApi.Client.Models
 	/// </summary>
 	public class GetOrganizationsByInnListRequest
 	{
+		/// <summary>
+		/// Список ИНН организаций
+		/// </summary>
 		public List<string> InnList { get; set; } = new List<string>();
 	}
 }

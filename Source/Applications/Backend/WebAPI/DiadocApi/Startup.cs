@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Reflection;
 using DiadocApi.Sdk;
 using DiadocApi.Sdk.Auth;
 using DiadocApi.Services;
@@ -30,7 +33,18 @@ namespace DiadocApi
 		public void ConfigureServices(IServiceCollection services)
 		{
 			services.AddControllers();
-			services.AddSwaggerGen(options => options.CustomSchemaIds(type => type.FullName));
+			services.AddSwaggerGen(options =>
+			{
+				options.CustomSchemaIds(type => type.FullName);
+
+				var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+				var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+
+				if(File.Exists(xmlPath))
+				{
+					options.IncludeXmlComments(xmlPath);
+				}
+			});
 			services
 				.AddMappingAssemblies(
 					typeof(QS.Project.HibernateMapping.UserBaseMap).Assembly,

@@ -42,6 +42,10 @@ namespace DiadocApi.Controllers
 		/// <summary>
 		/// Возвращает организацию по ИНН и КПП (КПП необязателен)
 		/// </summary>
+		/// <param name="inn">ИНН организации</param>
+		/// <param name="kpp">КПП организации (необязательно)</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Данные организации и её ящики</returns>
 		[HttpGet("GetOrganizationByInn")]
 		public async Task<ActionResult<OrganizationResponse>> GetByInn(
 			[FromQuery] string inn,
@@ -75,6 +79,9 @@ namespace DiadocApi.Controllers
 		/// <summary>
 		/// Возвращает организации по списку ИНН
 		/// </summary>
+		/// <param name="request">Список ИНН организаций</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Организации с их статусом контрагента</returns>
 		[HttpPost("GetOrganizationsByInnList")]
 		public async Task<ActionResult<List<OrganizationWithCounteragentStatusResponse>>> GetByInnList(
 			[FromBody] DiadocApi.Models.GetOrganizationsByInnListRequest request,

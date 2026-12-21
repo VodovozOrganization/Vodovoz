@@ -4,6 +4,8 @@
 		<TargetFramework>net6.0</TargetFramework>
 		<RootNamespace>DiadocApi</RootNamespace>
 		<AssemblyName>DiadocApi.Service</AssemblyName>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);1591</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
