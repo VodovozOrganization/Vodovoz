@@ -174,6 +174,8 @@ namespace Edo.Diadoc.Worker.Services
 				}
 				_logger.LogError(exception, "Ошибка отправки исходящего документа {DocumentId}", document.Id);
 			}
+
+			await uow.SaveAsync(document, cancellationToken: cancellationToken);
 		}
 	}
 }

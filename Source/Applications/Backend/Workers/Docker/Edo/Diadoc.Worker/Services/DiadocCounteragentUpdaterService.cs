@@ -146,6 +146,8 @@ namespace Edo.Diadoc.Worker.Services
 				{
 					counteragent.InvitationSentTime ??= DateTime.Now;
 				}
+
+				await uow.SaveAsync(counteragent, cancellationToken: cancellationToken);
 			}
 
 			var lastEvent = response.Events.Last();
@@ -153,6 +155,7 @@ namespace Edo.Diadoc.Worker.Services
 				new DateTime(lastEvent.Counteragent.EventTimestampTicks, DateTimeKind.Utc);
 			lastProcessTime.LastProcessedCounteragentEventIndexKey = lastEvent.IndexKey;
 
+			await uow.SaveAsync(lastProcessTime, cancellationToken: cancellationToken);
 			await uow.CommitAsync(cancellationToken);
 		}
 	}

@@ -144,6 +144,7 @@ namespace Edo.Diadoc.Worker.Services
 			lastProcessTime.LastProcessedEventTime = new DateTime(lastEvent.Timestamp.Ticks, DateTimeKind.Utc);
 			lastProcessTime.LastProcessedEventIndexKey = Convert.ToBase64String(lastEvent.IndexKey);
 
+			await uow.SaveAsync(lastProcessTime, cancellationToken: cancellationToken);
 			await uow.CommitAsync(cancellationToken);
 		}
 
@@ -224,6 +225,7 @@ namespace Edo.Diadoc.Worker.Services
 				}
 			}
 
+			await uow.SaveAsync(docflow, cancellationToken: cancellationToken);
 			await UpdateOutgoingDocumentAsync(uow, docflow, cancellationToken);
 			var container = await UpdateOutgoingContainerAsync(uow, containerRepository, docflow, cancellationToken);
 			await _publishEndpoint.Publish(new DiadocDocflowUpdatedEvent
@@ -280,6 +282,7 @@ namespace Edo.Diadoc.Worker.Services
 					break;
 			}
 
+			await uow.SaveAsync(container, cancellationToken: cancellationToken);
 			return container;
 		}
 
@@ -318,6 +321,8 @@ namespace Edo.Diadoc.Worker.Services
 			{
 				outgoingDocument.AcceptTime = DateTime.Now;
 			}
+
+			await uow.SaveAsync(outgoingDocument, cancellationToken: cancellationToken);
 		}
 
 
