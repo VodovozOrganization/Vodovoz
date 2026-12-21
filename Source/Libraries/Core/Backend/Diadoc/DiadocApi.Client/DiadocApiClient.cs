@@ -36,7 +36,7 @@ namespace DiadocApi.Client
 				throw new ArgumentException("Не указан ИНН", nameof(inn));
 			}
 
-			var url = $"api/organizations/by-inn?inn={Uri.EscapeDataString(inn)}";
+			var url = $"api/Organizations/GetOrganizationByInn?inn={Uri.EscapeDataString(inn)}";
 
 			if(!string.IsNullOrWhiteSpace(kpp))
 			{
@@ -57,7 +57,7 @@ namespace DiadocApi.Client
 			}
 
 			return PostAsync<List<OrganizationWithCounteragentStatusResponse>>(
-				"api/organizations/by-inn-list",
+				"api/Organizations/GetOrganizationsByInnList",
 				new GetOrganizationsByInnListRequest { InnList = new List<string>(innList) },
 				cancellationToken);
 		}

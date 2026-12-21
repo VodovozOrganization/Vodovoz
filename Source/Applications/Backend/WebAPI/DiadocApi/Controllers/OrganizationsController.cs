@@ -19,7 +19,7 @@ namespace DiadocApi.Controllers
 	/// Получение данных организаций Диадока
 	/// </summary>
 	[ApiController]
-	[Route("api/organizations")]
+	[Route("api/Organizations")]
 	public class OrganizationsController : ControllerBase
 	{
 		private readonly IDiadocApi _diadocApi;
@@ -42,7 +42,7 @@ namespace DiadocApi.Controllers
 		/// <summary>
 		/// Возвращает организацию по ИНН и КПП (КПП необязателен)
 		/// </summary>
-		[HttpGet("by-inn")]
+		[HttpGet("GetOrganizationByInn")]
 		public async Task<ActionResult<OrganizationResponse>> GetByInn(
 			[FromQuery] string inn,
 			[FromQuery] string kpp,
@@ -75,7 +75,7 @@ namespace DiadocApi.Controllers
 		/// <summary>
 		/// Возвращает организации по списку ИНН
 		/// </summary>
-		[HttpPost("by-inn-list")]
+		[HttpPost("GetOrganizationsByInnList")]
 		public async Task<ActionResult<List<OrganizationWithCounteragentStatusResponse>>> GetByInnList(
 			[FromBody] DiadocApi.Models.GetOrganizationsByInnListRequest request,
 			CancellationToken cancellationToken)
