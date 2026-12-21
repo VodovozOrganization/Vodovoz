@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using TaxcomEdo.Contracts.Documents;
+using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
@@ -90,6 +91,12 @@ namespace Edo.Docflow
 
 			var updInfo = await _transferOrderUpdInfoFactory.CreateUniversalTransferDocumentInfo(transferTask, cancellationToken);
 
+			await ResolveEdoTypeAsync(
+				document,
+				updInfo.Customer?.Organization?.Inn,
+				updInfo.Customer?.Organization?.EdoAccountId,
+				cancellationToken);
+
 			if(document.EdoType == EdoType.Diadoc)
 			{
 				await _publishEndpoint.Publish(new DiadocDocflowSendEvent
@@ -161,6 +168,12 @@ namespace Edo.Docflow
 				default:
 					throw new InvalidOperationException($"Неизвестный тип заявки {documentTask.FormalEdoRequest.Type}");
 			}
+
+			await ResolveEdoTypeAsync(
+				document,
+				updInfo.Customer?.Organization?.Inn,
+				updInfo.Customer?.Organization?.EdoAccountId,
+				cancellationToken);
 
 			if(document.EdoType == EdoType.Diadoc)
 			{
@@ -259,6 +272,12 @@ namespace Edo.Docflow
 					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
 				}
 
+				await ResolveEdoTypeAsync(
+					document,
+					snapshot.CounterpartyInfoForEdo?.Inn,
+					snapshot.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
+					cancellationToken);
+
 				if(document.EdoType == EdoType.Diadoc)
 				{
 					await _publishEndpoint.Publish(
@@ -324,6 +343,12 @@ namespace Edo.Docflow
 				var handler = _documentHandlerFactory.GetHandler(informalDocument.Type);
 				var documentInfo = await handler.ProcessDocument(order, orderDocumentFileData, informalDocument.Id, cancellationToken);
 
+				await ResolveEdoTypeAsync(
+					document,
+					documentInfo.CounterpartyInfoForEdo?.Inn ?? order.Client.INN,
+					documentInfo.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
+					cancellationToken);
+
 				if(document.EdoType == EdoType.Diadoc)
 				{
 					await _publishEndpoint.Publish(
@@ -368,6 +393,44 @@ namespace Edo.Docflow
 					orderDocumentId);
 
 				throw;
+			}
+		}
+
+		private async Task ResolveEdoTypeAsync(
+			OutgoingEdoDocument document,
+			string customerInn,
+			string customerEdoAccountId,
+			CancellationToken cancellationToken)
+		{
+			if(document is null || string.IsNullOrWhiteSpace(customerInn) || string.IsNullOrWhiteSpace(customerEdoAccountId))
+			{
+				return;
+			}
+
+			var counterpartyEdoAccount = await _uow.Session.Query<CounterpartyEdoAccountEntity>()
+				.Where(x => x.Counterparty.INN == customerInn
+					&& x.PersonalAccountIdInEdo == customerEdoAccountId)
+				.FirstOrDefaultAsync(cancellationToken);
+
+			if(counterpartyEdoAccount is null)
+			{
+				return;
+			}
+
+			// TODO: костыль для тестового стенда. Определять провайдера по коду оператора "2BM" нельзя,
+			// нужно добавить enum типа/провайдера кабинета клиента (например, EdoType) в CounterpartyEdoAccountEntity
+			// и использовать его вместо сравнения с кодом оператора. Пока оставлено для теста.
+			var edoType = string.Equals(
+				counterpartyEdoAccount.EdoOperator?.Code,
+				"2BM",
+				StringComparison.OrdinalIgnoreCase)
+				? EdoType.Diadoc
+				: EdoType.Taxcom;
+
+			if(document.EdoType != edoType)
+			{
+				document.EdoType = edoType;
+				await _uow.SaveAsync(document, cancellationToken: cancellationToken);
 			}
 		}
 
