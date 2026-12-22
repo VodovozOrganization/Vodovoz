@@ -117,7 +117,8 @@ namespace Mindbox.Library.Services
 				DeliveryCost = onlineOrder.OnlineOrderItems
 					.Where(item => IsDeliveryItem(item.NomenclatureId))
 					.Sum(item => item.CurrentSum),
-				TotalPrice = onlineOrder.OnlineOrderSum,
+				TotalPrice = onlineOrder.OnlineOrderItems
+					.Sum(item => item.CurrentSum + item.BonusesWrittenOff),
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
