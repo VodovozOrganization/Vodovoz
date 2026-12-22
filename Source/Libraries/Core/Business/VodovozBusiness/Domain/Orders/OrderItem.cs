@@ -134,7 +134,14 @@ namespace Vodovoz.Domain.Orders
 		public virtual int BonusesWrittenOff
 		{
 			get => _bonusesWrittenOff;
-			set => SetField(ref _bonusesWrittenOff, value);
+			set
+			{
+				if(SetField(ref _bonusesWrittenOff, value))
+				{
+					OnPropertyChanged(nameof(ActualSum));
+					Order?.NotifyOrderItemBonusesChanged();
+				}
+			}
 		}
 
 		/// <summary>

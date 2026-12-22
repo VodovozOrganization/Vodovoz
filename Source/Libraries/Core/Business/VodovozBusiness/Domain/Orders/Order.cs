@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Data.Bindings.Collections.Generic;
@@ -4636,6 +4636,15 @@ namespace Vodovoz.Domain.Orders
 			OnPropertyChanged(nameof(OrderSum));
 			OnPropertyChanged(nameof(OrderCashSum));
 			UpdateDocuments();
+		}
+
+		/// <summary>
+		/// Обновляет привязанные к заказу суммы после изменения списанных на строку бонусов
+		/// </summary>
+		public virtual void NotifyOrderItemBonusesChanged()
+		{
+			OnPropertyChanged(nameof(OrderSum));
+			OnPropertyChanged(nameof(OrderCashSum));
 		}
 
 		public virtual void UpdateCommentManagerInfo(Employee editor)
