@@ -214,8 +214,55 @@ namespace DiadocApi.Services
 				VatSpecified = true,
 				Subtotal = subtotal,
 				SubtotalSpecified = true,
-				TaxRate = ToTaxRate(product.ValueAddedTax)
+				TaxRate = ToTaxRate(product.ValueAddedTax),
+				ItemIdentificationNumbers = ToItemIdentificationNumbers(product.TrueMarkCodes),
+				AdditionalInfos = ToAdditionalInfos(product.EconomicLifeFacts)
 			};
+		}
+
+		private static D.InvoiceTableItemItemIdentificationNumber[] ToItemIdentificationNumbers(
+			IEnumerable<ProductCodeInfo> codes)
+		{
+			var result = new List<D.InvoiceTableItemItemIdentificationNumber>();
+
+			foreach(var code in codes ?? Enumerable.Empty<ProductCodeInfo>())
+			{
+				if(string.IsNullOrWhiteSpace(code?.IndividualOrGroupCode))
+				{
+					continue;
+				}
+
+				result.Add(new D.InvoiceTableItemItemIdentificationNumber
+				{
+					Items = new[] { code.IndividualOrGroupCode },
+					ItemsElementName = new[]
+					{
+						code.IsGroup
+							? D.ItemsChoiceType.PackageId
+							: D.ItemsChoiceType.Unit
+					},
+					TransPackageId = string.IsNullOrWhiteSpace(code.TransportCode)
+						? null
+						: code.TransportCode
+				});
+			}
+
+			return result.Count == 0 ? null : result.ToArray();
+		}
+
+		private static D.AdditionalInfo[] ToAdditionalInfos(
+			IEnumerable<ProductEconomicLifeFactsInfo> facts)
+		{
+			var result = (facts ?? Enumerable.Empty<ProductEconomicLifeFactsInfo>())
+				.Where(fact => fact != null)
+				.Select(fact => new D.AdditionalInfo
+				{
+					Id = fact.Id,
+					Value = fact.Value
+				})
+				.ToArray();
+
+			return result.Length == 0 ? null : result;
 		}
 
 		private static D.TaxRateWithTwentyTwoPercent ToTaxRate(decimal? valueAddedTax)
