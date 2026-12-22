@@ -24,7 +24,13 @@ namespace DiadocApi.Sdk.Tests
 				GovContract = "ГК-1",
 				Seller = new SellerInfo
 				{
-					Organization = new OrganizationInfo { Name = "Продавец", Inn = "7700000001", Kpp = "770001001" }
+					Organization = new OrganizationInfo
+					{
+						Name = "Продавец",
+						Inn = "7700000001",
+						Kpp = "770001001",
+						Address = new AddressInfo { Address = "г. Москва, ул. Тестовая, 1" }
+					}
 				},
 				Customer = new CustomerInfo
 				{
@@ -67,7 +73,26 @@ namespace DiadocApi.Sdk.Tests
 						Code = "ART-1",
 						Count = 2,
 						Price = 100,
-						ValueAddedTax = 20
+						IncludeVat = 20,
+						ValueAddedTax = 0.20m,
+						TrueMarkCodes = new[]
+						{
+							new ProductCodeInfo
+							{
+								IsGroup = false,
+								IndividualOrGroupCode = "010460000000000021TEST",
+								TransportCode = "TRANSPORT-1"
+							},
+							new ProductCodeInfo
+							{
+								IsGroup = true,
+								IndividualOrGroupCode = "PACKAGE-1"
+							}
+						},
+						EconomicLifeFacts = new[]
+						{
+							new ProductEconomicLifeFactsInfo { Id = "FACT-1", Value = "VALUE-1" }
+						}
 					}
 				}
 			};
@@ -88,6 +113,15 @@ namespace DiadocApi.Sdk.Tests
 			Assert.That(item.Product, Is.EqualTo("Товар"));
 			Assert.That(item.Subtotal, Is.EqualTo(200));
 			Assert.That(item.Vat, Is.EqualTo(20));
+			Assert.That(item.TaxRate, Is.EqualTo(D.TaxRateWithTwentyTwoPercent.TwentyPercent));
+			Assert.That(item.ItemIdentificationNumbers, Has.Length.EqualTo(2));
+			Assert.That(item.ItemIdentificationNumbers[0].Items.Single(), Is.EqualTo("010460000000000021TEST"));
+			Assert.That(item.ItemIdentificationNumbers[0].ItemsElementName.Single(), Is.EqualTo(D.ItemsChoiceType.Unit));
+			Assert.That(item.ItemIdentificationNumbers[0].TransPackageId, Is.EqualTo("TRANSPORT-1"));
+			Assert.That(item.ItemIdentificationNumbers[1].Items.Single(), Is.EqualTo("PACKAGE-1"));
+			Assert.That(item.ItemIdentificationNumbers[1].ItemsElementName.Single(), Is.EqualTo(D.ItemsChoiceType.PackageId));
+			Assert.That(item.AdditionalInfos.Single().Id, Is.EqualTo("FACT-1"));
+			Assert.That(item.AdditionalInfos.Single().Value, Is.EqualTo("VALUE-1"));
 
 			var xml = Encoding.UTF8.GetString(document.SerializeToXml());
 			Assert.That(xml, Does.Contain("UniversalTransferDocument"));

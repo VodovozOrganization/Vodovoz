@@ -9,7 +9,7 @@ namespace DiadocApi.Sdk.Tests
 	public class DiadocDocflowStatusMapperTests
 	{
 		[TestCase("Success", EdoDocFlowStatus.Succeed)]
-		[TestCase("Warning", EdoDocFlowStatus.Warning)]
+		[TestCase("Warning", EdoDocFlowStatus.Sent)]
 		[TestCase("Error", EdoDocFlowStatus.Error)]
 		[TestCase("Info", EdoDocFlowStatus.InProgress)]
 		[TestCase(null, EdoDocFlowStatus.InProgress)]
@@ -19,6 +19,7 @@ namespace DiadocApi.Sdk.Tests
 		}
 
 		[TestCase(EdoDocFlowStatus.Succeed, EdoDocumentStatus.Succeed)]
+		[TestCase(EdoDocFlowStatus.Sent, EdoDocumentStatus.Sent)]
 		[TestCase(EdoDocFlowStatus.Warning, EdoDocumentStatus.Warning)]
 		[TestCase(EdoDocFlowStatus.Error, EdoDocumentStatus.Error)]
 		[TestCase(EdoDocFlowStatus.Cancelled, EdoDocumentStatus.Cancelled)]
