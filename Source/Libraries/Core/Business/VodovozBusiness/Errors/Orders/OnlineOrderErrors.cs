@@ -80,6 +80,25 @@ namespace Vodovoz.Errors.Orders
 				typeof(OnlineOrderErrors),
 				nameof(IsEmptyOnlineOrder),
 				"Не найден онлайн заказ");
+
+		/// <summary>
+		/// В онлайн заказе отсутствуют товары и пакеты аренды
+		/// </summary>
+		public static Error OnlineOrderHasNoItems =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(OnlineOrderHasNoItems),
+				"Онлайн заказ не содержит товаров. Оформление пустого заказа невозможно");
+
+		/// <summary>
+		/// Сумма онлайн заказа не больше нуля
+		/// </summary>
+		public static Error OnlineOrderSumIsNotPositive(decimal sum) =>
+			new Error(
+				typeof(OnlineOrderErrors),
+				nameof(OnlineOrderSumIsNotPositive),
+				$"Сумма онлайн заказа должна быть больше нуля, а пришло {sum}");
+
 		public static Error OnlineOrderNotFound =>
 			new Error("400", "Онлайн заказ не найден");
 		public static Error OnlineOrderIsPaidButOnlinePaymentIsEmpty =>

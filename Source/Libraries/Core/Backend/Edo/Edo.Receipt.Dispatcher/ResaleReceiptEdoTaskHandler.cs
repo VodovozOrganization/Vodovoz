@@ -15,6 +15,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Edo.Admin;
+using Edo.Common.Aggregation;
+using Edo.Common.Services;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
@@ -45,6 +47,7 @@ namespace Edo.Receipt.Dispatcher
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly EdoCancellationService _edoCancellationService;
+		private readonly ITrueMarkCodeHierarchyService _trueMarkCodeHierarchyService;
 		private readonly int _maxCodesInReceipt;
 
 		public ResaleReceiptEdoTaskHandler(
@@ -61,7 +64,8 @@ namespace Edo.Receipt.Dispatcher
 			IOrganizationSettings organizationSettings,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			IPublishEndpoint publishEndpoint,
-			EdoCancellationService edoCancellationService
+			EdoCancellationService edoCancellationService,
+			ITrueMarkCodeHierarchyService trueMarkCodeHierarchyService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -78,6 +82,8 @@ namespace Edo.Receipt.Dispatcher
 			_trueMarkCodeRepository = trueMarkCodeRepository ?? throw new ArgumentNullException(nameof(trueMarkCodeRepository));
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_edoCancellationService = edoCancellationService ?? throw new ArgumentNullException(nameof(edoCancellationService));
+			_trueMarkCodeHierarchyService = trueMarkCodeHierarchyService
+				?? throw new ArgumentNullException(nameof(trueMarkCodeHierarchyService));
 
 			_maxCodesInReceipt = _edoReceiptSettings.MaxCodesInReceiptCount;
 		}
@@ -142,7 +148,7 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
-			await PrepareFiscalDocuments(receiptEdoTask, cancellationToken);
+			await PrepareFiscalDocuments(receiptEdoTask, trueMarkCodesChecker, cancellationToken);
 
 			// проверяем все коды по задаче в ЧЗ
 			var taskValidationResult = await _trueMarkTaskCodesValidator.ValidateAsync(
@@ -269,6 +275,11 @@ namespace Edo.Receipt.Dispatcher
 				return;
 			}
 
+			await ThrowIfGroupCodesDifferFromTrueMarkAsync(
+				receiptEdoTask.GetFiscalDocumentsGroupCodes(),
+				trueMarkCodesChecker,
+				cancellationToken);
+
 			receiptEdoTask.Status = EdoTaskStatus.InProgress;
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
@@ -285,15 +296,24 @@ namespace Edo.Receipt.Dispatcher
 		/// Подготавливает коды
 		/// </summary>
 		/// <param name="receiptEdoTask"></param>
+		/// <param name="trueMarkCodesChecker">Статусы кодов задачи в ЧЗ</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns></returns>
-		private async Task PrepareFiscalDocuments(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken)
+		private async Task PrepareFiscalDocuments(
+			ReceiptEdoTask receiptEdoTask,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
 		{
+			await _trueMarkCodeHierarchyService.ThrowIfTaskCodesUsedInOtherOrdersAsync(
+				receiptEdoTask.Items,
+				receiptEdoTask.FormalEdoRequest.Order.Id,
+				cancellationToken);
+
 			//создать или обновить немаркированные позиции
 			var mainFiscalDocument = UpdateUnmarkedFiscalDocument(receiptEdoTask);
 
 			//создать или обновить маркированные позиции
-			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, cancellationToken);
+			await UpdateMarkedFiscalDocuments(receiptEdoTask, mainFiscalDocument, trueMarkCodesChecker, cancellationToken);
 
 			//создать или обновить сумму в чеках
 			foreach(var fiscalDocument in receiptEdoTask.FiscalDocuments)
@@ -302,12 +322,29 @@ namespace Edo.Receipt.Dispatcher
 			}
 		}
 
+		/// <summary>
+		/// Сверяет с ЧЗ упаковки, которые идут в чек целиком, не меняя коды и связи
+		/// </summary>
+		private async Task ThrowIfGroupCodesDifferFromTrueMarkAsync(
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
+			CancellationToken cancellationToken)
+		{
+			var reconciliations = await _trueMarkCodeHierarchyService.ReconcileGroupCodesAsync(
+				groupCodes,
+				trueMarkCodesChecker,
+				cancellationToken);
+
+			reconciliations.ThrowIfAnyCannotBeSpecifiedWholeWithoutLinkChanges();
+		}
+
 		private EdoFiscalDocument UpdateUnmarkedFiscalDocument(ReceiptEdoTask receiptEdoTask)
 		{
 			var order = receiptEdoTask.FormalEdoRequest.Order;
 			var pricedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
-				.Where(x => x.Count > 0m);
+				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m);
 
 			var unmarkedOrderItems = pricedOrderItems
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == false);
@@ -333,6 +370,7 @@ namespace Edo.Receipt.Dispatcher
 		private async Task UpdateMarkedFiscalDocuments(
 			ReceiptEdoTask receiptEdoTask,
 			EdoFiscalDocument mainFiscalDocument,
+			EdoTaskItemTrueMarkStatusProvider trueMarkCodesChecker,
 			CancellationToken cancellationToken
 			)
 		{
@@ -340,6 +378,7 @@ namespace Edo.Receipt.Dispatcher
 			var markedOrderItems = order.OrderItems
 				.Where(x => x.Price != 0m)
 				.Where(x => x.Count > 0m)
+				.Where(x => x.Sum > 0m)
 				.Where(x => x.Nomenclature.IsAccountableInTrueMark == true);
 
 			var expandedMarkedItems = ExpandMarkedOrderItems(markedOrderItems);
@@ -351,6 +390,16 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
+			await groupCodesWithTaskItems.ThrowIfGroupCodesInActiveDocumentsAsync(
+				receiptEdoTask,
+				_trueMarkCodeRepository,
+				cancellationToken);
+			await _trueMarkCodeHierarchyService.ThrowIfGroupCodesHaveBottlesInOtherOrdersAsync(
+				_uow,
+				groupCodesWithTaskItems,
+				order.Id,
+				cancellationToken);
+			await ThrowIfGroupCodesDifferFromTrueMarkAsync(groupCodesWithTaskItems.Keys, trueMarkCodesChecker, cancellationToken);
 
 			var groupFiscalInventPositions = new List<FiscalInventPosition>();
 
@@ -358,14 +407,6 @@ namespace Edo.Receipt.Dispatcher
 			{
 				var groupCode = groupCodeWithTaskItems.Key;
 				var affectedTaskItems = groupCodeWithTaskItems.Value;
-
-				var isGroupCodeUsedInEdoDocument = _trueMarkCodeRepository.IsGroupCodeUsedInEdoDocument(groupCode.Id);
-				if(isGroupCodeUsedInEdoDocument)
-				{
-					// Уже используется в каком-то ЭДО документе, пропускаем
-					groupCodesWithTaskItems.Remove(groupCode);
-					continue;
-				}
 
 				var individualCodesInGroupCount = affectedTaskItems.Count();
 

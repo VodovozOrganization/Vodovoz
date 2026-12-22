@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Vodovoz.Core.Application.Orders.Delivery;
 using Vodovoz.Core.Domain.Contacts;
+using Vodovoz.Core.Domain.Extensions;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Interfaces.Orders;
 using Vodovoz.Core.Domain.Orders;
@@ -205,10 +206,26 @@ namespace Vodovoz.Core.Application.Orders.Services
 			return !ValidationResults.Any() ? Result.Success() : Result.Failure(ValidationResults);
 		}
 
+		protected virtual bool HasAnyOrderPositions =>
+			OnlineOrder.OnlineOrderItems.Any() || OnlineOrder.OnlineRentPackages.Any();
+
+		/// <summary>
+		/// Проверка суммы онлайн заказа: заказ не должен быть пустым, а его сумма должна быть больше нуля
+		/// </summary>
 		protected virtual void ValidateTotalSum()
 		{
 			var producedOrderSum = OnlineOrder.OnlineOrderSum;
 			var currentOrderSum = CalculatedOrderItemPrices.Sum(x => x.Sum);
+
+			if(!HasAnyOrderPositions)
+			{
+				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderHasNoItems);
+			}
+			else if(producedOrderSum <= 0)
+			{
+				ValidationResults.Add(
+					Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderSumIsNotPositive(producedOrderSum));
+			}
 
 			if(producedOrderSum != currentOrderSum)
 			{
@@ -283,10 +300,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return;
 			}
 			
-			var contactNumber =
-				!string.IsNullOrWhiteSpace(OnlineOrder.ContactPhone) && OnlineOrder.ContactPhone.Length > 2
-					? OnlineOrder.ContactPhone.Substring(2)
-					: null;
+			var contactNumber = string.IsNullOrWhiteSpace(OnlineOrder.ContactPhone)
+				? null
+				: OnlineOrder.ContactPhone.NormalizePhone();
 
 			var result = FreeLoaderChecker.CanOrderPromoSetForNewClientsFromOnline(
 				uow,

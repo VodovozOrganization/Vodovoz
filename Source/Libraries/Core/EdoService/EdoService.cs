@@ -76,6 +76,13 @@ namespace EdoService.Library
 			EdoDocumentStatus.Cancelled,
 			EdoDocumentStatus.Error
 		};
+		
+		private static EdoDocumentStatus[] _resendableEdoBillStatuses => new[]
+		{
+			EdoDocumentStatus.Cancelled,
+			EdoDocumentStatus.Error,
+			EdoDocumentStatus.Succeed
+		};
 
 		private static EdoDocFlowStatus[] _resolvableDiscrepancyStatuses => new[]
 		{
@@ -215,8 +222,8 @@ namespace EdoService.Library
 					return Result.Failure<string>(EdoErrors.DocflowWithDiscrepancyCanResendOnlyInDiscrepancyDialog);
 				}
 
-				var withdrawalTaskIds = GetWithdrawalTaskIdsForBaseTask(uow, taskId);
-				var withdrawalDocuments = GetSuccessfulWithdrawalDocumentsForTask(uow, order.Id, withdrawalTaskIds);
+				var withdrawalTaskIds = _edoRepository.GetWithdrawalTaskIdsForBaseTask(uow, taskId);
+				var withdrawalDocuments = _edoRepository.GetSuccessfulWithdrawalDocumentsForTask(uow, taskId, order.Id);
 
 				if(withdrawalDocuments.Length == 0)
 				{
@@ -415,6 +422,7 @@ namespace EdoService.Library
 					.Where(x => x.InformalDocumentTaskId == taskId)
 					.OrderByDescending(x => x.Id)
 					.FirstOrDefault();
+				
 				if(!CanResendBillEdoDocument(request.Task.Status, document?.Status))
 				{
 					return Result.Failure<string>(new Error("EdoBillCannotBeResent", "Повторная отправка доступна для счета с ошибкой или аннулированного счета"));
@@ -533,7 +541,7 @@ namespace EdoService.Library
 			var checkOtherTasksResult = CheckOtherTasks(uow, edoTask, taskId);
 			if(checkOtherTasksResult.IsFailure)
 			{
-				return Result.Failure<string>(checkOtherRequestsResult.Errors);
+				return Result.Failure<string>(checkOtherTasksResult.Errors);
 			}
 
 			if(hasCancelledDocflow)
@@ -592,13 +600,19 @@ namespace EdoService.Library
 			if(includeRequestsWithoutTask)
 			{
 				otherRequestsExpression = x => x.Order.Id == request.Order.Id
-					&& (x.Task == null || x.Task.Id != taskId)
-					&& (x.Task == null || !ignoredTaskIdsArray.Contains(x.Task.Id));
+					&& (x.Task == null
+						|| (x.Task.Id != taskId
+							&& !ignoredTaskIdsArray.Contains(x.Task.Id)
+							&& x.Task.Status != EdoTaskStatus.Cancelled
+							&& !(x.Task is SaveCodesEdoTask)));
 			}
 			else
 			{
 				otherRequestsExpression = x => x.Order.Id == request.Order.Id
-					&& x.Task.Id != taskId;
+					&& x.Task != null
+					&& x.Task.Id != taskId
+					&& x.Task.Status != EdoTaskStatus.Cancelled
+					&& !(x.Task is SaveCodesEdoTask);
 			}
 
 			var hasOtherRequests = _edoRequestRepository.GetCount(uow, otherRequestsExpression) > 0;
@@ -934,51 +948,15 @@ namespace EdoService.Library
 
 		public bool CanResendEdoDocument(EdoDocumentStatus? status) => status.HasValue
 			&& _resendableEdoDocumentStatuses.Contains(status.Value);
+		
+		public bool CanResendEdoBill(EdoDocumentStatus? status) => status.HasValue
+			&& _resendableEdoBillStatuses.Contains(status.Value);
 
 		/// <inheritdoc />
 		public bool CanResendBillEdoDocument(EdoTaskStatus taskStatus, EdoDocumentStatus? documentStatus) =>
 			taskStatus == EdoTaskStatus.New
-			|| CanResendEdoDocument(documentStatus)
+			|| CanResendEdoBill(documentStatus)
 			|| (taskStatus == EdoTaskStatus.Problem && documentStatus == EdoDocumentStatus.NotStarted);
-
-		private static int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int taskId)
-		{
-			return uow.GetAll<WithdrawalEdoRequest>()
-				.Where(x => x.BaseDocumentEdoTask.Id == taskId && x.Task != null)
-				.Select(x => x.Task.Id)
-				.ToArray();
-		}
-
-		private static TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(
-			IUnitOfWork uow,
-			int orderId,
-			IEnumerable<int> withdrawalTaskIds)
-		{
-			var withdrawalTaskIdsArray = withdrawalTaskIds ?? Array.Empty<int>();
-			var withdrawalDocuments = withdrawalTaskIdsArray.Any()
-				? uow.GetAll<TrueMarkDocument>()
-					.Where(x => x.WithdrawalEdoTask != null
-						&& withdrawalTaskIdsArray.Contains(x.WithdrawalEdoTask.Id)
-						&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
-						&& x.IsSuccess
-						&& x.Guid != null)
-					.ToArray()
-				: Array.Empty<TrueMarkDocument>();
-
-			if(withdrawalDocuments.Length > 0)
-			{
-				return withdrawalDocuments;
-			}
-
-			// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу.
-			return uow.GetAll<TrueMarkDocument>()
-				.Where(x => x.Order.Id == orderId
-					&& x.WithdrawalEdoTask == null
-					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
-					&& x.IsSuccess
-					&& x.Guid != null)
-				.ToArray();
-		}
 
 		/// <summary>
 		/// Проверяет, была ли отменена ЭДО задача для переотправки документа (при наличии маркированной продукции в заказе)

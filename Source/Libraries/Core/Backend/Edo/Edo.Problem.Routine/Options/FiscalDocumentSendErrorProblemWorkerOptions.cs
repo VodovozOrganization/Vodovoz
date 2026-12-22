@@ -8,7 +8,7 @@ namespace Edo.Problem.Routine.Options
 	public class FiscalDocumentSendErrorProblemWorkerOptions
 	{
 		/// <summary>
-		/// Таймаут обрабатываемых проблем
+		/// Период актуальности проблем с отправкой фискальных документов (глубина выборки для повторной отправки; более старые задачи в незакрытом периоде отменяются)
 		/// </summary>
 		public TimeSpan ProblemTimeout { get; set; }
 

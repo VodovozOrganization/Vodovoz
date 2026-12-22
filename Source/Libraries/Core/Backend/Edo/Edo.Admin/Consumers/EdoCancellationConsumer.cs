@@ -28,7 +28,8 @@ namespace Edo.Admin.Consumers
 				message.TaskId, 
 				message.Reason,
 				true,
-				context.CancellationToken
+				context.CancellationToken,
+				needUnlinkAggregateCodes: true
 			);
 		}
 	}

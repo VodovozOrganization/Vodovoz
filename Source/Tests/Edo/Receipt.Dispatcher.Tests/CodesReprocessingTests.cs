@@ -33,6 +33,7 @@ using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Data.Repositories.Goods;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
+using Vodovoz.Core.Domain.Cash;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Organizations;
@@ -40,6 +41,7 @@ using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Settings.Edo;
 using Vodovoz.Settings.Organizations;
+using Receipt.Dispatcher.Tests.Fixtures;
 using Xunit;
 
 namespace Receipt.Dispatcher.Tests
@@ -47,6 +49,8 @@ namespace Receipt.Dispatcher.Tests
 	public class CodesReprocessingTests
 	{
 		private const string Inn = "0000000000";
+		private const string OtherOrganizationInn = "1111111111";
+		private readonly ITrueMarkCodesPoolCodeProvider _codesPoolProvider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 		private readonly IBus _bus = Substitute.For<IBus>();
 		private readonly ITrueMarkApiClient _api = Substitute.For<ITrueMarkApiClient>();
@@ -67,7 +71,11 @@ namespace Receipt.Dispatcher.Tests
 			var nomenclatures = Substitute.For<INomenclatureRepository>();
 			var edoSettings = Substitute.For<IEdoSettings>();
 			repository.GetEdoOrganizationsAsync(Arg.Any<CancellationToken>())
-				.Returns(new[] { new OrganizationEntity { INN = Inn } });
+				.Returns(new[]
+				{
+					new OrganizationEntity { INN = Inn },
+					new OrganizationEntity { Id = 53, INN = OtherOrganizationInn }
+				});
 			nomenclatures.GetGtinsAsync(Arg.Any<CancellationToken>())
 				.Returns(new[] { new GtinEntity { GtinNumber = _code.Gtin } });
 			_codeStatus = new ProductInstanceStatus
@@ -82,7 +90,7 @@ namespace Receipt.Dispatcher.Tests
 			var factory = Substitute.For<IUnitOfWorkFactory>();
 			var registrar = new EdoProblemRegistrar(_uow, factory,
 				new EdoTaskCustomSourcesPersister(factory, Array.Empty<EdoTaskProblemCustomSource>()),
-				new EdoTaskExceptionSourcesPersister(factory, Array.Empty<EdoTaskProblemExceptionSource>()),
+				new EdoTaskExceptionSourcesPersister(factory, new[] { new Edo.Problems.Exception.Sources.MissingCodeInPool() }),
 				Substitute.For<INotificationPublisher<EdoNotificationMessage>>());
 			var taskValidator = new EdoTaskValidator(Substitute.For<ILogger<EdoTaskValidator>>(),
 				new EdoTaskValidatorsProvider(new EdoTaskValidatorsPersister(factory, Array.Empty<IEdoTaskValidator>())),
@@ -90,19 +98,21 @@ namespace Receipt.Dispatcher.Tests
 			var providerFactory = new EdoTaskItemTrueMarkStatusProviderFactory(_api);
 			var identificationCodeService = Substitute.For<ITrueMarkCodeHierarchyService>();
 			var cancellation = new EdoCancellationService(Substitute.For<ILogger<EdoCancellationService>>(),
-				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus));
+				_uow, Substitute.For<IEdoCancellationValidator>(), registrar, identificationCodeService, CreateOutbox(_bus),
+				Substitute.For<IEdoRepository>(),
+				Substitute.For<IEdoSettings>());
 			var receiptSettings = Substitute.For<IEdoReceiptSettings>();
 			receiptSettings.MaxCodesInReceiptCount.Returns(1000);
 			_receiptHandler = new ForOwnNeedsReceiptEdoTaskHandler(
 				Substitute.For<ILogger<ForOwnNeedsReceiptEdoTaskHandler>>(), _uow, taskValidator, registrar,
 				providerFactory, new TransferRequestCreator(repository), repository, receiptSettings, _validator,
-				new ReceiptTrueMarkCodesPool(_uow), Substitute.For<ITrueMarkCodesPoolCodeProvider>(),
+				new ReceiptTrueMarkCodesPool(_uow), _codesPoolProvider,
 				Substitute.For<ITrueMarkCodeRepository>(),
 				Substitute.For<IGenericRepository<TrueMarkProductCode>>(), Substitute.For<IEdoOrderContactProvider>(),
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
-				_validator, new TransferRequestCreator(repository), _bus, cancellation);
+				_validator, new TransferRequestCreator(repository), _bus, cancellation, Substitute.For<ITrueMarkCodeHierarchyService>());
 		}
 
 		[Theory]
@@ -297,6 +307,84 @@ namespace Receipt.Dispatcher.Tests
 			await Validate(task);
 			Assert.Equal(EdoReceiptStatus.Transfering, task.ReceiptStatus);
 			Assert.Equal(EdoTaskStatus.InProgress, task.Status);
+		}
+
+		[Theory]
+		[InlineData(false, EdoReceiptStatus.Sending)]
+		[InlineData(true, EdoReceiptStatus.Transfering)]
+		public async Task Receipt_SelectedCodesSolveMissingCodeInPoolProblem(bool needsTransfer, EdoReceiptStatus expectedStatus)
+		{
+			var task = CreateReceiptWithMissingCodeInPoolProblem(needsTransfer, _code.Gtin);
+
+			await HandleTransfer(task);
+
+			Assert.Equal(expectedStatus, task.ReceiptStatus);
+			Assert.Equal(TaskProblemState.Solved, task.Problems.Single().State);
+			Assert.Equal(EdoTaskStatus.InProgress, task.Status);
+			Assert.Same(_code, task.Items.Single().ProductCode.ResultCode);
+			await _uow.Received(1).CommitAsync(default);
+		}
+
+		[Fact]
+		public async Task Receipt_TransferKeepsProblemStatusWhenOtherProblemIsActive()
+		{
+			var task = CreateReceiptWithMissingCodeInPoolProblem(true, _code.Gtin);
+			var otherProblem = new ExceptionEdoTaskProblem { SourceName = "Other", State = TaskProblemState.Active };
+			task.Problems.Add(otherProblem);
+
+			await HandleTransfer(task);
+
+			Assert.Equal(TaskProblemState.Solved, task.Problems.First().State);
+			Assert.Equal(TaskProblemState.Active, otherProblem.State);
+			Assert.Equal(EdoTaskStatus.Problem, task.Status);
+		}
+
+		[Fact]
+		public async Task Receipt_MissingCodeInPoolProblemStaysActiveWhenPoolIsEmpty()
+		{
+			var task = CreateReceiptWithMissingCodeInPoolProblem(true, "04600000000002");
+			_codesPoolProvider
+				.TakeValidCodeAsync(Arg.Any<ITrueMarkCodesPool>(), Arg.Any<IEnumerable<GtinEntity>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+				.Returns(Task.FromException<TrueMarkIdentificationCode>(new EdoCodePoolMissingCodeException()));
+
+			var exception = await Assert.ThrowsAsync<EdoProblemException>(() => HandleTransfer(task));
+
+			Assert.IsType<EdoCodePoolMissingCodeException>(exception.InnerException);
+			Assert.Equal(TaskProblemState.Active, task.Problems.Single().State);
+			Assert.Equal(EdoTaskStatus.Problem, task.Status);
+			await _uow.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+		}
+
+		private ReceiptEdoTask CreateReceiptWithMissingCodeInPoolProblem(bool needsTransfer, string orderItemGtin)
+		{
+			_codeStatus.ExpirationDate = DateTime.Today.AddDays(1);
+			_codeStatus.OwnerInn = needsTransfer ? OtherOrganizationInn : Inn;
+			_code.CheckCodeValue = "check";
+
+			var task = (ReceiptEdoTask)CreateTask(false);
+			task.FiscalDocuments.Single().ReceiptEdoTask = task;
+			task.Status = EdoTaskStatus.Problem;
+			task.Problems.Add(new ExceptionEdoTaskProblem
+			{
+				SourceName = nameof(EdoCodePoolMissingCodeException), State = TaskProblemState.Active
+			});
+
+			var order = task.FormalEdoRequest.Order;
+			var nomenclature = new NomenclatureEntity
+			{
+				Id = 1, IsAccountableInTrueMark = true,
+				Gtins = new ObservableList<GtinEntity> { new GtinEntity { GtinNumber = orderItemGtin } }
+			};
+			nomenclature.VatRateVersions.Add(new VatRateVersion
+			{
+				StartDate = new DateTime(2000, 1, 1), VatRate = new VatRate { VatRateValue = 0m }
+			});
+			var orderItem = new OrderItemEntityFixture { Id = 1, Nomenclature = nomenclature, Order = order };
+			orderItem.SetCount(1);
+			orderItem.SetPrice(100);
+			order.OrderItems.Add(orderItem);
+
+			return task;
 		}
 
 		private static TransactionalOutbox.MassTransit.IUnitOfWorkOutbox<IBus> CreateOutbox(IPublishEndpoint publishEndpoint)

@@ -1,4 +1,4 @@
-﻿using NHibernate;
+using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Linq;
 using NHibernate.SqlCommand;
@@ -596,6 +596,105 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 			return existingOrders;
 		}
 
+		/// <inheritdoc/>
+		public int[] GetWithdrawalTaskIdsForBaseTask(IUnitOfWork uow, int documentTaskId)
+		{
+			return GetWithdrawalTaskIdsQuery(uow, documentTaskId).ToArray();
+		}
+
+		/// <inheritdoc/>
+		public TrueMarkDocument[] GetSuccessfulWithdrawalDocumentsForTask(IUnitOfWork uow, int documentTaskId, int orderId)
+		{
+			// Оба запроса выполняются одним обращением к БД
+			var taskDocuments = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId).ToFuture();
+			var orderDocuments = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId).ToFuture();
+
+			var withdrawalDocuments = taskDocuments.ToArray();
+
+			return withdrawalDocuments.Length > 0
+				? withdrawalDocuments
+				: orderDocuments.ToArray();
+		}
+
+		/// <inheritdoc/>
+		public async Task<OrderTaskCancellationSignsNode> GetOrderTaskCancellationSignsAsync(
+			IUnitOfWork uow,
+			int documentTaskId,
+			int orderId,
+			CancellationToken cancellationToken)
+		{
+			// Все запросы выполняются одним обращением к БД
+			var acceptedDocumentIdsQuery = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId && x.AcceptTime != null)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var documentIds = uow.Session.Query<OrderEdoDocument>()
+				.Where(x => x.DocumentTaskId == documentTaskId)
+				.Select(x => x.Id);
+
+			var docflowsQuery = uow.Session.Query<TaxcomDocflow>()
+				.Where(x => documentIds.Contains(x.EdoDocumentId) && x.DocflowId != null)
+				.Select(x => new DocflowSignNode
+				{
+					CreationTime = x.CreationTime,
+					TrueMarkTraceabilityStatus = x.TrueMarkTraceabilityStatus
+				})
+				.ToFuture();
+
+			var taskWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfTaskQuery(uow, documentTaskId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var orderWithdrawalDocumentIdsQuery = GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(uow, orderId)
+				.Select(x => x.Id)
+				.ToFuture();
+
+			var hasAcceptedDocument = (await acceptedDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
+			var docflows = (await docflowsQuery.GetEnumerableAsync(cancellationToken)).ToList();
+			var hasSuccessfulWithdrawal = (await taskWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any()
+				|| (await orderWithdrawalDocumentIdsQuery.GetEnumerableAsync(cancellationToken)).Any();
+
+			return new OrderTaskCancellationSignsNode
+			{
+				HasSuccessfulWithdrawal = hasSuccessfulWithdrawal,
+				HasAcceptedDocument = hasAcceptedDocument,
+				Docflows = docflows
+			};
+		}
+
+		private static IQueryable<int> GetWithdrawalTaskIdsQuery(IUnitOfWork uow, int documentTaskId) =>
+			uow.Session.Query<WithdrawalEdoRequest>()
+				.Where(x => x.BaseDocumentEdoTask.Id == documentTaskId && x.Task != null)
+				.Select(x => x.Task.Id);
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по задачам вывода, созданным для задачи документа
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfTaskQuery(IUnitOfWork uow, int documentTaskId)
+		{
+			var withdrawalTaskIds = GetWithdrawalTaskIdsQuery(uow, documentTaskId);
+
+			return uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.WithdrawalEdoTask != null
+					&& withdrawalTaskIds.Contains(x.WithdrawalEdoTask.Id)
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
+		}
+
+		/// <summary>
+		/// Успешные документы вывода из оборота по заказу без связи с задачей вывода.
+		/// У документов, созданных до добавления связи с задачей вывода, доступна только привязка к заказу
+		/// </summary>
+		private static IQueryable<TrueMarkDocument> GetSuccessfulWithdrawalDocumentsOfOrderWithoutTaskQuery(IUnitOfWork uow, int orderId) =>
+			uow.Session.Query<TrueMarkDocument>()
+				.Where(x => x.Order.Id == orderId
+					&& x.WithdrawalEdoTask == null
+					&& x.Type == TrueMarkDocument.TrueMarkDocumentType.Withdrawal
+					&& x.IsSuccess
+					&& x.Guid != null);
+
 		public async Task<IList<T>> GetProblemEdoTasks<T>(
 			IUnitOfWork uow,
 			string problemSourceName,
@@ -835,6 +934,33 @@ where eod.`type` = 'Transfer' and ecr.order_id = :order_id
 				.Where(() => fiscalDocument.CreationTime >= minFiscalDocumentCreationTime)
 				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
 				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(EdoTaskStatuses.Inactive)
+				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
+				.Select(
+					Projections.Distinct(
+						Projections.Property(() => edoTask.Id)));
+
+			return await query.ListAsync<int>(cancellationToken);
+		}
+
+		public async Task<IList<int>> GetExpiredSendErrorFiscalDocumentsEdoTasksIds(
+			IUnitOfWork uow,
+			DateTime beforeFiscalDocumentCreationTime,
+			CancellationToken cancellationToken)
+		{
+			EdoFiscalDocument fiscalDocument = null;
+			ReceiptEdoTask edoTask = null;
+			FormalEdoRequest edoRequest = null;
+			OrderEntity orderAlias = null;
+
+			var query = uow.Session.QueryOver(() => fiscalDocument)
+				.JoinAlias(() => fiscalDocument.ReceiptEdoTask, () => edoTask)
+				.JoinAlias(() => edoTask.FormalEdoRequest, () => edoRequest)
+				.JoinAlias(() => edoRequest.Order, () => orderAlias)
+				.Where(() => fiscalDocument.CreationTime < beforeFiscalDocumentCreationTime)
+				.And(() => fiscalDocument.Status == FiscalDocumentStatus.SendError)
+				.And(() => edoTask.ReceiptStatus == EdoReceiptStatus.Sending)
+				.WhereRestrictionOn(() => edoTask.Status).Not.IsIn(EdoTaskStatuses.Inactive)
 				.And(_canProcessOrSendEdo.GetRuleOrderCriterion())
 				.Select(
 					Projections.Distinct(
@@ -1032,6 +1158,7 @@ where eir.order_id = :order_id
 			EdoTaskProblemCustomSourceEntity customProblemDescriptionSourceAlias = null;
 			EdoTaskProblemValidatorSourceEntity validatorDescriptionSourceAlias = null;
 			EdoTaskProblemExceptionSourceEntity exceptionDescriptionSourceAlias = null;
+			CustomEdoTaskProblem customProblemAlias = null;
 			TransferEdoRequestIteration transferIterationAlias = null;
 			TransferEdoRequest transferRequestAlias = null;
 			TransferEdoTask transferEdoTaskAlias = null;
@@ -1060,6 +1187,11 @@ where eir.order_id = :order_id
 					() => exceptionDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
 					JoinType.LeftOuterJoin
 				)
+				.JoinEntityAlias(
+					() => customProblemAlias,
+					() => customProblemAlias.Id == edoTaskProblemAlias.Id,
+					JoinType.LeftOuterJoin
+				)
 				.Where(() => edoRequestAlias.Order.Id == orderId || informalEdoRequestAlias.Order.Id == orderId)
 				.SelectList(list => list
 					.SelectGroup(() => edoTaskProblemAlias.Id).WithAlias(() => resultAlias.TaskProblemId)
@@ -1081,6 +1213,7 @@ where eir.order_id = :order_id
 							)
 						)
 					).WithAlias(() => resultAlias.Message)
+					.Select(() => customProblemAlias.CustomMessage).WithAlias(() => resultAlias.CustomMessage)
 
 					.Select(
 						Projections.SqlFunction(
@@ -1145,6 +1278,11 @@ where eir.order_id = :order_id
 					() => exceptionDescriptionSourceAlias.Name == edoTaskProblemAlias.SourceName,
 					JoinType.LeftOuterJoin
 				)
+				.JoinEntityAlias(
+					() => customProblemAlias,
+					() => customProblemAlias.Id == edoTaskProblemAlias.Id,
+					JoinType.LeftOuterJoin
+				)
 				.Where(() => edoRequestAlias.Order.Id == orderId)
 				.SelectList(list => list
 					.SelectGroup(() => edoTaskProblemAlias.Id).WithAlias(() => resultAlias.TaskProblemId)
@@ -1166,6 +1304,7 @@ where eir.order_id = :order_id
 							)
 						)
 					).WithAlias(() => resultAlias.Message)
+					.Select(() => customProblemAlias.CustomMessage).WithAlias(() => resultAlias.CustomMessage)
 
 					.Select(
 						Projections.SqlFunction(
@@ -1664,17 +1803,10 @@ and eod.id = :document_id
 			FormalEdoRequest formalEdoRequestAlias = null;
 			EdoTask edoTaskAlias = null;
 
-			var finishedStatuses = new EdoTaskStatus[]
-			{
-				EdoTaskStatus.Completed,
-				EdoTaskStatus.Cancelled,
-				EdoTaskStatus.InCancellation
-			};
-
 			var request = uow.Session.QueryOver(() => formalEdoRequestAlias)
 				.Left.JoinAlias(() => formalEdoRequestAlias.Task, () => edoTaskAlias)
 				.Where(() => formalEdoRequestAlias.Order.Id == orderId)
-				.WhereRestrictionOn(() => edoTaskAlias.Status).Not.IsIn(finishedStatuses)
+				.WhereRestrictionOn(() => edoTaskAlias.Status).Not.IsIn(EdoTaskStatuses.Inactive)
 				.OrderBy(() => formalEdoRequestAlias.Time).Desc
 				.Take(1)
 				.SingleOrDefault();
