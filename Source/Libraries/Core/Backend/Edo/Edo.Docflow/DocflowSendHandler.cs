@@ -319,6 +319,18 @@ namespace Edo.Docflow
 			}
 
 			var sender = order.Contract.Organization;
+			var counterpartyEdoAccount = await _uow.Session.Query<CounterpartyEdoAccountEntity>()
+				.Where(x => x.Counterparty.INN == order.Client.INN
+					&& x.OrganizationId == order.Contract.Organization.Id
+					&& x.IsDefault)
+				.FirstOrDefaultAsync(cancellationToken);
+
+			await ResolveEdoTypeAsync(
+				document,
+				order.Client.INN,
+				counterpartyEdoAccount?.PersonalAccountIdInEdo,
+				cancellationToken);
+
 			if(sender.TaxcomEdoSettings is null && document.EdoType != EdoType.Diadoc)
 			{
 				_logger.LogWarning("Настройки ЭДО Такском не найдены для организации отправителя {SenderId}", sender.Id);
