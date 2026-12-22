@@ -200,7 +200,13 @@ namespace Vodovoz.Dialogs.Phones
 
 			var entityEntryName = new EntityEntry();
 			var builder =
-				new LegacyEEVMBuilderFactory<Phone>(ViewModel.ParentTab, newPhone, ViewModel.UoW, ViewModel.NavigationManager, ViewModel.Scope);
+				new LegacyEEVMBuilderFactory<Phone>(
+					ViewModel.ParentViewModel,
+					ViewModel.ParentTab,
+					newPhone,
+					ViewModel.UoW,
+					ViewModel.NavigationManager,
+					ViewModel.Scope);
 
 			var viewModel = builder.ForProperty(x => x.RoboAtsCounterpartyName)
 				.UseViewModelJournalAndAutocompleter<RoboAtsCounterpartyNameJournalViewModel>()
@@ -222,7 +228,13 @@ namespace Vodovoz.Dialogs.Phones
 
 			var entityEntryPatronymic = new EntityEntry();
 			var builder =
-				new LegacyEEVMBuilderFactory<Phone>(ViewModel.ParentTab, newPhone, ViewModel.UoW, ViewModel.NavigationManager, ViewModel.Scope);
+				new LegacyEEVMBuilderFactory<Phone>(
+					ViewModel.ParentViewModel,
+					ViewModel.ParentTab,
+					newPhone,
+					ViewModel.UoW,
+					ViewModel.NavigationManager,
+					ViewModel.Scope);
 
 			var viewModel = builder.ForProperty(x => x.RoboAtsCounterpartyPatronymic)
 				.UseViewModelJournalAndAutocompleter<RoboAtsCounterpartyPatronymicJournalViewModel>()
