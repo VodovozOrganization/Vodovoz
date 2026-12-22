@@ -350,7 +350,7 @@ namespace Vodovoz
 					builder.RegisterType<IncludeExcludeSalesFilterFactory>().As<IIncludeExcludeSalesFilterFactory>().InstancePerLifetimeScope();
 					builder.RegisterType<LeftRightListViewModelFactory>().As<ILeftRightListViewModelFactory>().InstancePerLifetimeScope();
 					builder.RegisterType<PacsViewModelOpener>().As<IPacsViewModelOpener>().InstancePerLifetimeScope();
-					builder.Register(context => new ScopeFromRootFactory())
+					builder.RegisterType<ScopeFromRootFactory>()
 						.As<IScopeFromRootFactory>()
 						.SingleInstance();
 
