@@ -6,6 +6,7 @@ using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom;
 using Edo.Problems.Exception;
+using Edo.Problems.Exception.EdoExceptions;
 using Edo.Problems.Validation;
 using Edo.Receipt.Dispatcher;
 using Edo.Transfer;
@@ -24,6 +25,7 @@ using Receipt.Dispatcher.Tests.Fixtures;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,17 +66,32 @@ namespace Receipt.Dispatcher.Tests
 		private readonly ITrueMarkApiClient _itemsTrueMarkApi = Substitute.For<ITrueMarkApiClient>();
 		private readonly ITrueMarkCodesPoolCodeProvider _poolCodeProvider = Substitute.For<ITrueMarkCodesPoolCodeProvider>();
 		private readonly ITrueMarkCodeRepository _codeRepository = Substitute.For<ITrueMarkCodeRepository>();
+		private readonly IGenericRepository<GtinEntity> _gtinRepository = Substitute.For<IGenericRepository<GtinEntity>>();
 		private readonly ITrueMarkCodesValidator _codesValidator = Substitute.For<ITrueMarkCodesValidator>();
 		private readonly GenericRepositoryFixture<TrueMarkGroupCode> _groupRepository = new GenericRepositoryFixture<TrueMarkGroupCode>();
 		private readonly List<TrueMarkIdentificationCode> _poolCodes = new List<TrueMarkIdentificationCode>();
 		private readonly TrueMarkTransportCode _transport = new TrueMarkTransportCode { Id = 1000, RawCode = "transport" };
+		private readonly TrueMarkTransportCode _poolTransport = new TrueMarkTransportCode { Id = 2000, RawCode = "pool-transport" };
 		private readonly TrueMarkGroupCode _group = new TrueMarkGroupCode
 		{
 			Id = 1,
 			GTIN = "group-gtin",
 			SerialNumber = "group",
-			RawCode = "group"
+			RawCode = "group",
+			CheckCodeKey = "93",
+			CheckCodeValue = "group-check"
 		};
+		private readonly TrueMarkGroupCode _neighbourGroup = new TrueMarkGroupCode
+		{
+			Id = 3,
+			GTIN = "group-gtin",
+			SerialNumber = "neighbour-group",
+			RawCode = "neighbour-group",
+			CheckCodeKey = "93",
+			CheckCodeValue = "neighbour-check"
+		};
+		private readonly ISaveCodesService _saveCodesService = Substitute.For<ISaveCodesService>();
+		private Func<int, TrueMarkGroupCode> _getPoolCodeGroup = _ => null;
 		private readonly List<TrueMarkIdentificationCode> _bottles = new List<TrueMarkIdentificationCode>();
 		private readonly ReceiptEdoTask _task;
 		private readonly EdoFiscalDocument _document;
@@ -98,6 +115,10 @@ namespace Receipt.Dispatcher.Tests
 			_groupRepository.Data.Add(_group);
 			_codeRepository.GetGroupCode(Arg.Any<int>(), Arg.Any<CancellationToken>())
 				.Returns(call => _groupRepository.Data.FirstOrDefault(x => x.Id == call.Arg<int>()));
+			_gtinRepository.GetFirstOrDefault(Arg.Any<IUnitOfWork>(), Arg.Any<Expression<Func<GtinEntity, bool>>>())
+				.Returns(call => _task.FormalEdoRequest.Order.OrderItems
+					.SelectMany(x => x.Nomenclature.Gtins)
+					.FirstOrDefault(call.Arg<Expression<Func<GtinEntity, bool>>>().Compile()));
 			_codeRepository.GetGroupCodesInActiveEdoDocumentsAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
 				.Returns(Task.FromResult<IReadOnlyCollection<GroupCodeInEdoDocumentNode>>(new List<GroupCodeInEdoDocumentNode>()));
 			_codeRepository.GetResultCodeUsagesAsync(Arg.Any<IEnumerable<int>>(), Arg.Any<CancellationToken>())
@@ -152,8 +173,9 @@ namespace Receipt.Dispatcher.Tests
 				_poolCodeProvider,
 				_codeRepository,
 				Substitute.For<IGenericRepository<TrueMarkProductCode>>(),
+				_gtinRepository,
 				Substitute.For<IEdoOrderContactProvider>(),
-				Substitute.For<ISaveCodesService>(),
+				_saveCodesService,
 				Substitute.For<IOrganizationSettings>(),
 				_bus,
 				cancellationService,
@@ -248,15 +270,17 @@ namespace Receipt.Dispatcher.Tests
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
-		public async Task AliveGroupInUnfitPallet_GoesWhole_PalletIsNotRequested(bool resale)
+		public async Task AliveGroupInUnfitPallet_GoesWhole_PalletUnlinked(bool resale)
 		{
-			_transport.AddInnerGroupCode(_group);
+			UseGroupsOnPallet();
 			UseAggregateAnswers(Answer(_group), Answer(_transport, ProductInstanceStatusEnum.Disaggregated));
 
 			await HandleNewAsync(resale);
 
 			AssertGoesWhole();
-			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertGroupKept();
+			AssertNeighbourGroupKept();
 			await _aggregatesTrueMarkApi.Received().GetProductInstanceInfoAsync(
 				Arg.Is<IEnumerable<string>>(x => x.Single() == _group.IdentificationCode),
 				Arg.Any<CancellationToken>());
@@ -327,11 +351,20 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Theory]
-		[InlineData(ProductInstanceStatusEnum.Disaggregated)]
-		[InlineData(ProductInstanceStatusEnum.Retired)]
-		[InlineData(null)]
-		public async Task Resale_GroupCannotGoWhole_ConflictBeforeBuild_CodesAndLinksKept(ProductInstanceStatusEnum? status)
+		[InlineData(ProductInstanceStatusEnum.Disaggregated, true)]
+		[InlineData(ProductInstanceStatusEnum.Retired, true)]
+		[InlineData(null, true)]
+		[InlineData(ProductInstanceStatusEnum.Disaggregated, false)]
+		[InlineData(null, false)]
+		public async Task Resale_GroupCannotGoWhole_ConflictBeforeBuild_CodesAndLinksKept(
+			ProductInstanceStatusEnum? status,
+			bool hasGroupCheckCode)
 		{
+			if(!hasGroupCheckCode)
+			{
+				ClearGroupCheckCode();
+			}
+
 			UseAggregateAnswers(status.HasValue ? new[] { Answer(_group, status.Value) } : Array.Empty<ProductInstanceStatus>());
 
 			var exception = await Assert.ThrowsAsync<TrueMarkAggregateCodeConflictException>(
@@ -358,9 +391,16 @@ namespace Receipt.Dispatcher.Tests
 			await AssertNotSentAsync();
 		}
 
-		[Fact]
-		public async Task OwnNeeds_GroupWithoutAnswerAndBottleInOtherOrder_GoesAsBottles_LinksUnlinked()
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task OwnNeeds_GroupWithoutAnswerAndBottleInOtherOrder_GoesAsBottles_LinksUnlinked(bool hasGroupCheckCode)
 		{
+			if(!hasGroupCheckCode)
+			{
+				ClearGroupCheckCode();
+			}
+
 			UseAggregateAnswers();
 			UseBottleInOtherOrder(_bottles[0]);
 
@@ -379,6 +419,7 @@ namespace Receipt.Dispatcher.Tests
 		[InlineData(false)]
 		public async Task OwnNeeds_PartOfGroupInTask_OtherBottleInOtherOrder_LinksUnlinked_TransferredAsBottle(bool isGroupAnswered)
 		{
+			UseGroupsOnPallet();
 			LeaveOnlyFirstBottleInTask();
 			UseBottleInOtherOrder(_bottles[1]);
 			UseAggregateAnswers(isGroupAnswered ? new[] { Answer(_group) } : Array.Empty<ProductInstanceStatus>());
@@ -389,22 +430,43 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.False(IsGroupDeleted());
 			Assert.All(_bottles, x => Assert.Null(x.ParentGroupCodeId));
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
 			var transferredCode = await CreateTransferCodeAsync(Assert.Single(GetTransferredItems()));
 			Assert.Null(transferredCode.GroupCode);
 			Assert.Same(_bottles[0], transferredCode.IndividualCode);
 		}
 
 		[Theory]
-		[InlineData(true)]
 		[InlineData(false)]
-		public async Task OwnNeeds_PartOfGroupInTask_NoBottlesInOtherOrders_LinksKept(bool isGroupAnswered)
+		[InlineData(true)]
+		public async Task PartOfGroupInTask_NoBottlesInOtherOrders_GroupUnlinked(bool resale)
+		{
+			UseGroupsOnPallet();
+			LeaveOnlyFirstBottleInTask();
+
+			await HandleNewAsync(resale);
+
+			var position = Assert.Single(_document.InventPositions);
+			Assert.Same(_task.Items.Single(), position.EdoTaskItem);
+			Assert.Same(_bottles[0], position.EdoTaskItem.ProductCode.ResultCode);
+			Assert.False(IsGroupDeleted());
+			AssertGroupUnlinked(_group, _bottles);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_PartOfGroupWithoutAnswerInTask_BottleFromPool_LinksKept()
 		{
 			LeaveOnlyFirstBottleInTask();
-			UseAggregateAnswers(isGroupAnswered ? new[] { Answer(_group) } : Array.Empty<ProductInstanceStatus>());
+			UseAggregateAnswers();
 
 			await HandleNewAsync(false);
 
-			Assert.Same(_task.Items.Single(), Assert.Single(_document.InventPositions).EdoTaskItem);
+			var position = Assert.Single(_document.InventPositions);
+			Assert.Same(Assert.Single(_poolCodes), position.EdoTaskItem.ProductCode.ResultCode);
 			AssertGroupKept();
 			await AssertSentAsync();
 		}
@@ -425,11 +487,21 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Theory]
-		[InlineData(true, false)]
-		[InlineData(true, true)]
-		[InlineData(false, false)]
-		public async Task OwnNeeds_GroupInActiveDocument_AllBottlesReplacedFromPool_LinksKept(bool hasCheckCodes, bool hasResultCodes)
+		[InlineData(true, false, true)]
+		[InlineData(true, true, true)]
+		[InlineData(false, false, true)]
+		[InlineData(true, false, false)]
+		[InlineData(false, false, false)]
+		public async Task OwnNeeds_GroupInActiveDocument_AllBottlesReplacedFromPool_LinksKept(
+			bool hasCheckCodes,
+			bool hasResultCodes,
+			bool hasGroupCheckCode)
 		{
+			if(!hasGroupCheckCode)
+			{
+				ClearGroupCheckCode();
+			}
+
 			if(!hasCheckCodes)
 			{
 				ClearCheckCodes();
@@ -457,10 +529,17 @@ namespace Receipt.Dispatcher.Tests
 		}
 
 		[Theory]
-		[InlineData(true)]
-		[InlineData(false)]
-		public async Task Resale_GroupInActiveDocument_CodeDuplicated_CodesAndLinksKept(bool hasCheckCodes)
+		[InlineData(true, true)]
+		[InlineData(false, true)]
+		[InlineData(true, false)]
+		[InlineData(false, false)]
+		public async Task Resale_GroupInActiveDocument_CodeDuplicated_CodesAndLinksKept(bool hasCheckCodes, bool hasGroupCheckCode)
 		{
+			if(!hasGroupCheckCode)
+			{
+				ClearGroupCheckCode();
+			}
+
 			if(!hasCheckCodes)
 			{
 				ClearCheckCodes();
@@ -564,6 +643,7 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(_task.Items.ToArray(), GetTransferredItems());
 			Assert.Equal(EdoReceiptStatus.Transfering, _task.ReceiptStatus);
 			Assert.Equal(1, GetRequestsCount(_itemsTrueMarkApi));
+			AssertGroupKept();
 		}
 
 		[Fact]
@@ -584,6 +664,464 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(1, GetRequestsCount(_aggregatesTrueMarkApi, groupOutsideReceipt.IdentificationCode));
 			// Проверка после переноса и проверка пересобранного чека
 			Assert.Equal(2, GetRequestsCount(_itemsTrueMarkApi));
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_GroupWithoutCheckCode_BottlesGoWithOwnCodes()
+		{
+			UseGroupsOnPallet();
+			ClearGroupCheckCode();
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			Assert.Empty(_poolCodes);
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_GroupAndBottlesWithoutCheckCode_BottlesFromPool()
+		{
+			ClearGroupCheckCode();
+			ClearCheckCodes();
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.Equal(_poolCodes, _task.Items.Select(x => x.ProductCode.ResultCode));
+			AssertGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_GroupWithoutCheckCode_BottleWithoutCheckCodeFromPool()
+		{
+			ClearGroupCheckCode();
+			_bottles[1].CheckCodeValue = null;
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.Same(_bottles[0], _task.Items[0].ProductCode.ResultCode);
+			Assert.Same(Assert.Single(_poolCodes), _task.Items[1].ProductCode.ResultCode);
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_GroupWithoutCheckCode_PoolEmpty_ProblemAndLinksKept()
+		{
+			UseGroupsOnPallet();
+			ClearGroupCheckCode();
+			_bottles[1].CheckCodeValue = null;
+			UseEmptyPool();
+
+			await Assert.ThrowsAsync<EdoProblemException>(() => HandleNewAsync(false));
+
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+			await AssertNotSentAsync();
+		}
+
+		[Fact]
+		public async Task Resale_GroupWithoutCheckCode_BottlesGoWithOwnCodes()
+		{
+			ClearGroupCheckCode();
+
+			await HandleNewAsync(true);
+
+			AssertGoesAsBottles();
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			await AssertSentAsync();
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task Resale_GroupWithoutCheckCode_BottleWithoutCheckCode_MissingCodes_NothingChanged(bool allBottlesWithoutCheckCode)
+		{
+			UseGroupsOnPallet();
+			ClearGroupCheckCode();
+
+			if(allBottlesWithoutCheckCode)
+			{
+				ClearCheckCodes();
+			}
+			else
+			{
+				_bottles[1].CheckCodeValue = null;
+			}
+
+			await Assert.ThrowsAsync<ResaleMissingCodesException>(() => HandleNewAsync(true));
+
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+			await AssertNotSentAsync();
+		}
+
+		[Theory]
+		[InlineData(false, true, false)]
+		[InlineData(false, false, true)]
+		[InlineData(true, true, false)]
+		[InlineData(true, false, true)]
+		public async Task GroupWithPartialCheckCode_GoesAsBottles(bool resale, bool clearKey, bool clearValue)
+		{
+			ClearGroupCheckCode(clearKey, clearValue);
+
+			await HandleNewAsync(resale);
+
+			AssertGoesAsBottles();
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			await AssertSentAsync();
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task BottlesOfGroupOnPallet_GroupAndPalletUnlinked_NeighbourKept_TransferredAsBottles(bool resale)
+		{
+			UseGroupsOnPallet();
+			ClearGroupCheckCode();
+			UseItemsAnswers(_otherOurInn);
+			UseValidCodes(readyToSell: false);
+
+			if(resale)
+			{
+				UseResultCodes();
+			}
+
+			await HandleNewAsync(resale);
+
+			AssertGoesAsBottles();
+			Assert.False(IsGroupDeleted());
+			AssertGroupUnlinked(_group, _bottles);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
+			var transferredItems = GetTransferredItems();
+			Assert.Equal(_task.Items.ToArray(), transferredItems);
+
+			foreach(var item in transferredItems)
+			{
+				var transferredCode = await CreateTransferCodeAsync(item);
+				Assert.Null(transferredCode.GroupCode);
+				Assert.Same(item.ProductCode.SourceCode, transferredCode.IndividualCode);
+				Assert.Null(transferredCode.IndividualCode.ParentTransportCodeId);
+			}
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task AliveGroupOnPallet_TransferredWholeWithoutPallet(bool resale)
+		{
+			UseGroupsOnPallet();
+			UseItemsAnswers(_otherOurInn);
+			UseValidCodes(readyToSell: false);
+
+			if(resale)
+			{
+				UseResultCodes();
+			}
+
+			await HandleNewAsync(resale);
+
+			AssertGoesWhole();
+			AssertGroupKept();
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
+			var transferredCode = await CreateTransferCodeAsync(GetTransferredItems().First());
+			Assert.Same(_group, transferredCode.GroupCode);
+			Assert.Equal(_bottles.Count, transferredCode.Quantity);
+			Assert.Null(transferredCode.GroupCode.ParentTransportCodeId);
+		}
+
+		[Fact]
+		public async Task OwnNeeds_PoolCodeInGroupOnPallet_PoolCodeTreeDisaggregated_OwnLinksKept()
+		{
+			UseGroupsOnPallet();
+			var poolGroup = AddPoolGroupOnPallet(4, 41);
+			AddPoolGroupOnPallet(6, 71, 72);
+			_getPoolCodeGroup = _ => poolGroup;
+			ClearGroupCheckCode();
+			ClearCheckCodes();
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.Equal(_poolCodes, _task.Items.Select(x => x.ProductCode.ResultCode));
+			AssertPoolPalletDisaggregated();
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			Assert.Equal(_transport.Id, _neighbourGroup.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_OneBottleOfGroupInActiveDocument_ReplacedFromPool_GroupAndPalletKept()
+		{
+			UseGroupsOnPallet();
+			LeaveOnlyFirstBottleInTask();
+			UseGroupInActiveDocument();
+			UseBottleInOtherOrder(_bottles[0]);
+
+			await HandleNewAsync(false);
+
+			var position = Assert.Single(_document.InventPositions);
+			Assert.Same(Assert.Single(_poolCodes), position.EdoTaskItem.ProductCode.ResultCode);
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			Assert.Equal(_transport.Id, _neighbourGroup.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		// Паллета указана в действующем документе целиком: там указаны все её упаковки
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task PartOfGroupOnPalletInActiveDocument_OwnCodeNotUsed_LinksKept(bool resale)
+		{
+			UseGroupsOnPallet();
+			LeaveOnlyFirstBottleInTask();
+			UseGroupInActiveDocument();
+
+			if(resale)
+			{
+				var exception = await Assert.ThrowsAsync<CodeDuplicatedException>(() => HandleNewAsync(true));
+
+				Assert.Equal($"Упаковка {_group.IdentificationCode} указана в документе задачи 77", exception.Message);
+				Assert.Empty(_document.InventPositions);
+				Assert.All(_task.Items, x => Assert.Null(x.ProductCode.ResultCode));
+				await AssertNotSentAsync();
+			}
+			else
+			{
+				await HandleNewAsync(false);
+
+				var position = Assert.Single(_document.InventPositions);
+				Assert.Same(Assert.Single(_poolCodes), position.EdoTaskItem.ProductCode.ResultCode);
+				await AssertSentAsync();
+			}
+
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			Assert.Equal(_transport.Id, _neighbourGroup.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task CodesOfDifferentOrganizations_OnlyOtherOrganizationBottleTransferred_BothParentsUnlinked(bool resale)
+		{
+			UseGroupsOnPallet();
+			LeaveOnlyFirstBottleInTask();
+			var neighbourBottles = _neighbourGroup.InnerIdentificationCodes.ToList();
+			var otherOrganizationItem = AddItemToTask(neighbourBottles[0]);
+			UseAggregateAnswers(Answer(_group), Answer(_neighbourGroup));
+			UseItemsOwners(x => x == neighbourBottles[0].IdentificationCode ? _otherOurInn : _sellerInn);
+			UseValidCodes(readyToSell: false);
+
+			if(resale)
+			{
+				UseResultCodes();
+			}
+
+			await HandleNewAsync(resale);
+
+			Assert.Equal(new[] { _bottles[0], neighbourBottles[0] }, _task.Items.Select(x => x.ProductCode.ResultCode));
+			var transferredCode = await CreateTransferCodeAsync(Assert.Single(GetTransferredItems(), x => x == otherOrganizationItem));
+			Assert.Null(transferredCode.GroupCode);
+			Assert.Same(neighbourBottles[0], transferredCode.IndividualCode);
+			Assert.Single(GetTransferredItems());
+			AssertGroupUnlinked(_group, _bottles);
+			AssertGroupUnlinked(_neighbourGroup, neighbourBottles);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+		}
+
+		[Fact]
+		public async Task OwnNeeds_MixedReceipt_OwnCodesParentsUnlinked_PoolCodeTreeDisaggregated()
+		{
+			UseGroupsOnPallet();
+			var bottleGroupBottles = _neighbourGroup.InnerIdentificationCodes.ToList();
+			var poolGroup = AddPoolGroupOnPallet(4, 41);
+			var otherGroup = AddGroupOnPallet(5, 61, 62);
+			var otherGroupBottles = otherGroup.InnerIdentificationCodes.ToList();
+			_getPoolCodeGroup = _ => poolGroup;
+			var bottleItem = AddItemToTask(bottleGroupBottles[0]);
+			var poolItem = AddItemToTask(new TrueMarkIdentificationCode
+			{
+				Id = 9,
+				Gtin = "unit-gtin",
+				SerialNumber = "bottle-9",
+				RawCode = "bottle-9"
+			});
+			UseAggregateAnswers(Answer(_group), Answer(_neighbourGroup));
+
+			await HandleNewAsync(false);
+
+			Assert.Single(_document.InventPositions, x => x.GroupCode == _group);
+			Assert.Single(_document.InventPositions, x => x.EdoTaskItem == bottleItem);
+			Assert.Single(_document.InventPositions, x => x.EdoTaskItem == poolItem);
+			Assert.Same(bottleGroupBottles[0], bottleItem.ProductCode.ResultCode);
+			Assert.Same(Assert.Single(_poolCodes), poolItem.ProductCode.ResultCode);
+			AssertPalletUnlinked(_group, _neighbourGroup, otherGroup);
+			AssertGroupKept();
+			AssertGroupUnlinked(_neighbourGroup, bottleGroupBottles);
+			Assert.Equal(otherGroupBottles, otherGroup.InnerIdentificationCodes);
+			AssertPoolPalletDisaggregated();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_RejectedOwnCodeReplacedFromPool_ItsGroupKept()
+		{
+			UseGroupsOnPallet();
+			LeaveOnlyFirstBottleInTask();
+			var item = _task.Items.Single();
+			UseRejectedCodeOnce(item);
+
+			await HandleNewAsync(false);
+
+			Assert.Same(_bottles[0], item.ProductCode.SourceCode);
+			Assert.Same(Assert.Single(_poolCodes), item.ProductCode.ResultCode);
+			Assert.Same(item, Assert.Single(_document.InventPositions).EdoTaskItem);
+			AssertGroupKept();
+			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_RejectedBottleOfGroupWithoutCheckCode_OnlyItReplaced()
+		{
+			ClearGroupCheckCode();
+			UseRejectedCodeOnce(_task.Items[0]);
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.Same(Assert.Single(_poolCodes), _task.Items[0].ProductCode.ResultCode);
+			Assert.Same(_bottles[1], _task.Items[1].ProductCode.ResultCode);
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_RejectedPoolCodeInGroup_ReplacedFromPool()
+		{
+			LeaveOnlyFirstBottleInTask();
+			_group.RemoveCode(_bottles[0]);
+			_bottles[0].CheckCodeValue = null;
+			var poolGroup = AddPoolGroupOnPallet(4, 41);
+			_getPoolCodeGroup = index => index == 0 ? poolGroup : null;
+			var item = _task.Items.Single();
+			var isRejected = false;
+			_codesValidator
+				.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+				.Returns(call =>
+				{
+					var isValid = isRejected;
+					isRejected = true;
+
+					return new TrueMarkTaskValidationResult(new[]
+					{
+						new TrueMarkCodeValidationResult(item.ProductCode.ResultCode, item) { IsValid = isValid }
+					});
+				});
+
+			await HandleNewAsync(false);
+
+			Assert.Equal(2, _poolCodes.Count);
+			Assert.Same(_poolCodes[1], item.ProductCode.ResultCode);
+			AssertPoolPalletDisaggregated();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task OwnNeeds_GroupSumNotSplit_BottlesWithOwnCodes_ParentsUnlinked_NeighbourKept()
+		{
+			UseGroupsOnPallet();
+			var orderItem = (OrderItemEntityFixture)_task.FormalEdoRequest.Order.OrderItems.Single();
+			orderItem.SetPrice(50.50m);
+			orderItem.SetMoneyDiscount(0.01m);
+
+			await HandleNewAsync(false);
+
+			AssertGoesAsBottles();
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			Assert.Empty(_poolCodes);
+			AssertGroupUnlinked(_group, _bottles);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Theory]
+		[InlineData(0)]
+		[InlineData(1)]
+		[InlineData(2)]
+		[InlineData(3)]
+		public async Task OwnNeeds_GoodsCountForGroup(int goodsCount)
+		{
+			UseGroupsOnPallet();
+			((OrderItemEntityFixture)_task.FormalEdoRequest.Order.OrderItems.Single()).SetCount(goodsCount);
+			AddUnmarkedOrderItem();
+			var items = _task.Items.ToList();
+
+			await HandleNewAsync(false);
+
+			if(goodsCount == 0)
+			{
+				Assert.Empty(_task.Items);
+				Assert.All(_document.InventPositions, x => Assert.Null(x.EdoTaskItem));
+				Assert.All(_document.InventPositions, x => Assert.Null(x.GroupCode));
+				AssertGroupKept();
+				Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
+			}
+			else if(goodsCount < _bottles.Count)
+			{
+				var position = Assert.Single(_document.InventPositions, x => x.EdoTaskItem != null);
+				Assert.Same(items[0], position.EdoTaskItem);
+				Assert.Same(_bottles[0], items[0].ProductCode.ResultCode);
+				Assert.Empty(_poolCodes);
+				Assert.DoesNotContain(items[1], _task.Items);
+				await _saveCodesService.Received(1).SaveCodeToPool(items[1].ProductCode, Arg.Any<CancellationToken>());
+				AssertGroupUnlinked(_group, _bottles);
+				AssertPalletUnlinked(_group, _neighbourGroup);
+			}
+			else
+			{
+				Assert.Single(_document.InventPositions, x => x.GroupCode == _group);
+				Assert.Equal(goodsCount - _bottles.Count, _document.InventPositions.Count(x => x.EdoTaskItem != null));
+				AssertGroupKept();
+				AssertPalletUnlinked(_group, _neighbourGroup);
+			}
+
+			AssertNeighbourGroupKept();
+			await AssertSentAsync();
+		}
+
+		[Fact]
+		public async Task Resale_RepeatedHandleNew_GroupWithoutCheckCode_RebuiltWithBottles()
+		{
+			UseGroupsOnPallet();
+			await HandleNewAsync(true);
+			AssertGoesWhole();
+			ClearGroupCheckCode();
+			_bus.ClearReceivedCalls();
+			_uow.ClearReceivedCalls();
+
+			await HandleNewAsync(true);
+
+			AssertGoesAsBottles();
+			Assert.All(_task.Items, x => Assert.Same(x.ProductCode.SourceCode, x.ProductCode.ResultCode));
+			AssertGroupUnlinked(_group, _bottles);
+			AssertPalletUnlinked(_group, _neighbourGroup);
+			AssertNeighbourGroupKept();
 			await AssertSentAsync();
 		}
 
@@ -815,23 +1353,245 @@ namespace Receipt.Dispatcher.Tests
 				OwnerInn = _sellerInn
 			};
 
-		private void UsePoolCodes() =>
+		private void UsePoolCodes()
+		{
 			_poolCodeProvider
 				.TakeValidCodeAsync(Arg.Any<ITrueMarkCodesPool>(), Arg.Any<GtinEntity>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-				.Returns(call =>
-				{
-					var code = new TrueMarkIdentificationCode
-					{
-						Id = 100 + _poolCodes.Count,
-						Gtin = "unit-gtin",
-						SerialNumber = $"pool-{_poolCodes.Count}",
-						RawCode = $"pool-{_poolCodes.Count}",
-						CheckCodeValue = "check"
-					};
-					_poolCodes.Add(code);
+				.Returns(call => Task.FromResult(TakePoolCode()));
+			_poolCodeProvider
+				.TakeValidCodeAsync(
+					Arg.Any<ITrueMarkCodesPool>(),
+					Arg.Any<IEnumerable<GtinEntity>>(),
+					Arg.Any<string>(),
+					Arg.Any<CancellationToken>())
+				.Returns(call => Task.FromResult(TakePoolCode()));
+		}
 
-					return Task.FromResult(code);
+		/// <summary>
+		/// Код из пула; лежит в упаковке, если её задаёт <see cref="_getPoolCodeGroup"/> по номеру кода
+		/// </summary>
+		private TrueMarkIdentificationCode TakePoolCode()
+		{
+			var code = new TrueMarkIdentificationCode
+			{
+				Id = 100 + _poolCodes.Count,
+				Gtin = "unit-gtin",
+				SerialNumber = $"pool-{_poolCodes.Count}",
+				RawCode = $"pool-{_poolCodes.Count}",
+				CheckCodeValue = "check"
+			};
+			_getPoolCodeGroup(_poolCodes.Count)?.AddInnerIdentificationCode(code);
+			_poolCodes.Add(code);
+
+			return code;
+		}
+
+		/// <summary>
+		/// В пуле нет кодов
+		/// </summary>
+		private void UseEmptyPool() =>
+			_poolCodeProvider
+				.TakeValidCodeAsync(Arg.Any<ITrueMarkCodesPool>(), Arg.Any<GtinEntity>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+				.Returns<Task<TrueMarkIdentificationCode>>(call => throw new EdoCodePoolMissingCodeException());
+
+		/// <summary>
+		/// Упаковка задачи и соседняя упаковка из двух бутылок вне задачи лежат на паллете
+		/// </summary>
+		private void UseGroupsOnPallet()
+		{
+			AddBottlesToGroup(_neighbourGroup, 51, 52);
+			_groupRepository.Data.Add(_neighbourGroup);
+			_transport.AddInnerGroupCode(_group);
+			_transport.AddInnerGroupCode(_neighbourGroup);
+		}
+
+		/// <summary>
+		/// Упаковка на паллете задачи с бутылками вне задачи
+		/// </summary>
+		private TrueMarkGroupCode AddGroupOnPallet(int id, params int[] bottleIds)
+		{
+			var group = new TrueMarkGroupCode
+			{
+				Id = id,
+				GTIN = "group-gtin",
+				SerialNumber = $"group-{id}",
+				RawCode = $"group-{id}",
+				CheckCodeKey = "93",
+				CheckCodeValue = $"check-{id}"
+			};
+			AddBottlesToGroup(group, bottleIds);
+			_groupRepository.Data.Add(group);
+			_transport.AddInnerGroupCode(group);
+
+			return group;
+		}
+
+		/// <summary>
+		/// Упаковка на отдельной паллете кодов пула
+		/// </summary>
+		private TrueMarkGroupCode AddPoolGroupOnPallet(int id, params int[] bottleIds)
+		{
+			var group = AddGroupOnPallet(id, bottleIds);
+			_transport.RemoveCode(group);
+			_poolTransport.AddInnerGroupCode(group);
+
+			return group;
+		}
+
+		/// <summary>
+		/// У всех кодов паллеты кодов пула сняты родители
+		/// </summary>
+		private void AssertPoolPalletDisaggregated()
+		{
+			Assert.All(_poolTransport.InnerGroupCodes, x => Assert.Null(x.ParentTransportCodeId));
+			Assert.All(
+				_poolTransport.InnerGroupCodes.SelectMany(x => x.InnerIdentificationCodes),
+				x =>
+				{
+					Assert.Null(x.ParentGroupCodeId);
+					Assert.Null(x.ParentTransportCodeId);
 				});
+		}
+
+		private static void AddBottlesToGroup(TrueMarkGroupCode group, params int[] ids)
+		{
+			foreach(var id in ids)
+			{
+				group.AddInnerIdentificationCode(new TrueMarkIdentificationCode
+				{
+					Id = id,
+					Gtin = "unit-gtin",
+					SerialNumber = $"bottle-{id}",
+					RawCode = $"bottle-{id}",
+					CheckCodeValue = "check"
+				});
+			}
+		}
+
+		/// <summary>
+		/// Элемент задачи с отсканированным кодом, товара в заказе на одну бутылку больше
+		/// </summary>
+		private EdoTaskItem AddItemToTask(TrueMarkIdentificationCode code)
+		{
+			var orderItem = (OrderItemEntityFixture)_task.FormalEdoRequest.Order.OrderItems.Single();
+			orderItem.SetCount(orderItem.Count + 1);
+			var item = new EdoTaskItem
+			{
+				Id = code.Id,
+				CustomerEdoTask = _task,
+				ProductCode = new AutoTrueMarkProductCode { Id = code.Id, SourceCode = code }
+			};
+			_task.Items.Add(item);
+
+			return item;
+		}
+
+		/// <summary>
+		/// Немаркированный товар заказа: сумма заказа не нулевая при любом количестве маркированного товара
+		/// </summary>
+		private void AddUnmarkedOrderItem()
+		{
+			var order = _task.FormalEdoRequest.Order;
+			var nomenclature = new NomenclatureEntity { Id = 2, IsAccountableInTrueMark = false };
+			nomenclature.VatRateVersions.Add(new VatRateVersion
+			{
+				StartDate = new DateTime(2000, 1, 1),
+				VatRate = new VatRate { VatRateValue = 0m }
+			});
+			var orderItem = new OrderItemEntityFixture { Id = 3, Order = order, Nomenclature = nomenclature };
+			orderItem.SetCount(1);
+			orderItem.SetPrice(10);
+			order.OrderItems.Add(orderItem);
+		}
+
+		private void ClearGroupCheckCode(bool clearKey = true, bool clearValue = true)
+		{
+			if(clearKey)
+			{
+				_group.CheckCodeKey = null;
+			}
+
+			if(clearValue)
+			{
+				_group.CheckCodeValue = null;
+			}
+		}
+
+		/// <summary>
+		/// Отсканированные коды уже назначены итоговыми, как у чека, подготовленного раньше
+		/// </summary>
+		private void UseResultCodes()
+		{
+			foreach(var item in _task.Items)
+			{
+				item.ProductCode.ResultCode = item.ProductCode.SourceCode;
+			}
+		}
+
+		/// <summary>
+		/// ЧЗ при первой проверке отклоняет код элемента, дальше коды валидны
+		/// </summary>
+		private void UseRejectedCodeOnce(EdoTaskItem rejectedItem)
+		{
+			var isRejected = false;
+
+			_codesValidator
+				.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+				.Returns(async call =>
+				{
+					await call.Arg<EdoTaskItemTrueMarkStatusProvider>().GetItemsStatusesAsync(default);
+
+					if(isRejected)
+					{
+						return new TrueMarkTaskValidationResult(new[] { new TrueMarkCodeValidationResult() });
+					}
+
+					isRejected = true;
+
+					return new TrueMarkTaskValidationResult(new[]
+					{
+						new TrueMarkCodeValidationResult(rejectedItem.ProductCode.ResultCode, rejectedItem) { IsValid = false }
+					});
+				});
+		}
+
+		/// <summary>
+		/// ЧЗ отвечает по каждому запрошенному коду: в обороте, родитель - упаковка кода в нашей базе, владелец - по коду
+		/// </summary>
+		private void UseItemsOwners(Func<string, string> getOwnerInn) =>
+			_itemsTrueMarkApi.GetProductInstanceInfoAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+				.Returns(call => new ProductInstancesInfoResponse
+				{
+					InstanceStatuses = call.Arg<IEnumerable<string>>()
+						.Select(x => new ProductInstanceStatus
+						{
+							IdentificationCode = x,
+							Status = ProductInstanceStatusEnum.Introduced,
+							ParentId = _groupRepository.Data
+								.FirstOrDefault(group => group.InnerIdentificationCodes.Any(code => code.IdentificationCode == x))
+								?.IdentificationCode,
+							OwnerInn = getOwnerInn(x)
+						})
+						.ToList()
+				});
+
+		private void AssertPalletUnlinked(params TrueMarkGroupCode[] groups)
+		{
+			Assert.Empty(_transport.InnerGroupCodes);
+			Assert.All(groups, x => Assert.Null(x.ParentTransportCodeId));
+		}
+
+		private void AssertNeighbourGroupKept()
+		{
+			Assert.Equal(2, _neighbourGroup.InnerIdentificationCodes.Count);
+			Assert.All(_neighbourGroup.InnerIdentificationCodes, x => Assert.Equal(_neighbourGroup.Id, x.ParentGroupCodeId));
+		}
+
+		private void AssertGroupUnlinked(TrueMarkGroupCode group, IEnumerable<TrueMarkIdentificationCode> bottles)
+		{
+			Assert.Empty(group.InnerIdentificationCodes);
+			Assert.All(bottles, x => Assert.Null(x.ParentGroupCodeId));
+		}
 
 		private void UsePreload<T>() where T : class
 		{
@@ -845,6 +1605,7 @@ namespace Receipt.Dispatcher.Tests
 		{
 			var transportRepository = new GenericRepositoryFixture<TrueMarkTransportCode>();
 			transportRepository.Data.Add(_transport);
+			transportRepository.Data.Add(_poolTransport);
 
 			return new TrueMarkCodeHierarchyService(
 				Substitute.For<ILogger<TrueMarkCodeHierarchyService>>(),
