@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -88,20 +89,32 @@ namespace Edo.Diadoc.Worker.Services
 
 			using var uow = uowFactory.CreateWithoutRoot();
 			var documents = await repository.GetPendingAsync(uow, DocumentsPerTick, cancellationToken);
+			var failedEvents = new List<DiadocDocumentSendingFailedEvent>();
 
 			foreach(var document in documents)
 			{
-				await SendAsync(uow, document, cancellationToken);
+				var failedEvent = await SendAsync(uow, document, cancellationToken);
+				if(failedEvent != null)
+				{
+					failedEvents.Add(failedEvent);
+				}
 			}
 
 			await uow.CommitAsync(cancellationToken);
+
+			foreach(var failedEvent in failedEvents)
+			{
+				await _publishEndpoint.Publish(failedEvent, cancellationToken);
+			}
 		}
 
-		private async Task SendAsync(
+		private async Task<DiadocDocumentSendingFailedEvent> SendAsync(
 			IUnitOfWork uow,
 			DiadocOutgoingContainer document,
 			CancellationToken cancellationToken)
 		{
+			DiadocDocumentSendingFailedEvent failedEvent = null;
+
 			try
 			{
 				var token = await _tokenProvider.GetAccessTokenAsync(cancellationToken);
@@ -160,12 +173,12 @@ namespace Edo.Diadoc.Worker.Services
 				{
 					document.Status = "Failed";
 					document.NextAttemptTime = null;
-					await _publishEndpoint.Publish(new DiadocDocumentSendingFailedEvent
+					failedEvent = new DiadocDocumentSendingFailedEvent
 					{
 						EdoOutgoingDocumentId = document.EdoDocumentId,
 						EdoTaskId = document.EdoTaskId,
 						ErrorMessage = exception.Message
-					});
+					};
 				}
 				else
 				{
@@ -176,6 +189,7 @@ namespace Edo.Diadoc.Worker.Services
 			}
 
 			await uow.SaveAsync(document, cancellationToken: cancellationToken);
+			return failedEvent;
 		}
 	}
 }

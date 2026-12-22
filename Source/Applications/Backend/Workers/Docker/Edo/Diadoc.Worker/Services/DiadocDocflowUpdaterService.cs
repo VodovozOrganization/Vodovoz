@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -135,9 +136,15 @@ namespace Edo.Diadoc.Worker.Services
 				return;
 			}
 
+			var eventsToPublish = new List<DiadocDocflowUpdatedEvent>();
+
 			foreach(var docflowEvent in response.Events)
 			{
-				await UpdateDocflowAsync(uow, repository, containerRepository, docflowEvent, cancellationToken);
+				var updatedEvent = await UpdateDocflowAsync(uow, repository, containerRepository, docflowEvent, cancellationToken);
+				if(updatedEvent != null)
+				{
+					eventsToPublish.Add(updatedEvent);
+				}
 			}
 
 			var lastEvent = response.Events.Last();
@@ -146,9 +153,14 @@ namespace Edo.Diadoc.Worker.Services
 
 			await uow.SaveAsync(lastProcessTime, cancellationToken: cancellationToken);
 			await uow.CommitAsync(cancellationToken);
+
+			foreach(var updatedEvent in eventsToPublish)
+			{
+				await _publishEndpoint.Publish(updatedEvent, cancellationToken);
+			}
 		}
 
-		private async Task UpdateDocflowAsync(
+		private async Task<DiadocDocflowUpdatedEvent> UpdateDocflowAsync(
 			IUnitOfWork uow,
 			IDiadocDocflowRepository repository,
 			IDiadocOutgoingContainerRepository containerRepository,
@@ -228,7 +240,7 @@ namespace Edo.Diadoc.Worker.Services
 			await uow.SaveAsync(docflow, cancellationToken: cancellationToken);
 			await UpdateOutgoingDocumentAsync(uow, docflow, cancellationToken);
 			var container = await UpdateOutgoingContainerAsync(uow, containerRepository, docflow, cancellationToken);
-			await _publishEndpoint.Publish(new DiadocDocflowUpdatedEvent
+			return new DiadocDocflowUpdatedEvent
 			{
 				EdoOutgoingDocumentId = docflow.EdoDocumentId,
 				EdoTaskId = container?.EdoTaskId ?? 0,
@@ -239,7 +251,7 @@ namespace Edo.Diadoc.Worker.Services
 				IsReceived = docflow.IsReceived,
 				IsReceipt = docflow.IsReceived,
 				RevocationStatus = document?.Docflow?.Revocation?.RevocationStatus.ToString()
-			}, cancellationToken);
+			};
 		}
 
 		private static async Task<DiadocOutgoingContainer> UpdateOutgoingContainerAsync(
