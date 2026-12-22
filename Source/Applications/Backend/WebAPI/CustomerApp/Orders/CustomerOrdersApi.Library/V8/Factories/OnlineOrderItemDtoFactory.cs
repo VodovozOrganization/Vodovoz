@@ -31,6 +31,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 					? 0m
 					: Math.Round(saleItem.ActualSum / saleItem.Count, 2),
 				PriceWithoutDiscount = null,
+				PriceWithoutBonuses = GetPriceWithoutBonuses(saleItem),
 				CurrentSum = saleItem.ActualSum,
 				IsFixedPrice = saleItem.IsFixedPrice,
 				GiftItem = saleItem.GiftItem,
@@ -40,6 +41,27 @@ namespace CustomerOrdersApi.Library.V8.Factories
 					.DiscountDetails
 					.Values)
 			};
+		}
+
+		private static decimal? GetPriceWithoutBonuses(IProduct saleItem)
+		{
+			if(saleItem is OnlineOrderItem onlineOrderItem && onlineOrderItem.PriceWithoutBonuses.HasValue)
+			{
+				return onlineOrderItem.PriceWithoutBonuses;
+			}
+
+			if(saleItem.Count == 0)
+			{
+				return null;
+			}
+
+			var bonusesWrittenOff = saleItem is OrderItem orderItem
+				? orderItem.BonusesWrittenOff
+				: saleItem is OnlineOrderItem onlineItem
+					? onlineItem.BonusesWrittenOff
+					: 0;
+
+			return Math.Round((saleItem.ActualSum + bonusesWrittenOff) / saleItem.Count, 2);
 		}
 		
 		public IEnumerable<OnlineOrderItemWithDiscountDetailsDto> CreateWithDiscountDetailsDto(
@@ -63,6 +85,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 					Price = Math.Round(price, 2),
 					CurrentPrice = Math.Round(currentPrice, 2),
 					PriceWithoutDiscount = promoSet.SumWithoutDiscount(),
+					PriceWithoutBonuses = Math.Round(currentPrice, 2),
 					CurrentSum = Math.Round(currentPrice * count, 2),
 					IsFixedPrice = false,
 					ItemType = SaleItemType.PromoSet,
@@ -97,6 +120,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 					Price = Math.Round(price, 2),
 					CurrentPrice = Math.Round(currentPrice, 2),
 					PriceWithoutDiscount = promoSet.SumWithoutDiscount(),
+					PriceWithoutBonuses = Math.Round(currentPrice, 2),
 					CurrentSum = Math.Round(currentPrice * count, 2),
 					IsFixedPrice = false,
 					ItemType = SaleItemType.PromoSet,
@@ -126,6 +150,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				Price = Math.Round(price, 2),
 				CurrentPrice = Math.Round(currentPrice, 2),
 				PriceWithoutDiscount = promoSet.SumWithoutDiscount(),
+				PriceWithoutBonuses = Math.Round(currentPrice, 2),
 				CurrentSum = Math.Round(currentSum, 2),
 				IsFixedPrice = false,
 				ItemType = SaleItemType.PromoSet,
@@ -144,6 +169,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				Price = Math.Round(freeRentPackage.Price, 2),
 				CurrentPrice = Math.Round(freeRentPackage.Price, 2),
 				PriceWithoutDiscount = null,
+				PriceWithoutBonuses = Math.Round(freeRentPackage.Price, 2),
 				CurrentSum = freeRentPackage.Sum,
 				IsFixedPrice = false,
 				ItemType = SaleItemType.RentPackage,
