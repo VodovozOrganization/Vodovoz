@@ -313,7 +313,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					BasePricePerItem = item.PriceWithoutBonuses
 						?? (item.Count == 0
 							? 0
-							: Math.Round(item.CurrentSum / item.Count, 2)),
+							: Math.Round((item.CurrentSum + item.BonusesWrittenOff) / item.Count, 2)),
 					Status = new MindboxLoyaltyOrderLineStatus
 					{
 						Ids = new MindboxLoyaltyOrderLineStatusIds
@@ -350,7 +350,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				{
 					Ids = MindboxIdentifierBuilder.BuildOrderIds(_mindboxSettings, onlineOrder.Id),
 					DeliveryCost = deliveryCost,
-					TotalPrice = onlineOrder.OnlineOrderSum - (message.BonusesToWriteOff ?? 0),
+					TotalPrice = onlineOrder.OnlineOrderItems.Sum(item => item.CurrentSum),
 					BonusPoints = new List<MindboxAuthorizedCartBonusPoint>
 					{
 						new()
