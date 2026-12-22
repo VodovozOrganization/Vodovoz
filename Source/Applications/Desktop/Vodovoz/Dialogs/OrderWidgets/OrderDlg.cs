@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using Core.Infrastructure;
 using CustomerNotifications.Contracts;
 using DriverApi.Contracts.V6;
@@ -326,6 +326,8 @@ namespace Vodovoz
 		private IFreeLoaderChecker _freeLoaderChecker;
 		private IOrderFromOnlineOrderCreator _orderFromOnlineOrderCreator;
 		private IBottlesRepository _bottlesRepository;
+		private yLabel _bonusesToEarnLabel;
+		private yLabel _bonusesWrittenOffLabel;
 		private IDeliveryPointRepository _deliveryPointRepository;
 		private IOrderContractUpdater _orderContractUpdater;
 		private ICounterpartyEdoAccountController _counterpartyEdoAccountController;
@@ -540,6 +542,7 @@ namespace Vodovoz
 		{
 			var thisSessionOnlineOrder = UoW.GetById<OnlineOrder>(onlineOrder.Id);
 			_orderFromOnlineOrderCreator.FillOrderFromOnlineOrder(UoW, Entity, thisSessionOnlineOrder, manualCreation: true);
+			UpdateBonusesLabels(thisSessionOnlineOrder);
 
 			UpdateCallBeforeArrivalMinutesSelectedItem();
 			Entity.UpdateDocuments();
@@ -547,6 +550,18 @@ namespace Vodovoz
 			UpdateOrderAddressTypeWithUI();
 			AddCommentsFromDeliveryPoint();
 			SetLogisticsRequirementsCheckboxes();
+		}
+
+		private void UpdateBonusesLabels(OnlineOrder onlineOrder)
+		{
+			if(_bonusesToEarnLabel is null || _bonusesWrittenOffLabel is null)
+			{
+				return;
+			}
+
+			_bonusesToEarnLabel.LabelProp = $"Начислено баллов: {onlineOrder?.BonusesToEarn ?? 0}";
+			_bonusesWrittenOffLabel.LabelProp =
+				$"Списано баллов: {Entity.OrderItems.Sum(item => item.BonusesWrittenOff)}";
 		}
 
 		public OrderDlg(IUnitOfWorkGeneric<Order> unitOfWork)
@@ -1148,25 +1163,25 @@ namespace Vodovoz
 			labelCashToReceive.Binding.AddFuncBinding(Entity, e => CurrencyWorks.GetShortCurrencyString(e.OrderCashSum), w => w.LabelProp)
 				.InitializeFromSource();
 
-			var bonusesToEarnLabel = new yLabel
+			_bonusesToEarnLabel = new yLabel
 			{
 				Xalign = 0f,
 				LabelProp = $"Начислено баллов: {Entity.OnlineOrder?.BonusesToEarn ?? 0}"
 			};
-			var bonusesWrittenOffLabel = new yLabel
+			_bonusesWrittenOffLabel = new yLabel
 			{
 				Xalign = 0f,
 				LabelProp = $"Списано баллов: {Entity.OrderItems.Sum(item => item.BonusesWrittenOff)}"
 			};
 
-			hbox15.Add(bonusesToEarnLabel);
-			var bonusesToEarnChild = (Box.BoxChild)hbox15[bonusesToEarnLabel];
+			hbox15.Add(_bonusesToEarnLabel);
+			var bonusesToEarnChild = (Box.BoxChild)hbox15[_bonusesToEarnLabel];
 			bonusesToEarnChild.Position = 2;
 			bonusesToEarnChild.Expand = false;
 			bonusesToEarnChild.Fill = false;
 
-			hbox15.Add(bonusesWrittenOffLabel);
-			var bonusesWrittenOffChild = (Box.BoxChild)hbox15[bonusesWrittenOffLabel];
+			hbox15.Add(_bonusesWrittenOffLabel);
+			var bonusesWrittenOffChild = (Box.BoxChild)hbox15[_bonusesWrittenOffLabel];
 			bonusesWrittenOffChild.Position = 3;
 			bonusesWrittenOffChild.Expand = false;
 			bonusesWrittenOffChild.Fill = false;
