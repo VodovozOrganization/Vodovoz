@@ -39,11 +39,18 @@ namespace Vodovoz.Data.NHibernate.NhibernateExtensions
 						treeBuilder.Dot(orderItemCount, treeBuilder.Ident("Count")))),
 				treeBuilder.Dot(orderItemDiscountMoney, treeBuilder.Ident("DiscountMoney")));
 
+			var bonusesAdjustment = treeBuilder.Multiply(
+				treeBuilder.Dot(orderItemBonusesWrittenOff, treeBuilder.Ident("BonusesWrittenOff")),
+				treeBuilder.MethodCall("SIGN",
+					treeBuilder.MethodCall("COALESCE",
+						treeBuilder.Dot(orderItemActualCount, treeBuilder.Ident("ActualCount")),
+						treeBuilder.Dot(orderItemCount, treeBuilder.Ident("Count")))));
+
 			return treeBuilder.MethodCall(
 				"ROUND",
 				treeBuilder.Subtract(
 					sumWithoutBonuses,
-					treeBuilder.Dot(orderItemBonusesWrittenOff, treeBuilder.Ident("BonusesWrittenOff"))),
+					bonusesAdjustment),
 				treeBuilder.Constant(2));
 		}
 	}

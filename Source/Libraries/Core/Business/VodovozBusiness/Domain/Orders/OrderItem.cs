@@ -206,7 +206,16 @@ namespace Vodovoz.Domain.Orders
 		/// <summary>
 		/// Сумма позиции с учетом списанных бонусов
 		/// </summary>
-		public override decimal ActualSum => Math.Round(Price * CurrentCount - DiscountMoney - BonusesWrittenOff, 2);
+		public override decimal ActualSum
+		{
+			get
+			{
+				var sum = Math.Round(Price * CurrentCount - DiscountMoney, 2);
+				return CurrentCount > 0
+					? Math.Round(sum - BonusesWrittenOff, 2)
+					: sum;
+			}
+		}
 
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 

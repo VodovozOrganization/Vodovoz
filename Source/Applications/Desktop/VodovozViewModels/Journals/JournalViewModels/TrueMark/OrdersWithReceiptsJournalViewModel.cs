@@ -199,7 +199,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Roboats
 
 			var orderSumProjection = Projections.Sum(
 				Projections.SqlFunction(
-					new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5, 2)"),
+					new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5 * SIGN(IFNULL(?1, ?2)), 2)"),
 					NHibernateUtil.Decimal,
 					Projections.Property(() => orderItemAlias.ActualCount),
 					Projections.Property(() => orderItemAlias.Count),
