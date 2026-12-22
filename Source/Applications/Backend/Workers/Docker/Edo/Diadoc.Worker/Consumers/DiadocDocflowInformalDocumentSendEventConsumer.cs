@@ -71,6 +71,7 @@ namespace Edo.Diadoc.Worker.Consumers
 					exception,
 					"Ошибка постановки неформализованного документа в очередь Диадока по документу ЭДО {EdoDocumentId}",
 					message.EdoOutgoingDocumentId);
+				throw;
 			}
 		}
 	}
