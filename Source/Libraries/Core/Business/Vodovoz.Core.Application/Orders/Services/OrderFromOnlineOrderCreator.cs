@@ -394,7 +394,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					continue;
 				}
 
-				var orderItemsCountBefore = order.OrderItems.Count;
+				var existingOrderItems = order.OrderItems.ToList();
 
 				if(product is OnlineOrderItem onlineOrderItem
 					&& onlineOrderItem.OnlineOrderErrorState.HasValue
@@ -430,7 +430,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 						);
 				}
 
-				ApplyBonusesWrittenOff(order, product, orderItemsCountBefore);
+				ApplyBonusesWrittenOff(order, product, existingOrderItems);
 			}
 		}
 		
@@ -443,7 +443,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					continue;
 				}
 
-				var orderItemsCountBefore = order.OrderItems.Count;
+				var existingOrderItems = order.OrderItems.ToList();
 
 				order.AddNomenclature(
 					uow,
@@ -461,16 +461,33 @@ namespace Vodovoz.Core.Application.Orders.Services
 						)
 					);
 
-				ApplyBonusesWrittenOff(order, onlineOrderItem, orderItemsCountBefore);
+				ApplyBonusesWrittenOff(order, onlineOrderItem, existingOrderItems);
 			}
 		}
 
-		private void ApplyBonusesWrittenOff(Order order, IProduct onlineOrderItem, int orderItemsCountBefore)
+		private void ApplyBonusesWrittenOff(
+			Order order,
+			IProduct onlineOrderItem,
+			IReadOnlyCollection<OrderItem> existingOrderItems)
 		{
-			if(onlineOrderItem is OnlineOrderItem item
-				&& order.OrderItems.Count > orderItemsCountBefore)
+			if(onlineOrderItem is OnlineOrderItem item)
 			{
-				var orderItem = order.OrderItems.Last();
+				var addedOrderItems = order.OrderItems
+					.Where(orderItem => !existingOrderItems.Contains(orderItem))
+					.ToList();
+
+				var orderItem = addedOrderItems
+					.FirstOrDefault(orderItem => orderItem.Nomenclature?.Id == item.NomenclatureId)
+					?? addedOrderItems.LastOrDefault()
+					?? order.OrderItems.FirstOrDefault(orderItem =>
+						orderItem.Nomenclature?.Id == item.NomenclatureId
+						&& !orderItem.MindboxAllocations.Any(allocation => allocation.OnlineOrderItem?.Id == item.Id));
+
+				if(orderItem is null)
+				{
+					return;
+				}
+
 				orderItem.BonusesWrittenOff = item.BonusesWrittenOff;
 				orderItem.MindboxLineId = item.Id.ToString();
 

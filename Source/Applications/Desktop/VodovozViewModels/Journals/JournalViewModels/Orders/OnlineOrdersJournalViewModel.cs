@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -125,12 +125,14 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Orders
 			GeoGroup geographicalGroupAlias = null;
 			GeoGroup selfDeliveryGeographicalGroupAlias = null;
 			OnlineOrderCancellationReason cancellationReasonAlias = null;
+			OnlineOrderMindboxState mindboxStateAlias = null;
 
 			var query = uow.Session.QueryOver(() => onlineOrderAlias)
 				.Left.JoinAlias(o => o.Counterparty, () => counterpartyAlias)
 				.Left.JoinAlias(o => o.DeliveryPoint, () => deliveryPointAlias)
 				.Left.JoinAlias(o => o.DeliverySchedule, () => deliveryScheduleAlias)
 				.Left.JoinAlias(o => o.OnlineOrderCancellationReason, () => cancellationReasonAlias)
+				.Left.JoinAlias(o => o.MindboxState, () => mindboxStateAlias)
 				.Left.JoinAlias(o => o.EmployeeWorkWith, () => employeeWorkWithAlias)
 				.Left.JoinAlias(o => o.Orders, () => orderAlias)
 				.Left.JoinAlias(() => deliveryPointAlias.District, () => districtAlias)
@@ -373,6 +375,7 @@ namespace Vodovoz.ViewModels.Journals.JournalViewModels.Orders
 					.Select(employeeWorkWithProjection).WithAlias(() => resultAlias.ManagerWorkWith)
 					.Select(o => o.Source).WithAlias(() => resultAlias.Source)
 					.Select(o => o.OnlineOrderSum).WithAlias(() => resultAlias.OnlineOrderSum)
+					.Select(() => mindboxStateAlias.BonusesWrittenOff).WithAlias(() => resultAlias.BonusesWrittenOff)
 					.Select(o => o.OnlineOrderPaymentStatus).WithAlias(() => resultAlias.OnlineOrderPaymentStatus)
 					.Select(o => o.OnlinePayment).WithAlias(() => resultAlias.OnlinePayment)
 					.Select(o => o.OnlineOrderPaymentType).WithAlias(() => resultAlias.OnlineOrderPaymentType)
