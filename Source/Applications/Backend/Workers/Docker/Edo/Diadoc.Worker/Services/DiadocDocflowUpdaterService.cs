@@ -262,6 +262,10 @@ namespace Edo.Diadoc.Worker.Services
 
 			switch(docflow.DocFlowState)
 			{
+				case EdoDocFlowStatus.Sent:
+					container.Status = "Sent";
+					container.ErrorMessage = null;
+					break;
 				case EdoDocFlowStatus.Succeed:
 					container.Status = "Succeeded";
 					container.ErrorMessage = null;
