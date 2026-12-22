@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autofac;
@@ -156,9 +156,40 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 					
 					promoSetNode.AddItem(item);
 				}
+
+				DistributePromoSetBonuses(promoSetNode);
 			
 				OnlineOrderPromoSets.Add(promoSetNode);
 			}
+		}
+
+		private static void DistributePromoSetBonuses(OnlineOrderPromoSetNode promoSetNode)
+		{
+			if(promoSetNode.BonusesWrittenOff <= 0 || promoSetNode.Items.Count == 0)
+			{
+				return;
+			}
+
+			var weights = promoSetNode.Items
+				.ToDictionary(item => item, item => item.OurSum);
+			var totalWeight = weights.Values.Sum();
+			var remaining = promoSetNode.BonusesWrittenOff;
+
+			for(var i = 0; i < promoSetNode.Items.Count; i++)
+			{
+				var item = promoSetNode.Items[i];
+				var bonus = i == promoSetNode.Items.Count - 1
+					? remaining
+					: totalWeight > 0
+						? (int)Math.Round(promoSetNode.BonusesWrittenOff * weights[item] / totalWeight, MidpointRounding.AwayFromZero)
+						: 0;
+
+				bonus = Math.Min(bonus, remaining);
+				item.BonusesWrittenOff = bonus;
+				remaining -= bonus;
+			}
+
+			promoSetNode.OurSum -= promoSetNode.BonusesWrittenOff - remaining;
 		}
 	}
 }

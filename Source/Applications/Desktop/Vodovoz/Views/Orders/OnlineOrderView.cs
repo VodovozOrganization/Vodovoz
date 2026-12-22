@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Infrastructure;
@@ -439,6 +439,10 @@ namespace Vodovoz.Views.Orders
 
 						cell.CellBackgroundGdk = GdkColors.PrimaryBase;
 					})
+				.AddColumn("Списано бонусов")
+					.AddNumericRenderer(x => x.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
 					.AddTextRenderer(x => x is OnlineOrderPromoSetItemNode ? "-" : x.ReceivedSum.ToString())
 					.XAlign(0.5f)

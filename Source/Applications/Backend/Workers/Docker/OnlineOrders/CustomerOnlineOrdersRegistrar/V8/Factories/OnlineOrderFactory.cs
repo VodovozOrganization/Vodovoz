@@ -212,6 +212,8 @@ namespace CustomerOnlineOrdersRegistrar.V8.Factories
 				promoSet,
 				discounts
 				);
+
+			onlinePromoSet.BonusesWrittenOff = onlineOrderItemDto.BonusesWrittenOff ?? 0;
 			
 			onlineOrder.PromoSets.Add(onlinePromoSet);
 		}
