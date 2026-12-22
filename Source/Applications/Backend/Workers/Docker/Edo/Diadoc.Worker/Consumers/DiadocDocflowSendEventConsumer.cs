@@ -56,6 +56,7 @@ namespace Edo.Diadoc.Worker.Consumers
 					exception,
 					"Ошибка формирования УПД для Диадока по документу ЭДО {EdoDocumentId}",
 					message.EdoOutgoingDocumentId);
+				throw;
 			}
 		}
 	}

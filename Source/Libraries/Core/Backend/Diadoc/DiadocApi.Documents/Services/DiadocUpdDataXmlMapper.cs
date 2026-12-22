@@ -46,7 +46,7 @@ namespace DiadocApi.Services
 				GovernmentContractInfo = info.GovContract,
 				Sellers = ToOrganizations(info.Seller?.Organization),
 				Buyers = ToOrganizations(info.Customer?.Organization),
-				Shippers = ToShippers(info.Shipper?.Organization),
+				Shippers = ToShippers(info.Shipper?.Organization, info.Seller?.Organization),
 				Consignees = ToOrganizations(info.Consignee?.Organization),
 				PaymentDocuments = info.Payments?
 					.Select(payment => new D.PaymentDocumentInfoUtd970
@@ -86,11 +86,11 @@ namespace DiadocApi.Services
 				Table = new D.InvoiceTable
 				{
 					Item = products.Select(ToTableItem).ToArray(),
-					Total = products.Sum(product => product.Count * product.Price),
+					Total = products.Sum(product => product.Sum),
 					TotalSpecified = true,
-					TotalWithVatExcluded = products.Sum(product => product.Count * product.Price - (product.ValueAddedTax ?? 0m)),
+					TotalWithVatExcluded = products.Sum(product => product.SumWithoutVat),
 					TotalWithVatExcludedSpecified = true,
-					Vat = products.Sum(product => product.ValueAddedTax ?? 0m),
+					Vat = products.Sum(product => product.IncludeVat),
 					VatSpecified = true
 				},
 				Signers = ToSigners(
@@ -128,6 +128,7 @@ namespace DiadocApi.Services
 							{
 								Item = new D.RussianAddressUtd970
 								{
+									Region = GetRegionCode(organization.Kpp),
 									OtherInfo = organization.Address.Address
 								}
 							}
@@ -136,8 +137,18 @@ namespace DiadocApi.Services
 			};
 		}
 
-		private static D.UniversalTransferDocumentShipper[] ToShippers(Edo.Contracts.Messages.Dto.OrganizationInfo organization)
+		private static D.UniversalTransferDocumentShipper[] ToShippers(
+			Edo.Contracts.Messages.Dto.OrganizationInfo organization,
+			Edo.Contracts.Messages.Dto.OrganizationInfo sellerOrganization)
 		{
+			// В старых/неполных заказах грузоотправитель может не передаваться.
+			// Для него допустимо использовать организацию продавца.
+			if(string.IsNullOrWhiteSpace(organization?.Inn)
+				|| string.IsNullOrWhiteSpace(organization?.Name))
+			{
+				organization = sellerOrganization;
+			}
+
 			if(organization == null)
 			{
 				return null;
@@ -153,16 +164,40 @@ namespace DiadocApi.Services
 						Inn = organization.Inn,
 						Kpp = organization.Kpp,
 						OrgName = organization.Name,
-						OrgType = D.OrganizationType_DatabaseOrder.Item2
+						OrgType = D.OrganizationType_DatabaseOrder.Item2,
+						Address = organization.Address == null
+							? null
+							: new D.AddressUtd970
+							{
+								Item = new D.RussianAddressUtd970
+								{
+									Region = GetRegionCode(organization.Kpp),
+									OtherInfo = organization.Address.Address
+								}
+							}
 					}
 				}
 			};
 		}
 
+		private static string GetRegionCode(string kpp)
+		{
+			// Первые две цифры КПП соответствуют коду региона.
+			if(!string.IsNullOrWhiteSpace(kpp)
+				&& kpp.Length >= 2
+				&& kpp[0] >= '0' && kpp[0] <= '9'
+				&& kpp[1] >= '0' && kpp[1] <= '9')
+			{
+				return kpp.Substring(0, 2);
+			}
+
+			return null;
+		}
+
 		private static D.InvoiceTableItem ToTableItem(ProductInfo product)
 		{
-			var subtotal = product.Count * product.Price;
-			var vat = product.ValueAddedTax ?? 0m;
+			var subtotal = product.Sum;
+			var vat = product.IncludeVat;
 
 			return new D.InvoiceTableItem
 			{
@@ -173,7 +208,7 @@ namespace DiadocApi.Services
 				QuantitySpecified = true,
 				Price = product.Price,
 				PriceSpecified = true,
-				SubtotalWithVatExcluded = subtotal - vat,
+				SubtotalWithVatExcluded = product.SumWithoutVat,
 				SubtotalWithVatExcludedSpecified = true,
 				Vat = vat,
 				VatSpecified = true,
@@ -193,13 +228,22 @@ namespace DiadocApi.Services
 			switch(valueAddedTax.Value)
 			{
 				case 0m:
-					return D.TaxRateWithTwentyTwoPercent.ZeroPercent;
+					return D.TaxRateWithTwentyTwoPercent.NoVat;
+				case 0.05m:
+				case 5m:
+					return D.TaxRateWithTwentyTwoPercent.FivePercent;
+				case 0.10m:
 				case 10m:
 					return D.TaxRateWithTwentyTwoPercent.TenPercent;
+				case 0.18m:
 				case 18m:
 					return D.TaxRateWithTwentyTwoPercent.EighteenPercent;
+				case 0.20m:
 				case 20m:
 					return D.TaxRateWithTwentyTwoPercent.TwentyPercent;
+				case 0.22m:
+				case 22m:
+					return D.TaxRateWithTwentyTwoPercent.TwentyTwoPercent;
 				default:
 					return D.TaxRateWithTwentyTwoPercent.NoVat;
 			}
