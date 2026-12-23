@@ -28,6 +28,19 @@ namespace DiadocApi.Sdk.Tests
 			Assert.That(DiadocDocflowStatusMapper.MapRevocationStatus(revocationStatus), Is.EqualTo(expected));
 		}
 
+		[TestCase("SuccessProcessed", TrueMarkTraceabilityStatus.Accepted)]
+		[TestCase("SuccessProcessedFixation", TrueMarkTraceabilityStatus.Accepted)]
+		[TestCase("ProcessingError", TrueMarkTraceabilityStatus.Rejected)]
+		[TestCase("ProcessingErrorFixation", TrueMarkTraceabilityStatus.Rejected)]
+		[TestCase("SuccessProcessedFixationCancel", TrueMarkTraceabilityStatus.CancellationAccepted)]
+		[TestCase("ProcessingErrorFixationCancel", TrueMarkTraceabilityStatus.CancellationRejected)]
+		[TestCase("InProcessing", null)]
+		[TestCase("GisReceivingError", null)]
+		public void MapTrueMarkStatus_MapsGisStatus(string namedId, TrueMarkTraceabilityStatus? expected)
+		{
+			Assert.That(DiadocDocflowStatusMapper.MapTrueMarkStatus(namedId), Is.EqualTo(expected));
+		}
+
 		[TestCase(EdoDocFlowStatus.Succeed, EdoDocumentStatus.Succeed)]
 		[TestCase(EdoDocFlowStatus.Sent, EdoDocumentStatus.Sent)]
 		[TestCase(EdoDocFlowStatus.Warning, EdoDocumentStatus.Warning)]

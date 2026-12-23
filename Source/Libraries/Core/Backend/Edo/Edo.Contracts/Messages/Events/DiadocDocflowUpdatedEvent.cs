@@ -48,6 +48,11 @@ namespace Edo.Contracts.Messages.Events
 		public string RevocationStatus { get; set; }
 
 		/// <summary>
+		/// Статус прослеживаемости в ГИС МТ «Честный ЗНАК»
+		/// </summary>
+		public string TrueMarkTraceabilityStatus { get; set; }
+
+		/// <summary>
 		/// Событие относится к извещению о получении
 		/// </summary>
 		public bool IsReceipt { get; set; }

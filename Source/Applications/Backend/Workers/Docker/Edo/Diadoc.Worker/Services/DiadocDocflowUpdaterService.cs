@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Diadoc.Api;
 using Diadoc.Api.Proto;
 using Diadoc.Api.Proto.Docflow;
+using Diadoc.Api.Proto.OuterDocflows;
 using DiadocApi.Sdk.Auth;
 using DiadocApi.Sdk.Configs;
 using Edo.Contracts.Messages.Events;
@@ -235,6 +237,15 @@ namespace Edo.Diadoc.Worker.Services
 				docflow.ErrorMessage = status.StatusText;
 			}
 
+			var trueMarkStatus = DiadocDocflowStatusMapper.MapTrueMarkStatus(
+				GetLatestTtGisStatus(document?.Docflow?.OuterDocflows)?.NamedId
+				?? GetLatestTtGisStatus(document?.Docflow?.Revocation?.OuterDocflows)?.NamedId);
+
+			if(trueMarkStatus.HasValue)
+			{
+				docflow.TrueMarkTraceabilityStatus = trueMarkStatus;
+			}
+
 			await uow.SaveAsync(docflow, cancellationToken: cancellationToken);
 			await UpdateOutgoingDocumentAsync(uow, docflow, cancellationToken);
 			var container = await UpdateOutgoingContainerAsync(uow, containerRepository, docflow, cancellationToken);
@@ -248,8 +259,23 @@ namespace Edo.Diadoc.Worker.Services
 				StatusChangeTime = docflow.StateChangeTime,
 				IsReceived = docflow.IsReceived,
 				IsReceipt = docflow.IsReceived,
-				RevocationStatus = document?.Docflow?.Revocation?.RevocationStatus.ToString()
+				RevocationStatus = document?.Docflow?.Revocation?.RevocationStatus.ToString(),
+				TrueMarkTraceabilityStatus = docflow.TrueMarkTraceabilityStatus?.ToString()
 			}, cancellationToken);
+		}
+
+		private static Status GetLatestTtGisStatus(
+			IEnumerable<OuterDocflowV5> outerDocflows)
+		{
+			var ttGis = outerDocflows?
+				.FirstOrDefault(x => string.Equals(x.DocflowNamedId, "TtGis", StringComparison.OrdinalIgnoreCase));
+
+			var latestStatus = ttGis?.StatusEntities?
+				.FirstOrDefault(x => x.Status != null
+					&& string.Equals(x.Status.EntityId, ttGis.LatestStatusEntityId, StringComparison.OrdinalIgnoreCase))
+				?.Status;
+
+			return latestStatus ?? ttGis?.StatusEntities?.LastOrDefault(x => x.Status != null)?.Status;
 		}
 
 		private static async Task<DiadocOutgoingContainer> UpdateOutgoingContainerAsync(

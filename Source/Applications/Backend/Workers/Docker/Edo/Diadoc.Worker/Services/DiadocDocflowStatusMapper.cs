@@ -1,3 +1,4 @@
+using System;
 using Vodovoz.Core.Domain.Documents;
 using Vodovoz.Core.Domain.Edo;
 
@@ -43,6 +44,35 @@ namespace Edo.Diadoc.Worker.Services
 				default:
 					return null;
 			}
+		}
+
+		/// <summary>
+		/// Преобразует статус обработки документа в ГИС МТ «Честный ЗНАК» в статус прослеживаемости
+		/// </summary>
+		public static TrueMarkTraceabilityStatus? MapTrueMarkStatus(string namedId)
+		{
+			if(string.IsNullOrWhiteSpace(namedId))
+			{
+				return null;
+			}
+
+			var isCancellation = namedId.EndsWith("Cancel", StringComparison.OrdinalIgnoreCase);
+
+			if(namedId.StartsWith("SuccessProcessed", StringComparison.OrdinalIgnoreCase))
+			{
+				return isCancellation
+					? TrueMarkTraceabilityStatus.CancellationAccepted
+					: TrueMarkTraceabilityStatus.Accepted;
+			}
+
+			if(namedId.StartsWith("ProcessingError", StringComparison.OrdinalIgnoreCase))
+			{
+				return isCancellation
+					? TrueMarkTraceabilityStatus.CancellationRejected
+					: TrueMarkTraceabilityStatus.Rejected;
+			}
+
+			return null;
 		}
 
 		/// <summary>
