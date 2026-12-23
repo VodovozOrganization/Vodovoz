@@ -1,4 +1,4 @@
-﻿using EdoService.Library;
+using EdoService.Library;
 using Gamma.Binding.Core;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -282,7 +282,7 @@ namespace Vodovoz.ViewModels.Edo
 			EdoInOrderDocumentNode document,
 			Action onActionCompleted)
 		{
-			CreateResendReceiptAction(actions, document);
+			CreateResendReceiptAction(actions, document, onActionCompleted);
 
 			if(document.TaskReceiptStage == EdoReceiptStatus.New && document.TaskStatus == EdoTaskStatus.Problem)
 			{
@@ -335,7 +335,10 @@ namespace Vodovoz.ViewModels.Edo
 			}
 		}
 
-		private void CreateResendReceiptAction(List<BusyCommand> actions, EdoInOrderDocumentNode document)
+		private void CreateResendReceiptAction(
+			List<BusyCommand> actions,
+			EdoInOrderDocumentNode document,
+			Action onActionCompleted)
 		{
 			var isReceipt = document.TaskType is EdoTaskType.Receipt;
 			var receiptSavedToPool = document.TaskReceiptStage is EdoReceiptStatus.SavedToPool;
@@ -352,6 +355,36 @@ namespace Vodovoz.ViewModels.Edo
 						}
 
 						ShowResult(_edoService.TryResendReceiptDocument(document.TaskId));
+					}
+				));
+			}
+
+			if(isReceipt && document.TaskStatus is EdoTaskStatus.Cancelled)
+			{
+				actions.Add(new BusyCommand(
+					"Переотправить",
+					() =>
+					{
+						if(IsResendBlockedByClosedPeriod(document.TaskId))
+						{
+							return;
+						}
+
+						var result = _edoService.ResendReceiptDocument(document.TaskId)
+							.GetAwaiter()
+							.GetResult();
+
+						if(result.IsSuccess)
+						{
+							_interactiveService.ShowMessage(
+								ImportanceLevel.Info,
+								"Чек отправлен на переотправку. Обновите список документов.");
+							onActionCompleted?.Invoke();
+						}
+						else
+						{
+							ShowErrorMessage(result.Errors);
+						}
 					}
 				));
 			}
