@@ -10,6 +10,7 @@ using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Logistics;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Repositories;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Core.Domain.TrueMark.TrueMarkProductCodes;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Orders;
@@ -32,6 +33,7 @@ namespace VodovozBusiness.TrueMark.Tests
 		private readonly IUnitOfWork _uow;
 		private readonly ITrueMarkRepository _trueMarkRepository;
 		private readonly ITrueMarkCodesPool _trueMarkCodesPool;
+		private readonly ITrueMarkWaterCodeService _trueMarkWaterCodeService;
 		private readonly RouteListItemTrueMarkProductCodesProcessingService _service;
 
 		public RouteListItemTrueMarkProductCodesProcessingServiceTests()
@@ -40,13 +42,13 @@ namespace VodovozBusiness.TrueMark.Tests
 			_trueMarkRepository = Substitute.For<ITrueMarkRepository>();
 			_trueMarkCodesPool = Substitute.For<ITrueMarkCodesPool>();
 			_trueMarkRepository
-				.GetAutoProductCodesByManualEdoRequests(
+				.GetReusableProductCodesByManualEdoRequests(
 					Arg.Any<IUnitOfWork>(),
 					Arg.Any<int>(),
 					Arg.Any<string>(),
 					Arg.Any<SourceProductCodeStatus[]>(),
 					Arg.Any<ProductCodeProblem>())
-				.Returns(new List<AutoTrueMarkProductCode>());
+				.Returns(new List<TrueMarkProductCode>());
 			_trueMarkRepository
 				.GetRejectedIdentificationCodeIds(
 					Arg.Any<IUnitOfWork>(),
@@ -58,11 +60,19 @@ namespace VodovozBusiness.TrueMark.Tests
 				Substitute.For<IUnitOfWorkFactory>());
 			trueMarkCodesPoolFactory.Configure().Create(_uow).Returns(_trueMarkCodesPool);
 
+			// сервис проверяет, что код не используется, перед добавлением в адрес МЛ
+			_trueMarkWaterCodeService = Substitute.For<ITrueMarkWaterCodeService>();
+			_trueMarkWaterCodeService
+				.IsTrueMarkWaterIdentificationCodeNotUsed(
+					Arg.Any<TrueMarkWaterIdentificationCode>(),
+					Arg.Any<int>())
+				.Returns(Result.Success());
+
 			_service = new RouteListItemTrueMarkProductCodesProcessingService(
 				Substitute.For<IOrderRepository>(),
 				Substitute.For<IGenericRepository<RouteListItemEntity>>(),
 				Substitute.For<IGenericRepository<StagingTrueMarkCode>>(),
-				Substitute.For<ITrueMarkWaterCodeService>(),
+				_trueMarkWaterCodeService,
 				Substitute.For<ITrueMarkCodesPoolCleanupService>(),
 				_trueMarkRepository,
 				trueMarkCodesPoolFactory);
@@ -161,13 +171,13 @@ namespace VodovozBusiness.TrueMark.Tests
 		{
 			var reusedProductCode = CreateReusedProductCode();
 			_trueMarkRepository
-				.GetAutoProductCodesByManualEdoRequests(
+				.GetReusableProductCodesByManualEdoRequests(
 					_uow,
 					_orderId,
 					_gtin,
 					Arg.Any<SourceProductCodeStatus[]>(),
 					ProductCodeProblem.None)
-				.Returns(new List<AutoTrueMarkProductCode> { reusedProductCode });
+				.Returns(new List<TrueMarkProductCode> { reusedProductCode });
 
 			await _service.AddTrueMarkAnyCodeToRouteListItemNoCodeStatusCheck(
 				_uow,
@@ -207,7 +217,7 @@ namespace VodovozBusiness.TrueMark.Tests
 
 			_trueMarkRepository
 				.DidNotReceive()
-				.GetAutoProductCodesByManualEdoRequests(
+				.GetReusableProductCodesByManualEdoRequests(
 					Arg.Any<IUnitOfWork>(),
 					Arg.Any<int>(),
 					Arg.Any<string>(),
@@ -239,7 +249,7 @@ namespace VodovozBusiness.TrueMark.Tests
 		private void ConfigureReusedProductCode(AutoTrueMarkProductCode reusedProductCode)
 		{
 			_trueMarkRepository
-				.GetAutoProductCodesByManualEdoRequests(
+				.GetReusableProductCodesByManualEdoRequests(
 					_uow,
 					_orderId,
 					_gtin,
@@ -249,7 +259,7 @@ namespace VodovozBusiness.TrueMark.Tests
 						SourceProductCodeStatus.Accepted
 					})),
 					ProductCodeProblem.None)
-				.Returns(new List<AutoTrueMarkProductCode> { reusedProductCode });
+				.Returns(new List<TrueMarkProductCode> { reusedProductCode });
 			_trueMarkRepository
 				.GetRejectedIdentificationCodeIds(
 					_uow,

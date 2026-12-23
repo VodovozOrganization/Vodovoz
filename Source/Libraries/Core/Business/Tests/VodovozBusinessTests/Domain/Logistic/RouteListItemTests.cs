@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
 using NSubstitute;
@@ -29,11 +29,17 @@ namespace VodovozBusinessTests.Domain.Logistic
 			_saleHandler = Substitute.For<IOrderSaleHandler>();
 		}
 		
+		/// <summary>
+		/// Добавляет позицию в заказ. Аналог удалённого Order.AddNomenclature:
+		/// создаёт OrderItem через фабрику и добавляет в список позиций заказа.
+		/// </summary>
+		private static void AddNomenclature(Order order, NewOrderSaleItem newOrderSaleItem)
+		{
+			order.OrderItems.Add(OrderItem.CreateForSale(order, newOrderSaleItem));
+		}
+
 		private static Order ForfeitWaterAndEmptyBottles(Order order, int waterCount, int forfeitCount, int emptyBottlesCount = 0)
 		{
-			var uow = Substitute.For<IUnitOfWork>();
-			var priceCalculator = Substitute.For<IGoodsPriceCalculator>();
-			
 			var forfeitNomenclature = Substitute.For<Nomenclature>();
 			forfeitNomenclature.Category.Returns(NomenclatureCategory.bottle);
 			forfeitNomenclature.Id.Returns(33);
@@ -45,11 +51,11 @@ namespace VodovozBusinessTests.Domain.Logistic
 			waterNomenclature.Category.Returns(NomenclatureCategory.water);
 			waterNomenclature.IsDisposableTare.Returns(false);
 
-			order.AddNomenclature(uow, _contractUpdater, _saleHandler, priceCalculator, NewOrderSaleItem.Create(forfeitNomenclature, 1));
+			AddNomenclature(order, NewOrderSaleItem.Create(forfeitNomenclature, 1));
 			_saleHandler.SetActualCount(order.OrderItems.LastOrDefault(), forfeitCount);
-			order.AddNomenclature(uow, _contractUpdater, _saleHandler, priceCalculator, NewOrderSaleItem.Create(emptyBottleNomenclature, 1));
+			AddNomenclature(order, NewOrderSaleItem.Create(emptyBottleNomenclature, 1));
 			_saleHandler.SetActualCount(order.OrderItems.LastOrDefault(), emptyBottlesCount);
-			order.AddNomenclature(uow, _contractUpdater, _saleHandler, priceCalculator, NewOrderSaleItem.Create(waterNomenclature, 1));
+			AddNomenclature(order, NewOrderSaleItem.Create(waterNomenclature, 1));
 			_saleHandler.SetActualCount(order.OrderItems.LastOrDefault(), waterCount);
 
 			return order;
@@ -76,7 +82,7 @@ namespace VodovozBusinessTests.Domain.Logistic
 			IUnitOfWork uow = Substitute.For<IUnitOfWork>();
 			testRLItem.Order = order;
 			testRLItem.Order.UoW = uow;
-			testRLItem.Order.UpdateDeliveryDate(DateTime.Now, _contractUpdater, out var message);
+			testRLItem.Order.UpdateDeliveryDate(DateTime.Now, _contractUpdater, _saleHandler, out var message);
 			var standartNom = Substitute.For<Vodovoz.Settings.Nomenclature.INomenclatureSettings>();
 			standartNom.ForfeitId.Returns(33);
 

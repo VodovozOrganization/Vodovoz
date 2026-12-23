@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using NSubstitute;
 using NUnit.Framework;
@@ -53,8 +53,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			var nomenclature = Substitute.For<Nomenclature>();
 			var order = Substitute.For<Order>();
 
-			var testedOrderItem = OrderItem.CreateForSaleWithDiscount(
-				_saleHandler,
+			var testedOrderItem = OrderItem.CreateForSale(
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -83,8 +82,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			var nomenclature = Substitute.For<Nomenclature>();
 			var order = Substitute.For<Order>();
 
-			var testedOrderItem = OrderItem.CreateForSaleWithDiscount(
-				_saleHandler,
+			var testedOrderItem = OrderItem.CreateForSale(
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -131,8 +129,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			discountReason.Value = discountPercent;
 			discountReason.ValueType = DiscountUnits.percent;
 
-			var testedOrderItem = OrderItem.CreateForSaleWithDiscount(
-				_saleHandler,
+			var testedOrderItem = OrderItem.CreateForSale(
 				order,
 				NewOrderSaleItem.Create(
 					new Nomenclature(),
@@ -164,8 +161,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			var order = new Order();
 
 
-			var testedOrderItem = OrderItem.CreateForSaleWithDiscount(
-				_saleHandler,
+			var testedOrderItem = OrderItem.CreateForSale(
 				order,
 				NewOrderSaleItem.Create(
 					new Nomenclature(),
@@ -234,8 +230,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			// arrange
 			var nomenclature = Substitute.For<Nomenclature>();
 
-			var testedOrderItem = OrderItem.CreateForSaleWithDiscount(
-				_saleHandler,
+			var testedOrderItem = OrderItem.CreateForSale(
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -269,7 +264,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -308,7 +302,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -342,7 +335,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -375,7 +367,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -406,7 +397,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,
@@ -439,7 +429,6 @@ namespace VodovozBusinessTests.Domain.Orders
 			var uow = Substitute.For<IUnitOfWork>();
 
 			var testedOrderItem = OrderItem.CreateForSale(
-				_saleHandler,
 				order,
 				NewOrderSaleItem.Create(
 					nomenclature,

@@ -91,6 +91,15 @@ namespace VodovozBusinessTests.Domain.Orders
 
 		#region OrderItemsPacks
 
+		/// <summary>
+		/// Добавляет позицию в заказ. Аналог удалённого Order.AddNomenclature:
+		/// создаёт OrderItem через фабрику и добавляет в список позиций заказа.
+		/// </summary>
+		private static void AddNomenclature(Order order, NewOrderSaleItem newOrderSaleItem)
+		{
+			order.OrderItems.Add(OrderItem.CreateForSale(order, newOrderSaleItem));
+		}
+
 		private static Order ForfeitWaterAndEmptyBottles(
 			Order order,
 			int waterCount,
@@ -108,29 +117,11 @@ namespace VodovozBusinessTests.Domain.Orders
 			waterNomenclature.Category.Returns(NomenclatureCategory.water);
 			waterNomenclature.IsDisposableTare.Returns(false);
 
-			order.AddNomenclature(
-				order.UoW,
-				_contractUpdater,
-				_saleHandler,
-				_priceCalculator,
-				NewOrderSaleItem.Create(forfeitNomenclature, forfeitCount)
-				);
-			
-			order.AddNomenclature(
-				order.UoW,
-				_contractUpdater,
-				_saleHandler,
-				_priceCalculator,
-				NewOrderSaleItem.Create(emptyBottleNomenclature, emptyBottlesCount)
-				);
-			
-			order.AddNomenclature(
-				order.UoW,
-				_contractUpdater,
-				_saleHandler,
-				_priceCalculator,
-				NewOrderSaleItem.Create(waterNomenclature, waterCount)
-				);
+			AddNomenclature(order, NewOrderSaleItem.Create(forfeitNomenclature, forfeitCount));
+
+			AddNomenclature(order, NewOrderSaleItem.Create(emptyBottleNomenclature, emptyBottlesCount));
+
+			AddNomenclature(order, NewOrderSaleItem.Create(waterNomenclature, waterCount));
 
 			return order;
 		}
@@ -142,7 +133,7 @@ namespace VodovozBusinessTests.Domain.Orders
 		{
 			foreach(var i in countAndPrice)
 			{
-				order.AddNomenclature(order.UoW, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclature, 0));
+				AddNomenclature(order, NewOrderSaleItem.Create(nomenclature, 0));
 				var item = order.OrderItems.LastOrDefault();
 				_saleHandler.SetPrice(item, (SaleItemPriceType.General, i.Price));
 				_saleHandler.SetActualCount(item, i.ActualCount);
@@ -168,7 +159,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			//	Price = 150m,
 			//};
 
-			testOrder.AddNomenclature(testOrder.UoW, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(depositNomenclature, 3));
+			AddNomenclature(testOrder, NewOrderSaleItem.Create(depositNomenclature, 3));
 
 			var item = testOrder.OrderItems.LastOrDefault();
 
@@ -202,7 +193,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			//	Price = 322,
 			//};
 
-			testOrder.AddNomenclature(testOrder.UoW, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(depositNomenclature, 3));
+			AddNomenclature(testOrder, NewOrderSaleItem.Create(depositNomenclature, 3));
 			var item = testOrder.OrderItems.LastOrDefault();
 			_saleHandler.SetPrice(item, (SaleItemPriceType.General, 322m));
 			_saleHandler.SetActualCount(item, 2);
@@ -230,7 +221,7 @@ namespace VodovozBusinessTests.Domain.Orders
 				DepositOperations = new List<DepositOperation>(),
 				UoW = uow
 			};
-			testOrder.UpdateDeliveryDate(DateTime.Now, _contractUpdater, out var message);
+			testOrder.UpdateDeliveryDate(DateTime.Now, _contractUpdater, _saleHandler, out var message);
 			
 			return testOrder;
 		}
@@ -385,7 +376,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			};
 			
 			orderUnderTest.UpdateClient(Substitute.For<Counterparty>(), _contractUpdater, out var updateClientMessage);
-			orderUnderTest.UpdateDeliveryPoint(Substitute.For<DeliveryPoint>(), _contractUpdater);
+			orderUnderTest.UpdateDeliveryPoint(Substitute.For<DeliveryPoint>(), _contractUpdater, _saleHandler);
 
 			// act
 			//order.ClearPromotionSets();//если private переделать на public успех
@@ -569,7 +560,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			};
 			
 			orderUnderTest.UpdateClient(Substitute.For<Counterparty>(), _contractUpdater, out var updateClientMessage);
-			orderUnderTest.UpdateDeliveryPoint(Substitute.For<DeliveryPoint>(), _contractUpdater);
+			orderUnderTest.UpdateDeliveryPoint(Substitute.For<DeliveryPoint>(), _contractUpdater, _saleHandler);
 			
 			var dict = new Dictionary<int, int[]>
 			{
@@ -730,7 +721,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			{
 				Id = 1,
 			};
-			order.UpdateDeliveryDate(DateTime.Now, _contractUpdater, out var updateDeliveryDate);
+			order.UpdateDeliveryDate(DateTime.Now, _contractUpdater, _saleHandler, out var updateDeliveryDate);
 
 			yield return new object[] { ForfeitWaterAndEmptyBottles(order, 10, 10), 10, 10 };
 			yield return new object[] { ForfeitWaterAndEmptyBottles(order, 7, 5), 7, 5 };
@@ -822,7 +813,7 @@ namespace VodovozBusinessTests.Domain.Orders
 			//};
 			//testOrder.OrderItems.Add(recivedDepositOrderItem);
 
-			testOrder.AddNomenclature(testOrder.UoW, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(depositNomenclature, 3));
+			AddNomenclature(testOrder, NewOrderSaleItem.Create(depositNomenclature, 3));
 
 			var item = testOrder.OrderItems.LastOrDefault();
 			_saleHandler.SetPrice(item, (SaleItemPriceType.General, 322m));
@@ -854,7 +845,6 @@ namespace VodovozBusinessTests.Domain.Orders
 		{
 			// arrange
 
-			testOrder.OrderItems.ListContentChanged -= testOrder.OrderItems_ListContentChanged;
 			DiscountReason discountReason = Substitute.For<DiscountReason>();
 			var discountController = Substitute.For<IOrderDiscountsController>();
 			var uow = Substitute.For<IUnitOfWork>();
@@ -889,7 +879,6 @@ namespace VodovozBusinessTests.Domain.Orders
 		{
 			// arrange
 
-			testOrder.OrderItems.ListContentChanged -= testOrder.OrderItems_ListContentChanged;
 			DiscountReason discountReason = Substitute.For<DiscountReason>();
 			var discountController = Substitute.For<IOrderDiscountsController>();
 			var uow = Substitute.For<IUnitOfWork>();
@@ -985,7 +974,7 @@ namespace VodovozBusinessTests.Domain.Orders
 				IsContractCloser = false,
 				ReturnedTare = 1
 			};
-			orderUnderTest.UpdateDeliveryDate(new DateTime(2000, 01, 02), _contractUpdater, out var message);
+			orderUnderTest.UpdateDeliveryDate(new DateTime(2000, 01, 02), _contractUpdater, _saleHandler, out var message);
 			SelfDeliveryDocument selfDeliveryDocumentMock = Substitute.For<SelfDeliveryDocument>();
 
 			IUnitOfWork uow = Substitute.For<IUnitOfWork>();
@@ -1034,8 +1023,8 @@ namespace VodovozBusinessTests.Domain.Orders
 				ReturnedTare = 1
 			};
 			orderUnderTest.UoW = uow;
-			orderUnderTest.UpdateDeliveryDate(new DateTime(2000, 01, 02), _contractUpdater, out var message);
-			orderUnderTest.AddNomenclature(uow, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclatureMock01, 15));
+			orderUnderTest.UpdateDeliveryDate(new DateTime(2000, 01, 02), _contractUpdater, _saleHandler, out var message);
+			AddNomenclature(orderUnderTest, NewOrderSaleItem.Create(nomenclatureMock01, 15));
 
 			SelfDeliveryDocument selfDeliveryDocumentMock = Substitute.For<SelfDeliveryDocument>();
 			
@@ -1099,9 +1088,9 @@ namespace VodovozBusinessTests.Domain.Orders
 			};
 			
 			orderUnderTest.UoW = uow;
-			orderUnderTest.UpdateDeliveryDate(new DateTime(1999, 05, 12), _contractUpdater, out var message);
-			orderUnderTest.AddNomenclature(uow, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclatureMock01, 7));
-			orderUnderTest.AddNomenclature(uow, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclatureMock03, 41));
+			orderUnderTest.UpdateDeliveryDate(new DateTime(1999, 05, 12), _contractUpdater, _saleHandler, out var message);
+			AddNomenclature(orderUnderTest, NewOrderSaleItem.Create(nomenclatureMock01, 7));
+			AddNomenclature(orderUnderTest, NewOrderSaleItem.Create(nomenclatureMock03, 41));
 
 			SelfDeliveryDocument selfDeliveryDocumentMock = Substitute.For<SelfDeliveryDocument>();
 
@@ -1165,7 +1154,7 @@ namespace VodovozBusinessTests.Domain.Orders
 				);
 
 			orderUnderTest.OrderEquipments.Add(orderEquipment);
-			orderUnderTest.AddNomenclature(uow, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclatureMockOrderItem, 2));
+			AddNomenclature(orderUnderTest, NewOrderSaleItem.Create(nomenclatureMockOrderItem, 2));
 
 			// act
 			var vol = orderUnderTest.FullVolume(countOrderItems, countOrderEquipment);
@@ -1248,7 +1237,7 @@ namespace VodovozBusinessTests.Domain.Orders
 				);
 
 			orderUnderTest.OrderEquipments.Add(orderEquipment);
-			orderUnderTest.AddNomenclature(uow, _contractUpdater, _saleHandler, _priceCalculator, NewOrderSaleItem.Create(nomenclatureMockOrderItem, 8));
+			AddNomenclature(orderUnderTest, NewOrderSaleItem.Create(nomenclatureMockOrderItem, 8));
 
 			// act
 			var weight = orderUnderTest.FullWeight(countOrderItems, countOrderEquipment);
@@ -1389,7 +1378,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var order = new Order();
 			order.UpdateClient(client, _contractUpdater, out var message);
-			order.UpdateDeliveryPoint(dp, _contractUpdater);
+			order.UpdateDeliveryPoint(dp, _contractUpdater, _saleHandler);
 
 			// act
 			var contact = order.GetContact();
@@ -1418,7 +1407,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var order = new Order();
 			order.UpdateClient(client, _contractUpdater, out var message);
-			order.UpdateDeliveryPoint(dp, _contractUpdater);
+			order.UpdateDeliveryPoint(dp, _contractUpdater, _saleHandler);
 
 			// act
 			var contact = order.GetContact();
@@ -1441,7 +1430,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var order = new Order();
 			order.UpdateClient(client, _contractUpdater, out var message);
-			order.UpdateDeliveryPoint(dp, _contractUpdater);
+			order.UpdateDeliveryPoint(dp, _contractUpdater, _saleHandler);
 
 			// act
 			var contact = order.GetContact();
@@ -1468,7 +1457,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var order = new Order();
 			order.UpdateClient(client, _contractUpdater, out var message);
-			order.UpdateDeliveryPoint(dp, _contractUpdater);
+			order.UpdateDeliveryPoint(dp, _contractUpdater, _saleHandler);
 
 			// act
 			var contact = order.GetContact();
@@ -1508,7 +1497,7 @@ namespace VodovozBusinessTests.Domain.Orders
 
 			var order = new Order();
 			order.UpdateClient(client, _contractUpdater, out var message);
-			order.UpdateDeliveryPoint(dp, _contractUpdater);
+			order.UpdateDeliveryPoint(dp, _contractUpdater, _saleHandler);
 
 			// act
 			var contact = order.GetContact();

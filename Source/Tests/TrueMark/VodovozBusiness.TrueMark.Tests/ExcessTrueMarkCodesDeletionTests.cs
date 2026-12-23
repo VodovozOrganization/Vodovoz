@@ -6,6 +6,7 @@ using NHibernate;
 using QS.DomainModel.UoW;
 using QS.Services;
 using TrueMark.Codes.Pool;
+using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Goods;
 using Vodovoz.Core.Domain.Orders;
@@ -23,6 +24,7 @@ namespace VodovozBusiness.TrueMark.Tests
 		private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 		private readonly ICurrentPermissionService _permissions = Substitute.For<ICurrentPermissionService>();
 		private readonly ITrueMarkRepository _repository = Substitute.For<ITrueMarkRepository>();
+		private readonly IEdoRepository _edoRepository = Substitute.For<IEdoRepository>();
 		private readonly ITrueMarkCodesPool _pool = Substitute.For<ITrueMarkCodesPool>();
 		private readonly ExcessTrueMarkCodesDeletionService _service;
 
@@ -31,7 +33,7 @@ namespace VodovozBusiness.TrueMark.Tests
 			_permissions.ValidatePresetPermission(EdoPermissions.CanDeleteExcessTrueMarkCodes).Returns(true);
 			var factory = Substitute.For<TrueMarkCodesPoolFactory>(Substitute.For<IUnitOfWorkFactory>());
 			factory.Create(_uow).Returns(_pool);
-			_service = new ExcessTrueMarkCodesDeletionService(_permissions, factory, _repository);
+			_service = new ExcessTrueMarkCodesDeletionService(_permissions, factory, _repository, _edoRepository);
 		}
 
 		[Theory]
@@ -105,7 +107,9 @@ namespace VodovozBusiness.TrueMark.Tests
 		public void RejectsCodeUsedByAnotherDocument()
 		{
 			var task = CreateTask(false);
-			_repository.AreCodesUsedByOtherEdoTasks(_uow, task.Id, Arg.Any<IEnumerable<int>>()).Returns(true);
+			// элемент другой задачи, использующий код; его задача не отменена, поэтому игнорирование невозможно
+			_repository.GetItemsUsingCodesInOtherEdoTasks(_uow, task.Id, Arg.Any<IEnumerable<int>>())
+				.Returns(new List<EdoTaskItem> { task.Items.First() });
 			AssertRejected(task, new[] { 2 });
 		}
 
