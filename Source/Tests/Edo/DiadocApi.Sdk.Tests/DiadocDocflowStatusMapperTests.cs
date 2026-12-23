@@ -48,6 +48,8 @@ namespace DiadocApi.Sdk.Tests
 		[TestCase(EdoDocFlowStatus.Cancelled, EdoDocumentStatus.Cancelled)]
 		[TestCase(EdoDocFlowStatus.WaitingForCancellation, EdoDocumentStatus.WaitingForCancellation)]
 		[TestCase(EdoDocFlowStatus.NotAccepted, EdoDocumentStatus.NotAccepted)]
+		[TestCase(EdoDocFlowStatus.CompletedWithDivergences, EdoDocumentStatus.CompletedWithDivergences)]
+		[TestCase(EdoDocFlowStatus.NotStarted, EdoDocumentStatus.NotStarted)]
 		[TestCase(EdoDocFlowStatus.InProgress, EdoDocumentStatus.InProgress)]
 		public void MapEdoDocumentStatus_MapsState(EdoDocFlowStatus state, EdoDocumentStatus expected)
 		{

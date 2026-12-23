@@ -96,6 +96,10 @@ namespace Edo.Diadoc.Worker.Services
 					return EdoDocumentStatus.WaitingForCancellation;
 				case EdoDocFlowStatus.NotAccepted:
 					return EdoDocumentStatus.NotAccepted;
+				case EdoDocFlowStatus.CompletedWithDivergences:
+					return EdoDocumentStatus.CompletedWithDivergences;
+				case EdoDocFlowStatus.NotStarted:
+					return EdoDocumentStatus.NotStarted;
 				default:
 					return EdoDocumentStatus.InProgress;
 			}
