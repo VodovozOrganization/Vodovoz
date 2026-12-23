@@ -251,7 +251,11 @@ namespace Edo.Diadoc.Worker.Services
 			}
 
 			await uow.SaveAsync(docflow, cancellationToken: cancellationToken);
-			await UpdateOutgoingDocumentAsync(uow, docflow, cancellationToken);
+			await UpdateOutgoingDocumentAsync(
+				uow,
+				docflow,
+				document?.Docflow?.Revocation?.RevocationStatus,
+				cancellationToken);
 			var container = await UpdateOutgoingContainerAsync(uow, containerRepository, docflow, cancellationToken);
 			await _publishEndpoint.Publish(new DiadocDocflowUpdatedEvent
 			{
@@ -355,6 +359,7 @@ namespace Edo.Diadoc.Worker.Services
 		private static async Task UpdateOutgoingDocumentAsync(
 			IUnitOfWork uow,
 			DiadocDocflow docflow,
+			RevocationStatus? revocationStatus,
 			CancellationToken cancellationToken)
 		{
 			if(docflow.EdoDocumentId <= 0)
@@ -386,6 +391,16 @@ namespace Edo.Diadoc.Worker.Services
 			if(status == EdoDocumentStatus.Succeed && !outgoingDocument.AcceptTime.HasValue)
 			{
 				outgoingDocument.AcceptTime = DateTime.Now;
+			}
+
+			if(revocationStatus == RevocationStatus.RevocationIsRequestedByMe)
+			{
+				outgoingDocument.CancellationRequestTime ??= DateTime.Now;
+			}
+			else if(revocationStatus == RevocationStatus.RevocationRejected
+				|| revocationStatus == RevocationStatus.RevocationStatusNone)
+			{
+				outgoingDocument.CancellationRequestTime = null;
 			}
 
 			await uow.SaveAsync(outgoingDocument, cancellationToken: cancellationToken);
