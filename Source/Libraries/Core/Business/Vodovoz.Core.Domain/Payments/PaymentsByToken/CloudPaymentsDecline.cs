@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using QS.DomainModel.Entity;
+using QS.DomainModel.Entity.EntityPermissions;
 using QS.HistoryLog;
 
 namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
@@ -14,6 +15,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		PrepositionalPlural = "Отказах CloudPayments"
 	)]
 	[HistoryTrace]
+	[EntityPermission]
 	public class CloudPaymentsDecline : PropertyChangedBase, IDomainObject
 	{
 		private int _id;

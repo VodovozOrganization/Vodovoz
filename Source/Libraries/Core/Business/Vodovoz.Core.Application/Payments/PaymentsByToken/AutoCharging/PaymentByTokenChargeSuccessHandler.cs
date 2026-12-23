@@ -44,8 +44,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 				onlineOrder.OnlinePaymentSource,
 				OnlineOrderPaymentStatus.Paid,
 				null,
-				onlineOrder.OnlinePayment,
-				null);
+				onlineOrder.OnlinePayment);
 
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 

@@ -1,7 +1,7 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using QS.DomainModel.UoW;
+using QS.Utilities.Text;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Domain.Employees;
 using VodovozBusiness.EntityRepositories.Payments;
@@ -11,9 +11,10 @@ namespace Vodovoz.Infrastructure.Persistance.Payments
 {
 	public sealed class PaymentByTokenChargeAttemptRepository : IPaymentByTokenChargeAttemptRepository
 	{
-		public IEnumerable<PaymentByTokenChargeAttemptNode> GetPaymentsByTokenChargeAttempts(
+		public IEnumerable<OnlineOrderPaymentByTokenChargeAttemptNode> GetPaymentsByTokenChargeAttempts(
 			IUnitOfWork uow,
-			int onlineOrderId
+			int onlineOrderId,
+			bool orderByIdDesc = true
 		)
 		{
 			var query =
@@ -21,9 +22,10 @@ namespace Vodovoz.Infrastructure.Persistance.Payments
 				join decline in uow.Session.Query<CloudPaymentsDecline>()
 					on chargeAttempt.Decline equals decline
 				join employeeInitiator in uow.Session.Query<Employee>()
-					on chargeAttempt.EmployeeInitiatorId equals employeeInitiator.Id
+					on chargeAttempt.EmployeeInitiatorId equals employeeInitiator.Id into employees
+				from employee in employees.DefaultIfEmpty()
 				where chargeAttempt.OnlineOrderId == onlineOrderId
-				select new PaymentByTokenChargeAttemptNode
+				select new OnlineOrderPaymentByTokenChargeAttemptNode
 				{
 					Id = chargeAttempt.Id,
 					Amount = chargeAttempt.Amount,
@@ -32,11 +34,16 @@ namespace Vodovoz.Infrastructure.Persistance.Payments
 					Initiator = chargeAttempt.Initiator,
 					PaidDate = chargeAttempt.PaidDate,
 					Result = chargeAttempt.Result,
-					EmployeeInitiator = employeeInitiator.GetPersonNameWithInitials(),
+					EmployeeInitiator = PersonHelper.PersonNameWithInitials(employee.LastName, employee.Name, employee.Patronymic),
 					TransactionId = chargeAttempt.TransactionId.ToString(),
 					Code = decline.Code,
 					ClientMessage = decline.ClientMessage
 				};
+
+			if(orderByIdDesc)
+			{
+				query = query.OrderByDescending(x => x.Id);
+			}
 
 			return query.ToList();
 		}

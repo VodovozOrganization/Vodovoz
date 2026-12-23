@@ -12,9 +12,9 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 	/// </summary>
 	public class AesTokenProtector : ITokenProtector
 	{
-		private const string VersionPrefix = "v1:";
-		private const int IvSizeInBytes = 16;
-		private const int KeySizeInBytes = 32;
+		private const string _versionPrefix = "v1:";
+		private const int _ivSizeInBytes = 16;
+		private const int _keySizeInBytes = 32;
 
 		private readonly ILogger<AesTokenProtector> _logger;
 		private readonly bool _enabled;
@@ -51,24 +51,23 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 				return token;
 			}
 
-			using(var aes = System.Security.Cryptography.Aes.Create())
-			{
-				aes.KeySize = KeySizeInBytes * 8;
-				aes.Mode = CipherMode.CBC;
-				aes.Padding = PaddingMode.PKCS7;
-				aes.Key = _encryptionKey;
+			using var aes = Aes.Create();
+			aes.KeySize = _keySizeInBytes * 8;
+			aes.Mode = CipherMode.CBC;
+			aes.Padding = PaddingMode.PKCS7;
+			aes.Key = _encryptionKey;
 
-				var plaintext = Encoding.UTF8.GetBytes(token);
-				var ciphertext = aes.CreateEncryptor().TransformFinalBlock(plaintext, 0, plaintext.Length);
-				var iv = aes.IV;
+			var plaintext = Encoding.UTF8.GetBytes(token);
+			var ciphertext = aes
+				.CreateEncryptor()
+				.TransformFinalBlock(plaintext, 0, plaintext.Length);
+			var iv = aes.IV;
 
-				var payload = Encoding.UTF8.GetBytes($"{VersionPrefix}{Convert.ToBase64String(iv)}:{Convert.ToBase64String(ciphertext)}");
-				using(var hmac = new HMACSHA256(_hmacKey))
-				{
-					var signature = hmac.ComputeHash(payload);
-					return $"{VersionPrefix}{Convert.ToBase64String(iv)}:{Convert.ToBase64String(ciphertext)}:{Convert.ToBase64String(signature)}";
-				}
-			}
+			var payload = Encoding.UTF8.GetBytes($"{_versionPrefix}{Convert.ToBase64String(iv)}:{Convert.ToBase64String(ciphertext)}");
+
+			using var hmac = new HMACSHA256(_hmacKey);
+			var signature = hmac.ComputeHash(payload);
+			return $"{_versionPrefix}{Convert.ToBase64String(iv)}:{Convert.ToBase64String(ciphertext)}:{Convert.ToBase64String(signature)}";
 		}
 
 		public string Unprotect(string protectedToken)
@@ -79,7 +78,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 			}
 
 			// legacy plaintext - возвращаем как есть
-			if(!protectedToken.StartsWith(VersionPrefix, StringComparison.Ordinal))
+			if(!protectedToken.StartsWith(_versionPrefix, StringComparison.Ordinal))
 			{
 				return protectedToken;
 			}
@@ -103,7 +102,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 				var ciphertext = Convert.FromBase64String(parts[2]);
 				var signature = Convert.FromBase64String(parts[3]);
 
-				var payload = Encoding.UTF8.GetBytes($"{VersionPrefix}{parts[1]}:{parts[2]}");
+				var payload = Encoding.UTF8.GetBytes($"{_versionPrefix}{parts[1]}:{parts[2]}");
 				using(var hmac = new HMACSHA256(_hmacKey))
 				{
 					var expected = hmac.ComputeHash(payload);
@@ -114,17 +113,18 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 					}
 				}
 
-				using(var aes = System.Security.Cryptography.Aes.Create())
-				{
-					aes.KeySize = KeySizeInBytes * 8;
-					aes.Mode = CipherMode.CBC;
-					aes.Padding = PaddingMode.PKCS7;
-					aes.Key = _encryptionKey;
-					aes.IV = iv;
+				using var aes = Aes.Create();
+				aes.KeySize = _keySizeInBytes * 8;
+				aes.Mode = CipherMode.CBC;
+				aes.Padding = PaddingMode.PKCS7;
+				aes.Key = _encryptionKey;
+				aes.IV = iv;
 
-					var plaintext = aes.CreateDecryptor().TransformFinalBlock(ciphertext, 0, ciphertext.Length);
-					return Encoding.UTF8.GetString(plaintext);
-				}
+				var plaintext = aes
+					.CreateDecryptor()
+					.TransformFinalBlock(ciphertext, 0, ciphertext.Length);
+				
+				return Encoding.UTF8.GetString(plaintext);
 			}
 			catch(Exception ex)
 			{
@@ -141,9 +141,10 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 			}
 
 			var key = Convert.FromBase64String(base64Key);
-			if(key.Length != KeySizeInBytes)
+			
+			if(key.Length != _keySizeInBytes)
 			{
-				throw new InvalidOperationException($"Секция {TokenProtectionOptions.SectionName}: ключ {paramName} должен быть {KeySizeInBytes} байт (Base64)");
+				throw new InvalidOperationException($"Секция {TokenProtectionOptions.SectionName}: ключ {paramName} должен быть {_keySizeInBytes} байт (Base64)");
 			}
 
 			return key;

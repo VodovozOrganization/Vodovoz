@@ -125,7 +125,7 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 				DeliveryDate = source.DeliveryDate,
 				DeliveryScheduleId = source.DeliveryScheduleId,
 				TransactionId = source.TransactionId,
-				RecurrentPayment = source.RecurrentPayment.ToPaymentByTokenData()
+				PaymentByToken = source.RecurrentPayment.ToPaymentByTokenData()
 			};
 		}
 

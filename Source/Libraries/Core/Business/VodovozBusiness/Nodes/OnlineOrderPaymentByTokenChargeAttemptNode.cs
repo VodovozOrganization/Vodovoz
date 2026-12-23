@@ -4,7 +4,7 @@ using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 
 namespace VodovozBusiness.Nodes
 {
-	public class PaymentByTokenChargeAttemptNode
+	public class OnlineOrderPaymentByTokenChargeAttemptNode
 	{
 		private string _initiatorText = null;
 		private string _declineText = null;

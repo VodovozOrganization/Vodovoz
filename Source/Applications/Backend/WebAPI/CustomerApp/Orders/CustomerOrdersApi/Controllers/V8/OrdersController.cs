@@ -315,9 +315,10 @@ namespace CustomerOrdersApi.Controllers.V8
 			try
 			{
 				_logger.LogInformation(
-					"Поступил запрос от {Source} на отмену заказа {OrderId} от клиента {ClientId}",
+					"Поступил запрос от {Source} на отмену онлайн заказа {OnlineOrderId}, заказа {OrderId} от клиента {ClientId}",
 					sourceName,
-					orderId,
+					cancelOrderDto.OnlineOrderId,
+					cancelOrderDto.OrderId,
 					cancelOrderDto.ErpCounterpartyId);
 
 				var result = await _orderCancellationService.ApplyCancellationAsync(

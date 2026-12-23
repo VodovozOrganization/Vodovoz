@@ -167,17 +167,11 @@ namespace Vodovoz.Core.Application
 				.AddScoped<OrderAddPromoSetValidatorFactory>()
 				.AddScoped<IAddNomenclatureToSaleValidatorFactory, AddNomenclatureToSaleValidatorFactory>()
 				.AddScoped<OrderAddNomenclatureToSaleValidatorFactory>()
-				.AddScoped<ITemplateNextDeliveryDateGenerator, TemplateNextDeliveryDateGenerator>()
-				.AddScoped<IOnlineOrderTemplateStatusHandler, OnlineOrderTemplateStatusHandler>()
 				.AddScoped<IDeliveryScheduleChecker, DeliveryScheduleChecker>()
 				.AddScoped<IOnlineOrderStateHandler, OnlineOrderStateHandler>()
-				.AddScoped<IOnlineOrdersFromTemplatesCreator, OnlineOrdersFromTemplatesCreator>()
 				.AddScoped<IOnlineOrderFactory, OnlineOrderFactory>()
-				.AddScoped<IRepeatEveryWeeksConverter, RepeatEveryWeeksConverter>()
 				.AddScoped<IOrderLogisticsRequirementsHandler, OrderLogisticsRequirementsHandler>()
-				.AddScoped<ITemplateLogisticsRequirementsHandler, TemplateLogisticsRequirementsHandler>()
-				.AddScoped<OnlineOrderTemplateStateKey>()
-				.AddTemplateDiscrepancyHandlers()
+				.AddTemplateServices()
 				.TryAddScoped(sp => PermissionsSettings.CurrentPermissionService)
 				;
 
@@ -247,7 +241,23 @@ namespace Vodovoz.Core.Application
 			return services;
 		}
 
-		private static IServiceCollection AddTemplateDiscrepancyHandlers(this IServiceCollection services)
+		private static IServiceCollection AddTemplateServices(this IServiceCollection services)
+		{
+			services
+				.AddScoped<ITemplateNextDeliveryDateGenerator, TemplateNextDeliveryDateGenerator>()
+				.AddScoped<IOnlineOrderTemplateStatusHandler, OnlineOrderTemplateStatusHandler>()
+				.AddScoped<ITemplateLogisticsRequirementsHandler, TemplateLogisticsRequirementsHandler>()
+				.AddScoped<IOnlineOrdersFromTemplatesCreator, OnlineOrdersFromTemplatesCreator>()
+				.AddScoped<IRepeatEveryWeeksConverter, RepeatEveryWeeksConverter>()
+				.AddScoped<IDayOfMonthConverter, DayOfMonthConverter>()
+				.AddScoped<OnlineOrderTemplateStateKey>()
+				.AddTemplateDiscrepancyServices()
+				;
+			
+			return services;
+		}
+		
+		private static IServiceCollection AddTemplateDiscrepancyServices(this IServiceCollection services)
 		{
 			services
 				.AddScoped<IOnlineOrderTemplateDiscrepancyHandler, OnlineOrderTemplateDiscrepancyHandler>()

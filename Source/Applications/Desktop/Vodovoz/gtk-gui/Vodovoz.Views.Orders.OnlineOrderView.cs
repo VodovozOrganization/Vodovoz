@@ -940,8 +940,6 @@ namespace Vodovoz.Views.Orders
 			this.yhbox2.Add(this.vboxAutoOrderChargeAttempts);
 			global::Gtk.Box.BoxChild w65 = ((global::Gtk.Box.BoxChild)(this.yhbox2[this.vboxAutoOrderChargeAttempts]));
 			w65.Position = 1;
-			w65.Expand = false;
-			w65.Fill = false;
 			this.vboxInfo.Add(this.yhbox2);
 			global::Gtk.Box.BoxChild w66 = ((global::Gtk.Box.BoxChild)(this.vboxInfo[this.yhbox2]));
 			w66.Position = 0;

@@ -14,10 +14,12 @@ namespace VodovozBusiness.EntityRepositories.Payments
 		/// </summary>
 		/// <param name="uow">unit of work</param>
 		/// <param name="onlineOrderId">Идентификатор онлайн заказа</param>
+		/// <param name="orderByIdDesc">Сортировка по идентификатору по убыванию(свежие записи идут первыми)</param>
 		/// <returns></returns>
-		IEnumerable<PaymentByTokenChargeAttemptNode> GetPaymentsByTokenChargeAttempts(
+		IEnumerable<OnlineOrderPaymentByTokenChargeAttemptNode> GetPaymentsByTokenChargeAttempts(
 			IUnitOfWork uow,
-			int onlineOrderId
+			int onlineOrderId,
+			bool orderByIdDesc = true
 		);
 	}
 }

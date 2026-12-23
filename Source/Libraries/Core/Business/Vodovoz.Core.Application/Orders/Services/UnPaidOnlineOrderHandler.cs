@@ -110,12 +110,12 @@ namespace Vodovoz.Core.Application.Orders.Services
 		{
 			if(onlineOrder is null)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderNotFound());
+				return Result.Failure(OnlineOrderErrors.OnlineOrderNotFound());
 			}
 
 			if(onlineOrder.OnlineOrderStatus != OnlineOrderStatus.WaitingForPayment)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOnlineOrderNotWaitForPayment);
+				return Result.Failure(OnlineOrderErrors.IsOnlineOrderNotWaitForPayment);
 			}
 
 			var onlineOrderTimers = uow.GetAll<OnlineOrderTimers>().FirstOrDefault();
@@ -123,7 +123,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			if(onlineOrderTimers is null)
 			{
 				_logger.LogWarning("Не найдены таймеры онлайн заказов");
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOnlineOrderTimersEmpty);
+				return Result.Failure(OnlineOrderErrors.IsOnlineOrderTimersEmpty);
 			}
 
 			var timeForPay = onlineOrder.IsFastDelivery
@@ -132,17 +132,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 			if((DateTime.Now - onlineOrder.Created).TotalSeconds >= timeForPay.TotalSeconds)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.HasTimeToPayOrderExpired);
+				return Result.Failure(OnlineOrderErrors.HasTimeToPayOrderExpired);
 			}
 			
 			if(onlineOrder.OnlineOrderPaymentStatus is OnlineOrderPaymentStatus.Paid)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOnlineOrderPaid);
+				return Result.Failure(OnlineOrderErrors.IsOnlineOrderPaid);
 			}
 
 			if(onlineOrder.OnlineOrderPaymentType != OnlineOrderPaymentType.PaidOnline)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.CantChangePaymentType);
+				return Result.Failure(OnlineOrderErrors.CantChangePaymentType);
 			}
 			
 			return Result.Success();
@@ -158,10 +158,10 @@ namespace Vodovoz.Core.Application.Orders.Services
 		{
 			if(onlineOrder is null)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderNotFound());
+				return Result.Failure(OnlineOrderErrors.OnlineOrderNotFound());
 			}
 			
-			var paymentByTokenValidationResult = ValidatePaymentByToken(onlineOrder, data.RecurrentPayment);
+			var paymentByTokenValidationResult = ValidatePaymentByToken(onlineOrder, data.PaymentByToken);
 
 			if(paymentByTokenValidationResult.IsFailure)
 			{
@@ -170,12 +170,12 @@ namespace Vodovoz.Core.Application.Orders.Services
 			
 			if(data.PaymentStatus is OnlineOrderPaymentStatus.Paid && !data.OnlinePayment.HasValue)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.OnlineOrderIsPaidButOnlinePaymentIsEmpty);
+				return Result.Failure(OnlineOrderErrors.OnlineOrderIsPaidButOnlinePaymentIsEmpty);
 			}
 			
 			if(data.DeliveryScheduleId.HasValue && deliverySchedule is null)
 			{
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsUnknownDeliverySchedule);
+				return Result.Failure(OnlineOrderErrors.IsUnknownDeliverySchedule);
 			}
 			
 			if(onlineOrder.OnlineOrderPaymentStatus is OnlineOrderPaymentStatus.Paid)
@@ -197,23 +197,14 @@ namespace Vodovoz.Core.Application.Orders.Services
 				if(onlineOrder.OnlineOrderStatus is OnlineOrderStatus.Canceled
 					&& data.PaymentStatus is OnlineOrderPaymentStatus.Paid)
 				{
-					//TODO-6115 что делаем в такой ситуации при автозаказе?
-					//TODO-6115 По идее надо обнулять платеж по токену и возвращать деньги
 					onlineOrder.UpdateOnlineOrderPaymentData(
 						uow,
 						data.OnlineOrderPaymentType,
 						data.OnlinePaymentSource,
 						data.PaymentStatus,
 						data.UnPaidReason,
-						data.OnlinePayment,
-						data.RecurrentPayment
+						data.OnlinePayment
 						);
-
-					if(data.RecurrentPayment != null
-						&& onlineOrder.Template != null)
-					{
-						// TODO-6115 отменяем платеж и возвращаем деньги
-					}
 					
 					await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 					return Result.Success();
@@ -222,7 +213,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				if(onlineOrder.EmployeeWorkWith != null
 					&& onlineOrder.Template is null)
 				{
-					return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+					return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
 				}
 			}
 			
@@ -347,7 +338,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return Result.Failure(OnlineOrderErrors.PaymentByToken.IsEmptyAccountId);
 			}
 			
-			//уточнить по поводу последних двух параметров
 			return Result.Success();
 		}
 
@@ -391,7 +381,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					"Пришел запрос на изменение неоплаченного онлайна {OnlineOrderId} с уже выставленным заказом(ми), бракуем",
 					onlineOrder.Id);
 
-				return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+				return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
 			}
 
 			onlineOrder.UpdateOnlineOrderPaymentData(
@@ -400,8 +390,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				data.OnlinePaymentSource,
 				data.PaymentStatus,
 				data.UnPaidReason,
-				data.OnlinePayment,
-				data.RecurrentPayment
+				data.OnlinePayment
 				);
 
 			if(data.OnlinePayment.HasValue
@@ -415,6 +404,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 					data.OnlineOrderPaymentType.Value.ToOrderPaymentType(),
 					uow.GetById<PaymentFrom>(data.OnlinePaymentSource.ConvertToPaymentFromId(_orderSettings)));
 			}
+
+			await TryBindPaymentByTokenAsync(uow, onlineOrder, data, cancellationToken);
 
 			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 			return Result.Success();
@@ -436,7 +427,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 				if(onlineOrder.EmployeeWorkWith != null)
 				{
-					return Result.Failure(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+					return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
 				}
 
 				onlineOrder.UpdateOnlineOrderDeliveryData(
@@ -489,7 +480,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			var activeOrder = GetActiveOrder(onlineOrder);
 			if(activeOrder is null)
 			{
-				return Result.Failure<bool>(Vodovoz.Errors.Orders.OnlineOrderErrors.IsOnlineOrderDoesNotHaveALinkedOrder);
+				return Result.Failure<bool>(OnlineOrderErrors.IsOnlineOrderDoesNotHaveALinkedOrder);
 			}
 
 			var deliveryParametersChanged = _orderTransferLogicService.IsDeliveryParametersChanged(
@@ -526,7 +517,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					onlineOrder.Id,
 					errorMessage);
 
-				return Result.Failure<bool>(Vodovoz.Errors.Orders.OnlineOrderErrors.CantUpdateOrder(errorMessage));
+				return Result.Failure<bool>(OnlineOrderErrors.CantUpdateOrder(errorMessage));
 			}
 
 			return Result.Success(true);
@@ -613,15 +604,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 			UpdateOnlineOrderFromChangeRequest data,
 			CancellationToken cancellationToken)
 		{
-			if(data.RecurrentPayment is null
+			if(data.PaymentByToken is null
 				|| onlineOrder.Template is null)
 			{
 				return;
 			}
+			
+			//TODO уточнить, нужно ли отвязывать токен, если поменяли тип оплаты на постоплату(налик, терминал). Скорее всего нет, т.к. это оплата заказа
 
 			try
 			{
-				await _paymentByTokenBindingService.TryBindAsync(uow, onlineOrder, data.RecurrentPayment, cancellationToken);
+				await _paymentByTokenBindingService.TryBindAsync(uow, onlineOrder, data.PaymentByToken, cancellationToken);
 			}
 			catch(Exception ex)
 			{

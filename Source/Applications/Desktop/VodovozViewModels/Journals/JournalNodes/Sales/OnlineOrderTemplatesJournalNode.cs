@@ -1,6 +1,7 @@
 ﻿using System;
 using Core.Infrastructure;
 using QS.Project.Journal;
+using Vodovoz.Core.Application.Converters;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Sale;
 
@@ -120,11 +121,17 @@ namespace Vodovoz.ViewModels.Journals.JournalNodes.Sales
 			{
 				if(RepeatEveryWeeks.HasValue)
 				{
-					_frequency = RepeatEveryWeeks.ToString();
+					var repeatEveryWeeksText = new RepeatEveryWeeksConverter()
+						.Convert(RepeatEveryWeeks.Value);
+					
+					_frequency = repeatEveryWeeksText;
 				}
 				else if(DayOfMonth.HasValue)
 				{
-					_frequency = DayOfMonth.ToString();
+					var repeatDayOfMonthText = new DayOfMonthConverter()
+						.Convert(DayOfMonth.Value);
+					
+					_frequency = repeatDayOfMonthText;
 				}
 				else
 				{

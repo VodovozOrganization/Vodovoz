@@ -170799,8 +170799,6 @@ not tooltip</property>
                               <packing>
                                 <property name="Position">0</property>
                                 <property name="AutoSize">True</property>
-                                <property name="Expand">False</property>
-                                <property name="Fill">False</property>
                               </packing>
                             </child>
                             <child>

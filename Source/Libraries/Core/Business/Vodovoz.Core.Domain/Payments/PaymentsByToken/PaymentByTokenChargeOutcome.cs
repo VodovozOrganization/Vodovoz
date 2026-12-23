@@ -28,7 +28,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		/// <summary>
 		/// Техническая ошибка (сервис недоступен, таймаут и т.п.)
 		/// </summary>
-		[Display(Name = "ехническая ошибка")]
+		[Display(Name = "Техническая ошибка")]
 		TechnicalError
 	}
 }

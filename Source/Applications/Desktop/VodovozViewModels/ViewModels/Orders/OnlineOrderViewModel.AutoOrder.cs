@@ -45,7 +45,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		/// <summary>
 		/// Список попыток списаний по автозаказу
 		/// </summary>
-		public IObservableList<PaymentByTokenChargeAttemptNode> AutoOrderChargeAttempts { get; protected set; }
+		public IObservableList<OnlineOrderPaymentByTokenChargeAttemptNode> AutoOrderChargeAttempts { get; protected set; }
 
 		/// <summary>
 		/// Команда открытия шаблона автозаказа
@@ -212,13 +212,13 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			if(Entity.Id > 0 && IsTemplateOrder)
 			{
 				AutoOrderChargeAttempts = 
-					new ObservableList<PaymentByTokenChargeAttemptNode>(
+					new ObservableList<OnlineOrderPaymentByTokenChargeAttemptNode>(
 						_autoOrderChargeAttemptsRepository.GetPaymentsByTokenChargeAttempts(UoW, Entity.Id));
 				
 				return;
 			}
 
-			AutoOrderChargeAttempts = new ObservableList<PaymentByTokenChargeAttemptNode>();
+			AutoOrderChargeAttempts = new ObservableList<OnlineOrderPaymentByTokenChargeAttemptNode>();
 		}
 	}
 }

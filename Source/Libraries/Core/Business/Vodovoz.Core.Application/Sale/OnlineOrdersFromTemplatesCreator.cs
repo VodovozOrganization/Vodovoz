@@ -91,7 +91,7 @@ namespace Vodovoz.Core.Application.Sale
 				var schedule = template.Schedule;
 				var nextDeliveryDates = _deliveryDateGenerator.GetTemplateNextDeliveryDates(
 					schedule.ScheduleType, schedule.FirstDeliveryDate, schedule.RepeatEveryWeeks, schedule.DayOfMonth);
-				template.UpdateDeliveryDates(nextDeliveryDates as IReadOnlyList<DateTime>);
+				template.UpdateDeliveryDates(nextDeliveryDates);
 				var templateSumAndSaleItemInfo = await ProcessItems(uow, template, templatesWithItems, cancellationToken);
 
 				var onlineOrder = _onlineOrderFactory.Create(

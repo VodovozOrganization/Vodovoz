@@ -12,12 +12,15 @@ namespace CustomerOrdersApi.Library.V8.Factories.DeliverySchedules
 	public class TemplateDeliveryScheduleDescriptionFactory : ITemplateDeliveryScheduleDescriptionFactory
 	{
 		private readonly IRepeatEveryWeeksConverter _repeatEveryWeeksConverter;
+		private readonly IDayOfMonthConverter _dayOfMonthConverter;
 
 		public TemplateDeliveryScheduleDescriptionFactory(
-			IRepeatEveryWeeksConverter repeatEveryWeeksConverter
+			IRepeatEveryWeeksConverter repeatEveryWeeksConverter,
+			IDayOfMonthConverter dayOfMonthConverter
 			)
 		{
 			_repeatEveryWeeksConverter = repeatEveryWeeksConverter ?? throw new ArgumentNullException(nameof(repeatEveryWeeksConverter));
+			_dayOfMonthConverter = dayOfMonthConverter ?? throw new ArgumentNullException(nameof(dayOfMonthConverter));
 		}
 		
 		public string Create(
@@ -94,7 +97,9 @@ namespace CustomerOrdersApi.Library.V8.Factories.DeliverySchedules
 				throw new InvalidOperationException("Не заполнено число для месячного типа!");
 			}
 			
-			return $"{deliverySchedule.DayOfMonth} числа каждого месяца с {fromInterval} до {toInterval}";
+			var repeat = _dayOfMonthConverter.Convert(deliverySchedule.DayOfMonth.Value);
+			
+			return $"{repeat} каждого месяца с {fromInterval} до {toInterval}";
 		}
 	}
 }

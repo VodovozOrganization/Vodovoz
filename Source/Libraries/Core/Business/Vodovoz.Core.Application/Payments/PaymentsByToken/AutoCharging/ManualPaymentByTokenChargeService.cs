@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using ResourceLocker.Library.Factories;
 using Vodovoz.Core.Domain.Orders;
-using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
@@ -20,9 +19,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 	/// <inheritdoc cref="IManualPaymentByTokenChargeService"/>
 	public class ManualPaymentByTokenChargeService : IManualPaymentByTokenChargeService
 	{
-		private const string ResourceKeyFormat = "autoorder-charge-onlineorder-{0}";
-
-		private const int DefaultLockTimeoutSeconds = 30;
+		private const int _defaultLockTimeoutSeconds = 30;
 
 		private readonly ILogger<ManualPaymentByTokenChargeService> _logger;
 		private readonly IGenericRepository<OnlineOrder> _onlineOrderRepository;
@@ -80,9 +77,9 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 
 			var template = onlineOrder.Template;
 
-			var lockTimeout = TimeSpan.FromSeconds(DefaultLockTimeoutSeconds);
-			var resourceKey = string.Format(ResourceKeyFormat, onlineOrder.Id);
-			await using var resourceLocker = _resourceLockerFactory.Create(resourceKey);
+			var lockTimeout = TimeSpan.FromSeconds(_defaultLockTimeoutSeconds);
+			await using var resourceLocker = _resourceLockerFactory
+				.Create(AutoOrderChargeResourceLockerKeyBuilder.Build(onlineOrder.Id));
 
 			var lockResult = await resourceLocker.TryLockResourceAsync(lockTimeout);
 

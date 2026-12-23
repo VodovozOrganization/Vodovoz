@@ -103,7 +103,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			set => SetField(ref _cardType, value);
 		}
 
-		public static OnlinePaymentByToken Create(
+		internal static OnlinePaymentByToken Create(
 			Source source,
 			int templateId,
 			Guid? externalCounterpartyId,

@@ -78,6 +78,6 @@ namespace Vodovoz.Core.Domain.Orders
 		/// <summary>
 		/// Данные платежа по токену для автозаказа
 		/// </summary>
-		public TemplatePaymentByTokenData RecurrentPayment { get; set; }
+		public TemplatePaymentByTokenData PaymentByToken { get; set; }
 	}
 }

@@ -20,8 +20,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 	/// <inheritdoc cref="IPaymentByTokenChargeProcessor"/>
 	public class PaymentByTokenChargeProcessor : IPaymentByTokenChargeProcessor
 	{
-		private const string ResourceKeyFormat = "autoorder-charge-onlineorder-{0}";
-
 		private readonly ILogger<PaymentByTokenChargeProcessor> _logger;
 		private readonly IAutoOrderChargingSettings _settings;
 		private readonly IAutoOrderChargeScheduleSelector _scheduleSelector;
@@ -72,8 +70,8 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			}
 
 			var lockTimeout = TimeSpan.FromSeconds(_settings.ResourceLockTimeoutSeconds);
-			var resourceKey = string.Format(ResourceKeyFormat, onlineOrder.Id);
-			await using var resourceLocker = _resourceLockerFactory.Create(resourceKey);
+			await using var resourceLocker = _resourceLockerFactory
+				.Create(AutoOrderChargeResourceLockerKeyBuilder.Build(onlineOrder.Id));
 
 			var lockResult = await resourceLocker.TryLockResourceAsync(lockTimeout);
 

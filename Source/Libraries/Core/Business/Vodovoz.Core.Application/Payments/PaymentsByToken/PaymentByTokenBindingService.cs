@@ -7,6 +7,7 @@ using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Services.Payments.PaymentsByToken;
 
@@ -50,14 +51,12 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 
 			var template = onlineOrder.Template;
 
-			// 1. форматная валидация - провал не отменяет обработку заказа, только логирование
 			var formatResult = _validator.ValidateFormat(paymentByTokenData);
 			if(formatResult.IsFailure)
 			{
 				return Result.Success();
 			}
 
-			// 2. сверка аккаунта - клиентский инцидент, пишем в журнал
 			var counterpartyResult = await _validator.ValidateCounterpartyAsync(uow, template, paymentByTokenData, cancellationToken);
 			
 			if(counterpartyResult.IsFailure)
@@ -73,29 +72,34 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 
 				return Result.Success();
 			}
-			
+
+			/* реализовать поверку возможности прикрепления токена. Архивным шаблонам точно нельзя прикреплять
+			if(!template.CanBindToken)
+			{
+				return Result.Success();
+			}
+			*/
 			var protectedToken = _tokenProtector.Protect(paymentByTokenData.Token);
 
-			// 3. идемпотентность: токен уже привязан - пропускаем
-			var existing = await GetExistingAsync(uow, template.Id, cancellationToken);
-			if(existing != null
-				&& existing.Token == protectedToken)
+			var existingToken = await GetExistingAsync(uow, template.Id, cancellationToken);
+			
+			if(existingToken != null
+				&& existingToken.Token == protectedToken)
 			{
 				return Result.Success();
 			}
 
-			// 4. upsert: создаем или обновляем платеж по токену шаблона
-			if(existing == null)
+			if(existingToken is null)
 			{
-				var created = OnlinePaymentByToken.Create(
+				var createdToken = OnlineOrderTemplate.CreatePaymentByToken(
 					onlineOrder.Source,
 					template.Id,
 					template.ExternalCounterpartyId,
 					paymentByTokenData);
 
-				created.Token = protectedToken;
+				createdToken.Token = protectedToken;
 
-				await uow.SaveAsync(created, cancellationToken: cancellationToken);
+				await uow.SaveAsync(createdToken, cancellationToken: cancellationToken);
 
 				_logger.LogInformation(
 					"Создан платеж по токену для шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
@@ -104,10 +108,10 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			}
 			else
 			{
-				existing.Token = protectedToken;
-				existing.AccountId = paymentByTokenData.AccountId;
-				existing.CardLastFour = paymentByTokenData.CardLastFour;
-				existing.CardType = paymentByTokenData.CardType;
+				existingToken.Token = protectedToken;
+				existingToken.AccountId = paymentByTokenData.AccountId;
+				existingToken.CardLastFour = paymentByTokenData.CardLastFour;
+				existingToken.CardType = paymentByTokenData.CardType;
 
 				_logger.LogInformation(
 					"Обновлен платеж по токену шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
@@ -115,7 +119,9 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 					onlineOrder.Id);
 			}
 
-			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+			template.Status = OnlineOrderTemplateStatus.Active;
+			await uow.SaveAsync(template, cancellationToken: cancellationToken);
+
 			return Result.Success();
 		}
 

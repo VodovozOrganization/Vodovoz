@@ -118,6 +118,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				}
 
 				var token = _tokenProtector.Unprotect(paymentByToken.Token);
+				
 				if(string.IsNullOrWhiteSpace(token))
 				{
 					return PaymentByTokenChargeResult.TechnicalError(

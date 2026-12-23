@@ -16,7 +16,7 @@ namespace Vodovoz.Errors.Orders
 				new Error(
 					typeof(OnlineOrderErrors),
 					nameof(IsEmptyToken),
-					"Токен платежа по токену не заполнен");
+					"Токен платежа не заполнен");
 			
 			public static Error IsEmptyAccountId =>
 				new Error(

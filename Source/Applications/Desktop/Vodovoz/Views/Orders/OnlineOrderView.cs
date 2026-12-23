@@ -11,10 +11,10 @@ using NHibernate.Engine;
 using Gtk;
 using QS.Navigation;
 using QS.Views;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Infrastructure;
-using Vodovoz.ViewModels.Journals.JournalNodes.Payments;
 using Vodovoz.ViewModels.ViewModels.Orders;
 using VodovozBusiness.Nodes;
 
@@ -295,7 +295,7 @@ namespace Vodovoz.Views.Orders
 
 			yentryNewComment.Binding
 				.AddBinding(ViewModel, vm => vm.NewComment, w => w.Text);
-			
+
 			textViewOnlineOrderOperatorComments.Editable = false;
 			textViewOnlineOrderOperatorComments.Binding
 				.AddSource(ViewModel)
@@ -311,14 +311,13 @@ namespace Vodovoz.Views.Orders
 		private void ConfigureAutoOrderChargeAttemptsWidgets()
 		{
 			vboxAutoOrderChargeAttempts.Visible = ViewModel.IsTemplateOrder;
+			vboxAutoOrderChargeAttempts.HeightRequest = 100;
 			
-			autoOrderChargeAttemptsTreeview.ColumnsConfig = FluentColumnsConfig<PaymentsByTokenChargeAttemptsJournalNode>
+			autoOrderChargeAttemptsTreeview.ColumnsConfig = FluentColumnsConfig<OnlineOrderPaymentByTokenChargeAttemptNode>
 				.Create()
-				.AddColumn("Код")
-					.AddNumericRenderer(node => node.Id)
 				.AddColumn("Дата и время")
 					.AddTextRenderer(node => node.CreatedAt.ToString())
-				.AddColumn("Номер попытки")
+				.AddColumn("Номер\nпопытки")
 					.AddNumericRenderer(node => node.Attempt)
 				.AddColumn("Инициатор")
 					.AddTextRenderer(node => node.InitiatorText)
@@ -327,14 +326,23 @@ namespace Vodovoz.Views.Orders
 					.Digits(2)
 				.AddColumn("Результат")
 					.AddEnumRenderer(node => node.Result)
+					.AddSetter((cell, node) =>
+					{
+						var color = GdkColors.SuccessText;
+						
+						if(node.Result != PaymentByTokenChargeOutcome.Charged)
+						{
+							color = GdkColors.DangerText;
+						}
+
+						cell.ForegroundGdk = color;
+					})
 				.AddColumn("Время оплаты")
 					.AddTextRenderer(node => node.PaidDate.ToString())
 				.AddColumn("Информация по отказу")
 					.AddTextRenderer(node => node.DeclineText)
 					.WrapMode(Pango.WrapMode.Word)
-					.WidthChars(350)
-				.AddColumn("Транзакция")
-					.AddTextRenderer(node => node.TransactionId)
+					.WidthChars(100)
 				.AddColumn("")
 				.Finish();
 

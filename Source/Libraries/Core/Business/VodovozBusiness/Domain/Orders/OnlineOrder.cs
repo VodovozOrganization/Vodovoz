@@ -511,8 +511,7 @@ namespace Vodovoz.Domain.Orders
 					data.OnlinePaymentSource,
 					data.PaymentStatus,
 					data.UnPaidReason,
-					data.OnlinePayment,
-					data.RecurrentPayment
+					data.OnlinePayment
 					);
 			UpdateOnlineOrderDeliveryData(deliverySchedule, data.DeliveryScheduleId, data.DeliveryDate, data.IsFastDelivery);
 		}
@@ -523,8 +522,7 @@ namespace Vodovoz.Domain.Orders
 			OnlinePaymentSource? paymentSource,
 			OnlineOrderPaymentStatus? paymentStatus,
 			string unPaidReason,
-			int? onlinePayment,
-			TemplatePaymentByTokenData paymentByTokenData
+			int? onlinePayment
 		)
 		{
 			if(paymentType is null || paymentStatus is null)
@@ -549,20 +547,6 @@ namespace Vodovoz.Domain.Orders
 				if(OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment)
 				{
 					OnlineOrderStatus = OnlineOrderStatus.New;
-				}
-
-				if(Template != null
-					&& paymentByTokenData != null
-					&& !string.IsNullOrWhiteSpace(paymentByTokenData.Token))
-				{
-					var paymentByToken = OnlineOrderTemplate.CreatePaymentByToken(
-						Source,
-						Template.Id,
-						ExternalCounterpartyId,
-						paymentByTokenData
-					);
-					
-					uow.Save(paymentByToken);
 				}
 				
 				UnPaidReason = null;
