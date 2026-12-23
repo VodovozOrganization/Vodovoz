@@ -161,6 +161,20 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 
 				if(!mindboxResult.IsSuccess)
 				{
+					if(HasCreatedErpOrder(uow, onlineOrder))
+					{
+						Logger.LogWarning(
+							"Ошибка Mindbox {Outcome} после создания ERP-заказа по онлайн-заказу {OnlineOrderId}. Возвращаем онлайн-заказ без ошибки",
+							mindboxResult.Outcome,
+							onlineOrder.Id);
+
+						LastErrorCode = null;
+						LastBonusesWrittenOff = onlineOrder.BonusesWrittenOff;
+						LastBonusesToEarn = onlineOrder.BonusesToEarn;
+
+						return (onlineOrder.Id, 200);
+					}
+
 					try
 					{
 						uow.Session.Delete(onlineOrder);
@@ -271,6 +285,17 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			}
 
 			return (onlineOrder.Id, 200);
+		}
+
+		private static bool HasCreatedErpOrder(IUnitOfWork uow, OnlineOrder onlineOrder)
+		{
+			if(onlineOrder.Orders?.Any() == true)
+			{
+				return true;
+			}
+
+			return uow.GetAll<Order>()
+				.Any(order => order.OnlineOrder != null && order.OnlineOrder.Id == onlineOrder.Id);
 		}
 
 		private async Task<MindboxLoyaltyOrderResult> CreateMindboxOrderAsync(
