@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Diadoc.Api;
 using Diadoc.Api.Proto;
 using Diadoc.Api.Proto.Docflow;
+using Diadoc.Api.Proto.Documents;
 using Diadoc.Api.Proto.OuterDocflows;
 using DiadocApi.Sdk.Auth;
 using DiadocApi.Sdk.Configs;
@@ -233,6 +234,13 @@ namespace Edo.Diadoc.Worker.Services
 				docflow.ErrorMessage = status.StatusText;
 			}
 
+			var hasFinishedReceipt = HasFinishedReceipt(document);
+
+			if(hasFinishedReceipt && !docflow.IsReceived)
+			{
+				docflow.IsReceived = true;
+			}
+
 			var trueMarkStatus = DiadocDocflowStatusMapper.MapTrueMarkStatus(
 				GetLatestTtGisStatus(document?.Docflow?.OuterDocflows)?.NamedId
 				?? GetLatestTtGisStatus(document?.Docflow?.Revocation?.OuterDocflows)?.NamedId);
@@ -254,10 +262,28 @@ namespace Edo.Diadoc.Worker.Services
 				ErrorMessage = docflow.ErrorMessage,
 				StatusChangeTime = docflow.StateChangeTime,
 				IsReceived = docflow.IsReceived,
-				IsReceipt = docflow.IsReceived,
+				IsReceipt = hasFinishedReceipt,
 				RevocationStatus = document?.Docflow?.Revocation?.RevocationStatus.ToString(),
 				TrueMarkTraceabilityStatus = docflow.TrueMarkTraceabilityStatus?.ToString()
 			}, cancellationToken);
+		}
+
+		private static bool HasFinishedReceipt(DocumentWithDocflowV5 document)
+		{
+			var titles = document?.Docflow?.Titles;
+
+			if(titles == null)
+			{
+				return false;
+			}
+
+			return titles
+				.Where(x => x?.ParticipantDocflows != null)
+				.SelectMany(x => x.ParticipantDocflows)
+				.Any(x => x?.Receipt != null
+					&& (x.Receipt.IsFinished
+						|| x.Receipt.Status == GeneralReceiptStatus.Finished
+						|| x.Receipt.Confirmation?.IsFinished == true));
 		}
 
 		private static Status GetLatestTtGisStatus(

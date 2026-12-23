@@ -6,6 +6,7 @@ using DiadocApi.Sdk.Auth;
 using DiadocApi.CryptoPro;
 using DiadocApi.Services;
 using Edo.Diadoc.Worker.Consumers;
+using Edo.Docflow;
 using Edo.Problems;
 using Edo.Transport;
 using MassTransit;
@@ -56,6 +57,7 @@ namespace Edo.Diadoc.Worker
 						.AddDiadocSdk(hostContext.Configuration)
 						.AddScoped<DiadocUpdPreparationService>()
 						.AddScoped<DiadocRecipientBoxResolver>()
+						.AddScoped<DocflowStatusUpdateHandler>()
 						.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>))
 						.AddHostedService<DiadocTokenKeepAliveService>()
 						.AddEdoProblemRegistration()
