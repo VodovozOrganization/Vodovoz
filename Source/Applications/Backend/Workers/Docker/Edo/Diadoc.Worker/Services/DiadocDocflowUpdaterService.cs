@@ -212,18 +212,14 @@ namespace Edo.Diadoc.Worker.Services
 
 			var newState = docflow.DocFlowState;
 
-			if(status != null)
+			if(document?.Docflow != null || status != null)
 			{
-				docflow.StatusText = status.StatusText;
-				newState = DiadocDocflowStatusMapper.MapStatus(status.Severity);
-			}
+				if(status != null)
+				{
+					docflow.StatusText = status.StatusText;
+				}
 
-			var revocationState = DiadocDocflowStatusMapper.MapRevocationStatus(
-				document?.Docflow?.Revocation?.RevocationStatus.ToString());
-
-			if(revocationState.HasValue)
-			{
-				newState = revocationState.Value;
+				newState = DiadocDocflowStatusResolver.Resolve(document?.Docflow, status?.Severity);
 			}
 
 			if(docflow.DocFlowState != newState)

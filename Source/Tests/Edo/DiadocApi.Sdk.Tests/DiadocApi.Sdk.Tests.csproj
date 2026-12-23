@@ -23,6 +23,7 @@
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocumentTypeMapper.cs" Link="Linked\DiadocDocumentTypeMapper.cs" />
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocumentTypeSettings.cs" Link="Linked\DiadocDocumentTypeSettings.cs" />
 		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocflowStatusMapper.cs" Link="Linked\DiadocDocflowStatusMapper.cs" />
+		<Compile Include="..\..\..\Applications\Backend\Workers\Docker\Edo\Diadoc.Worker\Services\DiadocDocflowStatusResolver.cs" Link="Linked\DiadocDocflowStatusResolver.cs" />
 	</ItemGroup>
 
 </Project>
