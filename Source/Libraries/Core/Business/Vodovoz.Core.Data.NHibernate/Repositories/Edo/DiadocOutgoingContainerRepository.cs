@@ -22,7 +22,8 @@ namespace Vodovoz.Core.Data.NHibernate.Repositories.Edo
 			CancellationToken cancellationToken = default)
 		{
 			return await uow.Session.Query<DiadocOutgoingContainer>()
-				.Where(document => (document.Status == null || document.Status == "Pending" || document.Status == "Error")
+				.Where(document => (document.Status == DiadocOutgoingContainerStatus.Pending
+						|| document.Status == DiadocOutgoingContainerStatus.Error)
 					&& document.Attempts < DiadocOutgoingContainer.MaxAttempts
 					&& (document.NextAttemptTime == null || document.NextAttemptTime <= DateTime.Now))
 				.OrderBy(document => document.Id)

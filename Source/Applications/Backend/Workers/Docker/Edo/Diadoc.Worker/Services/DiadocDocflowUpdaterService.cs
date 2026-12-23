@@ -325,30 +325,30 @@ namespace Edo.Diadoc.Worker.Services
 			switch(docflow.DocFlowState)
 			{
 				case EdoDocFlowStatus.Sent:
-					container.Status = "Sent";
+					container.Status = DiadocOutgoingContainerStatus.Sent;
 					container.ErrorMessage = null;
 					break;
 				case EdoDocFlowStatus.Succeed:
-					container.Status = "Succeeded";
+					container.Status = DiadocOutgoingContainerStatus.Succeeded;
 					container.ErrorMessage = null;
 					break;
 				case EdoDocFlowStatus.Warning:
-					container.Status = "Warning";
+					container.Status = DiadocOutgoingContainerStatus.Warning;
 					container.ErrorMessage = docflow.StatusText;
 					break;
 				case EdoDocFlowStatus.Error:
-					container.Status = "Error";
+					container.Status = DiadocOutgoingContainerStatus.Error;
 					container.ErrorMessage = docflow.ErrorMessage ?? docflow.StatusText;
 					break;
 				case EdoDocFlowStatus.Cancelled:
-					container.Status = "Cancelled";
+					container.Status = DiadocOutgoingContainerStatus.Cancelled;
 					break;
 				case EdoDocFlowStatus.WaitingForCancellation:
-					container.Status = "WaitingForCancellation";
+					container.Status = DiadocOutgoingContainerStatus.WaitingForCancellation;
 					container.ErrorMessage = null;
 					break;
 				case EdoDocFlowStatus.NotAccepted:
-					container.Status = "NotAccepted";
+					container.Status = DiadocOutgoingContainerStatus.NotAccepted;
 					break;
 			}
 

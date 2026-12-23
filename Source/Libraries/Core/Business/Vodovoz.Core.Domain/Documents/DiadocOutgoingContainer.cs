@@ -71,7 +71,7 @@ namespace Vodovoz.Core.Domain.Documents
 		/// <summary>
 		/// Статус отправки
 		/// </summary>
-		public virtual string Status { get; set; }
+		public virtual DiadocOutgoingContainerStatus Status { get; set; } = DiadocOutgoingContainerStatus.Pending;
 
 		/// <summary>
 		/// Сообщение об ошибке

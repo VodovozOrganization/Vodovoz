@@ -146,7 +146,7 @@ namespace Edo.Diadoc.Worker.Services
 				document.Signature = signature;
 				document.MessageId = result.MessageId;
 				document.EntityId = result.Entities.FirstOrDefault()?.EntityId;
-				document.Status = "Sent";
+				document.Status = DiadocOutgoingContainerStatus.Sent;
 				document.SendTime = DateTime.Now;
 				document.ErrorMessage = null;
 				document.NextAttemptTime = null;
@@ -158,7 +158,7 @@ namespace Edo.Diadoc.Worker.Services
 				document.Attempts++;
 				if(document.Attempts >= DiadocOutgoingContainer.MaxAttempts)
 				{
-					document.Status = "Failed";
+					document.Status = DiadocOutgoingContainerStatus.Failed;
 					document.NextAttemptTime = null;
 					await _publishEndpoint.Publish(new DiadocDocumentSendingFailedEvent
 					{
@@ -169,7 +169,7 @@ namespace Edo.Diadoc.Worker.Services
 				}
 				else
 				{
-					document.Status = "Error";
+					document.Status = DiadocOutgoingContainerStatus.Error;
 					document.NextAttemptTime = DateTime.Now.AddMinutes(Math.Pow(2, document.Attempts));
 				}
 				_logger.LogError(exception, "Ошибка отправки исходящего документа {DocumentId}", document.Id);

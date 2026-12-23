@@ -90,7 +90,7 @@ namespace DiadocApi.Services
 				Version = DiadocUpdDataXmlMapper.Version,
 				Content = generated.Content,
 				Signature = signature,
-				Status = "Pending"
+				Status = DiadocOutgoingContainerStatus.Pending
 			};
 
 			await uow.SaveAsync(container, cancellationToken: cancellationToken);

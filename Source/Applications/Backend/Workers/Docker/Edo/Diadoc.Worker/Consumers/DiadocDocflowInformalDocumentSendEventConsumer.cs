@@ -59,7 +59,7 @@ namespace Edo.Diadoc.Worker.Consumers
 					Function = "Nonformalized",
 					Version = "1",
 					Content = message.Content,
-					Status = "Pending"
+					Status = DiadocOutgoingContainerStatus.Pending
 				};
 
 				await uow.SaveAsync(container, cancellationToken: context.CancellationToken);
