@@ -9,7 +9,7 @@ namespace DiadocApi.Sdk.Tests
 	public class DiadocDocflowStatusMapperTests
 	{
 		[TestCase("Success", EdoDocFlowStatus.Succeed)]
-		[TestCase("Warning", EdoDocFlowStatus.Sent)]
+		[TestCase("Warning", EdoDocFlowStatus.WaitingForSignature)]
 		[TestCase("Error", EdoDocFlowStatus.Error)]
 		[TestCase("Info", EdoDocFlowStatus.InProgress)]
 		[TestCase(null, EdoDocFlowStatus.InProgress)]
@@ -49,6 +49,8 @@ namespace DiadocApi.Sdk.Tests
 		[TestCase(EdoDocFlowStatus.WaitingForCancellation, EdoDocumentStatus.WaitingForCancellation)]
 		[TestCase(EdoDocFlowStatus.NotAccepted, EdoDocumentStatus.NotAccepted)]
 		[TestCase(EdoDocFlowStatus.CompletedWithDivergences, EdoDocumentStatus.CompletedWithDivergences)]
+		[TestCase(EdoDocFlowStatus.AmendmentRequested, EdoDocumentStatus.AmendmentRequested)]
+		[TestCase(EdoDocFlowStatus.WaitingForSignature, EdoDocumentStatus.WaitingForSignature)]
 		[TestCase(EdoDocFlowStatus.NotStarted, EdoDocumentStatus.NotStarted)]
 		[TestCase(EdoDocFlowStatus.InProgress, EdoDocumentStatus.InProgress)]
 		public void MapEdoDocumentStatus_MapsState(EdoDocFlowStatus state, EdoDocumentStatus expected)

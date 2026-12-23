@@ -45,9 +45,7 @@ namespace Edo.Diadoc.Worker.Services
 
 			if(docflow.AmendmentRequests?.Any(x => (x.AmendmentFlags & AmendmentRequestedFlag) != 0) == true)
 			{
-				// Уточнение — это не завершение с замечанием. Ближайший общий статус —
-				// завершение с расхождением; дальнейшая бизнес-реакция решается consumer'ом.
-				return EdoDocFlowStatus.CompletedWithDivergences;
+				return EdoDocFlowStatus.AmendmentRequested;
 			}
 
 			return DiadocDocflowStatusMapper.MapStatus(fallbackSeverity);
@@ -99,7 +97,7 @@ namespace Edo.Diadoc.Worker.Services
 					|| x.Status == TitleAuthorStatusV5.TitleAuthorStatusNotReadyToSign
 					|| x.Status == TitleAuthorStatusV5.TitleAuthorStatusVerifying))
 			{
-				return EdoDocFlowStatus.Sent;
+				return EdoDocFlowStatus.WaitingForSignature;
 			}
 
 			return null;
@@ -122,7 +120,7 @@ namespace Edo.Diadoc.Worker.Services
 				case ResolutionStatus.ApprovementSignatureRequested:
 				case ResolutionStatus.PrimarySignatureRequested:
 				case ResolutionStatus.ActionsRequested:
-					return EdoDocFlowStatus.Sent;
+					return EdoDocFlowStatus.WaitingForSignature;
 				default:
 					return null;
 			}

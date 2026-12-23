@@ -21,7 +21,7 @@ namespace Edo.Diadoc.Worker.Services
 				case "Warning":
 					// Для Диадока Warning означает ожидание действия (например, подписи контрагента),
 					// а не завершение с замечанием, как у Такскома.
-					return EdoDocFlowStatus.Sent;
+					return EdoDocFlowStatus.WaitingForSignature;
 				case "Error":
 					return EdoDocFlowStatus.Error;
 				default:
@@ -98,6 +98,10 @@ namespace Edo.Diadoc.Worker.Services
 					return EdoDocumentStatus.NotAccepted;
 				case EdoDocFlowStatus.CompletedWithDivergences:
 					return EdoDocumentStatus.CompletedWithDivergences;
+				case EdoDocFlowStatus.AmendmentRequested:
+					return EdoDocumentStatus.AmendmentRequested;
+				case EdoDocFlowStatus.WaitingForSignature:
+					return EdoDocumentStatus.WaitingForSignature;
 				case EdoDocFlowStatus.NotStarted:
 					return EdoDocumentStatus.NotStarted;
 				default:

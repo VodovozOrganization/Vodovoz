@@ -93,16 +93,16 @@ namespace DiadocApi.Sdk.Tests
 		}
 
 		[Test]
-		public void Resolve_AmendmentRequested_ReturnsCompletedWithDivergences()
+		public void Resolve_AmendmentRequested_ReturnsAmendmentRequested()
 		{
 			var docflow = CreateDocflow("Success");
 			docflow.AmendmentRequests.Add(new AmendmentRequestDocflowV5 { AmendmentFlags = 1 });
 
-			Assert.That(DiadocDocflowStatusResolver.Resolve(docflow, "Success"), Is.EqualTo(EdoDocFlowStatus.CompletedWithDivergences));
+			Assert.That(DiadocDocflowStatusResolver.Resolve(docflow, "Success"), Is.EqualTo(EdoDocFlowStatus.AmendmentRequested));
 		}
 
 		[TestCase("Success", EdoDocFlowStatus.Succeed)]
-		[TestCase("Warning", EdoDocFlowStatus.Sent)]
+		[TestCase("Warning", EdoDocFlowStatus.WaitingForSignature)]
 		[TestCase("Error", EdoDocFlowStatus.Error)]
 		[TestCase("Info", EdoDocFlowStatus.InProgress)]
 		public void Resolve_FallsBackToSeverity(string severity, EdoDocFlowStatus expected)
