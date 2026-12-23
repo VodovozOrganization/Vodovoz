@@ -29,6 +29,23 @@ namespace Edo.Diadoc.Worker.Services
 		}
 
 		/// <summary>
+		/// Учитывает статус аннулирования документооборота
+		/// </summary>
+		public static EdoDocFlowStatus? MapRevocationStatus(string revocationStatus)
+		{
+			switch(revocationStatus)
+			{
+				case "RevocationAccepted":
+					return EdoDocFlowStatus.Cancelled;
+				case "RevocationIsRequestedByMe":
+				case "RequestsMyRevocation":
+					return EdoDocFlowStatus.WaitingForCancellation;
+				default:
+					return null;
+			}
+		}
+
+		/// <summary>
 		/// Преобразует статус документооборота в статус исходящего документа ЭДО
 		/// </summary>
 		public static EdoDocumentStatus MapEdoDocumentStatus(EdoDocFlowStatus state)

@@ -208,21 +208,31 @@ namespace Edo.Diadoc.Worker.Services
 
 			var status = document?.Docflow?.DocflowStatus?.PrimaryStatus;
 
+			var newState = docflow.DocFlowState;
+
 			if(status != null)
 			{
 				docflow.StatusText = status.StatusText;
-				var newState = DiadocDocflowStatusMapper.MapStatus(status.Severity);
+				newState = DiadocDocflowStatusMapper.MapStatus(status.Severity);
+			}
 
-				if(docflow.DocFlowState != newState)
-				{
-					docflow.DocFlowState = newState;
-					docflow.StateChangeTime = DateTime.Now;
-				}
+			var revocationState = DiadocDocflowStatusMapper.MapRevocationStatus(
+				document?.Docflow?.Revocation?.RevocationStatus.ToString());
 
-				if(newState == EdoDocFlowStatus.Error)
-				{
-					docflow.ErrorMessage = status.StatusText;
-				}
+			if(revocationState.HasValue)
+			{
+				newState = revocationState.Value;
+			}
+
+			if(docflow.DocFlowState != newState)
+			{
+				docflow.DocFlowState = newState;
+				docflow.StateChangeTime = DateTime.Now;
+			}
+
+			if(newState == EdoDocFlowStatus.Error && status != null)
+			{
+				docflow.ErrorMessage = status.StatusText;
 			}
 
 			await uow.SaveAsync(docflow, cancellationToken: cancellationToken);
@@ -280,6 +290,10 @@ namespace Edo.Diadoc.Worker.Services
 					break;
 				case EdoDocFlowStatus.Cancelled:
 					container.Status = "Cancelled";
+					break;
+				case EdoDocFlowStatus.WaitingForCancellation:
+					container.Status = "WaitingForCancellation";
+					container.ErrorMessage = null;
 					break;
 				case EdoDocFlowStatus.NotAccepted:
 					container.Status = "NotAccepted";
