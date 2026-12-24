@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -109,9 +110,16 @@ namespace CustomerNotificationsWorker.Web
 
 			if(string.IsNullOrWhiteSpace(token))
 			{
+				if(TryExtractPhone(text, out var phone))
+				{
+					await BindByPhoneAsync(userId, peerId, phone, cancellationToken);
+
+					return;
+				}
+
 				if(IsStartCommand(text))
 				{
-					await ReplyAsync(peerId, BotReplies.StartWithoutLink, cancellationToken);
+					await ReplyAsync(peerId, BotReplies.StartWithoutLinkVk, cancellationToken);
 				}
 
 				return;
@@ -180,6 +188,38 @@ namespace CustomerNotificationsWorker.Web
 			await ReplyAsync(peerId, BotReplies.ForBindingResult(result), cancellationToken);
 		}
 
+		private async Task BindByPhoneAsync(
+			string userId,
+			string peerId,
+			string phone,
+			CancellationToken cancellationToken)
+		{
+			MessengerBindingResult result;
+
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
+			{
+				result = await _messengerBindingService.BindByPhoneAsync(
+					unitOfWork,
+					NotificationChannelKind.VkBot,
+					userId,
+					phone,
+					_options.ConsentVersion,
+					cancellationToken);
+
+				if(result == MessengerBindingResult.Bound)
+				{
+					unitOfWork.Commit();
+				}
+			}
+
+			_logger.LogInformation(
+				"ВКонтакте: привязка по номеру для {ExternalUserId} завершилась результатом {Result}",
+				userId,
+				result);
+
+			await ReplyAsync(peerId, BotReplies.ForBindingResult(result), cancellationToken);
+		}
+
 		private async Task UnbindAsync(string userId, string peerId, CancellationToken cancellationToken)
 		{
 			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
@@ -216,6 +256,38 @@ namespace CustomerNotificationsWorker.Web
 
 		private static bool IsStartCommand(string text) =>
 			text != null && text.Trim().StartsWith("/start", StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>
+		/// В сообщениях ВКонтакте нет кнопки шаринга телефона, поэтому для привязки
+		/// принимаем номер, отправленный обычным текстом
+		/// </summary>
+		private static bool TryExtractPhone(string text, out string phone)
+		{
+			phone = null;
+
+			if(string.IsNullOrWhiteSpace(text))
+			{
+				return false;
+			}
+
+			var trimmed = text.Trim();
+
+			if(trimmed.Any(c => !(char.IsDigit(c) || c == '+' || c == ' ' || c == '-' || c == '(' || c == ')')))
+			{
+				return false;
+			}
+
+			var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+
+			if(digits.Length != 10 && !(digits.Length == 11 && (digits[0] == '7' || digits[0] == '8')))
+			{
+				return false;
+			}
+
+			phone = PhoneNumberNormalizer.Normalize(trimmed);
+
+			return phone != null;
+		}
 
 		private static string ExtractTokenFromText(string text)
 		{

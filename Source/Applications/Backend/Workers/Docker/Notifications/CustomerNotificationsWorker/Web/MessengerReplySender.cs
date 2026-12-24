@@ -34,7 +34,8 @@ namespace CustomerNotificationsWorker.Web
 			NotificationChannelKind channelKind,
 			string externalUserId,
 			string text,
-			CancellationToken cancellationToken = default)
+			CancellationToken cancellationToken = default,
+			bool requestContact = false)
 		{
 			if(string.IsNullOrWhiteSpace(externalUserId) || string.IsNullOrWhiteSpace(text))
 			{
@@ -57,7 +58,7 @@ namespace CustomerNotificationsWorker.Web
 			try
 			{
 				var result = await channel.SendAsync(
-					new NotificationDeliveryMessage(0, text),
+					new NotificationDeliveryMessage(0, text, requestsContact: requestContact),
 					recipient,
 					cancellationToken);
 

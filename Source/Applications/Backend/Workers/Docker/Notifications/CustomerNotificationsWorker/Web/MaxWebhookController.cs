@@ -82,7 +82,7 @@ namespace CustomerNotificationsWorker.Web
 
 			if(string.IsNullOrWhiteSpace(token))
 			{
-				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken);
+				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken, requestContact: true);
 
 				return;
 			}
@@ -115,7 +115,7 @@ namespace CustomerNotificationsWorker.Web
 
 			if(IsStartCommand(text))
 			{
-				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken);
+				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken, requestContact: true);
 
 				return;
 			}
@@ -221,8 +221,17 @@ namespace CustomerNotificationsWorker.Web
 			await ReplyAsync(userId, BotReplies.Unsubscribed, cancellationToken);
 		}
 
-		private Task ReplyAsync(string userId, string text, CancellationToken cancellationToken) =>
-			_replySender.SendAsync(NotificationChannelKind.MaxBot, userId, text, cancellationToken);
+		private Task ReplyAsync(
+			string userId,
+			string text,
+			CancellationToken cancellationToken,
+			bool requestContact = false) =>
+			_replySender.SendAsync(
+				NotificationChannelKind.MaxBot,
+				userId,
+				text,
+				cancellationToken,
+				requestContact);
 
 		private bool IsSecretValid()
 		{

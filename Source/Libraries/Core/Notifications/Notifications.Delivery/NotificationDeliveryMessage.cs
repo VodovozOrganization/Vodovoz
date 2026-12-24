@@ -14,11 +14,15 @@ namespace Notifications.Delivery
 		/// <param name="text">Текст сообщения</param>
 		/// <param name="expiredTime">Время, после которого отправка не актуальна</param>
 		/// <param name="messageType">Тип сообщения, определяющий каскад каналов</param>
+		/// <param name="requestsContact">
+		/// Для ботов: показать получателю кнопку запроса контакта (телефона)
+		/// </param>
 		public NotificationDeliveryMessage(
 			int notificationId,
 			string text,
 			DateTime? expiredTime = null,
-			NotificationMessageType messageType = NotificationMessageType.Notification)
+			NotificationMessageType messageType = NotificationMessageType.Notification,
+			bool requestsContact = false)
 		{
 			if(string.IsNullOrWhiteSpace(text))
 			{
@@ -29,6 +33,7 @@ namespace Notifications.Delivery
 			Text = text;
 			ExpiredTime = expiredTime;
 			MessageType = messageType;
+			RequestsContact = requestsContact;
 		}
 
 		/// <summary>
@@ -50,6 +55,12 @@ namespace Notifications.Delivery
 		/// Тип сообщения, определяющий каскад каналов
 		/// </summary>
 		public NotificationMessageType MessageType { get; }
+
+		/// <summary>
+		/// Нужно ли показать получателю кнопку запроса контакта (телефона).
+		/// Используется только каналами-ботами, которые такую кнопку поддерживают
+		/// </summary>
+		public bool RequestsContact { get; }
 
 		/// <summary>
 		/// Проверяет, что сообщение ещё актуально на указанное время

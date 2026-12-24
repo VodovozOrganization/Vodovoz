@@ -19,6 +19,9 @@ namespace CustomerNotificationsWorker.Web
 		public const string StartWithoutLink =
 			"Здравствуйте! Чтобы подключить уведомления, нажмите «Поделиться номером» или откройте ссылку из SMS.";
 
+		public const string StartWithoutLinkVk =
+			"Здравствуйте! Чтобы подключить уведомления, отправьте свой номер телефона сообщением, например +7 999 123-45-67.";
+
 		public const string StartWithBrokenLink =
 			"Не получилось подключить уведомления: ссылка недействительна или уже использована.";
 

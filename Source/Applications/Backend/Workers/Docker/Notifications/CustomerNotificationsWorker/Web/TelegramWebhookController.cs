@@ -80,7 +80,7 @@ namespace CustomerNotificationsWorker.Web
 
 				if(string.IsNullOrWhiteSpace(token))
 				{
-					await ReplyAsync(chatId, BotReplies.StartWithoutLink, cancellationToken);
+					await ReplyAsync(chatId, BotReplies.StartWithoutLink, cancellationToken, requestContact: true);
 				}
 				else
 				{
@@ -174,8 +174,17 @@ namespace CustomerNotificationsWorker.Web
 			await ReplyAsync(chatId, BotReplies.Unsubscribed, cancellationToken);
 		}
 
-		private Task ReplyAsync(string chatId, string text, CancellationToken cancellationToken) =>
-			_replySender.SendAsync(NotificationChannelKind.TelegramBot, chatId, text, cancellationToken);
+		private Task ReplyAsync(
+			string chatId,
+			string text,
+			CancellationToken cancellationToken,
+			bool requestContact = false) =>
+			_replySender.SendAsync(
+				NotificationChannelKind.TelegramBot,
+				chatId,
+				text,
+				cancellationToken,
+				requestContact);
 
 		private static bool IsStopCommand(string text) =>
 			text != null && text.Trim().StartsWith("/stop", StringComparison.OrdinalIgnoreCase);

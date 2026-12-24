@@ -81,7 +81,10 @@ namespace Notifications.Delivery.Telegram
 				{
 					ChatId = chatId,
 					Text = Truncate(message.Text),
-					ParseMode = string.IsNullOrWhiteSpace(_options.ParseMode) ? null : _options.ParseMode
+					ParseMode = string.IsNullOrWhiteSpace(_options.ParseMode) ? null : _options.ParseMode,
+					ReplyMarkup = message.RequestsContact
+						? TelegramReplyMarkup.CreateContactRequest()
+						: null
 				},
 				_jsonOptions);
 
@@ -241,6 +244,49 @@ namespace Notifications.Delivery.Telegram
 			[JsonPropertyName("parse_mode")]
 			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 			public string ParseMode { get; set; }
+
+			[JsonPropertyName("reply_markup")]
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public TelegramReplyMarkup ReplyMarkup { get; set; }
+		}
+
+		private sealed class TelegramReplyMarkup
+		{
+			[JsonPropertyName("keyboard")]
+			public TelegramKeyboardButton[][] Keyboard { get; set; }
+
+			[JsonPropertyName("resize_keyboard")]
+			public bool ResizeKeyboard { get; set; }
+
+			[JsonPropertyName("one_time_keyboard")]
+			public bool OneTimeKeyboard { get; set; }
+
+			public static TelegramReplyMarkup CreateContactRequest() =>
+				new TelegramReplyMarkup
+				{
+					Keyboard = new[]
+					{
+						new[]
+						{
+							new TelegramKeyboardButton
+							{
+								Text = "Поделиться номером",
+								RequestContact = true
+							}
+						}
+					},
+					ResizeKeyboard = true,
+					OneTimeKeyboard = true
+				};
+		}
+
+		private sealed class TelegramKeyboardButton
+		{
+			[JsonPropertyName("text")]
+			public string Text { get; set; }
+
+			[JsonPropertyName("request_contact")]
+			public bool RequestContact { get; set; }
 		}
 	}
 }

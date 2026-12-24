@@ -150,5 +150,19 @@ namespace Notifications.Delivery.Tests
 
 			Assert.DoesNotContain(new string('я', TelegramBotNotificationChannel.MaxTextLength + 1), handler.LastRequestBody);
 		}
+
+		[Fact]
+		public async Task SendAsync_RequestsContact_AddsContactKeyboard()
+		{
+			var handler = new StubHttpMessageHandler(_ => JsonResponse(HttpStatusCode.OK, "{\"ok\":true}"));
+			var channel = CreateChannel(handler);
+
+			await channel.SendAsync(
+				new NotificationDeliveryMessage(1, "текст", requestsContact: true),
+				RecipientWithTelegramAccount());
+
+			Assert.Contains("\"reply_markup\":", handler.LastRequestBody);
+			Assert.Contains("\"request_contact\":true", handler.LastRequestBody);
+		}
 	}
 }

@@ -16,6 +16,7 @@ namespace CustomerNotificationsWorker.Web
 			NotificationChannelKind channelKind,
 			string externalUserId,
 			string text,
-			CancellationToken cancellationToken = default);
+			CancellationToken cancellationToken = default,
+			bool requestContact = false);
 	}
 }

@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,7 +31,8 @@ namespace Notifications.Delivery.Max
 		private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
 		{
 			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-			Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+			Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
+			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 		};
 
 		private readonly HttpClient _httpClient;
@@ -74,7 +77,17 @@ namespace Notifications.Delivery.Max
 			var requestUri = $"{_options.BaseUrl.TrimEnd('/')}/messages?user_id={Uri.EscapeDataString(userId)}";
 
 			var payload = JsonSerializer.Serialize(
-				new MaxSendMessagePayload { Text = Truncate(message.Text), Format = "markdown" },
+				new MaxSendMessagePayload
+				{
+					Text = Truncate(message.Text),
+					Format = "markdown",
+					Attachments = message.RequestsContact
+						? new List<MaxAttachment>
+						{
+							MaxAttachment.CreateContactRequest()
+						}
+						: null
+				},
 				_jsonOptions);
 
 			using(var request = new HttpRequestMessage(HttpMethod.Post, requestUri))
@@ -218,6 +231,47 @@ namespace Notifications.Delivery.Max
 			public string Text { get; set; }
 
 			public string Format { get; set; }
+
+			public List<MaxAttachment> Attachments { get; set; }
+		}
+
+		private sealed class MaxAttachment
+		{
+			public string Type { get; set; }
+
+			public MaxInlineKeyboardPayload Payload { get; set; }
+
+			public static MaxAttachment CreateContactRequest() =>
+				new MaxAttachment
+				{
+					Type = "inline_keyboard",
+					Payload = new MaxInlineKeyboardPayload
+					{
+						Buttons = new[]
+						{
+							new[]
+							{
+								new MaxKeyboardButton
+								{
+									Type = "request_contact",
+									Text = "Поделиться номером"
+								}
+							}
+						}
+					}
+				};
+		}
+
+		private sealed class MaxInlineKeyboardPayload
+		{
+			public MaxKeyboardButton[][] Buttons { get; set; }
+		}
+
+		private sealed class MaxKeyboardButton
+		{
+			public string Type { get; set; }
+
+			public string Text { get; set; }
 		}
 	}
 }

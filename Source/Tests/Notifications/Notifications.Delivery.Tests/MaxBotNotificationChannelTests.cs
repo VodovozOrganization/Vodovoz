@@ -168,5 +168,19 @@ namespace Notifications.Delivery.Tests
 
 			Assert.Equal(NotificationDeliveryStatus.Failed, result.Status);
 		}
+
+		[Fact]
+		public async Task SendAsync_RequestsContact_AddsInlineKeyboardAttachment()
+		{
+			var handler = new StubHttpMessageHandler(_ => JsonResponse(HttpStatusCode.OK, "{}"));
+			var channel = CreateChannel(handler);
+
+			await channel.SendAsync(
+				new NotificationDeliveryMessage(1, "текст", requestsContact: true),
+				RecipientWithMaxAccount());
+
+			Assert.Contains("\"type\":\"inline_keyboard\"", handler.LastRequestBody);
+			Assert.Contains("\"type\":\"request_contact\"", handler.LastRequestBody);
+		}
 	}
 }
