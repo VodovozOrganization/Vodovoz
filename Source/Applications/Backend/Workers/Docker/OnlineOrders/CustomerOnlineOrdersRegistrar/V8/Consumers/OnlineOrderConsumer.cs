@@ -23,6 +23,7 @@ using CustomerOnlineOrdersRegistrar.V8.Factories;
 using MySqlConnector;
 using QS.Utilities.Debug;
 using Vodovoz.Services.Logistics;
+using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Factories;
 
 namespace CustomerOnlineOrdersRegistrar.V8.Consumers
@@ -306,6 +307,10 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 		{
 			var lines = new List<MindboxLoyaltyOrderLine>();
 			var lineNumber = 0;
+			var lineStatus = onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
+				&& onlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
+					? "WaitingForPayment"
+					: "Created";
 
 			foreach(var item in onlineOrder.OnlineOrderItems.Where(item => !IsDeliveryItem(item.NomenclatureId)).OrderBy(item => item.Id))
 			{
@@ -343,13 +348,50 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					{
 						Ids = new MindboxLoyaltyOrderLineStatusIds
 						{
-							ExternalId = onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
-								&& onlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
-									? "WaitingForPayment"
-									: "Created"
+							ExternalId = lineStatus
 						}
 					}
 				});
+			}
+
+			if(onlineOrder is OnlineOrderV2 onlineOrderV2)
+			{
+				foreach(var promoSet in onlineOrderV2.PromoSets.OrderBy(promoSet => promoSet.Id))
+				{
+					var product = promoSet.PromoSet is null
+						? null
+						: MindboxItemIdBuilder.Build(promoSet.PromoSet);
+
+					if(product is null)
+					{
+						continue;
+					}
+
+					lineNumber++;
+
+					lines.Add(new MindboxLoyaltyOrderLine
+					{
+						LineId = promoSet.Id.ToString(),
+						LineNumber = lineNumber,
+						Product = new MindboxProduct
+						{
+							Ids = new Dictionary<string, string>(StringComparer.Ordinal)
+							{
+								[_mindboxSettings.BonusItemIdName] = product
+							}
+						},
+						Quantity = promoSet.Count,
+						QuantityType = "int",
+						BasePricePerItem = promoSet.Price,
+						Status = new MindboxLoyaltyOrderLineStatus
+						{
+							Ids = new MindboxLoyaltyOrderLineStatusIds
+							{
+								ExternalId = lineStatus
+							}
+						}
+					});
+				}
 			}
 
 			var deliveryCost = onlineOrder.OnlineOrderItems
@@ -375,7 +417,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				{
 					Ids = MindboxIdentifierBuilder.BuildOrderIds(_mindboxSettings, onlineOrder.Id),
 					DeliveryCost = deliveryCost,
-					TotalPrice = onlineOrder.OnlineOrderItems.Sum(item => item.CurrentSum),
+					TotalPrice = onlineOrder.OnlineOrderSum,
 					BonusPoints = new List<MindboxAuthorizedCartBonusPoint>
 					{
 						new()

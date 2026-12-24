@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
   <Description></Description>
   <Author></Author>
@@ -1852,10 +1852,26 @@ SELECT
     route_list_addresses.status AS Status,
     #orders.bottles_return AS EmptyBottles,
     route_list_addresses.bottles_returned AS EmptyBottles,
-    route_list_addresses.total_cash AS Total,
+    IF(route_list_addresses.status = 'Completed' AND orders.payment_type = 'Cash',
+       (
+           SELECT IFNULL(SUM(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money
+               - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)), 0)
+           FROM order_items oi
+           WHERE oi.order_id = orders.id
+       )
+       - (
+           SELECT IFNULL(SUM(ROUND(IFNULL(odi.actual_count, odi.count) * odi.deposit_sum, 2)), 0)
+           FROM order_deposit_items odi
+           WHERE odi.order_id = orders.id
+       )
+       + route_list_addresses.deposits_collected
+       + route_list_addresses.equipment_deposits_collected
+       + route_list_addresses.extra_cash,
+       route_list_addresses.total_cash) AS Total,
     IF(orders.payment_type = 'Terminal' AND route_list_addresses.status != 'Transfered',
        (
-           SELECT SUM(IFNULL(actual_count, count) * price - discount_money)
+           SELECT SUM(ROUND(IFNULL(actual_count, count) * price - discount_money
+               - IFNULL(bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2))
            FROM order_items
            WHERE order_id = orders.id),
        0) as terminals_sum,

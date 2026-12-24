@@ -293,6 +293,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			foreach(var onlineOrderItemGroup in onlineOrderPromoSets)
 			{
 				var promoSet = onlineOrderItemGroup.First().PromoSet;
+				var existingOrderItems = order.OrderItems.ToList();
 				
 				if(promoSet.PromotionalSetForNewClients && addedPromoSetsForNewClients.Any())
 				{
@@ -336,6 +337,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 						break;
 					}
 				}
+
+				foreach(var onlineOrderItem in onlineOrderItemGroup)
+				{
+					ApplyBonusesWrittenOff(order, onlineOrderItem, existingOrderItems);
+				}
 			}
 		}
 		
@@ -346,6 +352,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			foreach(var onlineOrderPromoSet in onlineOrderPromoSets)
 			{
 				var promoSet = onlineOrderPromoSet.PromoSet;
+				var existingOrderItems = order.OrderItems.ToList();
 				
 				if(promoSet.PromotionalSetForNewClients && addedPromoSetsForNewClients.Any())
 				{
@@ -376,6 +383,46 @@ namespace Vodovoz.Core.Application.Orders.Services
 						break;
 					}
 				}
+
+				ApplyPromoSetBonuses(order, existingOrderItems, onlineOrderPromoSet.BonusesWrittenOff);
+			}
+		}
+
+		private static void ApplyPromoSetBonuses(
+			Order order,
+			IReadOnlyCollection<OrderItem> existingOrderItems,
+			int bonusesWrittenOff)
+		{
+			if(bonusesWrittenOff <= 0)
+			{
+				return;
+			}
+
+			var addedOrderItems = order.OrderItems
+				.Where(orderItem => !existingOrderItems.Contains(orderItem))
+				.ToList();
+
+			if(addedOrderItems.Count == 0)
+			{
+				return;
+			}
+
+			var weights = addedOrderItems.ToDictionary(orderItem => orderItem, orderItem => orderItem.ActualSum);
+			var totalWeight = weights.Values.Sum();
+			var remaining = bonusesWrittenOff;
+
+			for(var i = 0; i < addedOrderItems.Count; i++)
+			{
+				var orderItem = addedOrderItems[i];
+				var bonus = i == addedOrderItems.Count - 1
+					? remaining
+					: totalWeight > 0
+						? (int)Math.Round(bonusesWrittenOff * weights[orderItem] / totalWeight, MidpointRounding.AwayFromZero)
+						: 0;
+
+				bonus = Math.Min(bonus, remaining);
+				orderItem.BonusesWrittenOff = bonus;
+				remaining -= bonus;
 			}
 		}
 		

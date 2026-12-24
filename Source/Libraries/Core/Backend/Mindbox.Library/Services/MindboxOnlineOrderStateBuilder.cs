@@ -8,6 +8,7 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 using Vodovoz.Settings.Nomenclature;
+using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Converters;
 using VodovozBusiness.Extensions;
 
@@ -110,6 +111,32 @@ namespace Mindbox.Library.Services
 				bonusesWrittenOff += item.BonusesWrittenOff;
 			}
 
+			if(onlineOrder is OnlineOrderV2 onlineOrderV2)
+			{
+				foreach(var promoSet in onlineOrderV2.PromoSets.OrderBy(promoSet => promoSet.Id))
+				{
+					if(promoSet.PromoSet is null)
+					{
+						continue;
+					}
+
+					lineNumber++;
+
+					lines.Add(new MindboxOnlineOrderStateLine
+					{
+						LineId = promoSet.Id.ToString(),
+						LineNumber = lineNumber,
+						ProductId = MindboxItemIdBuilder.Build(promoSet.PromoSet),
+						Quantity = promoSet.Count,
+						BasePricePerItem = promoSet.Price,
+						BonusesWrittenOff = promoSet.BonusesWrittenOff,
+						Status = status
+					});
+
+					bonusesWrittenOff += promoSet.BonusesWrittenOff;
+				}
+			}
+
 			return new MindboxOnlineOrderState
 			{
 				OnlineOrderId = onlineOrder.Id,
@@ -117,8 +144,7 @@ namespace Mindbox.Library.Services
 				DeliveryCost = onlineOrder.OnlineOrderItems
 					.Where(item => IsDeliveryItem(item.NomenclatureId))
 					.Sum(item => item.CurrentSum),
-				TotalPrice = onlineOrder.OnlineOrderItems
-					.Sum(item => item.CurrentSum + item.BonusesWrittenOff),
+				TotalPrice = onlineOrder.OnlineOrderSum + onlineOrder.BonusesWrittenOff,
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
