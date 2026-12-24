@@ -118,6 +118,8 @@ using static Vodovoz.ViewModels.Cash.Reports.CashFlowAnalysisViewModel;
 using IErrorReporter = Vodovoz.Tools.IErrorReporter;
 using IWarehousePermissionService = Vodovoz.Infrastructure.Services.IWarehousePermissionService;
 using Vodovoz.Application.TrueMark;
+using Vodovoz.Factories;
+using VodovozBusiness.Factories;
 using VodovozBusiness.Models.TrueMark;
 
 namespace Vodovoz
@@ -348,6 +350,9 @@ namespace Vodovoz
 					builder.RegisterType<IncludeExcludeSalesFilterFactory>().As<IIncludeExcludeSalesFilterFactory>().InstancePerLifetimeScope();
 					builder.RegisterType<LeftRightListViewModelFactory>().As<ILeftRightListViewModelFactory>().InstancePerLifetimeScope();
 					builder.RegisterType<PacsViewModelOpener>().As<IPacsViewModelOpener>().InstancePerLifetimeScope();
+					builder.RegisterType<ScopeFromRootFactory>()
+						.As<IScopeFromRootFactory>()
+						.SingleInstance();
 
 					#endregion
 
