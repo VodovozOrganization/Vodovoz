@@ -57,6 +57,7 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 		private DateTime? _startDate = DateTime.Now.AddMonths(-1);
 		private DateTime? _endDate = DateTime.Now;
 		private Organization _organization;
+		private ILifetimeScope _lifetimeScope;
 		
 		public Action<string> OpenCounterpartyJournal;
 
@@ -81,11 +82,7 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 			IOrganizationSettings organizationSettings)
 			: base(uowBuilder, uowFactory, commonServices)
 		{
-			if(lifetimeScope == null)
-			{
-				throw new ArgumentNullException(nameof(lifetimeScope));
-			}
-
+			_lifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
 			_commonMessages = commonMessages ?? throw new ArgumentNullException(nameof(commonMessages));
 			_rdlPreviewOpener = rdlPreviewOpener ?? throw new ArgumentNullException(nameof(rdlPreviewOpener));
 			_edoContainerRepository = edoContainerRepository ?? throw new ArgumentNullException(nameof(edoContainerRepository));
@@ -96,7 +93,7 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 			_organizationSettings = organizationSettings;
 			CounterpartyAutocompleteSelectorFactory =
 				(counterpartyJournalFactory ?? throw new ArgumentNullException(nameof(counterpartyJournalFactory)))
-				.CreateCounterpartyAutocompleteSelectorFactory(lifetimeScope);
+				.CreateCounterpartyAutocompleteSelectorFactory(_lifetimeScope);
 			
 			OrganizationViewModel = organizationViewModelEEVMBuilder
 				.SetUnitOfWork(UoW)
@@ -386,12 +383,6 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 			return base.Save(close);
 		}
 
-		public override void Dispose()
-		{
-			OrganizationViewModel.PropertyChanged -= OnOrganizationViewModelPropertyChanged;
-			base.Dispose();
-		}
-		
 		private void InitializeCommands()
 		{
 			CancelCommand = new DelegateCommand(
@@ -422,6 +413,19 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 					}
 				},
 				() => true);
+		}
+
+		public override void Dispose()
+		{
+			OrganizationViewModel.PropertyChanged -= OnOrganizationViewModelPropertyChanged;
+			
+			if(_lifetimeScope != null)
+			{
+				_lifetimeScope.Dispose();
+				_lifetimeScope = null;
+			}
+			
+			base.Dispose();
 		}
 	}
 }
