@@ -241,7 +241,7 @@ namespace Vodovoz.Views.Orders
 
 		private void AddBonusesSummary()
 		{
-			lblSum.Text = (ViewModel.Entity.OnlineOrderSum - ViewModel.Entity.BonusesWrittenOff).ToString("N2");
+			lblSum.Text = ViewModel.Entity.OnlineOrderSum.ToString("N2");
 
 			var bonusesToEarn = new yLabel
 			{

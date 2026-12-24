@@ -243,8 +243,8 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				DeliveryDate = onlineOrder.DeliveryDate,
 				IsFastDelivery = onlineOrder.IsFastDelivery,
 				IsSelfDelivery = onlineOrder.IsSelfDelivery,
-				OrderSum = onlineOrder.OnlineOrderSum - onlineOrder.BonusesWrittenOff,
-				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum,
+				OrderSum = onlineOrder.OnlineOrderSum,
+				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum + onlineOrder.BonusesWrittenOff,
 				OrderStatus = _externalOrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus),
 				OnlinePaymentSource = onlineOrder.OnlinePaymentSource,
 				OnlinePaymentType = onlineOrder.OnlineOrderPaymentType

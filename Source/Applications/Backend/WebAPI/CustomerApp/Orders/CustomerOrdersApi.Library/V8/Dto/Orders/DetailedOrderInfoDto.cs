@@ -10,7 +10,7 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 	public class DetailedOrderInfoDto : ActiveOrderDto
 	{
 		/// <summary>
-		/// Сумма заказа до списания бонусов
+		/// Сумма заказа до списания бонусов (включая доставку)
 		/// </summary>
 		public decimal OrderSumBeforeBonuses { get; set; }
 

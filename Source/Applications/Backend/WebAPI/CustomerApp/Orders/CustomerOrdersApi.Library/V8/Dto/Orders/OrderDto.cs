@@ -51,7 +51,7 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		public string DeliverySchedule { get; set; }
 
 		/// <summary>
-		/// Сумма заказа
+		/// Сумма заказа к оплате с учётом списанных бонусов (включая доставку)
 		/// </summary>
 		public decimal OrderSum { get; set; }
 

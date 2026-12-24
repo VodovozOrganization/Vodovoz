@@ -33,7 +33,7 @@ namespace Vodovoz.Core.Data.Sale
 		/// </summary>
 		public decimal? PriceWithoutBonuses { get; set; }
 		/// <summary>
-		/// Сумма со скидкой
+		/// Сумма позиции с учётом скидок и списанных бонусов
 		/// </summary>
 		public decimal CurrentSum { get; set; }
 		/// <summary>

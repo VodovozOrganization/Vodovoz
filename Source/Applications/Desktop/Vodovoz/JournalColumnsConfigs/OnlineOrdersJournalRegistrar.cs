@@ -42,7 +42,7 @@ namespace Vodovoz.JournalColumnsConfigs
 					.WrapWidth(500)
 				.AddColumn("Сумма").AddTextRenderer(node =>
 						node.OnlineOrderSum.HasValue
-							? CurrencyWorks.GetShortCurrencyString(node.OnlineOrderSum.Value - (node.BonusesWrittenOff ?? 0))
+							? CurrencyWorks.GetShortCurrencyString(node.OnlineOrderSum.Value)
 							: string.Empty)
 				.AddColumn("Источник").AddTextRenderer(node => node.Source.GetEnumDisplayName(false))
 				.AddColumn("Услуги\nСЦ").AddTextRenderer(node => node.HasService.ConvertToYesOrEmpty())

@@ -117,7 +117,7 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		int? BottlesReturn { get; set; }
 
 		/// <summary>
-		/// Сумма онлайн заказа
+		/// Итоговая сумма онлайн-заказа к оплате с учётом списанных бонусов
 		/// </summary>
 		decimal OrderSum { get; set; }
 
