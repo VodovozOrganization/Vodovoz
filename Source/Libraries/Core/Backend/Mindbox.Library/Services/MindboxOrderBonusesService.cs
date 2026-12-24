@@ -144,13 +144,31 @@ namespace Mindbox.Library.Services
 				onlineOrder.Id, result.HttpStatusCode, response.Status, response.Order.ProcessingStatus,
 				writtenOff, earned, result.ErrorId, result.DurationMs);
 
+			var totalPrice = response.Order.TotalPrice;
+
+			if(totalPrice.HasValue
+				&& response.Order.DeliveryCost > 0
+				&& response.Order.Lines != null)
+			{
+				var linesTotal = response.Order.Lines.Sum(line => line.PriceOfLine ?? 0);
+				var deliveryCost = response.Order.DeliveryCost.Value;
+
+				// totalPrice из GetOrderInfo уже включает deliveryCost.
+				// Если Mindbox вернул totalPrice без доставки, добавляем её.
+				if(linesTotal > 0 && totalPrice.Value < linesTotal + deliveryCost - 0.01m)
+				{
+					totalPrice += deliveryCost;
+				}
+			}
+
 			return new MindboxOrderBonuses
 			{
 				IsAvailable = true,
 				WrittenOff = writtenOff,
 				Earned = earned,
 				EarnStatus = earnStatus,
-				TotalPrice = response.Order.TotalPrice
+				TotalPrice = totalPrice,
+				DeliveryCost = response.Order.DeliveryCost
 			};
 		}
 

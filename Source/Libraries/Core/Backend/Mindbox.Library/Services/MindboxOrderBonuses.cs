@@ -10,6 +10,7 @@ namespace Mindbox.Library.Services
 		public int? Earned { get; set; }
 		public MindboxOrderBonusesEarnStatus? EarnStatus { get; set; }
 		public decimal? TotalPrice { get; set; }
+		public decimal? DeliveryCost { get; set; }
 
 		public static MindboxOrderBonuses Unavailable()
 		{

@@ -14,6 +14,9 @@ namespace Mindbox.Library.Contracts
 		[JsonPropertyName("quantity")]
 		public decimal Quantity { get; set; }
 
+		[JsonPropertyName("priceOfLine")]
+		public decimal? PriceOfLine { get; set; }
+
 		[JsonPropertyName("status")]
 		public MindboxGetOrderInfoLineStatus Status { get; set; }
 
