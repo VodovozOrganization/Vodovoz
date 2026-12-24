@@ -2,6 +2,7 @@
 using DateTimeHelpers;
 using Email.Infrastructure.Factories;
 using Email.Infrastructure.Generators;
+using EmailDebtNotificationWorker.Services.Common;
 using EmailDebtNotificationWorker.Services.Common.Generators;
 using EmailDebtNotificationWorker.Services.Common.Selectors;
 using MassTransit;
@@ -18,6 +19,7 @@ using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories;
 using Vodovoz.EntityRepositories.Orders;
+using Vodovoz.EntityRepositories.Payments;
 using Vodovoz.Settings.Counterparty;
 using Vodovoz.Settings.Organizations;
 using VodovozOrder = Vodovoz.Domain.Orders.Order;
@@ -33,6 +35,7 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 		private readonly ILogger<ChainStoreDelayLettersService> _logger;
 		private readonly IUnitOfWorkFactory _uowFactory;
 		private readonly IOrderRepository _orderRepository;
+		private readonly IPaymentItemsRepository _paymentItemsRepository;
 		private readonly IEmailRepository _emailRepository;
 		private readonly IGenericRepository<ChainStoreDelayLetter> _letterRepository;
 		private readonly ICounterpartySettings _counterpartySettings;
@@ -43,12 +46,14 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 		private readonly IEmailBodyGenerator _emailBodyGenerator;
 		private readonly IEmailLinkGenerator _emailLinkGenerator;
 		private readonly IEmailMessageFactory _emailMessageFactory;
+		private readonly DebtPaymentRedirectionService _debtPaymentRedirectionService;
 		private readonly IBus _bus;
 
 		public ChainStoreDelayLettersService(
 			ILogger<ChainStoreDelayLettersService> logger,
 			IUnitOfWorkFactory uowFactory,
 			IOrderRepository orderRepository,
+			IPaymentItemsRepository paymentItemsRepository,
 			IEmailRepository emailRepository,
 			IGenericRepository<ChainStoreDelayLetter> letterRepository,
 			ICounterpartySettings counterpartySettings,
@@ -59,11 +64,13 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 			IEmailBodyGenerator emailBodyGenerator,
 			IEmailLinkGenerator emailLinkGenerator,
 			IEmailMessageFactory emailMessageFactory,
+			DebtPaymentRedirectionService debtPaymentRedirectionService,
 			IBus bus)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
+			_paymentItemsRepository = paymentItemsRepository ?? throw new ArgumentNullException(nameof(paymentItemsRepository));
 			_emailRepository = emailRepository ?? throw new ArgumentNullException(nameof(emailRepository));
 			_letterRepository = letterRepository ?? throw new ArgumentNullException(nameof(letterRepository));
 			_counterpartySettings = counterpartySettings ?? throw new ArgumentNullException(nameof(counterpartySettings));
@@ -76,6 +83,8 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 			_emailBodyGenerator = emailBodyGenerator ?? throw new ArgumentNullException(nameof(emailBodyGenerator));
 			_emailLinkGenerator = emailLinkGenerator ?? throw new ArgumentNullException(nameof(emailLinkGenerator));
 			_emailMessageFactory = emailMessageFactory ?? throw new ArgumentNullException(nameof(emailMessageFactory));
+			_debtPaymentRedirectionService = debtPaymentRedirectionService
+				?? throw new ArgumentNullException(nameof(debtPaymentRedirectionService));
 			_bus = bus ?? throw new ArgumentNullException(nameof(bus));
 		}
 
@@ -85,6 +94,7 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 			var moscowNow = DateTime.UtcNow.ToMoscowDateTime();
 			var today = moscowNow.Date;
 			var daysBeforePaymentDate = _chainStoreDelayLettersSettings.DaysBeforePaymentDate;
+			var isAquaLineActive = _debtPaymentRedirectionService.IsAquaLineActive();
 
 			using(var uow = _uowFactory.CreateWithoutRoot($"Сервис {nameof(ChainStoreDelayLettersService)}. Отбор заказов"))
 			{
@@ -95,6 +105,19 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 					_counterpartySettings.CounterpartyFromTenderId,
 					_organizationSettings.VodovozOrganizationId,
 					cancellationToken);
+
+				if(isAquaLineActive)
+				{
+					var aquaLineOrders = await _orderRepository.GetChainStoreDelayOrdersAsync(
+						uow,
+						today,
+						daysBeforePaymentDate,
+						_counterpartySettings.CounterpartyFromTenderId,
+						_organizationSettings.AquaLineOrganizationId,
+						cancellationToken);
+
+					orders = orders.Concat(aquaLineOrders).ToList();
+				}
 
 				var expiredLetters = _letterRepository
 					.Get(uow, x => x.Status == ChainStoreDelayLetterStatus.SendRequired && x.EstimatedPaymentDate <= today)
@@ -320,6 +343,8 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 					return;
 				}
 
+				var isPaymentRedirected = _debtPaymentRedirectionService.IsPaymentRedirected(organization.Id);
+
 				var attachments = _emailAttachmentsCreateService
 					.CreateOrdersBillsAttachments(client.Id, organization.Id, new[] { order.Id })
 					.ToList();
@@ -331,6 +356,19 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 					organization.Id,
 					new DateTime(deliveryYear, 1, 1),
 					today));
+
+				if(isPaymentRedirected)
+				{
+					var allocatedSum = await _paymentItemsRepository.GetAllocatedSumForOrderAsync(uow, order.Id, cancellationToken);
+
+					attachments.AddRange(await _debtPaymentRedirectionService.CreateNoticeAttachmentsAsync(
+						uow,
+						client,
+						new[] { order.Id },
+						order.OrderPositiveSum - allocatedSum,
+						useSpecialContract: true,
+						cancellationToken));
+				}
 
 				var contractNumber = GetLetterContractNumber(client, contract);
 				var subject = string.Format(_emailSubjectFormat, contractNumber);
@@ -358,7 +396,8 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 					letter.EstimatedPaymentDate,
 					_chainStoreDelayLettersSettings.ContactPhone,
 					organization.EmailForChainStoreNotifications,
-					_emailLinkGenerator.GetUnsubscribeLink(storedEmail.Guid.Value));
+					_emailLinkGenerator.GetUnsubscribeLink(storedEmail.Guid.Value),
+					isPaymentRedirected);
 
 				message = _emailMessageFactory.CreateSendEmailMessage(
 					uow,
