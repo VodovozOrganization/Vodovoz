@@ -2,6 +2,7 @@
 using Email.Infrastructure.Factories;
 using Email.Infrastructure.Generators;
 using EmailDebtNotificationWorker.Options;
+using EmailDebtNotificationWorker.Services.Common;
 using EmailDebtNotificationWorker.Services.Common.Generators;
 using EmailDebtNotificationWorker.Services.Common.Selectors;
 using MassTransit;
@@ -20,6 +21,7 @@ using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.EntityRepositories;
 using Vodovoz.EntityRepositories.Orders;
+using Vodovoz.Settings.Organizations;
 using VodovozBusiness.EntityRepositories.Nodes;
 using EmailAttachment = Mailjet.Api.Abstractions.EmailAttachment;
 
@@ -41,6 +43,8 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 		private readonly IPublishEndpoint _publishEndpoint;
 		private readonly IOptionsMonitor<EmailClaimLettersOptions> _emailClaimLettersOptions;
 		private readonly IClaimLetterBillWithoutShipmentService _claimLetterBillWithoutShipmentService;
+		private readonly DebtPaymentRedirectionService _debtPaymentRedirectionService;
+		private readonly IOrganizationSettings _organizationSettings;
 
 		private readonly RevenueStatus[] _excludeCounterpartyRevenueStatuses = new[]
 		{
@@ -62,7 +66,9 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			IEmailMessageFactory emailMessageFactory,
 			IPublishEndpoint publishEndpoint,
 			IOptionsMonitor<EmailClaimLettersOptions> emailClaimLettersOptions,
-			IClaimLetterBillWithoutShipmentService claimLetterBillWithoutShipmentService)
+			IClaimLetterBillWithoutShipmentService claimLetterBillWithoutShipmentService,
+			DebtPaymentRedirectionService debtPaymentRedirectionService,
+			IOrganizationSettings organizationSettings)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -76,6 +82,8 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			_publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 			_emailClaimLettersOptions = emailClaimLettersOptions ?? throw new ArgumentNullException(nameof(emailClaimLettersOptions));
 			_claimLetterBillWithoutShipmentService = claimLetterBillWithoutShipmentService ?? throw new ArgumentNullException(nameof(claimLetterBillWithoutShipmentService));
+			_debtPaymentRedirectionService = debtPaymentRedirectionService ?? throw new ArgumentNullException(nameof(debtPaymentRedirectionService));
+			_organizationSettings = organizationSettings ?? throw new ArgumentNullException(nameof(organizationSettings));
 		}
 
 		public async Task SendClaimLetters(CancellationToken cancellationToken)
@@ -136,15 +144,25 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 		{
 			var debtDataWithBills = new List<(CounterpartyOverdueDebtorDebtAggregatedNode DebtData, OrderWithoutShipmentForDebt Bill)>();
 
+			var isAquaLineActive = _debtPaymentRedirectionService.IsAquaLineActive();
+
 			foreach(var debtData in overdueDebitorsDebtData)
 			{
 				try
 				{
+					var billOrganizationId = _debtPaymentRedirectionService.IsPaymentRedirected(debtData.OrganizationId)
+						? _organizationSettings.AquaLineOrganizationId
+						: debtData.OrganizationId;
+
+					// Готовый счёт на Аква Лайн может быть выписан на другую задолженность
+					var isNewBillRequired = isAquaLineActive && billOrganizationId == _organizationSettings.AquaLineOrganizationId;
+
 					var bill = await _claimLetterBillWithoutShipmentService.GetOrCreateOrderWithoutShipmentForDebtAsync(
 						uow,
 						debtData.CounterpartyId,
-						debtData.OrganizationId,
+						billOrganizationId,
 						debtData.TotalOverdueDebtorDebt,
+						isNewBillRequired,
 						cancellationToken);
 
 					await uow.SaveAsync(bill, cancellationToken: cancellationToken);
@@ -232,12 +250,15 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			var earliestOrder = await _orderRepository.GetEarliestOrder(uow, orderIds, cancellationToken);
 			var earliestOrderDate = earliestOrder?.DeliveryDate ?? DateTime.Today;
 
+			var isPaymentRedirected = billWithoutShipment.Organization.Id != organizationId;
+
 			var attachments = CreateEmailAttachments(
 				client.Id,
 				organizationId,
 				GetFormattedSum(totalOverdueDebtorDebt),
 				earliestOrderDate,
-				billWithoutShipment);
+				billWithoutShipment,
+				isPaymentRedirected);
 
 			if(!attachments.Any())
 			{
@@ -248,6 +269,19 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 					organizationId);
 				throw new InvalidOperationException(
 					$"Не удалось создать вложения для письма с претензией для контрагента {client.Id} и организации {organizationId}");
+			}
+
+			if(isPaymentRedirected)
+			{
+				var noticeAttachments = await _debtPaymentRedirectionService.CreateNoticeAttachmentsAsync(
+					uow,
+					client,
+					orderIds,
+					totalOverdueDebtorDebt,
+					useSpecialContract: false,
+					cancellationToken);
+
+				attachments = attachments.Concat(noticeAttachments);
 			}
 
 			var emailSubject = $"{_emailSubject} {client.FullName} (ИНН: {client.INN}) от {organizationFullName}";
@@ -277,7 +311,12 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 
 			await uow.SaveAsync(bulkEmail, cancellationToken: cancellationToken);
 
-			var messageText = _emailBodyGenerator.GenerateClaimEmailBody(client, contract, billWithoutShipment.DebtSum, _emailLinkGenerator.GetUnsubscribeLink(storedEmail.Guid.Value));
+			var messageText = _emailBodyGenerator.GenerateClaimEmailBody(
+				client,
+				contract,
+				billWithoutShipment.DebtSum,
+				_emailLinkGenerator.GetUnsubscribeLink(storedEmail.Guid.Value),
+				isPaymentRedirected);
 
 			var emailMessage = _emailMessageFactory.CreateSendEmailMessage(
 				uow,
@@ -312,7 +351,8 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			int organizationId,
 			string totalOverdueDebtorDebtFormatted,
 			DateTime earliestOrderDate,
-			OrderWithoutShipmentForDebt billWithoutShipment)
+			OrderWithoutShipmentForDebt billWithoutShipment,
+			bool isPaymentRedirected)
 		{
 			var attachments = new List<EmailAttachment>();
 
@@ -331,7 +371,8 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 				var letterOfClaimAttachments = _emailAttachmentsCreateService.CreateLetterOfClaimAttachments(
 					organizationId,
 					counterpartyId,
-					totalOverdueDebtorDebtFormatted);
+					totalOverdueDebtorDebtFormatted,
+					isPaymentRedirected: isPaymentRedirected);
 
 				var billAttachments = _emailAttachmentsCreateService.CreateOrderWithoutShipmentForDebtAttachments(billWithoutShipment);
 
