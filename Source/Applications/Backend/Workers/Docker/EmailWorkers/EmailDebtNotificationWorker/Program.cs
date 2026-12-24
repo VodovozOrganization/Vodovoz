@@ -116,6 +116,7 @@ namespace EmailDebtNotificationWorker
 					services.AddScoped<IEmailSettings, EmailSettings>();
 					services.AddScoped<IReportInfoFactory, DefaultReportInfoFactory>();
 					services.AddScoped<IEmailAttachmentsCreateService, EmailAttachmentsCreateService>();
+					services.AddScoped<DebtPaymentRedirectionService>();
 					services.AddScoped<IClientEmailSelector, ClientEmailSelector>();
 					services.AddScoped<IEmailBodyGenerator, EmailBodyGenerator>();
 					services.AddScoped<IEmailDebtNotificationService, EmailDebtNotificationService>();

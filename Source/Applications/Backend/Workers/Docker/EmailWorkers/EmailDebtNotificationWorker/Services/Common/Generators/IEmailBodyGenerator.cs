@@ -16,12 +16,14 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		/// <param name="contract">Контракт</param>
 		/// <param name="debt">Долг клиента</param>
 		/// <param name="unsubscribeUrl">Ссылка для отписки</param>
+		/// <param name="isPaymentRedirected">Добавлять ли просьбу оплатить задолженность в пользу другой организации</param>
 		/// <returns>Тело письма с претензией</returns>
 		string GenerateClaimEmailBody(
 			Counterparty client,
 			CounterpartyContract contract,
 			decimal debt,
-			string unsubscribeUrl);
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false);
 
 		/// <summary>
 		/// Создает и возвращает тело информационного письма с задолженностью
@@ -30,12 +32,16 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		/// <param name="ordersWithDebt">Коллекция пар заказов с долгом</param>
 		/// <param name="documentNumbersDict">Словарь с номерами документов</param>
 		/// <param name="unsubscribeUrl">Ссылка для отписки</param>
+		/// <param name="isPaymentRedirected">Добавлять ли просьбу оплатить задолженность в пользу другой организации</param>
+		/// <param name="useNewContactEmail">Указывать ли в подписи новую электронную почту</param>
 		/// <returns>Тело информационного письма с задолженностью</returns>
 		string GenerateDebtEmailBody(
 			Counterparty client,
 			IList<(Order Order, decimal Debt)> ordersWithDebt,
 			Dictionary<int, string> documentNumbersDict,
-			string unsubscribeUrl);
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false,
+			bool useNewContactEmail = false);
 
 		/// <summary>
 		/// Создает и возвращает тело письма о закрытии поставок
@@ -43,8 +49,13 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		/// <param name="debt">Долг клиента</param>
 		/// <param name="DaysBeforeClosingDeliveries">Количество до закрытия поставок</param>
 		/// <param name="unsubscribeUrl">Ссылка для отписки</param>
+		/// <param name="isPaymentRedirected">Добавлять ли просьбу оплатить задолженность в пользу другой организации</param>
 		/// <returns>Тело письма о закрытии поставок</returns>
-		string GenerateClosingDeliveriesEmailBody(decimal debt, int daysBeforeClosingDeliveries, string unsubscribeUrl);
+		string GenerateClosingDeliveriesEmailBody(
+			decimal debt,
+			int daysBeforeClosingDeliveries,
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false);
 
 		/// <summary>
 		/// Создает и возвращает тело письма с напоминанием о необходимости принять УПД
@@ -62,6 +73,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		/// <param name="contactPhone">Контактный телефон</param>
 		/// <param name="senderEmail">Адрес электронной почты отправителя</param>
 		/// <param name="unsubscribeUrl">Ссылка для отписки</param>
+		/// <param name="isPaymentRedirected">Добавлять ли просьбу оплатить задолженность в пользу другой организации</param>
 		/// <returns>Тело письма-напоминания об оплате</returns>
 		string GenerateChainStoreDelayLetterBody(
 			string contractNumber,
@@ -69,6 +81,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 			DateTime estimatedPaymentDate,
 			string contactPhone,
 			string senderEmail,
-			string unsubscribeUrl);
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false);
 	}
 }

@@ -28,7 +28,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IOrderRepository _orderRepository;
 		private readonly IEmployeeRepository _employeeRepository;
 		private readonly ICounterpartySettings _counterpartySettings;
-		private readonly IDebtMailingSettings _debtMailingSettings;
 
 		private const decimal _debtThreshold = 0m;
 
@@ -51,8 +50,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IGenericRepository<CounterpartyEntity> counterpartyRepository,
 			IOrderRepository orderRepository,
 			IEmployeeRepository employeeRepository,
-			ICounterpartySettings counterpartySettings,
-			IDebtMailingSettings debtMailingSettings)
+			ICounterpartySettings counterpartySettings)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_closingDeliveriesSettings = closingDeliveriesSettings ?? throw new ArgumentNullException(nameof(closingDeliveriesSettings));
@@ -60,7 +58,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
 			_employeeRepository = employeeRepository ?? throw new ArgumentNullException(nameof(employeeRepository));
 			_counterpartySettings = counterpartySettings ?? throw new ArgumentNullException(nameof(counterpartySettings));
-			_debtMailingSettings = debtMailingSettings ?? throw new ArgumentNullException(nameof(debtMailingSettings));
 		}
 
 		/// <inheritdoc/>
@@ -136,7 +133,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			int counterpartyId,
 			CancellationToken cancellationToken = default)
 		{
-			var isAquaLineIncluded = DateTime.UtcNow.ToMoscowDateTime() >= _debtMailingSettings.AquaLineStartDate;
+			var isAquaLineIncluded = DateTime.UtcNow.ToMoscowDateTime() >= _organizationSettings.AquaLineStartDate;
 
 			var hasOverdueDebt = await _orderRepository.HasClosedDeliveriesCounterpartyWithOverdueDebtsAsync(
 				unitOfWork,

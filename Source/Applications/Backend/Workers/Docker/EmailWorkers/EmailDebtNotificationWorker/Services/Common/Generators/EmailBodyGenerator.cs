@@ -11,15 +11,23 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 {
 	public class EmailBodyGenerator : IEmailBodyGenerator
 	{
+		private const string _contactEmail = "client.buh@vodovoz-spb.ru";
+		private const string _newContactEmail = "vodovoz-spb@yandex.ru";
+
+		private const string _paymentRedirectionParagraph =
+			"\n<p><strong>Оплату необходимо произвести в пользу ООО «Аква Лайн» согласно приложенному уведомлению "
+			+ "о перечислении денежных средств на расчетный счет ООО «Аква Лайн».</strong></p>";
+
 		public string GenerateClaimEmailBody(
 			Counterparty client,
 			CounterpartyContract contract,
 			decimal debt,
-			string unsubscribeUrl)
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false)
 		{
 			return $@"
 				<p>Добрый день!</p>
-				<p>Информируем, что у Вашей компании {client.FullName} (ИНН: {client.INN}) образовалась просроченная задолженность по договору {contract.Number} от {contract.IssueDate:dd.MM.yyyy} на сумму {debt:F2} руб.</p> 
+				<p>Информируем, что у Вашей компании {client.FullName} (ИНН: {client.INN}) образовалась просроченная задолженность по договору {contract.Number} от {contract.IssueDate:dd.MM.yyyy} на сумму {debt:F2} руб.</p>{GetPaymentRedirectionParagraph(isPaymentRedirected)} 
 				<p>Настоятельно рекомендуем принять участие в мирном урегулировании данного вопроса, что позволит обеим сторонам сэкономить время и деньги.</p>
 				<p>И позволит продолжить дальнейшее плодотворное сотрудничество наших компаний!</p>
 				<p>______________</p>
@@ -34,11 +42,12 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 			DateTime estimatedPaymentDate,
 			string contactPhone,
 			string senderEmail,
-			string unsubscribeUrl)
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false)
 		{
 			return $@"
 				<p>Уважаемый клиент!</p>
-				<p>Мы хотим напомнить вам, что на текущий момент у вас имеется задолженность по договору {contractNumber}, заказ {orderId}, срок оплаты по которому истекает {estimatedPaymentDate:dd.MM.yyyy}.</p>
+				<p>Мы хотим напомнить вам, что на текущий момент у вас имеется задолженность по договору {contractNumber}, заказ {orderId}, срок оплаты по которому истекает {estimatedPaymentDate:dd.MM.yyyy}.</p>{GetPaymentRedirectionParagraph(isPaymentRedirected)}
 				<p>Мы ценим ваше сотрудничество и надеемся на оперативное урегулирование задолженности. Для уточнения деталей Вы можете связаться с нами по телефону {contactPhone} или электронной почте {senderEmail}.</p>
 				<p>Просим вас принять меры к погашению задолженности в ближайшее время, чтобы избежать возможных последствий, включая, при необходимости, обращение в суд.</p>
 				<p>Благодарим за внимание и надеемся на скорое решение вопроса.</p>
@@ -49,7 +58,8 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		public string GenerateClosingDeliveriesEmailBody(
 			decimal debt,
 			int daysBeforeClosingDeliveries,
-			string unsubscribeUrl)
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false)
 		{
 			return $@"
 				<p>Уважаемый клиент!</p>
@@ -60,7 +70,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 				<p><strong>Общая сумма задолженности по указанным заказам составляет {debt} руб.</strong></p>
 				<p>
 					Просим вас произвести оплату в ближайшее время. Счет на оплату приложен к письму.
-				</p>
+				</p>{GetPaymentRedirectionParagraph(isPaymentRedirected)}
 				<p>
 					Обращаем внимание: в случае отсутствия оплаты в течение 2 дней в ваш адрес будет направлена претензия. 
 					Если оплата уже произведена, пожалуйста, направьте платежное поручение в ответ на данное письмо.
@@ -99,7 +109,9 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 			Counterparty client,
 			IList<(Order Order, decimal Debt)> ordersWithDebt,
 			Dictionary<int, string> documentNumbersDict,
-			string unsubscribeUrl)
+			string unsubscribeUrl,
+			bool isPaymentRedirected = false,
+			bool useNewContactEmail = false)
 		{
 			var ordersHtml = new StringBuilder();
 			decimal totalDebt = 0;
@@ -180,7 +192,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
                         </tfoot>
                     </table>
 
-                    <p>Просим оплатить задолженность в ближайшее время. Если вы уже произвели оплату, пожалуйста, направьте подтверждение платежа.</p>
+                    <p>Просим оплатить задолженность в ближайшее время. Если вы уже произвели оплату, пожалуйста, направьте подтверждение платежа.</p>{GetPaymentRedirectionParagraph(isPaymentRedirected)}
             
                     <p>Обращаем внимание: если просрочка по оплате превысит 7 календарных дней, 
                         поставки продукции будут приостановлены до полного погашения долга в соответствии с условиями договора. 
@@ -192,7 +204,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
                         <p>С уважением,<br />
                         Отдел сопровождения клиентов<br />
                         <span class='phone'>+7(812) 3170000 доб. 700</span><br />
-                        client.buh@vodovoz-spb.ru</p>
+                        {(useNewContactEmail ? _newContactEmail : _contactEmail)}</p>
                     </div>
                 </div>
 
@@ -269,5 +281,8 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 			return sb.ToString();
 
 		}
+
+		private static string GetPaymentRedirectionParagraph(bool isPaymentRedirected) =>
+			isPaymentRedirected ? _paymentRedirectionParagraph : string.Empty;
 	}
 }
