@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using QS.DomainModel.UoW;
 using Vodovoz.Domain.Orders;
@@ -12,7 +12,9 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 	public interface IPaymentByTokenChargeSuccessHandler
 	{
 		/// <summary>
-		/// Отметить заказ оплаченным, вернуть шаблон из PaymentProblem в Active (если был) и поставить пуш OrderPaid.
+		/// Отметить заказ оплаченным (снимает проблему со списанием),
+		/// вернуть токен в Attached и шаблон из RequiresAttention в Active (если расхождений нет),
+		/// и поставить пуш OrderPaid.
 		/// Изменения сохраняются в рамках переданной единицы работы вызывающей стороной (commit на её совести).
 		/// </summary>
 		Task HandleAsync(

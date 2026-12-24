@@ -55,7 +55,9 @@ namespace Vodovoz.EntityRepositories.Orders
 		
 		/// <summary>
 		/// Получение идентификаторов онлайн заказов автозаказов для автосписания:
-		/// шаблон в статусе Active/Paused, оплата online/sbp, есть сохранённый токен,
+		/// шаблон в статусе Active/Paused, оплата online/sbp, есть сохранённый рабочий токен
+		/// (не Problem), заказ в статусе AutoOrderDeductionFunds и без проблемы со списанием
+		/// (OnlineOrderPaymentStatus != Paid и != AutoOrderPaymentProblem),
 		/// дата доставки в горизонте [today, today + candidateHorizonDays дней].
 		/// today должен быть датой в московском времени (ТЗ 5904).
 		/// </summary>

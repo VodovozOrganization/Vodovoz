@@ -286,7 +286,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				templateInfo.NextDeliveries = CreateNextDeliveriesInfo(schedule);
 			}
 			
-			templateInfo.Actions = _templateActionsGenerator.Generate(templateInfoRawData.TemplateInfo.Status);
+			templateInfo.Actions = _templateActionsGenerator.Generate(templateInfo.Status);
 			
 			return templateInfo;
 		}

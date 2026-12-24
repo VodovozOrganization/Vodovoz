@@ -215,18 +215,19 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Failure(OnlineOrderTemplateApiErrors.OrderTemplateArchiveUnavailable);
 			}
 			
-			// Удаление сохранённого токена
-			if(template.RecurrentPayment != null)
+			//TODO-5904 проверить апи CP, нужно ли там дополнительно отвязывать токен
+			// Удаление сохранённого токена: при архивации автозаказа токен больше не нужен,
+			// списания по нему прекращаются. История операций остаётся в журналах привязок и списаний
+			if(template.PaymentByToken != null)
 			{
-				//TODO-6121 удалить его из сервиса, чтобы не было списаний
-				var payment = uow.GetById<OnlinePaymentByToken>(template.RecurrentPayment.Id);
+				var payment = uow.GetById<OnlinePaymentByToken>(template.PaymentByToken.Id);
 				
 				if(payment != null)
 				{
 					await uow.DeleteAsync(payment, cancellationToken: cancellationToken);
 				}
 				
-				template.RecurrentPayment = null;
+				template.PaymentByToken = null;
 			}
 			
 			template.Status = OnlineOrderTemplateStatus.Archived;
@@ -270,6 +271,19 @@ namespace Vodovoz.Core.Application.Sale
 				return Result.Failure<OnlineOrderTemplateStatusChanged>(OnlineOrderTemplateApiErrors.OrderTemplateArchiveUnavailable);
 			}
 			
+			// Удаление сохранённого токена, как в асинхронной версии
+			if(template.PaymentByToken != null)
+			{
+				var payment = uow.GetById<OnlinePaymentByToken>(template.PaymentByToken.Id);
+				
+				if(payment != null)
+				{
+					uow.Delete(payment);
+				}
+				
+				template.PaymentByToken = null;
+			}
+			
 			template.Status = OnlineOrderTemplateStatus.Archived;
 			
 			statusChanged = TryUpdateTemplateStatusChanged(
@@ -284,45 +298,6 @@ namespace Vodovoz.Core.Application.Sale
 			return Result.Success<OnlineOrderTemplateStatusChanged>(statusChanged);
 		}
 
-		/// <summary>
-		/// Перевод шаблона автозаказа в статус "Проблема с оплатой" (ТЗ 5904).
-		/// </summary>
-		public async Task<Result> MoveToPaymentProblemAsync(
-			IUnitOfWork uow,
-			OnlineOrderTemplate template,
-			CancellationToken cancellationToken
-			)
-		{
-			if(template.Status == OnlineOrderTemplateStatus.PaymentProblem)
-			{
-				return Result.Success();
-			}
-			
-			// переводим активный шаблон или шаблон на паузе - на паузе стоящие автозаказы
-			// тоже участвуют в автосписании (ТЗ 5904)
-			if(template.Id <= 0
-				|| (template.Status != OnlineOrderTemplateStatus.Active
-					&& template.Status != OnlineOrderTemplateStatus.Paused))
-			{
-				_logger.LogWarning(
-					"Попытка перевода шаблона {TemplateId} в PaymentProblem не из статуса {TemplateStatus}",
-					template.Id,
-					template.Status.GetEnumDisplayName()
-				);
-
-				return Result.Failure(OnlineOrderTemplateApiErrors.MoveToPaymentProblemUnavailable);
-			}
-
-			template.Status = OnlineOrderTemplateStatus.PaymentProblem;
-			await uow.SaveAsync(template, cancellationToken: cancellationToken);
-
-			_logger.LogInformation(
-				"Шаблон автозаказа {TemplateId} переведен в PaymentProblem",
-				template.Id);
-
-			return Result.Success();
-		}
-		
 		private string GetInitiatorString(int? customerId, int? employeeId) =>
 			customerId.HasValue
 				? $"клиент id {customerId.Value}"

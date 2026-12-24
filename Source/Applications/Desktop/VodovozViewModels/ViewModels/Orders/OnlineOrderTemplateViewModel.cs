@@ -594,18 +594,18 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			if(UoW.HasChanges)
 			{
 				// Удаление сохранённого токена
-				if(Entity.RecurrentPayment != null
+				if(Entity.PaymentByToken != null
 					&& Entity.IsArchive)
 				{
 					//TODO-6121 удалить его из сервиса оплат, чтобы не было списаний
-					var payment = UoW.GetById<OnlinePaymentByToken>(Entity.RecurrentPayment.Id);
+					var payment = UoW.GetById<OnlinePaymentByToken>(Entity.PaymentByToken.Id);
 				
 					if(payment != null)
 					{
 						UoW.Delete(payment);
 					}
 				
-					Entity.RecurrentPayment = null;
+					Entity.PaymentByToken = null;
 				}
 				
 				UoW.Save(Entity);

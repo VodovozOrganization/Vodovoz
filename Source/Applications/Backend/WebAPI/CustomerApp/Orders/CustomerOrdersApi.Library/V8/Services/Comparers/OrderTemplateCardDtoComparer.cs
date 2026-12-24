@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using CustomerOrders.Contracts.V8.Sale.Templates;
 using CustomerOrdersApi.Library.V8.Extensions;
 using VodovozBusiness.Sorting;
@@ -10,8 +10,9 @@ namespace CustomerOrdersApi.Library.V8.Services.Comparers
 	/// </summary>
 	public class OrderTemplateCardDtoComparer : IComparer<OrderTemplateCardDto>
 	{
+		//TODO-5904 изменить логику под поля с датами доставки
 		/// <summary>
-		/// Порядок: PaymentProblem → ManualProcessing → AwaitingPayment → Active (по ближайшей доставке) → Paused → Archived.
+		/// Порядок: RequiresAttention → AwaitingPaymentToken → Active (по ближайшей доставке) → Paused → Archived.
 		/// </summary>
 		/// <param name="x">Первый сравниваемый объект</param>
 		/// <param name="y">Второй сравниваемый объект</param>

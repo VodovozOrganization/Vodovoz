@@ -50,35 +50,13 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			}
 
 			var template = onlineOrder.Template;
+			var failure = await CheckFailure(uow, onlineOrder, paymentByTokenData, template, cancellationToken);
 
-			var formatResult = _validator.ValidateFormat(paymentByTokenData);
-			if(formatResult.IsFailure)
+			if(failure)
 			{
 				return Result.Success();
 			}
 
-			var counterpartyResult = await _validator.ValidateCounterpartyAsync(uow, template, paymentByTokenData, cancellationToken);
-			
-			if(counterpartyResult.IsFailure)
-			{
-				await LogFailureAsync(
-					uow,
-					template.Id,
-					onlineOrder.Id,
-					template.ExternalCounterpartyId,
-					paymentByTokenData.AccountId,
-					PaymentByTokenBindingFailureCode.AccountIdMismatch,
-					cancellationToken);
-
-				return Result.Success();
-			}
-
-			/* реализовать поверку возможности прикрепления токена. Архивным шаблонам точно нельзя прикреплять
-			if(!template.CanBindToken)
-			{
-				return Result.Success();
-			}
-			*/
 			var protectedToken = _tokenProtector.Protect(paymentByTokenData.Token);
 
 			var existingToken = await GetExistingAsync(uow, template.Id, cancellationToken);
@@ -112,6 +90,9 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				existingToken.AccountId = paymentByTokenData.AccountId;
 				existingToken.CardLastFour = paymentByTokenData.CardLastFour;
 				existingToken.CardType = paymentByTokenData.CardType;
+				
+				// повторная привязка рабочей карты / СБП снимает проблему с токеном
+				existingToken.State = TokenState.Attached;
 
 				_logger.LogInformation(
 					"Обновлен платеж по токену шаблона {TemplateId}, онлайн заказ {OnlineOrderId}",
@@ -119,10 +100,78 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 					onlineOrder.Id);
 			}
 
-			template.Status = OnlineOrderTemplateStatus.Active;
+			// первая привязка при подключении: шаблон ожидал токен → активен.
+			// Остановленный шаблон на Active не переводим — статус остаётся Paused
+			if(template.Status == OnlineOrderTemplateStatus.AwaitingPaymentToken)
+			{
+				template.Status = OnlineOrderTemplateStatus.Active;
+			}
+			
 			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 
 			return Result.Success();
+		}
+
+		private async Task<bool> CheckFailure(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			TemplatePaymentByTokenData paymentByTokenData,
+			OnlineOrderTemplate template,
+			CancellationToken cancellationToken
+			)
+		{
+			var formatResult = _validator.ValidateFormat(paymentByTokenData);
+			if(formatResult.IsFailure)
+			{
+				return true;
+			}
+
+			var counterpartyResult = await _validator.ValidateCounterpartyAsync(uow, template, paymentByTokenData, cancellationToken);
+			
+			if(counterpartyResult.IsFailure)
+			{
+				await LogFailureAsync(
+					uow,
+					template.Id,
+					onlineOrder.Id,
+					template.ExternalCounterpartyId,
+					paymentByTokenData.AccountId,
+					PaymentByTokenBindingFailureCode.AccountIdMismatch,
+					cancellationToken);
+
+				return true;
+			}
+
+			// архивным шаблонам токены не привязываются
+			if(template.IsArchive)
+			{
+				await LogFailureAsync(
+					uow,
+					template.Id,
+					onlineOrder.Id,
+					template.ExternalCounterpartyId,
+					paymentByTokenData.AccountId,
+					PaymentByTokenBindingFailureCode.TemplateArchived,
+					cancellationToken);
+
+				return true;
+			}
+
+			if(!template.NeedAdvancePayment())
+			{
+				await LogFailureAsync(
+					uow,
+					template.Id,
+					onlineOrder.Id,
+					template.ExternalCounterpartyId,
+					paymentByTokenData.AccountId,
+					PaymentByTokenBindingFailureCode.TemplatePostPayment,
+					cancellationToken);
+
+				return true;
+			}
+
+			return false;
 		}
 
 		private async Task<OnlinePaymentByToken> GetExistingAsync(

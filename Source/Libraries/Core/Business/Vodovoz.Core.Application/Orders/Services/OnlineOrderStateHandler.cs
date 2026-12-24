@@ -119,8 +119,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return Result.Failure(OnlineOrderErrors.CantMoveToPayTemplate());
 			}
 
-			template.Status = OnlineOrderTemplateStatus.AwaitingPayment;
-			
+			template.Status = OnlineOrderTemplateStatus.AwaitingPaymentToken;
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.WaitingForPayment;
 			onlineOrder.ClearTimestamps();
 			onlineOrder.TemplatePayTimestamp = OnlineOrderTimestamp.Create(DateTime.Now, timeToPayInSeconds, onlineOrderTimestampType);
@@ -129,7 +128,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			return Result.Success();
 		}
 		
-		public void AutoOrderToManualProcessing(
+		public void AutoOrderToRequiresAttention(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder
 			)
@@ -141,7 +140,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
 			}
 
-			template.ToManualProcessing();
+			template.ToRequiresAttention();
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
 
 			uow.Save(template);

@@ -119,6 +119,27 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 					dto.DeclineClientMessage = decline?.ClientMessage;
 				}
 
+				if(chargeResult.Outcome != PaymentByTokenChargeOutcome.Charged)
+				{
+					// любая неудача ручной попытки = проблема со списанием без автоматического восстановления
+					onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.AutoOrderPaymentProblem;
+
+					// при жестком отказе токен испорчен
+					if(decline?.DeclineType == CloudPaymentsDeclineType.Hard && template is not null)
+					{
+						template.ToPaymentProblemAttention();
+
+						if(template.PaymentByToken is not null)
+						{
+							await uow.SaveAsync(template.PaymentByToken, cancellationToken: cancellationToken);
+						}
+
+						await uow.SaveAsync(template, cancellationToken: cancellationToken);
+					}
+
+					await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+				}
+
 				await SaveChargeAttemptSafelyAsync(
 					uow, template, onlineOrder, attemptNumber, employeeId, chargeResult, decline, cancellationToken);
 
@@ -159,7 +180,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 				return Result.Failure(PaymentByTokenChargeErrors.InvalidPaymentType);
 			}
 
-			if(template.RecurrentPayment is null || string.IsNullOrWhiteSpace(template.RecurrentPayment.Token))
+			if(template.PaymentByToken is null || string.IsNullOrWhiteSpace(template.PaymentByToken.Token))
 			{
 				return Result.Failure(PaymentByTokenChargeErrors.NoToken);
 			}

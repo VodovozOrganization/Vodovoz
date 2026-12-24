@@ -185,7 +185,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 				}
 			}
 
-			if(OnlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
+			if(OnlineOrder.Template is null
+				&& OnlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
 				&& OnlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
 				&& OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
 			{
@@ -199,7 +200,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.ClientDontSetAutoOrderInAllottedTime());
 			}
 			
-			if(OnlineOrder.Template != null)
+			if(OnlineOrder.Template != null
+				&& OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
 			{
 				var template = OnlineOrder.Template;
 				
@@ -238,7 +240,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private void CheckAutoOrderChargeProblems(IUnitOfWork uow)
 		{
 			if(OnlineOrder.Template is null
-				|| OnlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.Paid)
+				|| OnlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.Paid
+				|| !OnlineOrder.Template.NeedAdvancePayment())
 			{
 				return;
 			}
@@ -249,16 +252,22 @@ namespace Vodovoz.Core.Application.Orders.Services
 				.OrderByDescending(x => x.CreatedOn)
 				.FirstOrDefault();
 
-			if(lastAttempt?.Result == PaymentByTokenChargeOutcome.TechnicalError)
+			if(lastAttempt is null)
+			{
+				return;
+			}
+
+			if(lastAttempt.Result == PaymentByTokenChargeOutcome.TechnicalError)
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeTechnicalError());
 				return;
 			}
 
-			if(OnlineOrder.Template.Status == OnlineOrderTemplateStatus.PaymentProblem)
+			//TODO-5904 подумать над этим статусом
+			if(OnlineOrder.Template.PaymentByToken?.State == TokenState.Problem)
 			{
 				ValidationResults.Add(
-					Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeDeclined(lastAttempt?.Decline?.ClientMessage));
+					Vodovoz.Errors.Orders.OnlineOrderErrors.AutoOrderChargeDeclined(lastAttempt.Decline?.ClientMessage));
 			}
 		}
 

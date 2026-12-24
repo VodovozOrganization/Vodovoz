@@ -123,14 +123,15 @@ namespace Vodovoz.EntityRepositories.Orders
 					&& (template.PaymentType == OnlineOrderTemplatePaymentType.PaidOnline
 						|| template.PaymentType == OnlineOrderTemplatePaymentType.Sbp)
 					&& onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid
-					&& (onlineOrder.OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment
-						|| onlineOrder.OnlineOrderStatus == OnlineOrderStatus.AutoOrderDeductionFunds)
+					&& onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.AutoOrderPaymentProblem
+					&& onlineOrder.OnlineOrderStatus == OnlineOrderStatus.AutoOrderDeductionFunds
 					&& onlineOrder.DeliveryDate >= today
 					&& onlineOrder.DeliveryDate <= horizonEnd
 					&& (from paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
 						where paymentByToken.OnlineOrderTemplateId == template.Id
 							&& paymentByToken.Token != null
 							&& paymentByToken.Token != string.Empty
+							&& paymentByToken.State != TokenState.Problem
 						select paymentByToken.Id).Any()
 				select onlineOrder.Id;
 

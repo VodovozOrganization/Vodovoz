@@ -49,8 +49,8 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sale
 					m.Map(x => x.ScheduleType).Column("schedule_type");
 				});
 			
-			References(x => x.RecurrentPayment)
-				.Column("recurrent_payment_id");
+			References(x => x.PaymentByToken)
+				.Column("payment_by_token_id");
 			
 			HasMany(x => x.SaleItems)
 				.Table("online_order_templates_sale_items")

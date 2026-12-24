@@ -56,7 +56,7 @@ namespace VodovozBusiness.Services.Orders
 		/// </summary>
 		/// <param name="uow">unit of work</param>
 		/// <param name="onlineOrder">Онлайн заказ</param>
-		void AutoOrderToManualProcessing(
+		void AutoOrderToRequiresAttention(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder
 		);

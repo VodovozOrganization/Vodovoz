@@ -12,18 +12,12 @@ namespace Vodovoz.Core.Domain.Sale
 		/// </summary>
 		[Display(Name = "Новый")]
 		New,
-		
-		/// <summary>
-		/// Ожидание оплаты
-		/// </summary>
-		[Display(Name = "Ожидание оплаты")]
-		AwaitingPayment,
 
 		/// <summary>
-		/// На обработке у менеджера
+		/// Ожидание привязки токена оплаты
 		/// </summary>
-		[Display(Name = "На обработке у менеджера")]
-		ManualProcessing,
+		[Display(Name = "Ожидание привязки токена оплаты")]
+		AwaitingPaymentToken,
 
 		/// <summary>
 		/// Активен
@@ -38,10 +32,10 @@ namespace Vodovoz.Core.Domain.Sale
 		Paused,
 
 		/// <summary>
-		/// Проблема с оплатой
+		/// Есть проблема с параметрами(интервал недоступен, номенклатура заархивирована и т.д.)
 		/// </summary>
-		[Display(Name = "Проблема с оплатой")]
-		PaymentProblem,
+		[Display(Name = "Требуются изменения параметров шаблона автозаказа")]
+		RequiresAttention,
 
 		/// <summary>
 		/// Архивирован

@@ -1,11 +1,11 @@
-﻿namespace VodovozBusiness.Domain.Sale
+namespace VodovozBusiness.Domain.Sale
 {
 	public static class OnlineOrderTemplateStatusDescription
 	{
 		/// <summary>
-		/// Детализации для статуса ошибка оплаты
+		/// Детализации для проблемы с оплатой (токен)
 		/// </summary>
-		public static class PaymentProblemDescription
+		public static class TokenProblemDescription
 		{
 			/// <summary>
 			/// Карта не привязана
@@ -19,12 +19,18 @@
 		}
 
 		/// <summary>
-		/// Детализации для статуса ручной обработки
+		/// Детализации для статуса "требуются изменения параметров шаблона автозаказа"
 		/// </summary>
-		public static class ManualProcessingDescription
+		public static class RequiresAttentionDescription
 		{
 			/// <summary>
-			/// Автозаказ не оплачен
+			/// Расхождение параметров шаблона (интервал, номенклатура и т.п.)
+			/// </summary>
+			public static string ParameterDiscrepancy =>
+				"Параметры автозаказа изменились. Менеджер свяжется с вами";
+
+			/// <summary>
+			/// Исходный заказ на ручной обработке, автозаказ не оплачен
 			/// </summary>
 			/// <param name="autoOrderId">Идентификатор автозаказа</param>
 			/// <returns></returns>

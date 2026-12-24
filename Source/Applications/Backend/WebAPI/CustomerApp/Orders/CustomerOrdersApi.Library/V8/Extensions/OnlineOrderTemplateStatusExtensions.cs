@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using CustomerOrders.Contracts.V8.Sale.Templates;
 using Vodovoz.Core.Domain.Sale;
 
@@ -10,16 +10,14 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 		{
 			switch(source)
 			{
-				case OnlineOrderTemplateStatus.AwaitingPayment:
-					return TemplateStatusDto.AwaitingPayment;
-				case OnlineOrderTemplateStatus.ManualProcessing:
-					return TemplateStatusDto.ManualProcessing;
-				case OnlineOrderTemplateStatus.PaymentProblem:
-					return TemplateStatusDto.PaymentProblem;
+				case OnlineOrderTemplateStatus.AwaitingPaymentToken:
+					return TemplateStatusDto.AwaitingPaymentToken;
 				case OnlineOrderTemplateStatus.Active:
 					return TemplateStatusDto.Active;
 				case OnlineOrderTemplateStatus.Paused:
 					return TemplateStatusDto.Paused;
+				case OnlineOrderTemplateStatus.RequiresAttention:
+					return TemplateStatusDto.RequiresAttention;
 				case OnlineOrderTemplateStatus.Archived:
 					return TemplateStatusDto.Archived;
 				default:
@@ -32,16 +30,14 @@ namespace CustomerOrdersApi.Library.V8.Extensions
 		{
 			switch(source)
 			{
-				case TemplateStatusDto.AwaitingPayment:
-					return OnlineOrderTemplateStatus.AwaitingPayment;
-				case TemplateStatusDto.ManualProcessing:
-					return OnlineOrderTemplateStatus.ManualProcessing;
-				case TemplateStatusDto.PaymentProblem:
-					return OnlineOrderTemplateStatus.PaymentProblem;
+				case TemplateStatusDto.AwaitingPaymentToken:
+					return OnlineOrderTemplateStatus.AwaitingPaymentToken;
 				case TemplateStatusDto.Active:
 					return OnlineOrderTemplateStatus.Active;
 				case TemplateStatusDto.Paused:
 					return OnlineOrderTemplateStatus.Paused;
+				case TemplateStatusDto.RequiresAttention:
+					return OnlineOrderTemplateStatus.RequiresAttention;
 				case TemplateStatusDto.Archived:
 					return OnlineOrderTemplateStatus.Archived;
 				default:

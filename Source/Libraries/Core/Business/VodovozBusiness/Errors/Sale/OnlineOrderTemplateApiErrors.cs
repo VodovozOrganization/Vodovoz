@@ -1,4 +1,4 @@
-﻿using Vodovoz.Core.Domain.Results;
+using Vodovoz.Core.Domain.Results;
 
 namespace VodovozBusiness.Errors.Sale
 {
@@ -130,13 +130,5 @@ namespace VodovozBusiness.Errors.Sale
 		/// Автозаказ нельзя архивировать
 		/// </summary>
 		public static Error OrderTemplateArchiveUnavailable => new Error("409", "Автозаказ нельзя архивировать");
-
-		/// <summary>
-		/// Шаблон нельзя перевести в статус проблемы с оплатой
-		/// </summary>
-		public static Error MoveToPaymentProblemUnavailable => new Error(
-			"409",
-			"Автозаказ нельзя перевести в статус проблемы с оплатой"
-		);
 	}
 }

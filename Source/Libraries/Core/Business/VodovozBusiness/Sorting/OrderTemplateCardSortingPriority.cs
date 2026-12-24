@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Vodovoz.Core.Domain.Sale;
 
 namespace VodovozBusiness.Sorting
@@ -9,16 +9,16 @@ namespace VodovozBusiness.Sorting
 	public class OrderTemplateCardSortingPriority
 	{
 		/// <summary>
-		/// Приоритет сортировки
+		/// Приоритет сортировки: проблемные и требующие внимания — первыми
 		/// </summary>
 		public static readonly IReadOnlyDictionary<OnlineOrderTemplateStatus, int> SortingPriority =
 			new Dictionary<OnlineOrderTemplateStatus, int>
 			{
-				[OnlineOrderTemplateStatus.PaymentProblem] = 0,
-				[OnlineOrderTemplateStatus.ManualProcessing] = 1,
-				[OnlineOrderTemplateStatus.AwaitingPayment] = 2,
+				[OnlineOrderTemplateStatus.RequiresAttention] = 1,
+				[OnlineOrderTemplateStatus.AwaitingPaymentToken] = 2,
 				[OnlineOrderTemplateStatus.Active] = 3,
-				[OnlineOrderTemplateStatus.Paused] = 4
+				[OnlineOrderTemplateStatus.Paused] = 4,
+				[OnlineOrderTemplateStatus.New] = 5
 			};
 		
 		/// <summary>

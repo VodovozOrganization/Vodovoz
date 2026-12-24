@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CustomerNotifications.Contracts;
@@ -48,7 +48,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 
-			TryRecoverTemplateFromPaymentProblem(onlineOrder.Template);
+			await TryRecoverTemplateAsync(uow, onlineOrder.Template, cancellationToken);
 
 			await TryPublishOrderPaidNotificationAsync(uow, onlineOrder, cancellationToken);
 
@@ -60,18 +60,32 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			// TODO-5904 [5696]: полный контракт "онлайн заказ оплачен" (статусы/суммы/timestamp) - уточнить у владельца 5696
 		}
 
-		private void TryRecoverTemplateFromPaymentProblem(OnlineOrderTemplate template)
+		private async Task TryRecoverTemplateAsync(
+			IUnitOfWork uow,
+			OnlineOrderTemplate template,
+			CancellationToken cancellationToken
+			)
 		{
-			if(template is null || template.Status != OnlineOrderTemplateStatus.PaymentProblem)
+			if(template is null)
 			{
 				return;
 			}
 
-			template.Status = OnlineOrderTemplateStatus.Active;
+			// токен снова рабочий; RequiresAttention из-за оплаты снимается,
+			// Paused остаётся Paused (токен при этом чинится)
+			template.ResolvePaymentProblem();
+
+			if(template.PaymentByToken is not null)
+			{
+				await uow.SaveAsync(template.PaymentByToken, cancellationToken: cancellationToken);
+			}
+
+			await uow.SaveAsync(template, cancellationToken: cancellationToken);
 
 			_logger.LogInformation(
-				"Возобновлен шаблон автозаказа {TemplateId} после успешного списания по токену",
-				template.Id);
+				"Шаблон {TemplateId} в статусе {TemplateStatus} после успешного списания по токену",
+				template.Id,
+				template.Status);
 		}
 
 		private async Task TryPublishOrderPaidNotificationAsync(

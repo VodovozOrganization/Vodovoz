@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -8,7 +8,6 @@ using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Logistics;
-using Vodovoz.Core.Domain.Payments;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 
 namespace Vodovoz.Core.Domain.Sale
@@ -340,7 +339,7 @@ namespace Vodovoz.Core.Domain.Sale
 		/// Платеж по токену
 		/// </summary>
 		[Display(Name = "Данные для платежа по токену")]
-		public virtual OnlinePaymentByToken RecurrentPayment
+		public virtual OnlinePaymentByToken PaymentByToken
 		{
 			get => _paymentByToken;
 			set => SetField(ref _paymentByToken, value);
@@ -378,21 +377,21 @@ namespace Vodovoz.Core.Domain.Sale
 
 		public virtual bool CanPause =>
 			Id > 0
-			&& (Status == OnlineOrderTemplateStatus.Active
-				|| Status == OnlineOrderTemplateStatus.PaymentProblem);
-		
+			&& Status == OnlineOrderTemplateStatus.Active;
+
 		public virtual bool CanResume =>
 			Id > 0
 			&& Status == OnlineOrderTemplateStatus.Paused;
 
 		public virtual bool IsArchive => Status == OnlineOrderTemplateStatus.Archived;
 
+		/// <summary>
+		/// Можно перевести на оплату клиентом
+		/// </summary>
 		public virtual bool CanMoveToPay =>
 			NeedAdvancePayment()
-			&& HasPaymentProblem()
-			&& (Status == OnlineOrderTemplateStatus.New
-				|| Status == OnlineOrderTemplateStatus.PaymentProblem
-				|| Status == OnlineOrderTemplateStatus.ManualProcessing);
+			&& HasTokenProblem()
+			&& Status == OnlineOrderTemplateStatus.New;
 		
 		/// <summary>
 		/// Получение ближайшей даты доставки
@@ -412,10 +411,49 @@ namespace Vodovoz.Core.Domain.Sale
 			return $"{TemplateTitle} №{Id}";
 		}
 		
-		public virtual void ToManualProcessing()
+		/// <summary>
+		/// Перевод в "требует внимания" из-за расхождений параметров (интервал, номенклатура и т.п.).
+		/// Токен не трогаем
+		/// </summary>
+		public virtual void ToRequiresAttention()
 		{
 			HasDiscrepancies = true;
-			Status = OnlineOrderTemplateStatus.ManualProcessing;
+			Status = OnlineOrderTemplateStatus.RequiresAttention;
+		}
+		
+		/// <summary>
+		/// Проблема с оплатой: статус шаблона + пометка токена.
+		/// Вызывать только при жёстком отказе / требовании 3-D Secure — мягкий отказ токен не портит.
+		/// Сохранение PaymentByToken остаётся на вызывающей стороне (каскада нет)
+		/// </summary>
+		public virtual void ToPaymentProblemAttention()
+		{
+			Status = OnlineOrderTemplateStatus.RequiresAttention;
+			
+			if(PaymentByToken != null)
+			{
+				PaymentByToken.State = TokenState.Problem;
+			}
+		}
+		
+		/// <summary>
+		/// Снятие проблемы с оплатой: токен снова рабочий;
+		/// статус возвращается в Active, если RequiresAttention был из-за оплаты.
+		/// Paused не трогаем — токен при этом чинится
+		/// </summary>
+		public virtual void ResolvePaymentProblem()
+		{
+			if(PaymentByToken != null
+				&& PaymentByToken.State == TokenState.Problem)
+			{
+				PaymentByToken.State = TokenState.Attached;
+			}
+			
+			if(Status == OnlineOrderTemplateStatus.RequiresAttention
+				&& !HasDiscrepancies)
+			{
+				Status = OnlineOrderTemplateStatus.Active;
+			}
 		}
 
 		public virtual void Resume(DateTime nextDeliveryDate)
@@ -434,11 +472,12 @@ namespace Vodovoz.Core.Domain.Sale
 			return !PostPaymentTypes.Contains(PaymentType);
 		}
 
-		public virtual bool HasPaymentProblem()
+		public virtual bool HasTokenProblem()
 		{
-			if(Status == OnlineOrderTemplateStatus.PaymentProblem
-				|| (NeedAdvancePayment()
-					&& (RecurrentPayment is null || string.IsNullOrWhiteSpace(RecurrentPayment.Token))))
+			if(NeedAdvancePayment()
+				&& (PaymentByToken is null
+					|| string.IsNullOrWhiteSpace(PaymentByToken.Token)
+					|| PaymentByToken.State == TokenState.Problem))
 			{
 				return true;
 			}
@@ -462,7 +501,7 @@ namespace Vodovoz.Core.Domain.Sale
 		{
 			OnlineOrderTemplateStatus.Active,
 			OnlineOrderTemplateStatus.Paused,
-			OnlineOrderTemplateStatus.PaymentProblem
+			OnlineOrderTemplateStatus.RequiresAttention
 		};
 
 		public static OnlineOrderTemplate Create(

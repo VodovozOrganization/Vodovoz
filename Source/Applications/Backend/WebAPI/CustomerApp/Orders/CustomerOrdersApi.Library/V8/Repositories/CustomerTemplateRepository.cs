@@ -150,7 +150,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
 				join paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
-					on template.RecurrentPayment.Id equals paymentByToken.Id into paymentByTokens
+					on template.PaymentByToken.Id equals paymentByToken.Id into paymentByTokens
 				from paymentByToken in paymentByTokens.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
 					on template.Schedule.DeliveryScheduleId equals deliverySchedule.Id
@@ -158,7 +158,10 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 
 				let cardInfo =
 					paymentByToken != null && !string.IsNullOrWhiteSpace(paymentByToken.Token)
-						? UserCardInfo.Create(paymentByToken.CardLastFour, paymentByToken.CardType)
+						? UserCardInfo.Create(
+							paymentByToken.CardLastFour,
+							paymentByToken.CardType,
+							paymentByToken.State == TokenState.Problem)
 						: null
 
 				let firstOnlineOrder =
@@ -242,7 +245,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 				join deliveryPoint in uow.Session.Query<DeliveryPoint>()
 					on template.DeliveryPointId equals deliveryPoint.Id
 				join paymentByToken in uow.Session.Query<OnlinePaymentByToken>()
-					on template.RecurrentPayment.Id equals paymentByToken.Id into paymentByTokens
+					on template.PaymentByToken.Id equals paymentByToken.Id into paymentByTokens
 				from templatePaymentByToken in paymentByTokens.DefaultIfEmpty()
 				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
 					on template.Schedule.DeliveryScheduleId equals deliverySchedule.Id

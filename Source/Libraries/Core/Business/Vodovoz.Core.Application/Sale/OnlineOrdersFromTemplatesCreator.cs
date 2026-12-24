@@ -116,7 +116,7 @@ namespace Vodovoz.Core.Application.Sale
 						"Автозаказ {OnlineOrderId} не прошел проверки, отправляем на ручное...",
 						onlineOrder.Id);
 					
-					_onlineOrderStateHandler.AutoOrderToManualProcessing(uow, onlineOrder);
+					_onlineOrderStateHandler.AutoOrderToRequiresAttention(uow, onlineOrder);
 				}
 				else if(!onlineOrder.Template.NeedAdvancePayment())
 				{

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Vodovoz.Core.Domain.Clients;
@@ -538,6 +538,13 @@ namespace Vodovoz.Domain.Orders
 			if(OnlineOrderPaymentType != OnlineOrderPaymentType.PaidOnline && OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment)
 			{
 				OnlineOrderStatus = OnlineOrderStatus.New;
+				
+				// смена способа оплаты на курьера снимает проблему со списанием по автозаказу
+				if(OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.AutoOrderPaymentProblem)
+				{
+					OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.UnPaid;
+				}
+				
 				ClearPaymentDataWithReason();
 				return;
 			}

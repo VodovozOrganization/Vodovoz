@@ -25,6 +25,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		private Guid? _externalCounterpartyId;
 		private int _onlineOrderTemplateId;
 		private Source _source;
+		private TokenState _state;
 
 		/// <summary>
 		/// Идентификатор
@@ -102,6 +103,16 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			get => _cardType;
 			set => SetField(ref _cardType, value);
 		}
+		
+		/// <summary>
+		/// Состояние токена
+		/// </summary>
+		[Display(Name = "Состояние токена")]
+		public virtual TokenState State
+		{
+			get => _state;
+			set => SetField(ref _state, value);
+		}
 
 		internal static OnlinePaymentByToken Create(
 			Source source,
@@ -116,7 +127,8 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 				Token = paymentByTokenData.Token,
 				AccountId = paymentByTokenData.AccountId,
 				CardType = paymentByTokenData.CardType,
-				CardLastFour = paymentByTokenData.CardLastFour
+				CardLastFour = paymentByTokenData.CardLastFour,
+				State = TokenState.Attached
 			};
 	}
 }

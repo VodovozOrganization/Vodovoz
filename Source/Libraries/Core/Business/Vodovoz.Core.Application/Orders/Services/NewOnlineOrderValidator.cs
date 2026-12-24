@@ -23,7 +23,6 @@ namespace Vodovoz.Core.Application.Orders.Services
 	public class NewOnlineOrderValidator : OrderFromOnlineOrderValidator
 	{
 		private readonly ISaleDiscountController _discountController;
-		private readonly IGenericRepository<OnlineOrderTemplate> _templateRepository;
 
 		public NewOnlineOrderValidator(
 			IGoodsPriceCalculator goodsPriceCalculator,
@@ -52,27 +51,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 			)
 		{
 			_discountController = discountController ?? throw new ArgumentNullException(nameof(discountController));
-			_templateRepository = templateRepository ?? throw new ArgumentNullException(nameof(templateRepository));
 		}
 		
 		private new OnlineOrderV2 OnlineOrder => base.OnlineOrder as OnlineOrderV2;
-
-		public override Result Validate(IUnitOfWork uow, bool checkPerformedOrders = false)
-		{
-			base.Validate(uow, checkPerformedOrders);
-			
-			if(OnlineOrder.Template != null)
-			{
-				if(OnlineOrder.Template.Status == OnlineOrderTemplateStatus.PaymentProblem)
-				{
-					
-				}
-			}
-			
-			return ValidationResults.Any()
-				? Result.Failure(ValidationResults)
-				: Result.Success();
-		}
 		
 		protected override void ValidatePromoSet(IUnitOfWork uow, IDictionary<int, bool> archivedNomenclatures)
 		{

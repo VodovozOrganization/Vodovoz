@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Vodovoz.Core.Domain.Orders
@@ -22,6 +22,13 @@ namespace Vodovoz.Core.Domain.Orders
 		/// Возврат денежных средств
 		/// </summary>
 		[Display(Name = "Возврат денежных средств")]
-		Refund
+		Refund,
+
+		/// <summary>
+		/// Проблема с оплатой по автозаказу: автоматических попыток списания не осталось,
+		/// заказ ждёт действия человека (жёсткий отказ, исчерпание попыток таймлайна, истёкший таймлимит оплаты)
+		/// </summary>
+		[Display(Name = "Проблема со списанием по автозаказу")]
+		AutoOrderPaymentProblem
 	}
 }

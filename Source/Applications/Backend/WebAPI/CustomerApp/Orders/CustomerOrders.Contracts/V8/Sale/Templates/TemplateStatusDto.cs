@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace CustomerOrders.Contracts.V8.Sale.Templates
 {
@@ -9,19 +9,9 @@ namespace CustomerOrders.Contracts.V8.Sale.Templates
 	public enum TemplateStatusDto
 	{
 		/// <summary>
-		/// Проблема с оплатой
+		/// Ожидание привязки токена оплаты
 		/// </summary>
-		PaymentProblem,
-
-		/// <summary>
-		/// На обработке у менеджера
-		/// </summary>
-		ManualProcessing,
-
-		/// <summary>
-		/// Ожидание оплаты
-		/// </summary>
-		AwaitingPayment,
+		AwaitingPaymentToken,
 
 		/// <summary>
 		/// Активен
@@ -32,6 +22,12 @@ namespace CustomerOrders.Contracts.V8.Sale.Templates
 		/// Остановлен
 		/// </summary>
 		Paused,
+
+		/// <summary>
+		/// Требуются изменения параметров шаблона автозаказа
+		/// (расхождения параметров или проблема с оплатой — см. статусDescription и recurrentPayment.hasPaymentProblem)
+		/// </summary>
+		RequiresAttention,
 
 		/// <summary>
 		/// Архивирован

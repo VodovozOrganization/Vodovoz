@@ -541,7 +541,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			{
 				if(onlineOrder.Template != null)
 				{
-					if(onlineOrder.Template.Status == OnlineOrderTemplateStatus.AwaitingPayment)
+					if(onlineOrder.Template.Status == OnlineOrderTemplateStatus.AwaitingPaymentToken)
 					{
 						timeToTransferInSeconds = orderTimers.TimeForTransferAutoOrderToManualProcessingFromPaying.TotalSeconds;
 
@@ -559,18 +559,30 @@ namespace Vodovoz.Core.Application.Orders.Services
 			
 			if((DateTime.Now - timeStamp).TotalSeconds >= timeToTransferInSeconds)
 			{
+				var template = onlineOrder.Template;
+				
 				if(onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid)
 				{
 					onlineOrder.ClearPaymentData();
+					
+					if(template != null)
+					{
+						onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.AutoOrderPaymentProblem;
+					}
 				}
 
-				if(onlineOrder.Template != null)
+				if(template != null)
 				{
-					var template = onlineOrder.Template;
-					if(template.Status == OnlineOrderTemplateStatus.AwaitingPayment
-						&& template.HasPaymentProblem())
+					if(template.Status == OnlineOrderTemplateStatus.AwaitingPaymentToken
+						&& template.HasTokenProblem())
 					{
-						template.Status = OnlineOrderTemplateStatus.PaymentProblem;
+						template.ToPaymentProblemAttention();
+
+						if(template.PaymentByToken != null)
+						{
+							uow.Save(template.PaymentByToken);
+						}
+						
 						uow.Save(template);
 					}
 				}

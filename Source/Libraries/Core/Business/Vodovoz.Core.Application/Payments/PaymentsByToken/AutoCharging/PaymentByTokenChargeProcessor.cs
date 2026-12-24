@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Notifications.Infrastructure;
 using QS.DomainModel.UoW;
 using ResourceLocker.Library.Factories;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
@@ -25,7 +26,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 		private readonly IAutoOrderChargeScheduleSelector _scheduleSelector;
 		private readonly IPaymentByTokenChargeService _chargeService;
 		private readonly IPaymentByTokenDeclineResolver _declineResolver;
-		private readonly IOnlineOrderTemplateStatusHandler _templateStatusHandler;
 		private readonly IPaymentByTokenChargeSuccessHandler _successHandler;
 		private readonly IGenericRepository<PaymentByTokenChargeAttempt> _attemptRepository;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _notificationPublisher;
@@ -37,7 +37,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			IAutoOrderChargeScheduleSelector scheduleSelector,
 			IPaymentByTokenChargeService chargeService,
 			IPaymentByTokenDeclineResolver declineResolver,
-			IOnlineOrderTemplateStatusHandler templateStatusHandler,
 			IPaymentByTokenChargeSuccessHandler successHandler,
 			IGenericRepository<PaymentByTokenChargeAttempt> attemptRepository,
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> notificationPublisher,
@@ -48,7 +47,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			_scheduleSelector = scheduleSelector ?? throw new ArgumentNullException(nameof(scheduleSelector));
 			_chargeService = chargeService ?? throw new ArgumentNullException(nameof(chargeService));
 			_declineResolver = declineResolver ?? throw new ArgumentNullException(nameof(declineResolver));
-			_templateStatusHandler = templateStatusHandler ?? throw new ArgumentNullException(nameof(templateStatusHandler));
 			_successHandler = successHandler ?? throw new ArgumentNullException(nameof(successHandler));
 			_attemptRepository = attemptRepository ?? throw new ArgumentNullException(nameof(attemptRepository));
 			_notificationPublisher = notificationPublisher
@@ -148,15 +146,15 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 					break;
 
 				case PaymentByTokenChargeOutcome.ThreeDsRequired:
-					await MoveTemplateToPaymentProblemAndNotifyAsync(uow, onlineOrder, cancellationToken);
+					await MarkPaymentProblemAndNotifyAsync(uow, onlineOrder, isHardDecline: true, cancellationToken);
 					break;
 
 				case PaymentByTokenChargeOutcome.TechnicalError:
-					// ретраи с тем же X-Request-ID уже выполнены внутри сервиса списания (ТЗ 5904, п.3.4)
 					if(isLastAttempt)
 					{
-						// ТЗ 5904, п.3.4: статус шаблона не трогаем, заказ - в ручную обработку (статус New);
+						// ТЗ 5904, п.3.4: статус шаблона и токен не трогаем, заказ - в ручную обработку (статус New);
 						// ошибка уходит в мониторинг через сигнал воркеру
+						onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.AutoOrderPaymentProblem;
 						onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
 
 						_logger.LogError(
@@ -184,10 +182,15 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			)
 		{
 			// жесткий отказ, либо мягкий отказ на последней попытке таймлайна (= жесткий):
-			// шаблон в PaymentProblem, заказ - в ручную обработку (статус New)
+			// заказ - в ручную обработку (статус New) с проблемой списания,
+			// при жестком отказе токен помечается Problem
 			if(decline?.DeclineType == CloudPaymentsDeclineType.Hard || isLastAttempt)
 			{
-				await MoveTemplateToPaymentProblemAndNotifyAsync(uow, onlineOrder, cancellationToken);
+				await MarkPaymentProblemAndNotifyAsync(
+					uow,
+					onlineOrder,
+					decline?.DeclineType == CloudPaymentsDeclineType.Hard,
+					cancellationToken);
 				return;
 			}
 
@@ -202,29 +205,28 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			}
 		}
 
-		private async Task MoveTemplateToPaymentProblemAndNotifyAsync(
+		private async Task MarkPaymentProblemAndNotifyAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
+			bool isHardDecline,
 			CancellationToken cancellationToken)
 		{
 			var template = onlineOrder.Template;
 
-			if(template is null)
-			{
-				return;
-			}
-
-			var statusResult = await _templateStatusHandler.MoveToPaymentProblemAsync(uow, template, cancellationToken);
-
-			if(statusResult.IsFailure)
-			{
-				_logger.LogWarning(
-					"Не удалось перевести шаблон {TemplateId} в PaymentProblem после неудачного списания: {Errors}",
-					template.Id,
-					statusResult.GetNumberingErrorsString());
-			}
-
+			onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.AutoOrderPaymentProblem;
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
+
+			// при жестком отказе токен испорчен — помечаем Problem и поднимаем шаблон в "требует внимания"
+			if(isHardDecline && template is not null)
+			{
+				template.ToPaymentProblemAttention();
+				await uow.SaveAsync(template, cancellationToken: cancellationToken);
+
+				if(template.PaymentByToken is not null)
+				{
+					await uow.SaveAsync(template.PaymentByToken, cancellationToken: cancellationToken);
+				}
+			}
 
 			await TryPublishNotificationAsync(
 				uow,

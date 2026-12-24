@@ -244,9 +244,8 @@ namespace CustomerOrdersApi.Library.V8.Services.Validators
 			if(template.PaymentType is OnlineOrderTemplatePaymentType.PaidOnline
 				or OnlineOrderTemplatePaymentType.Sbp)
 			{
-				if(template.Status == OnlineOrderTemplateStatus.PaymentProblem
-					|| template.RecurrentPayment == null
-					|| string.IsNullOrWhiteSpace(template.RecurrentPayment.Token))
+				// есть действующий токен и нет проблемы с оплатой
+				if(template.HasTokenProblem())
 				{
 					return Result.Failure(OnlineOrderTemplateApiErrors.OrderTemplatePaymentMethodRequired);
 				}
@@ -286,9 +285,7 @@ namespace CustomerOrdersApi.Library.V8.Services.Validators
 				return Result.Success();
 			}
 
-			if(template.Status != OnlineOrderTemplateStatus.Active
-				&& template.Status != OnlineOrderTemplateStatus.Paused
-				&& template.Status != OnlineOrderTemplateStatus.PaymentProblem)
+			if(!OnlineOrderTemplate.CanArchiveStatuses.Contains(template.Status))
 			{
 				return Result.Failure(OnlineOrderTemplateApiErrors.OrderTemplateArchiveUnavailable);
 			}
