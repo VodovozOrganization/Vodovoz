@@ -244,7 +244,7 @@ namespace CustomerOrdersApi.Library.V8.Factories
 				IsFastDelivery = onlineOrder.IsFastDelivery,
 				IsSelfDelivery = onlineOrder.IsSelfDelivery,
 				OrderSum = onlineOrder.OnlineOrderSum,
-				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum + onlineOrder.BonusesWrittenOff,
+				OrderSumBeforeBonuses = onlineOrder.OnlineOrderSum + GetHistoricalBonusesWrittenOff(onlineOrder),
 				OrderStatus = _externalOrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus),
 				OnlinePaymentSource = onlineOrder.OnlinePaymentSource,
 				OnlinePaymentType = onlineOrder.OnlineOrderPaymentType
@@ -299,6 +299,23 @@ namespace CustomerOrdersApi.Library.V8.Factories
 			await UpdateAvailableOperations(uow, orderInfo, activeOrder, onlineOrder, cancellationToken);
 
 			return orderInfo;
+		}
+
+		private static decimal GetHistoricalBonusesWrittenOff(OnlineOrder onlineOrder)
+		{
+			if(onlineOrder.BonusesWrittenOff > 0)
+			{
+				return onlineOrder.BonusesWrittenOff;
+			}
+
+			var itemBonuses = onlineOrder.OnlineOrderItems
+				.Sum(item => Math.Max(0, item.Sum - item.CurrentSum));
+
+			var promoSetBonuses = onlineOrder is OnlineOrderV2 onlineOrderV2
+				? onlineOrderV2.PromoSets.Sum(promoSet => promoSet.BonusesWrittenOff)
+				: 0;
+
+			return itemBonuses + promoSetBonuses;
 		}
 
 		private void UpdateAvailabilityRepeatOrder(DetailedOrderInfoDto orderInfo)
