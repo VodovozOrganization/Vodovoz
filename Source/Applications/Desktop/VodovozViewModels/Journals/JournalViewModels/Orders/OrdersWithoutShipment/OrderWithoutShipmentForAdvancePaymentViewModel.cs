@@ -456,7 +456,13 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 		public override void Dispose()
 		{
 			OrganizationViewModel.PropertyChanged -= OnOrganizationViewModelPropertyChanged;
-			_lifetimeScope = null;
+
+			if(_lifetimeScope != null)
+			{
+				_lifetimeScope.Dispose();
+				_lifetimeScope = null;
+			}
+			
 			base.Dispose();
 		}
 	}
