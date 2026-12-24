@@ -88,11 +88,11 @@ namespace ExportTo1c.Library.Exporters
 								
 				foreach(var item in items)
 				{
-					var vatRateVersion = item.Nomenclature.GetActualVatRateVersion(order.DeliveryDate);
+					var vatRateVersion = item.Nomenclature.GetEffectiveVatRateVersion(order.Contract?.Organization ?? organization, order.DeliveryDate);
 
 					if(vatRateVersion == null)
 					{
-						throw new InvalidOperationException($"У номенклатуры {item.Nomenclature.Name} заказа {order.Id} отсутствует версия НДС на дату доставки {order.DeliveryDate}");
+						throw new InvalidOperationException($"У номенклатуры {item.Nomenclature.Name} (организация {(order.Contract?.Organization ?? organization)?.Name}) заказа {order.Id} отсутствует версия НДС на дату доставки {order.DeliveryDate}");
 					}
 					
 					var rowElement = new XElement

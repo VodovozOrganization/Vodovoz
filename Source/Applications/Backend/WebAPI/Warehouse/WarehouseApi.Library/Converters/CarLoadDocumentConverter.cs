@@ -32,18 +32,18 @@ namespace WarehouseApi.Library.Converters
 			ILookup<int, CarLoadDocumentItemTrueMarkProductCode> productCodesByItemId,
 			IDictionary<int, IEnumerable<StagingTrueMarkCode>> carLoadDocumentItemsStagingCodes)
 		{
-			var waterCarLoadDocumentItems = carLoadDocumentItems
-				.Where(item => item.Nomenclature != null && item.Nomenclature.Category == NomenclatureCategory.water)
+			var accountableCarLoadDocumentItems = carLoadDocumentItems
+				.Where(item => item.Nomenclature != null && item.Nomenclature.IsAccountableInTrueMark)
 				.ToList();
 
-			var firstDocumentItem = waterCarLoadDocumentItems.FirstOrDefault();
+			var firstDocumentItem = accountableCarLoadDocumentItems.FirstOrDefault();
 
 			var apiOrder = new OrderDto
 			{
 				Id = firstDocumentItem?.OrderId ?? 0,
 				CarLoadDocument = firstDocumentItem?.Document?.Id ?? 0,
-				State = GetApiOrderLoadOperationState(waterCarLoadDocumentItems, productCodesByItemId, carLoadDocumentItemsStagingCodes),
-				Items = GetApiOrderItems(waterCarLoadDocumentItems, productCodesByItemId, carLoadDocumentItemsStagingCodes)
+				State = GetApiOrderLoadOperationState(accountableCarLoadDocumentItems, productCodesByItemId, carLoadDocumentItemsStagingCodes),
+				Items = GetApiOrderItems(accountableCarLoadDocumentItems, productCodesByItemId, carLoadDocumentItemsStagingCodes)
 			};
 
 			return apiOrder;

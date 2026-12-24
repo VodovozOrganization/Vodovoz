@@ -65,5 +65,11 @@ namespace Vodovoz.Settings.Edo
 		/// Запас дней к проверке срока годности при проверке в момент обработки кодов в общем
 		/// </summary>
 		int GeneralExpireDateCheckAdditinalDays { get; }
+
+		/// <summary>
+		/// Дата, с которой у документооборота Такском хранится статус прослеживаемости в ЧЗ.
+		/// У документооборотов, созданных раньше, статуса может не быть, даже если коды прошли через ЧЗ
+		/// </summary>
+		DateTime TrueMarkTraceabilityStatusStorageStartDate { get; }
 	}
 }

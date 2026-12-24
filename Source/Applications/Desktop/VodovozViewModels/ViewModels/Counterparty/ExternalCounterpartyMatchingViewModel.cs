@@ -327,8 +327,7 @@ namespace Vodovoz.ViewModels.ViewModels.Counterparty
 		
 		private void ReAssignCounterparty(ExistingExternalCounterpartyNode selectedDiscrepancyNode)
 		{
-			if(Entity.ExternalCounterpartyGuid == selectedDiscrepancyNode.ExternalCounterpartyGuid
-				&& DigitsPhoneNumber != selectedDiscrepancyNode.PhoneNumber)
+			if(Entity.ExternalCounterpartyGuid == selectedDiscrepancyNode.ExternalCounterpartyGuid)
 			{
 				ReAssignCounterpartyWithChangePhone(selectedDiscrepancyNode);
 			}
@@ -351,7 +350,7 @@ namespace Vodovoz.ViewModels.ViewModels.Counterparty
 		private Phone GetPhoneForReAssign(int counterpartyId, string phoneNumber)
 		{
 			var counterparty = UoW.GetById<Domain.Client.Counterparty>(counterpartyId);
-			var phone = counterparty.Phones.FirstOrDefault(x => x.DigitsNumber == phoneNumber)
+			var phone = counterparty.Phones.FirstOrDefault(x => !x.IsArchive && x.DigitsNumber == phoneNumber)
 				?? CreateAndFillContactPhone(counterparty);
 
 			return phone;
@@ -467,12 +466,18 @@ namespace Vodovoz.ViewModels.ViewModels.Counterparty
 				.JoinAlias(ec => ec.Phone, () => phoneAlias)
 				.JoinAlias(() => phoneAlias.Counterparty, () => counterpartyAlias)
 				.Where(Restrictions.Or(
+					// Чужие записи на архивных телефонах не должны блокировать сопоставление нового пользователя
 					Restrictions.Where(
 						() => phoneAlias.DigitsNumber == DigitsPhoneNumber
+							&& !phoneAlias.IsArchive
 							&& externalCounterpartyAlias.ExternalCounterpartyId != Entity.ExternalCounterpartyGuid),
-					Restrictions.Where(
-						() => externalCounterpartyAlias.ExternalCounterpartyId == Entity.ExternalCounterpartyGuid
-							&& phoneAlias.DigitsNumber != DigitsPhoneNumber)
+					// При совпадении ExternalId на архивном телефоне включаем запись в расхождения,
+					// чтобы при присвоении перепривязать её на новый активный телефон без создания дубликата
+					Restrictions.And(
+						Restrictions.Where(() => externalCounterpartyAlias.ExternalCounterpartyId == Entity.ExternalCounterpartyGuid),
+						Restrictions.Or(
+							Restrictions.Where(() => phoneAlias.DigitsNumber != DigitsPhoneNumber),
+							Restrictions.Where(() => phoneAlias.IsArchive)))
 					))
 				.And(() => externalCounterpartyAlias.CounterpartyFrom == Entity.CounterpartyFrom)
 				.And(() => !externalCounterpartyAlias.IsArchive)

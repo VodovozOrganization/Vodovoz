@@ -43,6 +43,7 @@ namespace Edo.Admin.Worker
 						)
 						.AddDatabaseConnection()
 						.AddNHibernateConventions()
+						.AddCoreDataRepositories()
 						.AddCore()
 						.AddTrackedUoW()
 						.AddMessageTransportSettings()

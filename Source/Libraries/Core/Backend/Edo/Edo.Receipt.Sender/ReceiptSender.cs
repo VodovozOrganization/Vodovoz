@@ -28,6 +28,8 @@ namespace Edo.Receipt.Sender
 		private readonly EdoCancellationService _edoCancellationService;
 		private readonly IEdoReceiptSettings _edoReceiptSettings;
 		private readonly ReceiptSendingFailedNotificationService _receiptSendingFailedNotificationService;
+		private readonly IEdoOrderContactProvider _edoOrderContactProvider;
+		private const int _maxProblemCustomMessageLength = 1000;
 
 		public ReceiptSender(
 			ILogger<ReceiptSender> logger,
@@ -38,7 +40,8 @@ namespace Edo.Receipt.Sender
 			EdoTaskValidator edoTaskValidator,
 			EdoCancellationService edoCancellationService,
 			IEdoReceiptSettings edoReceiptSettings,
-			ReceiptSendingFailedNotificationService receiptSendingFailedNotificationService
+			ReceiptSendingFailedNotificationService receiptSendingFailedNotificationService,
+			IEdoOrderContactProvider edoOrderContactProvider
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -51,6 +54,8 @@ namespace Edo.Receipt.Sender
 			_edoReceiptSettings = edoReceiptSettings ?? throw new ArgumentNullException(nameof(edoReceiptSettings));
 			_receiptSendingFailedNotificationService = receiptSendingFailedNotificationService
 				?? throw new ArgumentNullException(nameof(receiptSendingFailedNotificationService));
+			_edoOrderContactProvider = edoOrderContactProvider
+				?? throw new ArgumentNullException(nameof(edoOrderContactProvider));
 		}
 
 		public async Task HandleReceiptSendEvent(int edoTaskId, CancellationToken cancellationToken)
@@ -144,6 +149,8 @@ namespace Edo.Receipt.Sender
 				return;
 			}
 
+			var actualContact = GetActualContact(edoTask);
+
 			try
 			{
 				var cashboxClient = await _cashboxClientProvider.GetCashboxAsync(edoTask.CashboxId.Value, cancellationToken);
@@ -151,12 +158,15 @@ namespace Edo.Receipt.Sender
 				// отправка чеков
 				foreach(var edoFiscalDocument in edoTask.FiscalDocuments)
 				{
-					var fiscalDocument =  _fiscalDocumentFactory.CreateFiscalDocument(edoFiscalDocument);
-					var result = await cashboxClient.CheckFiscalDocument(fiscalDocument, cancellationToken);
+					var result = await cashboxClient.CheckFiscalDocument(edoFiscalDocument.DocumentGuid.ToString(),cancellationToken);
+
 					if(result.SendStatus == SendStatus.Error)
 					{
+						ActualizeContact(edoFiscalDocument, actualContact, edoTask.Id);
+						var fiscalDocument = _fiscalDocumentFactory.CreateFiscalDocument(edoFiscalDocument);
 						result = await cashboxClient.SendFiscalDocument(fiscalDocument, cancellationToken);
 					}
+
 					if(result.SendStatus == SendStatus.Error)
 					{
 						edoFiscalDocument.FailureMessage = result.ErrorMessage;
@@ -240,7 +250,7 @@ namespace Edo.Receipt.Sender
 						await _uow.CommitAsync(cancellationToken);
 					}
 
-					await RegisterReceiptSendProblems(edoTask, problemSourceTypes, cancellationToken);
+					await RegisterReceiptSendProblems(edoTask, problemSourceTypes, problemDocuments, cancellationToken);
 
 					try
 					{
@@ -279,9 +289,79 @@ namespace Edo.Receipt.Sender
 			_logger.LogInformation("Все чеки по задаче №{edoTaskId} отправлены успешно.", edoTask.Id);
 		}
 
+		/// <summary>
+		/// Актуальный контакт (email/телефон) из карточки клиента или точки доставки.
+		/// </summary>
+		/// <returns>Контакт или <see langword="null"/>, если заказа/контакта нет либо контакт невалиден.</returns>
+		private string GetActualContact(ReceiptEdoTask edoTask)
+		{
+			var order = edoTask.FormalEdoRequest?.Order;
+
+			if(order == null)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: в задаче отсутствует заказ.",
+					edoTask.Id);
+				return null;
+			}
+
+			EdoOrderAnyContact contact;
+
+			try
+			{
+				contact = _edoOrderContactProvider.GetContact(order);
+			}
+			catch(OrderContactMissingException)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: в заказе №{orderId} нет подходящего контакта.",
+					edoTask.Id,
+					order.Id);
+
+				return null;
+			}
+
+			if(!contact.IsValid)
+			{
+				_logger.LogWarning(
+					"Не удалось актуализировать контакт фискальных документов задачи №{edoTaskId}: актуальный контакт заказа №{orderId} невалиден.",
+					edoTask.Id,
+					order.Id);
+
+				return null;
+			}
+
+			return contact.StringValue;
+		}
+
+		/// <summary>
+		/// Пишет актуальный контакт в документ, если он ещё не в кассе (None/SendError) и значение отличается.
+		/// </summary>
+		private void ActualizeContact(EdoFiscalDocument document, string actualContact, int edoTaskId)
+		{
+			if(actualContact == null
+				|| (document.Status != Vodovoz.Core.Domain.Edo.FiscalDocumentStatus.None
+					&& document.Status != Vodovoz.Core.Domain.Edo.FiscalDocumentStatus.SendError)
+				|| string.Equals(document.Contact, actualContact, StringComparison.Ordinal))
+			{
+				return;
+			}
+
+			_logger.LogInformation(
+				"Контакт фискального документа №{documentNumber} (Id {documentId}) задачи №{edoTaskId} обновлён: {oldContact} -> {newContact}.",
+				document.DocumentNumber,
+				document.Id,
+				edoTaskId,
+				document.Contact,
+				actualContact);
+
+			document.Contact = actualContact;
+		}
+
 		private async Task RegisterReceiptSendProblems(
 			ReceiptEdoTask edoTask,
 			IReadOnlyCollection<Type> problemSourceTypes,
+			IReadOnlyCollection<EdoFiscalDocument> problemDocuments,
 			CancellationToken cancellationToken)
 		{
 			var sources = problemSourceTypes?.Count > 0
@@ -291,20 +371,22 @@ namespace Edo.Receipt.Sender
 			for(var i = 0; i < sources.Count; i++)
 			{
 				var disposeTaskUow = i == sources.Count - 1;
-				await RegisterReceiptSendProblem(edoTask, sources[i], disposeTaskUow, cancellationToken);
+				var customMessage = BuildProblemCustomMessage(sources[i], problemDocuments);
+				await RegisterReceiptSendProblem(edoTask, sources[i], customMessage, disposeTaskUow, cancellationToken);
 			}
 		}
 
 		private async Task RegisterReceiptSendProblem(
 			ReceiptEdoTask edoTask,
 			Type problemSourceType,
+			string customMessage,
 			bool disposeTaskUow,
 			CancellationToken cancellationToken)
 		{
 			if(problemSourceType == typeof(ReceiptSendHttpBadRequest))
 			{
 				await _edoProblemRegistrar.RegisterCustomProblem<ReceiptSendHttpBadRequest>(
-					edoTask, cancellationToken, disposeTaskUow: disposeTaskUow);
+					edoTask, cancellationToken, customMessage, disposeTaskUow);
 				return;
 			}
 
@@ -350,6 +432,44 @@ namespace Edo.Receipt.Sender
 			_edoProblemRegistrar.SolveCustomProblem<ReceiptSendingFailed>(edoTask);
 			// Историческое имя проблемы до переименования
 			_edoProblemRegistrar.SolveCustomProblem(edoTask, "Custom.NotAllReceiptsWasSended");
+		}
+
+		/// <summary>
+		/// Формирует подробности ответа МодульКассы для сохранения в описании проблемы.
+		/// Текст ошибки из МодульКассы уже сформирован <c>CashboxHttpErrorFormatter</c> в <c>CashboxClient</c>
+		/// и содержит код ответа и детали ответа кассы.
+		/// </summary>
+		/// <param name="problemSourceType">Тип источника проблемы.</param>
+		/// <param name="problemDocuments">Документы задачи с ошибками отправки.</param>
+		/// <returns>Подробности для сохранения в проблеме или <see langword="null"/>, если их нет.</returns>
+		private static string BuildProblemCustomMessage(
+			Type problemSourceType,
+			IReadOnlyCollection<EdoFiscalDocument> problemDocuments)
+		{
+			if(problemSourceType != typeof(ReceiptSendHttpBadRequest)
+				|| problemDocuments == null
+				|| problemDocuments.Count == 0)
+			{
+				return null;
+			}
+
+			var messages = problemDocuments
+				.Where(x => ReceiptSendFailureClassifier.Classify(x.FailureMessage) == problemSourceType)
+				.Select(x => x.FailureMessage?.Trim())
+				.Where(x => !string.IsNullOrWhiteSpace(x))
+				.Distinct(StringComparer.Ordinal)
+				.ToList();
+
+			if(messages.Count == 0)
+			{
+				return null;
+			}
+
+			var customMessage = string.Join("; ", messages);
+
+			return customMessage.Length > _maxProblemCustomMessageLength
+				? customMessage.Substring(0, _maxProblemCustomMessageLength - 3) + "..."
+				: customMessage;
 		}
 
 		private static string BuildReceiptSendingFailedDetails(

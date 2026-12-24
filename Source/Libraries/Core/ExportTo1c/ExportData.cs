@@ -574,11 +574,15 @@ namespace ExportTo1c.Library
 				)
 			);
 
+			var vatRate = orderItem.Nomenclature
+				.GetEffectiveVatRateVersion(orderItem.Order.Contract?.Organization, orderItem.Order.DeliveryDate)
+				?.VatRate;
+
 			if(ExportMode == Export1cMode.ComplexAutomation)
 			{
 				var vatCatalog = new VatCatalog(this)
 				{
-					Vat = orderItem.Nomenclature.GetActualVatRateVersion(orderItem.Order.DeliveryDate)?.VatRate
+					Vat = vatRate
 				};
 
 				var vatReference = vatCatalog.CreateReferenceTo(vatCatalog);
@@ -592,7 +596,7 @@ namespace ExportTo1c.Library
 			}
 			else
 			{
-				var vat = orderItem.Nomenclature.GetActualVatRateVersion(orderItem.Order.DeliveryDate)?.VatRate.GetValue1c();
+				var vat = vatRate?.GetValue1c();
 
 				record.Properties.Add(
 					new PropertyNode("СтавкаНДС",
@@ -602,7 +606,7 @@ namespace ExportTo1c.Library
 			}
 
 
-			if(orderItem.Nomenclature.GetActualVatRateVersion(orderItem.Order.DeliveryDate)?.VatRate.VatRateValue != 0)
+			if(vatRate?.VatRateValue != 0)
 			{
 				record.Properties.Add(
 					new PropertyNode(
@@ -682,7 +686,9 @@ namespace ExportTo1c.Library
 			{
 				var vatCatalog = new VatCatalog(this)
 				{
-					Vat = orderItem.Nomenclature.GetActualVatRateVersion(orderItem.Order.DeliveryDate)?.VatRate
+					Vat = orderItem.Nomenclature
+						.GetEffectiveVatRateVersion(orderItem.Order.Contract?.Organization, orderItem.Order.DeliveryDate)
+						?.VatRate
 				};
 
 				var vatReference = vatCatalog.CreateReferenceTo(vatCatalog);
