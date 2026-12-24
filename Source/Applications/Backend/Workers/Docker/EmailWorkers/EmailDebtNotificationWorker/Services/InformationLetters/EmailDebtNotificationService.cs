@@ -1,6 +1,7 @@
 ﻿using BitrixApi.Library.Services;
 using Email.Infrastructure.Factories;
 using Email.Infrastructure.Generators;
+using EmailDebtNotificationWorker.Services.Common;
 using EmailDebtNotificationWorker.Services.Common.Generators;
 using EmailDebtNotificationWorker.Services.Common.Selectors;
 using MassTransit;
@@ -38,6 +39,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 		private readonly IEmailLinkGenerator _emailLinkGenerator;
 		private readonly IEmailMessageFactory _emailMessageFactory;
 		private readonly IClientEmailSelector _clientEmailSelector;
+		private readonly DebtPaymentRedirectionService _debtPaymentRedirectionService;
 		// UoW создаётся из фабрики на каждого клиента: письмо пишется в его транзакцию явно
 		// TODO: создавать DI-scope на каждого клиента и брать из него IUnitOfWork и IPublishEndpoint, тогда IUnitOfWorkOutbox не нужен
 		private readonly IUnitOfWorkOutbox<IBus> _outbox;
@@ -54,6 +56,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 			IEmailLinkGenerator emailLinkGenerator,
 			IEmailMessageFactory emailMessageFactory,
 			IClientEmailSelector clientEmailSelector,
+			DebtPaymentRedirectionService debtPaymentRedirectionService,
 			IUnitOfWorkOutbox<IBus> outbox
 			)
 		{
@@ -67,6 +70,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 			_emailLinkGenerator = emailLinkGenerator ?? throw new ArgumentNullException(nameof(emailLinkGenerator));
 			_emailMessageFactory = emailMessageFactory ?? throw new ArgumentNullException(nameof(emailMessageFactory));
 			_clientEmailSelector = clientEmailSelector ?? throw new ArgumentNullException(nameof(clientEmailSelector));
+			_debtPaymentRedirectionService = debtPaymentRedirectionService ?? throw new ArgumentNullException(nameof(debtPaymentRedirectionService));
 			_outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
 		}
 
@@ -177,10 +181,13 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 
 			var author = _employeeRepository.GetEmployeeForCurrentUser(uow);
 
+			var isAquaLineActive = _debtPaymentRedirectionService.IsAquaLineActive();
+			var isPaymentRedirected = _debtPaymentRedirectionService.IsPaymentRedirected(organization.Id);
+
 			var orderWithoutShipmentForDebt = new OrderWithoutShipmentForDebt
 			{
 				Client = client,
-				Organization = organization,
+				Organization = isPaymentRedirected ? _debtPaymentRedirectionService.GetAquaLine(uow) : organization,
 				DebtSum = totalDebt,
 				Author = author
 			};
@@ -200,7 +207,13 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 								  select (order, debt.Debt)).ToList();
 
 			var unsubscribeUrl = _emailLinkGenerator.GetUnsubscribeLink(storedEmail.Guid.Value);
-			var messageText = _emailBodyGenerator.GenerateDebtEmailBody(client, ordersWithDebts, documentNumbersDict, unsubscribeUrl);
+			var messageText = _emailBodyGenerator.GenerateDebtEmailBody(
+				client,
+				ordersWithDebts,
+				documentNumbersDict,
+				unsubscribeUrl,
+				isPaymentRedirected: isPaymentRedirected,
+				useNewContactEmail: isAquaLineActive);
 
 			await uow.SaveAsync(storedEmail, cancellationToken: cancellationToken);
 
@@ -220,6 +233,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 					organization,
 					orders,
 					orderWithoutShipmentForDebt,
+					isPaymentRedirected,
 					emailAddress,
 					emailSubject,
 					messageText,
@@ -233,6 +247,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 			Organization organization,
 			IEnumerable<Order> orders,
 			OrderWithoutShipmentForDebt orderWithoutShipmentForDebt,
+			bool isPaymentRedirected,
 			string emailAddress,
 			string emailSubject,
 			string messageText,
@@ -270,6 +285,19 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 				endDateForRevision);
 
 			var allAttachments = orderWithoutShipmentAttachments.Concat(revisionAttachments).ToList();
+
+			if(isPaymentRedirected)
+			{
+				var noticeAttachments = await _debtPaymentRedirectionService.CreateNoticeAttachmentsAsync(
+					uow,
+					client,
+					orders.Select(x => x.Id),
+					orderWithoutShipmentForDebt.DebtSum,
+					useSpecialContract: false,
+					cancellationToken);
+
+				allAttachments.AddRange(noticeAttachments);
+			}
 
 			var emailMessage = _emailMessageFactory.CreateSendEmailMessage(
 				uow,
