@@ -149,7 +149,8 @@ namespace Mindbox.Library.Services
 				IsAvailable = true,
 				WrittenOff = writtenOff,
 				Earned = earned,
-				EarnStatus = earnStatus
+				EarnStatus = earnStatus,
+				TotalPrice = response.Order.TotalPrice
 			};
 		}
 

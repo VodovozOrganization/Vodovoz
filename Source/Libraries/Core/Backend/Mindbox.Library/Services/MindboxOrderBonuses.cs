@@ -9,6 +9,7 @@ namespace Mindbox.Library.Services
 		public int? WrittenOff { get; set; }
 		public int? Earned { get; set; }
 		public MindboxOrderBonusesEarnStatus? EarnStatus { get; set; }
+		public decimal? TotalPrice { get; set; }
 
 		public static MindboxOrderBonuses Unavailable()
 		{

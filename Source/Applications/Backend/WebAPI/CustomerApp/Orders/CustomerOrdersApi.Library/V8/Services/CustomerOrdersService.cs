@@ -418,6 +418,12 @@ namespace CustomerOrdersApi.Library.V8.Services
 				return;
 			}
 
+			if(bonuses.TotalPrice.HasValue)
+			{
+				orderInfo.OrderSum = bonuses.TotalPrice.Value;
+				orderInfo.OrderSumBeforeBonuses = bonuses.TotalPrice.Value + (bonuses.WrittenOff ?? 0);
+			}
+
 			orderInfo.OrderBonuses = new OrderBonusesDto
 			{
 				IsAvailable = bonuses.IsAvailable,
