@@ -11,6 +11,7 @@ using Vodovoz.Zabbix.Sender;
 using VodovozBusiness.Services.Orders;
 using System.Linq;
 using EmailDebtNotificationWorker.Services.ClosingDeliveries;
+using EmailDebtNotificationWorker.Services.Common;
 using QS.Services;
 using Vodovoz.Infrastructure.Scheduling;
 
@@ -80,12 +81,16 @@ namespace EmailDebtNotificationWorker
 				var closingDeliveriesService = scope.ServiceProvider.GetRequiredService<IClosingDeliveriesService>();
 				var orderWithoutShipmentForDebtPreparer = scope.ServiceProvider.GetRequiredService<IOrderWithoutShipmentForDebtPreparer>();
 				var closingDeliveriesNotificationSender = scope.ServiceProvider.GetRequiredService<IClosingDeliveriesNotificationSender>();
+				var debtPaymentRedirectionService = scope.ServiceProvider.GetRequiredService<DebtPaymentRedirectionService>();
 
 				// UoW этого прохода воркера (scope создан выше на один вызов). Тот же UoW получают сервисы этого scope,
 				// в том числе отправитель писем: письма сохраняются в outbox при коммите этого UoW
 				var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-				var counterpartiesWithClosingDeliveries = await closingDeliveriesService.CloseDeliveriesForDebtorsAsync(unitOfWork, cancellationToken: stoppingToken);
+				var counterpartiesWithClosingDeliveries = await closingDeliveriesService.CloseDeliveriesForDebtorsAsync(
+					unitOfWork,
+					isAquaLineIncluded: debtPaymentRedirectionService.IsAquaLineActive(),
+					cancellationToken: stoppingToken);
 
 				_logger.LogInformation("Закрыты поставки {CounterpartiesCount}", counterpartiesWithClosingDeliveries.Count);
 

@@ -2,6 +2,7 @@
 using Email.Infrastructure.Factories;
 using Email.Infrastructure.Generators;
 using EmailDebtNotificationWorker.DTO;
+using EmailDebtNotificationWorker.Services.Common;
 using EmailDebtNotificationWorker.Services.Common.Generators;
 using EmailDebtNotificationWorker.Services.Common.Selectors;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 		private readonly IEmailBodyGenerator _emailBodyGenerator;
 		private readonly IEmailLinkGenerator _emailLinkGenerator;
 		private readonly IClientEmailSelector _clientEmailSelector;
+		private readonly DebtPaymentRedirectionService _debtPaymentRedirectionService;
 
 		public ClientClosingDeliveriesEmailPreparer(
 			ILogger<ClientClosingDeliveriesEmailPreparer> logger,
@@ -34,7 +36,8 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 			IEmailMessageFactory emailMessageFactory,
 			IEmailBodyGenerator emailBodyGenerator,
 			IEmailLinkGenerator emailLinkGenerator,
-			IClientEmailSelector clientEmailSelector
+			IClientEmailSelector clientEmailSelector,
+			DebtPaymentRedirectionService debtPaymentRedirectionService
 			)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -44,6 +47,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 			_emailBodyGenerator = emailBodyGenerator ?? throw new ArgumentNullException(nameof(emailBodyGenerator));
 			_emailLinkGenerator = emailLinkGenerator ?? throw new ArgumentNullException(nameof(emailLinkGenerator));
 			_clientEmailSelector = clientEmailSelector ?? throw new ArgumentNullException(nameof(clientEmailSelector));
+			_debtPaymentRedirectionService = debtPaymentRedirectionService ?? throw new ArgumentNullException(nameof(debtPaymentRedirectionService));
 		}
 
 		public async Task<IReadOnlyList<SendEmailMessage>> PrepareClientEmails(
@@ -81,25 +85,40 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 			CancellationToken cancellationToken)
 		{
 			var orderWithoutShipmentForDebt = notificationInfo.OrderWithoutShipmentForDebt;
+			var debtOrganization = notificationInfo.DebtOrganization;
+			var isPaymentRedirected = orderWithoutShipmentForDebt.Organization.Id != debtOrganization.Id;
 
-			var emailSentFrom = orderWithoutShipmentForDebt.Organization.ClosingDeliveriesNotificationEmailFrom;
+			var emailSentFrom = debtOrganization.ClosingDeliveriesNotificationEmailFrom;
 
 			if(string.IsNullOrWhiteSpace(emailSentFrom))
 			{
-				throw new InvalidOperationException($"У организации {orderWithoutShipmentForDebt.Organization.Id} не заполнен {nameof(emailSentFrom)}");
+				throw new InvalidOperationException($"У организации {debtOrganization.Id} не заполнен {nameof(emailSentFrom)}");
 			}
 
 			var orderWithoutShipmentForDebtAttachment = _attachmentsService.CreateOrderWithoutShipmentForDebtAttachments(orderWithoutShipmentForDebt);
 
 			var revisionStartDate = new DateTime(notificationInfo.OldestDebtOrderDate.Year, 1, 1);
 			var revisionEndDate = DateTime.Today.AddDays(-1);
-			var revisionAttachment = _attachmentsService.CreateRevisionAttachments(orderWithoutShipmentForDebt.Client.Id, orderWithoutShipmentForDebt.Organization.Id, revisionStartDate, revisionEndDate);
+			var revisionAttachment = _attachmentsService.CreateRevisionAttachments(orderWithoutShipmentForDebt.Client.Id, debtOrganization.Id, revisionStartDate, revisionEndDate);
 
 			var attachments = orderWithoutShipmentForDebtAttachment.Concat(revisionAttachment).ToList();
 
 			if(!attachments.Any())
 			{
 				throw new InvalidOperationException("Нет вложений");
+			}
+
+			if(isPaymentRedirected)
+			{
+				var noticeAttachments = await _debtPaymentRedirectionService.CreateNoticeAttachmentsAsync(
+					unitOfWork,
+					orderWithoutShipmentForDebt.Client,
+					notificationInfo.OrderIds,
+					orderWithoutShipmentForDebt.DebtSum,
+					useSpecialContract: false,
+					cancellationToken);
+
+				attachments.AddRange(noticeAttachments);
 			}
 
 			var emailSentTo = _clientEmailSelector.SelectEmailForDebtNotification(orderWithoutShipmentForDebt.Client);
@@ -109,7 +128,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 			}
 
 			var storedEmail = _emailMessageFactory.CreateStoredEmail(
-				$"{orderWithoutShipmentForDebt.Client.FullName} (ИНН: {orderWithoutShipmentForDebt.Client.INN}) от {orderWithoutShipmentForDebt.Organization.FullName}",
+				$"{orderWithoutShipmentForDebt.Client.FullName} (ИНН: {orderWithoutShipmentForDebt.Client.INN}) от {debtOrganization.FullName}",
 				emailSentTo,
 				"Стоп-отгрузка");
 
@@ -117,7 +136,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 
 			var closingDeliveriesEmail = new ClosingDeliveriesEmail
 			{
-				OrganizationId = orderWithoutShipmentForDebt.Organization.Id,
+				OrganizationId = debtOrganization.Id,
 				OrderWithoutShipmentForDebt = orderWithoutShipmentForDebt,
 				StoredEmail = storedEmail,
 				Counterparty = orderWithoutShipmentForDebt.Client
@@ -130,13 +149,14 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 			var clientEmailBody = _emailBodyGenerator.GenerateClosingDeliveriesEmailBody(
 				orderWithoutShipmentForDebt.DebtSum,
 				_closingDeliveriesSettings.DaysBeforeClosingDeliveries,
-				unsubscribeUrl);
+				unsubscribeUrl,
+				isPaymentRedirected);
 
 			var sendEmailMessage = _emailMessageFactory.CreateSendEmailMessage(
 				unitOfWork,
 				storedEmail,
 				orderWithoutShipmentForDebt.Client.FullName,
-				orderWithoutShipmentForDebt.Organization.FullName,
+				debtOrganization.FullName,
 				emailSentFrom,
 				attachments,
 				emailSentTo,
