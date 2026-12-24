@@ -989,6 +989,7 @@ namespace Receipt.Dispatcher.Tests
 
 			Assert.Same(_bottles[0], item.ProductCode.SourceCode);
 			Assert.Same(Assert.Single(_poolCodes), item.ProductCode.ResultCode);
+			Assert.Equal(SourceProductCodeStatus.Changed, item.ProductCode.SourceCodeStatus);
 			Assert.Same(item, Assert.Single(_document.InventPositions).EdoTaskItem);
 			AssertGroupKept();
 			Assert.Equal(_transport.Id, _group.ParentTransportCodeId);
@@ -1006,7 +1007,32 @@ namespace Receipt.Dispatcher.Tests
 
 			AssertGoesAsBottles();
 			Assert.Same(Assert.Single(_poolCodes), _task.Items[0].ProductCode.ResultCode);
+			Assert.Equal(SourceProductCodeStatus.Changed, _task.Items[0].ProductCode.SourceCodeStatus);
 			Assert.Same(_bottles[1], _task.Items[1].ProductCode.ResultCode);
+			Assert.Equal(SourceProductCodeStatus.Accepted, _task.Items[1].ProductCode.SourceCodeStatus);
+			await AssertSentAsync();
+		}
+
+		[Theory]
+		[InlineData(1, 2, 3, 4)]
+		[InlineData(1, 3)]
+		public async Task OwnNeeds_RejectedBottlesOfTwoGroups_GroupWithReplacedCodesGoesAsBottles(params int[] rejectedCodeIds)
+		{
+			var group = AddGroupToTask();
+			group.CheckCodeKey = "93";
+			group.CheckCodeValue = "group-2-check";
+			((OrderItemEntityFixture)_task.FormalEdoRequest.Order.OrderItems.Single()).SetMoneyDiscount(0.01m);
+			UseAggregateAnswers(Answer(_group), Answer(group));
+			UseRejectedCodes(rejectedCodeIds);
+
+			await HandleNewAsync(false);
+
+			Assert.Equal(4, _document.InventPositions.Count);
+			Assert.All(_document.InventPositions, x => Assert.Null(x.GroupCode));
+			var resultCodes = _document.InventPositions.Select(x => x.EdoTaskItem.ProductCode.ResultCode).ToList();
+			Assert.Equal(4, resultCodes.Distinct().Count());
+			Assert.All(resultCodes, x => Assert.DoesNotContain(x.Id, rejectedCodeIds));
+			Assert.All(_poolCodes, x => Assert.Contains(x, resultCodes));
 			await AssertSentAsync();
 		}
 
@@ -1554,6 +1580,26 @@ namespace Receipt.Dispatcher.Tests
 					});
 				});
 		}
+
+		/// <summary>
+		/// ЧЗ при каждой проверке отклоняет указанные коды, остальные валидны
+		/// </summary>
+		private void UseRejectedCodes(params int[] rejectedCodeIds) =>
+			_codesValidator
+				.ValidateAsync(Arg.Any<OrderEdoTask>(), Arg.Any<EdoTaskItemTrueMarkStatusProvider>(), Arg.Any<CancellationToken>())
+				.Returns(async call =>
+				{
+					await call.Arg<EdoTaskItemTrueMarkStatusProvider>().GetItemsStatusesAsync(default);
+
+					return new TrueMarkTaskValidationResult(_task.Items
+						.Select(x =>
+						{
+							var isValid = !rejectedCodeIds.Contains(x.ProductCode.ResultCode.Id);
+
+							return new TrueMarkCodeValidationResult(x.ProductCode.ResultCode, x) { IsValid = isValid, ReadyToSell = isValid };
+						})
+						.ToArray());
+				});
 
 		/// <summary>
 		/// ЧЗ отвечает по каждому запрошенному коду: в обороте, родитель - упаковка кода в нашей базе, владелец - по коду

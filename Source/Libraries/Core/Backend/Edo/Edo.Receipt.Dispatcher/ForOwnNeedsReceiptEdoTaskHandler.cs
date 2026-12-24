@@ -452,6 +452,7 @@ namespace Edo.Receipt.Dispatcher
 								GetOrderOrganizationInn(receiptEdoTask),
 								cancellationToken);
 							codeResult.EdoTaskItem.ProductCode.ResultCode = newCode;
+							codeResult.EdoTaskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
 
 							await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, newCode, cancellationToken);
 						}
@@ -1335,7 +1336,10 @@ namespace Edo.Receipt.Dispatcher
 					.Select(x => x.TrueMarkIdentificationCode.Id));
 				var groupItems = codesThatContainedInGroup
 					.Where(x => groupCodeIds.Contains(x.ProductCode.SourceCode.Id)).ToList();
-				if(!groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
+				// Упаковку, код которой заменён, указать целиком нельзя
+				var hasReplacedCode = groupItems.Any(x => x.ProductCode.ResultCode != null
+					&& x.ProductCode.ResultCode.Id != x.ProductCode.SourceCode.Id);
+				if(hasReplacedCode || !groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
 				{
 					unprocessedTaskItems.AddRange(groupItems);
 					continue;
