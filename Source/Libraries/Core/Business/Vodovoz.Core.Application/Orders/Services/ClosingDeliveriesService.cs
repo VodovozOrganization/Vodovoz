@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using DateTimeHelpers;
+using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private readonly IOrderRepository _orderRepository;
 		private readonly IEmployeeRepository _employeeRepository;
 		private readonly ICounterpartySettings _counterpartySettings;
-		private readonly int[] _organizationsIds;
+		private readonly IDebtMailingSettings _debtMailingSettings;
 
 		private const decimal _debtThreshold = 0m;
 
@@ -50,24 +51,30 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IGenericRepository<CounterpartyEntity> counterpartyRepository,
 			IOrderRepository orderRepository,
 			IEmployeeRepository employeeRepository,
-			ICounterpartySettings counterpartySettings)
+			ICounterpartySettings counterpartySettings,
+			IDebtMailingSettings debtMailingSettings)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_closingDeliveriesSettings = closingDeliveriesSettings ?? throw new ArgumentNullException(nameof(closingDeliveriesSettings));
 			_organizationSettings = organizationSettings ?? throw new ArgumentNullException(nameof(organizationSettings));
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
-			_organizationsIds = new[] { organizationSettings.VodovozOrganizationId, organizationSettings.KulerServiceOrganizationId };
 			_employeeRepository = employeeRepository ?? throw new ArgumentNullException(nameof(employeeRepository));
 			_counterpartySettings = counterpartySettings ?? throw new ArgumentNullException(nameof(counterpartySettings));
+			_debtMailingSettings = debtMailingSettings ?? throw new ArgumentNullException(nameof(debtMailingSettings));
 		}
 
-		public async Task<IReadOnlyCollection<OverdueDebtOverPeriodLimitAggregateNode>> CloseDeliveriesForDebtorsAsync(IUnitOfWork unitOfWork, int? counterpartyId = null, CancellationToken cancellationToken = default)
+		/// <inheritdoc/>
+		public async Task<IReadOnlyCollection<OverdueDebtOverPeriodLimitAggregateNode>> CloseDeliveriesForDebtorsAsync(
+			IUnitOfWork unitOfWork,
+			int? counterpartyId = null,
+			bool isAquaLineIncluded = false,
+			CancellationToken cancellationToken = default)
 		{
 			var overdueDebtOverPeriodLimitRows = await
 				_orderRepository.GetWithoutClosedDeliveriesCounterpartiesOverdueDebts(
 					unitOfWork,
 					_closingDeliveriesSettings.DaysBeforeClosingDeliveries,
-					_organizationsIds,
+					GetDebtOrganizationsIds(isAquaLineIncluded),
 					_orderStatuses,
 					_counterpartyTypes,
 					_counterpartySettings.CounterpartyFromTenderId,
@@ -82,26 +89,29 @@ namespace Vodovoz.Core.Application.Orders.Services
 				return overdueDebtOverPeriodLimitRows;
 			}
 
-			// Закрытие поставок, только если есть долг по организации ВВ
+			var closingOrganizationsIds = GetClosingDeliveriesOrganizationsIds(isAquaLineIncluded);
 
-			var vodovozOrganizationRows = overdueDebtOverPeriodLimitRows.Where(x => x.Organization.Id == _organizationSettings.VodovozOrganizationId).ToList();
+			// Переключение поставок у контрагента выполняется один раз: повторное переключение откроет их обратно
 
-			if(!vodovozOrganizationRows.Any())
+			var counterpartiesRows = overdueDebtOverPeriodLimitRows
+				.GroupBy(x => x.Counterparty.Id)
+				.Where(rows => rows.Any(x => closingOrganizationsIds.Contains(x.Organization.Id)))
+				.ToList();
+
+			if(!counterpartiesRows.Any())
 			{
-				return vodovozOrganizationRows;
+				return Array.Empty<OverdueDebtOverPeriodLimitAggregateNode>();
 			}
 
 			var employee = _employeeRepository.GetEmployeeForCurrentUser(unitOfWork);
 
-			foreach(var vodovozOrganizationRow in vodovozOrganizationRows)
+			foreach(var counterpartyOverdueRows in counterpartiesRows)
 			{
-				var counterparty = vodovozOrganizationRow.Counterparty;
+				var counterparty = counterpartyOverdueRows.First().Counterparty;
 
 				counterparty.CloseDeliveryDebtType = DebtType.BlockedByRobot;
 				
 				var closingComment = $"Робот; {DateTime.Now:dd.MM.yy HH:mm}";
-
-				var counterpartyOverdueRows = overdueDebtOverPeriodLimitRows.Where(x => x.Counterparty.Id == counterparty.Id);
 
 				foreach(var counterpartyOverdueRow in counterpartyOverdueRows)
 				{
@@ -115,20 +125,23 @@ namespace Vodovoz.Core.Application.Orders.Services
 				await unitOfWork.SaveAsync(counterparty, cancellationToken: cancellationToken);
 			}
 
-			_logger.LogInformation("Закрыты поставки {CounterpartiesCount} контрагентам", vodovozOrganizationRows.Count());
+			_logger.LogInformation("Закрыты поставки {CounterpartiesCount} контрагентам", counterpartiesRows.Count);
 
 			return overdueDebtOverPeriodLimitRows;
 		}
 
+		/// <inheritdoc/>
 		public async Task CheckAndOpenDeliveriesAsync(
 			IUnitOfWork unitOfWork,
 			int counterpartyId,
 			CancellationToken cancellationToken = default)
 		{
+			var isAquaLineIncluded = DateTime.UtcNow.ToMoscowDateTime() >= _debtMailingSettings.AquaLineStartDate;
+
 			var hasOverdueDebt = await _orderRepository.HasClosedDeliveriesCounterpartyWithOverdueDebtsAsync(
 				unitOfWork,
 				_closingDeliveriesSettings.DaysBeforeClosingDeliveries,
-				_organizationsIds,
+				GetDebtOrganizationsIds(isAquaLineIncluded),
 				_orderStatuses,
 				counterpartyId,
 				cancellationToken);
@@ -163,5 +176,21 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 			_logger.LogInformation("Открыты поставки контрагенту {CounterpartyId}", counterpartyId);
 		}
+
+		/// <summary>
+		/// Организации, долг перед которыми учитывается при закрытии и открытии поставок
+		/// </summary>
+		private int[] GetDebtOrganizationsIds(bool isAquaLineIncluded) =>
+			GetClosingDeliveriesOrganizationsIds(isAquaLineIncluded)
+				.Append(_organizationSettings.KulerServiceOrganizationId)
+				.ToArray();
+
+		/// <summary>
+		/// Организации, долг перед которыми закрывает поставки
+		/// </summary>
+		private int[] GetClosingDeliveriesOrganizationsIds(bool isAquaLineIncluded) =>
+			isAquaLineIncluded
+				? new[] { _organizationSettings.VodovozOrganizationId, _organizationSettings.AquaLineOrganizationId }
+				: new[] { _organizationSettings.VodovozOrganizationId };
 	}
 }

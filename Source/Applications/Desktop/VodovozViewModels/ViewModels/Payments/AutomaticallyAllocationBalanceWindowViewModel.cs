@@ -10,6 +10,7 @@ using Vodovoz.EntityRepositories.Payments;
 using NHibernate;
 using QS.DomainModel.Tracking;
 using Vodovoz.Core.Domain.Results;
+using Vodovoz.Settings;
 using VodovozBusiness.Services;
 
 namespace Vodovoz.ViewModels.Payments
@@ -118,6 +119,10 @@ namespace Vodovoz.ViewModels.Payments
 							errors.First().Message);
 					});
 			}
+			catch(SettingException ex)
+			{
+				RollbackAndShowError(ex);
+			}
 			catch(Exception)
 			{
 				_interactiveService.ShowMessage(
@@ -148,6 +153,10 @@ namespace Vodovoz.ViewModels.Payments
 					AllocateLoadedBalances(_loadedNodes);
 				}
 				IsAllocationState = false;
+			}
+			catch(SettingException ex)
+			{
+				RollbackAndShowError(ex);
 			}
 			catch(Exception)
 			{
@@ -214,6 +223,18 @@ namespace Vodovoz.ViewModels.Payments
 			_interactiveService.ShowMessage(
 				ImportanceLevel.Error,
 				distributionResults.First(x => x.IsFailure).Errors.First().Message);
+		}
+
+		private void RollbackAndShowError(SettingException exception)
+		{
+			var transaction = _unitOfWork.Session.GetCurrentTransaction();
+
+			if(transaction != null && transaction.IsActive)
+			{
+				transaction.Rollback();
+			}
+
+			_interactiveService.ShowMessage(ImportanceLevel.Error, exception.Message);
 		}
 
 		public void Dispose()

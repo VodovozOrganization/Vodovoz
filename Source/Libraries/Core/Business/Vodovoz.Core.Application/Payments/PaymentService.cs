@@ -14,6 +14,7 @@ using Vodovoz.Domain.Payments;
 using Vodovoz.EntityRepositories.Orders;
 using Vodovoz.EntityRepositories.Payments;
 using Vodovoz.Services;
+using Vodovoz.Settings;
 using Vodovoz.Settings.Delivery;
 using VodovozBusiness.Domain.Operations;
 using VodovozBusiness.Services;
@@ -175,6 +176,11 @@ namespace Vodovoz.Core.Application.Payments
 
 					unitOfWork.Session.Flush();
 					_closingDeliveriesService.CheckAndOpenDeliveriesAsync(unitOfWork, counterpartyId).GetAwaiter().GetResult();
+				}
+				catch(SettingException)
+				{
+					// Платёж уже сохранён в транзакции, вызывающий код должен её откатить
+					throw;
 				}
 				catch(Exception e)
 				{
