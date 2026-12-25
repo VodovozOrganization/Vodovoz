@@ -8,13 +8,13 @@ namespace CustomerNotificationsWorker.Web
 	public static class BotReplies
 	{
 		public const string BindingSuccess =
-			"Готово! Теперь уведомления будут приходить сюда.";
+			"Номер зарегистрирован. Теперь уведомления будут приходить сюда.";
 
 		public const string LinkInvalid =
 			"Ссылка уже не действует. Откройте новую ссылку из SMS или запросите её в личном кабинете.";
 
 		public const string PhoneNotFound =
-			"Не нашли ваш номер среди клиентов. Откройте ссылку из SMS или обратитесь в поддержку.";
+			"Клиент с таким номером не найден. Проверьте номер или обратитесь в поддержку.";
 
 		public const string StartWithoutLink =
 			"Здравствуйте! Чтобы подключить уведомления, нажмите «Поделиться номером» или откройте ссылку из SMS.";
