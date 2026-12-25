@@ -1,4 +1,5 @@
 using CustomerNotifications.Application.Builders;
+using System;
 using CustomerNotifications.Contracts;
 using CustomerOrdersApi.HealthCheck;
 using CustomerOrdersApi.Services;
@@ -11,12 +12,15 @@ using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System.IO;
+using System.Reflection;
 using Notifications.Infrastructure;
 using QS.HistoryLog;
 using QS.Project.Core;
 using QS.Services;
 using CustomerOrdersApi.Library;
 using CustomerOrdersApi.Library.Config;
+using Mindbox.Library;
 using Notifications.Core;
 using Osrm;
 using Vodovoz;
@@ -77,10 +81,31 @@ namespace CustomerOrdersApi
 				.AddVersion5()
 				.AddVersion6()
 				.AddVersion7()
+				.AddVersion8()
+				.AddMindbox()
 				.AddVersioning()
 				.AddOsrm()
 				.AddSwaggerGen(opt =>
-					opt.CustomSchemaIds(type => type.FullName))
+				{
+					opt.CustomSchemaIds(type => type.FullName);
+
+					var xmlFiles = new[]
+					{
+						$"{Assembly.GetExecutingAssembly().GetName().Name}.xml",
+						"CustomerOrdersApi.Library.xml",
+						"Vodovoz.Core.Data.xml"
+					};
+
+					foreach(var xmlFile in xmlFiles)
+					{
+						var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+
+						if(File.Exists(xmlPath))
+						{
+							opt.IncludeXmlComments(xmlPath);
+						}
+					}
+				})
 
 				.AddScoped<IRouteListService, RouteListService>()
 				.AddScoped<IRouteListSpecialConditionsService, RouteListSpecialConditionsService>()

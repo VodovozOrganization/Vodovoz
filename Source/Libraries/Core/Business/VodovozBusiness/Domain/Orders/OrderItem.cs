@@ -45,8 +45,11 @@ namespace Vodovoz.Domain.Orders
 		private Nomenclature _nomenclature;
 		private PromotionalSet _promoSet;
 		private PersonalDiscount _personalDiscount;
+		private int _bonusesWrittenOff;
+		private string _mindboxLineId;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
 		private IObservableList<DiscountReasonBase> _originalDiscountReasons = new ObservableList<DiscountReasonBase>();
+		private IList<OnlineOrderItemOrderItem> _mindboxAllocations = new List<OnlineOrderItemOrderItem>();
 		private INomenclatureSettings _nomenclatureSettings => ScopeProvider.Scope.Resolve<INomenclatureSettings>();
 
 		protected OrderItem()
@@ -124,6 +127,43 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _personalDiscount, value);
 		}
 
+		/// <summary>
+		/// Бонусы Mindbox, списанные на строку заказа
+		/// </summary>
+		[Display(Name = "Списано бонусов")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _bonusesWrittenOff;
+			set
+			{
+				if(SetField(ref _bonusesWrittenOff, value))
+				{
+					OnPropertyChanged(nameof(ActualSum));
+					Order?.NotifyOrderItemBonusesChanged();
+				}
+			}
+		}
+
+		/// <summary>
+		/// Идентификатор строки заказа в Mindbox
+		/// </summary>
+		[Display(Name = "ID строки в Mindbox")]
+		public virtual string MindboxLineId
+		{
+			get => _mindboxLineId;
+			set => SetField(ref _mindboxLineId, value);
+		}
+
+		/// <summary>
+		/// Распределения строки по строкам online-заказа
+		/// </summary>
+		[Display(Name = "Распределение по online-заказу")]
+		public virtual IList<OnlineOrderItemOrderItem> MindboxAllocations
+		{
+			get => _mindboxAllocations;
+			set => SetField(ref _mindboxAllocations, value);
+		}
+
 		[Display(Name = "Основания скидки на товар")]
 		public virtual IObservableList<DiscountReasonBase> DiscountReasons
 		{
@@ -162,6 +202,23 @@ namespace Vodovoz.Domain.Orders
 			&& Nomenclature.GetCategoriesForShipment().Contains(Nomenclature.Category);
 
 		public virtual decimal GetDiscount => IsDiscountInMoney ? DiscountMoney : Discount;
+
+		/// <summary>
+		/// Сумма позиции с учетом списанных бонусов
+		/// </summary>
+		public override decimal ActualSum
+		{
+			get
+			{
+				var sum = Math.Round(Price * CurrentCount - DiscountMoney, 2);
+				var actualSum = CurrentCount > 0
+					? Math.Round(sum - BonusesWrittenOff, 2)
+					: sum;
+
+				return Math.Max(0, actualSum);
+			}
+		}
+
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 
 		public virtual void SetNomenclature(Nomenclature nomenclature)

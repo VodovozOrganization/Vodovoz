@@ -122,6 +122,7 @@ using Vodovoz.ViewModels.ViewModels.Reports.Payments;
 using VodovozInfrastructure;
 using VodovozInfrastructure.Services;
 using DocumentPrinter = Vodovoz.Core.DocumentPrinter;
+using Mindbox.Library;
 
 namespace Vodovoz
 {
@@ -239,6 +240,7 @@ namespace Vodovoz
 				.AddSingleton<ViewModelWidgetsRegistrar>()
 				.AddApplication()
 				.AddBusiness(configuration)
+				.AddMindbox()
 				.AddDriverApiNotificationsSenders()
 				.AddInfrastructure()
 				.AddCoreDataRepositories()

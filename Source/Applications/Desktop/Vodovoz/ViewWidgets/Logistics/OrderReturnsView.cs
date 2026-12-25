@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using CustomerNotifications.Contracts;
 using Gamma.GtkWidgets;
 using Gtk;
@@ -319,7 +319,7 @@ namespace Vodovoz
 				item.PropertyChanged += OnOrderChanged;
 			}
 
-			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_routeListItem.Order.ActualGoodsTotalSum ?? 0);
+			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_itemsToClient?.Sum(item => item.Sum) ?? 0);
 
 			ytreeToClient.ItemsDataSource = _itemsToClient;
 		}
@@ -419,7 +419,7 @@ namespace Vodovoz
 
 		public void OnOrderChanged(object sender, PropertyChangedEventArgs args)
 		{
-			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_routeListItem.Order.ActualGoodsTotalSum ?? 0);
+			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_itemsToClient?.Sum(item => item.Sum) ?? 0);
 		}
 
 		protected void Configure()
@@ -488,7 +488,12 @@ namespace Vodovoz
 								{
 									c.Text = n.OrderItem.PromoSet.DiscountReasonInfo;
 								}
-							})
+						})
+				.AddColumn("Списано \nбонусов")
+					.HeaderAlignment(0.5f)
+					.AddNumericRenderer(node => node.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Стоимость")
 					.AddNumericRenderer(node => node.Sum).Digits(2)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName)

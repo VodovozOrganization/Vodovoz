@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Infrastructure;
@@ -209,6 +209,7 @@ namespace Vodovoz.Views.Orders
 				.InitializeFromSource();
 
 			lblSum.Text = ViewModel.Entity.OnlineOrderSum.ToString("N2");
+			AddBonusesSummary();
 
 			ybuttonCopyOnlinePaymentNumber.Binding
 				.AddBinding(ViewModel, vm => vm.CanShowOnlinePayment, w => w.Visible)
@@ -236,6 +237,36 @@ namespace Vodovoz.Views.Orders
 			
 			ybuttonCopyOnlinePaymentNumber.Clicked += OnCopyOnlinePaymentNumberClicked;
 			ybuttonCopyContactPhone.Clicked += OnCopyContactPhoneClicked;
+		}
+
+		private void AddBonusesSummary()
+		{
+			lblSum.Text = ViewModel.Entity.OnlineOrderSum.ToString("N2");
+
+			var bonusesToEarn = new yLabel
+			{
+				Xalign = 1f,
+				LabelProp = $"Начислено баллов: {ViewModel.Entity.BonusesToEarn ?? 0}"
+			};
+			var bonusesWrittenOff = new yLabel
+			{
+				Xalign = 1f,
+				LabelProp = $"Списано баллов: {ViewModel.Entity.BonusesWrittenOff}"
+			};
+
+			hboxOnlineOrderSummary.Add(bonusesToEarn);
+			var bonusesToEarnChild = (Box.BoxChild)hboxOnlineOrderSummary[bonusesToEarn];
+			bonusesToEarnChild.Position = 4;
+			bonusesToEarnChild.Expand = false;
+			bonusesToEarnChild.Fill = false;
+
+			hboxOnlineOrderSummary.Add(bonusesWrittenOff);
+			var bonusesWrittenOffChild = (Box.BoxChild)hboxOnlineOrderSummary[bonusesWrittenOff];
+			bonusesWrittenOffChild.Position = 5;
+			bonusesWrittenOffChild.Expand = false;
+			bonusesWrittenOffChild.Fill = false;
+
+			hboxOnlineOrderSummary.ShowAll();
 		}
 
 		private void ConfigureItemsWidgets()
@@ -306,7 +337,7 @@ namespace Vodovoz.Views.Orders
 					.AddNumericRenderer(node => node.NomenclaturePrice)
 					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
-					.AddNumericRenderer(node => node.Sum)
+					.AddNumericRenderer(node => node.ActualSum)
 					.XAlign(0.5f)
 				.AddColumn("Скидка\n(онлайн заказ)")
 					.AddNumericRenderer(node => node.GetDiscount)
@@ -317,6 +348,10 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Скидка\n(в промонаборе)")
 					.AddNumericRenderer(node => node.DiscountFromPromoSet)
+					.XAlign(0.5f)
+				.AddColumn("Списано \nбонусов")
+					.AddNumericRenderer(node => node.BonusesWrittenOff)
+					.Editing(false)
 					.XAlign(0.5f)
 				.AddColumn("Скидка в рублях?\n(онлайн заказ)")
 					.AddToggleRenderer(node => node.IsDiscountInMoney)
@@ -404,6 +439,10 @@ namespace Vodovoz.Views.Orders
 
 						cell.CellBackgroundGdk = GdkColors.PrimaryBase;
 					})
+				.AddColumn("Списано бонусов")
+					.AddNumericRenderer(x => x.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
 					.AddTextRenderer(x => x is OnlineOrderPromoSetItemNode ? "-" : x.ReceivedSum.ToString())
 					.XAlign(0.5f)
@@ -504,8 +543,12 @@ namespace Vodovoz.Views.Orders
 
 						cell.CellBackgroundGdk = GdkColors.PrimaryBase;
 					})
+				.AddColumn("Списано \nбонусов")
+					.AddNumericRenderer(node => node.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
-					.AddNumericRenderer(node => node.Sum)
+					.AddNumericRenderer(node => node.ActualSum)
 					.XAlign(0.5f)
 				.AddColumn("")
 				.Finish();

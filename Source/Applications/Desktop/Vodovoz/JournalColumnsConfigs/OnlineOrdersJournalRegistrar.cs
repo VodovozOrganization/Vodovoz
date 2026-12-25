@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Gamma.ColumnConfig;
 using Gdk;
 using Gtk;

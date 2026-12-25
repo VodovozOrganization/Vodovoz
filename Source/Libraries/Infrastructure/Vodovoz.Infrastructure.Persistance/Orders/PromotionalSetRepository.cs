@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NHibernate;
@@ -124,6 +124,7 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 					.Select(() => promoSetAlias.Name).WithAlias(() => resultAlias.Name)
 					.Select(() => onlinePromoSetAlias.Count).WithAlias(() => resultAlias.Count)
 					.Select(() => onlinePromoSetAlias.Price).WithAlias(() => resultAlias.ReceivedPrice)
+					.Select(() => onlinePromoSetAlias.BonusesWrittenOff).WithAlias(() => resultAlias.BonusesWrittenOff)
 					.Select(discountMoneyProjection).WithAlias(() => resultAlias.ReceivedDiscountMoney)
 					.Select(CustomProjections.GroupConcat(() => discountReasonAlias.Name)).WithAlias(() => resultAlias.DiscountReasonNames)
 				)
