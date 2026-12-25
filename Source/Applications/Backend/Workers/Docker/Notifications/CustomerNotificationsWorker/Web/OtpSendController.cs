@@ -95,10 +95,14 @@ namespace CustomerNotificationsWorker.Web
 				? null
 				: _messengerAccountRepository.GetActiveAccountsByPhone(unitOfWork, request.Phone);
 
+			var phoneRegisteredInMessengerAccounts = !string.IsNullOrWhiteSpace(request.Phone)
+				&& _messengerAccountRepository.HasAccountsByPhone(unitOfWork, request.Phone);
+
 			var recipient = new NotificationRecipient(
 				request.Phone,
 				messengerAccounts: messengerAccounts,
-				email: request.Email);
+				email: request.Email,
+				phoneRegisteredInMessengerAccounts: phoneRegisteredInMessengerAccounts);
 
 			var message = new NotificationDeliveryMessage(
 				0,

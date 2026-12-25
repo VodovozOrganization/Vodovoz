@@ -259,7 +259,14 @@ namespace Vodovoz.SmsInformerWorker
 				? null
 				: messengerAccountRepository.GetActiveAccountsByPhone(unitOfWork, phone);
 
-			return new NotificationRecipient(phone, GetCounterpartyId(notification), messengerAccounts);
+			var phoneRegisteredInMessengerAccounts = !string.IsNullOrWhiteSpace(phone)
+				&& messengerAccountRepository.HasAccountsByPhone(unitOfWork, phone);
+
+			return new NotificationRecipient(
+				phone,
+				GetCounterpartyId(notification),
+				messengerAccounts,
+				phoneRegisteredInMessengerAccounts: phoneRegisteredInMessengerAccounts);
 		}
 
 		private static int? GetCounterpartyId(SmsNotification notification)

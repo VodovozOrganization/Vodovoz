@@ -63,6 +63,20 @@ namespace Vodovoz.Infrastructure.Persistance.Notifications
 				.ToList();
 		}
 
+		/// <inheritdoc/>
+		public bool HasAccountsByPhone(IUnitOfWork uow, string phone)
+		{
+			var normalizedPhone = NormalizePhone(phone);
+
+			if(normalizedPhone is null)
+			{
+				return false;
+			}
+
+			return uow.Session.Query<MessengerAccount>()
+				.Any(x => x.Phone == normalizedPhone);
+		}
+
 		private static IReadOnlyDictionary<NotificationChannelKind, string> ToAccountsDictionary(
 			IEnumerable<MessengerAccount> accounts)
 		{

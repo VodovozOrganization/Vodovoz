@@ -24,7 +24,14 @@ namespace Vodovoz.SmsInformerWorker
 			.AddSingleton<ISmsSender, SmsRuSendController>()
 			.AddSingleton<ISmsBalanceNotifier, SmsRuSendController>()
 			.AddSingleton<Func<DateTime>>(_ => () => DateTime.UtcNow)
-			.AddScoped<INotificationChannel, SmsNotificationChannel>()
+			.AddScoped<INotificationChannel>(sp =>
+			{
+				var options = sp.GetRequiredService<IOptions<SmsNotificationChannelOptions>>().Value;
+
+				return new SmsNotificationChannel(
+					sp.GetRequiredService<ISmsSender>(),
+					options);
+			})
 			.AddScoped<INotificationChannel>(sp =>
 			{
 				var options = sp.GetRequiredService<IOptions<MaxBotChannelOptions>>().Value;
@@ -58,6 +65,7 @@ namespace Vodovoz.SmsInformerWorker
 			.Configure<MaxBotChannelOptions>(context.Configuration.GetSection(nameof(MaxBotChannelOptions)))
 			.Configure<VkBotChannelOptions>(context.Configuration.GetSection(nameof(VkBotChannelOptions)))
 			.Configure<TelegramBotChannelOptions>(context.Configuration.GetSection(nameof(TelegramBotChannelOptions)))
+			.Configure<SmsNotificationChannelOptions>(context.Configuration.GetSection(nameof(SmsNotificationChannelOptions)))
 			.Configure<SmsRuConfiguration>(context.Configuration.GetSection(nameof(SmsRuConfiguration)));
 	}
 }

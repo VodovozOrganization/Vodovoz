@@ -20,15 +20,20 @@ namespace Notifications.Delivery
 		/// Для каналов, работающих по номеру телефона, привязка не нужна.
 		/// </param>
 		/// <param name="email">Адрес электронной почты получателя</param>
+		/// <param name="phoneRegisteredInMessengerAccounts">
+		/// Номер получателя есть в messenger_accounts (хотя бы в одной строке, независимо от активности)
+		/// </param>
 		public NotificationRecipient(
 			string phoneNumber = null,
 			int? counterpartyId = null,
 			IReadOnlyDictionary<NotificationChannelKind, string> messengerAccounts = null,
-			string email = null)
+			string email = null,
+			bool phoneRegisteredInMessengerAccounts = false)
 		{
 			PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber;
 			CounterpartyId = counterpartyId;
 			Email = string.IsNullOrWhiteSpace(email) ? null : email;
+			PhoneRegisteredInMessengerAccounts = phoneRegisteredInMessengerAccounts;
 			_messengerAccounts = messengerAccounts
 				?? new Dictionary<NotificationChannelKind, string>();
 		}
@@ -47,6 +52,11 @@ namespace Notifications.Delivery
 		/// Есть ли у получателя номер телефона
 		/// </summary>
 		public bool HasPhoneNumber => PhoneNumber != null;
+
+		/// <summary>
+		/// Номер получателя есть в messenger_accounts (независимо от is_active)
+		/// </summary>
+		public bool PhoneRegisteredInMessengerAccounts { get; }
 
 		/// <summary>
 		/// Адрес электронной почты получателя, если известен

@@ -12,6 +12,7 @@ namespace Notifications.Delivery.Sms
 	public sealed class SmsNotificationChannel : INotificationChannel
 	{
 		private readonly ISmsSender _smsSender;
+		private readonly SmsNotificationChannelOptions _options;
 
 		/// <summary>
 		/// Создаёт канал
@@ -20,6 +21,18 @@ namespace Notifications.Delivery.Sms
 		public SmsNotificationChannel(ISmsSender smsSender)
 		{
 			_smsSender = smsSender ?? throw new ArgumentNullException(nameof(smsSender));
+			_options = new SmsNotificationChannelOptions();
+		}
+
+		/// <summary>
+		/// Создаёт канал с настройками
+		/// </summary>
+		/// <param name="smsSender">Отправщик смс сообщений</param>
+		/// <param name="options">Настройки канала</param>
+		public SmsNotificationChannel(ISmsSender smsSender, SmsNotificationChannelOptions options)
+			: this(smsSender)
+		{
+			_options = options ?? new SmsNotificationChannelOptions();
 		}
 
 		/// <inheritdoc/>
@@ -27,7 +40,9 @@ namespace Notifications.Delivery.Sms
 
 		/// <inheritdoc/>
 		public bool CanDeliver(NotificationRecipient recipient) =>
-			recipient != null && recipient.HasPhoneNumber;
+			recipient != null
+			&& recipient.HasPhoneNumber
+			&& IsAllowed(recipient);
 
 		/// <inheritdoc/>
 		public Task<NotificationDeliveryResult> SendAsync(
@@ -40,10 +55,16 @@ namespace Notifications.Delivery.Sms
 				throw new ArgumentNullException(nameof(message));
 			}
 
-			if(!CanDeliver(recipient))
+			if(recipient == null || !recipient.HasPhoneNumber)
 			{
 				return Task.FromResult(NotificationDeliveryResult.NotApplicable(
 					"У получателя не заполнен номер телефона"));
+			}
+
+			if(!IsAllowed(recipient))
+			{
+				return Task.FromResult(NotificationDeliveryResult.NotApplicable(
+					"Отправка СМС на этот номер ограничена тестовой настройкой"));
 			}
 
 			cancellationToken.ThrowIfCancellationRequested();
@@ -59,5 +80,9 @@ namespace Notifications.Delivery.Sms
 
 			return Task.FromResult(SmsResponseStatusToDeliveryStatusConverter.Convert(status));
 		}
+
+		private bool IsAllowed(NotificationRecipient recipient) =>
+			!_options.AllowOnlyMessengerAccountPhones
+			|| recipient.PhoneRegisteredInMessengerAccounts;
 	}
 }

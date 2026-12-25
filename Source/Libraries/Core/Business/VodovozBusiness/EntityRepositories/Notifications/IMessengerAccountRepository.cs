@@ -30,5 +30,10 @@ namespace Vodovoz.EntityRepositories.Notifications
 		/// Все привязки по номеру телефона (телефон нормализуется до 10 цифр)
 		/// </summary>
 		IReadOnlyList<MessengerAccount> GetByPhone(IUnitOfWork uow, string phone);
+
+		/// <summary>
+		/// Есть ли в messenger_accounts хотя бы одна привязка с таким номером (независимо от активности)
+		/// </summary>
+		bool HasAccountsByPhone(IUnitOfWork uow, string phone);
 	}
 }

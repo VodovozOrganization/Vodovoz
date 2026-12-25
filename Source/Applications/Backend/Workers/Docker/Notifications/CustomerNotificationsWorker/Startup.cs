@@ -51,6 +51,8 @@ namespace CustomerNotificationsWorker
 				Configuration.GetSection(nameof(TelegramGatewayChannelOptions)));
 			services.Configure<SmsRuConfiguration>(
 				Configuration.GetSection(nameof(SmsRuConfiguration)));
+			services.Configure<SmsNotificationChannelOptions>(
+				Configuration.GetSection(nameof(SmsNotificationChannelOptions)));
 
 			services.AddTelegramGatewayApiClient(Configuration);
 
@@ -102,7 +104,14 @@ namespace CustomerNotificationsWorker
 					sp.GetRequiredService<ITelegramGatewayApiClient>(),
 					sp.GetRequiredService<IOptions<TelegramGatewayChannelOptions>>().Value));
 
-			services.AddScoped<INotificationChannel, SmsNotificationChannel>();
+			services.AddScoped<INotificationChannel>(sp =>
+			{
+				var options = sp.GetRequiredService<IOptions<SmsNotificationChannelOptions>>().Value;
+
+				return new SmsNotificationChannel(
+					sp.GetRequiredService<ISmsSender>(),
+					options);
+			});
 		}
 
 		public void Configure(IApplicationBuilder app)
