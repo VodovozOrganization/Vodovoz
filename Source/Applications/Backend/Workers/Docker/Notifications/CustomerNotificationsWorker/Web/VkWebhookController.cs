@@ -117,10 +117,9 @@ namespace CustomerNotificationsWorker.Web
 					return;
 				}
 
-				if(IsStartCommand(text))
-				{
-					await ReplyAsync(peerId, BotReplies.StartWithoutLinkVk, cancellationToken);
-				}
+				// Приветствуем на любое сообщение без команды/номера: пользователь может
+				// нажать кнопку «Начать» или просто написать текст вместо /start
+				await ReplyAsync(peerId, BotReplies.StartWithoutLinkVk, cancellationToken);
 
 				return;
 			}
