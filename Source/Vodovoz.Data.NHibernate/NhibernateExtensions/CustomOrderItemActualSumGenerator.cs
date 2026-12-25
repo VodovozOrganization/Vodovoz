@@ -47,11 +47,14 @@ namespace Vodovoz.Data.NHibernate.NhibernateExtensions
 						treeBuilder.Dot(orderItemCount, treeBuilder.Ident("Count")))));
 
 			return treeBuilder.MethodCall(
-				"ROUND",
-				treeBuilder.Subtract(
-					sumWithoutBonuses,
-					bonusesAdjustment),
-				treeBuilder.Constant(2));
+				"GREATEST",
+				treeBuilder.Constant(0),
+				treeBuilder.MethodCall(
+					"ROUND",
+					treeBuilder.Subtract(
+						sumWithoutBonuses,
+						bonusesAdjustment),
+					treeBuilder.Constant(2)));
 		}
 	}
 }

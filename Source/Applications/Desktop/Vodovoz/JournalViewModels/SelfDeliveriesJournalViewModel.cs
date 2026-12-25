@@ -135,7 +135,7 @@ namespace Vodovoz.Representations
 				.Select(
 					Projections.Sum(
 						Projections.SqlFunction(
-							new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5 * SIGN(IFNULL(?1, ?2)), 2)"),
+							new SQLFunctionTemplate(NHibernateUtil.Decimal, "GREATEST(0, ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5 * SIGN(IFNULL(?1, ?2)), 2))"),
 							NHibernateUtil.Decimal,
 							Projections.Property<OrderItem>(x => x.ActualCount),
 							Projections.Property<OrderItem>(x => x.Count),

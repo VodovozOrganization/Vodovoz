@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using Gamma.GtkWidgets;
 using Gamma.Utilities;
 using Gtk;
@@ -256,7 +256,7 @@ namespace Vodovoz
 							node.Status != RouteListItemStatus.Overdue)
 						.EditedEvent(YTreeViewItemsOnlineOrderEdited)
 				.AddColumn("Итого\n(нал.)").HeaderAlignment(0.5f).EnterToNextCell()
-					.AddNumericRenderer(node => node.TotalCash)
+					.AddNumericRenderer(node => node.CalculateTotalCash())
 				.AddColumn("Итого\n(терм.)").HeaderAlignment(0.5f).EnterToNextCell()
 					.AddNumericRenderer(node => 
 						(node.Status != RouteListItemStatus.Transfered && 

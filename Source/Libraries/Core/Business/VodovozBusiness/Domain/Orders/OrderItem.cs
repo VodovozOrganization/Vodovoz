@@ -211,9 +211,11 @@ namespace Vodovoz.Domain.Orders
 			get
 			{
 				var sum = Math.Round(Price * CurrentCount - DiscountMoney, 2);
-				return CurrentCount > 0
+				var actualSum = CurrentCount > 0
 					? Math.Round(sum - BonusesWrittenOff, 2)
 					: sum;
+
+				return Math.Max(0, actualSum);
 			}
 		}
 
