@@ -87,7 +87,7 @@ namespace DriverAPI.Library.V5.Services
 				spectiaConditionsToAccept = _domainRouteListSpecialConditionsService.GetSpecialConditionsDictionaryFor(_unitOfWork, routeListId);
 			}
 
-			return _routeListConverter.ConvertToAPIRouteList(routeList, _routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeListId), spectiaConditionsToAccept);
+			return _routeListConverter.ConvertToAPIRouteList(routeList, _routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeListId), spectiaConditionsToAccept, useRoomTypeDisplayName: true);
 		}
 
 		public IEnumerable<RouteListDto> GetRouteLists(int[] routeListsIds)
@@ -106,7 +106,7 @@ namespace DriverAPI.Library.V5.Services
 						spectiaConditionsToAccept = _domainRouteListSpecialConditionsService.GetSpecialConditionsDictionaryFor(_unitOfWork, routeList.Id);
 					}
 
-					routeLists.Add(_routeListConverter.ConvertToAPIRouteList(routeList, _routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeList.Id), spectiaConditionsToAccept));
+					routeLists.Add(_routeListConverter.ConvertToAPIRouteList(routeList, _routeListRepository.GetDeliveryItemsToReturn(_unitOfWork, routeList.Id), spectiaConditionsToAccept, useRoomTypeDisplayName: true));
 				}
 				catch(ConverterException e)
 				{
@@ -126,10 +126,10 @@ namespace DriverAPI.Library.V5.Services
 				return Result.Failure<IEnumerable<int>>(Vodovoz.Errors.Employees.DriverErrors.NotFound);
 			}
 
-			return Result.Success(_routeListRepository.GetDriverRouteListsIds(
+			return Result.Success(_routeListRepository.GetDriverRouteListsIdsInStatuses(
 				_unitOfWork,
 				driver,
-				RouteListStatus.EnRoute));
+				new[] { RouteListStatus.EnRoute, RouteListStatus.OnClosing }));
 		}
 
 		public Result RegisterCoordinateForRouteListItem(int routeListAddressId, decimal latitude, decimal longitude, DateTime actionTime, int driverId)
