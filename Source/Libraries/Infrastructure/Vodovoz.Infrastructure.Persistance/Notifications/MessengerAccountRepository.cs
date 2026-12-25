@@ -48,6 +48,21 @@ namespace Vodovoz.Infrastructure.Persistance.Notifications
 				.Where(x => x.ChannelKind == channelKind && x.ExternalUserId == externalUserId)
 				.FirstOrDefault();
 
+		/// <inheritdoc/>
+		public IReadOnlyList<MessengerAccount> GetByPhone(IUnitOfWork uow, string phone)
+		{
+			var normalizedPhone = NormalizePhone(phone);
+
+			if(normalizedPhone is null)
+			{
+				return new List<MessengerAccount>();
+			}
+
+			return uow.Session.Query<MessengerAccount>()
+				.Where(x => x.Phone == normalizedPhone)
+				.ToList();
+		}
+
 		private static IReadOnlyDictionary<NotificationChannelKind, string> ToAccountsDictionary(
 			IEnumerable<MessengerAccount> accounts)
 		{

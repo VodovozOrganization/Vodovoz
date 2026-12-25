@@ -25,5 +25,10 @@ namespace Vodovoz.EntityRepositories.Notifications
 		/// Привязка по каналу и идентификатору получателя в мессенджере
 		/// </summary>
 		MessengerAccount GetByChannelAndExternalUserId(IUnitOfWork uow, NotificationChannelKind channelKind, string externalUserId);
+
+		/// <summary>
+		/// Все привязки по номеру телефона (телефон нормализуется до 10 цифр)
+		/// </summary>
+		IReadOnlyList<MessengerAccount> GetByPhone(IUnitOfWork uow, string phone);
 	}
 }
