@@ -1,4 +1,4 @@
-﻿using Autofac;
+using Autofac;
 using CustomerNotifications.Contracts;
 using Gamma.GtkWidgets;
 using Gtk;
@@ -319,7 +319,7 @@ namespace Vodovoz
 				item.PropertyChanged += OnOrderChanged;
 			}
 
-			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_routeListItem.Order.ActualGoodsTotalSum ?? 0);
+			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_itemsToClient?.Sum(item => item.Sum) ?? 0);
 
 			ytreeToClient.ItemsDataSource = _itemsToClient;
 		}
@@ -419,7 +419,7 @@ namespace Vodovoz
 
 		public void OnOrderChanged(object sender, PropertyChangedEventArgs args)
 		{
-			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_routeListItem.Order.ActualGoodsTotalSum ?? 0);
+			entryTotal.Text = CurrencyWorks.GetShortCurrencyString(_itemsToClient?.Sum(item => item.Sum) ?? 0);
 		}
 
 		protected void Configure()
