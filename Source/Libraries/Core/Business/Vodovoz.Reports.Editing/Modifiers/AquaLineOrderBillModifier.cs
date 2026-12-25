@@ -43,7 +43,7 @@ namespace Vodovoz.Reports.Editing.Modifiers
 			{
 				AddAction(new FindAndModifyTextbox(
 					_contractTextboxName,
-					textbox => textbox.Value = $"={{special_contract_number}} + '{contractSuffix}'"));
+					textbox => textbox.Value += $" + '{contractSuffix}'"));
 			}
 		}
 	}
