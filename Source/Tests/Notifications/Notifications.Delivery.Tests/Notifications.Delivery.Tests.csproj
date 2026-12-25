@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net5.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.5.0" />
+    <PackageReference Include="NSubstitute" Version="4.4.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Libraries\Core\Business\VodovozBusiness\VodovozBusiness.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery\Notifications.Delivery.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Email\Notifications.Delivery.Email.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Max\Notifications.Delivery.Max.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Sms\Notifications.Delivery.Sms.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Telegram\Notifications.Delivery.Telegram.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.TelegramGateway\Notifications.Delivery.TelegramGateway.csproj" />
+    <ProjectReference Include="..\..\..\Libraries\Core\Notifications\Notifications.Delivery.Vk\Notifications.Delivery.Vk.csproj" />
+  </ItemGroup>
+
+</Project>

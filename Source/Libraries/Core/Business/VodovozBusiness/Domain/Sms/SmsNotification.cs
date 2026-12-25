@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
+using Notifications.Delivery;
 using QS.DomainModel.Entity;
 using QS.DomainModel.Entity.EntityPermissions;
 using QS.HistoryLog;
@@ -74,6 +75,36 @@ namespace Vodovoz.Domain.Sms
 		public virtual string Description {
 			get => description;
 			set => SetField(ref description, value, () => Description);
+		}
+
+		private NotificationChannelKind? currentChannel;
+		/// <summary>
+		/// Канал, на котором остановился каскад доставки
+		/// </summary>
+		[Display(Name = "Текущий канал доставки")]
+		public virtual NotificationChannelKind? CurrentChannel {
+			get => currentChannel;
+			set => SetField(ref currentChannel, value, () => CurrentChannel);
+		}
+
+		private int attemptsCount;
+		/// <summary>
+		/// Сколько попыток доставки уже сделано по каскаду
+		/// </summary>
+		[Display(Name = "Количество попыток доставки")]
+		public virtual int AttemptsCount {
+			get => attemptsCount;
+			set => SetField(ref attemptsCount, value, () => AttemptsCount);
+		}
+
+		private DateTime? nextAttemptTime;
+		/// <summary>
+		/// Время, раньше которого повторную попытку делать не нужно
+		/// </summary>
+		[Display(Name = "Время следующей попытки")]
+		public virtual DateTime? NextAttemptTime {
+			get => nextAttemptTime;
+			set => SetField(ref nextAttemptTime, value, () => NextAttemptTime);
 		}
 	}
 }

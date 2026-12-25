@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Vodovoz.Domain.Sms
 {
@@ -11,6 +11,12 @@ namespace Vodovoz.Domain.Sms
 		[Display(Name = "Ошибка")]
 		Error,
 		[Display(Name = "Отправка просрочена")]
-		SendExpired
+		SendExpired,
+
+		/// <summary>
+		/// Канал ответил временной ошибкой, попытку нужно повторить позже тем же каналом
+		/// </summary>
+		[Display(Name = "Отложена до повтора")]
+		Deferred
 	}
 }

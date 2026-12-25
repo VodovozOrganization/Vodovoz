@@ -1,4 +1,4 @@
-﻿using FluentNHibernate.Mapping;
+using FluentNHibernate.Mapping;
 using Vodovoz.Domain.Sms;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Sms
@@ -20,6 +20,9 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Sms
 			Map(x => x.ExpiredTime).Column("expired_time");
 			Map(x => x.ServerMessageId).Column("server_id");
 			Map(x => x.Description).Column("description");
+			Map(x => x.CurrentChannel).Column("current_channel");
+			Map(x => x.AttemptsCount).Column("attempts_count");
+			Map(x => x.NextAttemptTime).Column("next_attempt_time");
 		}
 	}
 
