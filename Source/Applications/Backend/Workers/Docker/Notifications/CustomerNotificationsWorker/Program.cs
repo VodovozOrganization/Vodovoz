@@ -1,4 +1,5 @@
 using System;
+using Autofac.Extensions.DependencyInjection;
 using CustomerNotificationsWorker.Config;
 using CustomerNotificationsWorker.Web;
 using MassTransit;
@@ -25,6 +26,7 @@ namespace CustomerNotificationsWorker
 
 		public static IHostBuilder CreateHostBuilder(string[] args) =>
 			Host.CreateDefaultBuilder(args)
+				.UseServiceProviderFactory(new AutofacServiceProviderFactory())
 				.ConfigureLogging((ctx, builder) =>
 				{
 					builder.AddNLog(ctx.Configuration.GetSection("NLog"));
