@@ -80,6 +80,13 @@ namespace CustomerNotificationsWorker.Web
 				return;
 			}
 
+			if(HasActiveBinding(userId))
+			{
+				await ReplyAsync(userId, BotReplies.AlreadyRegistered, cancellationToken);
+
+				return;
+			}
+
 			if(string.IsNullOrWhiteSpace(token))
 			{
 				await ReplyAsync(userId, BotReplies.StartWithoutLink, cancellationToken, requestContact: true);
@@ -109,6 +116,13 @@ namespace CustomerNotificationsWorker.Web
 			if(IsStopCommand(text))
 			{
 				await UnbindAsync(userId, cancellationToken);
+
+				return;
+			}
+
+			if(HasActiveBinding(userId))
+			{
+				await ReplyAsync(userId, BotReplies.AlreadyRegistered, cancellationToken);
 
 				return;
 			}
@@ -232,6 +246,17 @@ namespace CustomerNotificationsWorker.Web
 				text,
 				cancellationToken,
 				requestContact);
+
+		private bool HasActiveBinding(string userId)
+		{
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(MaxWebhookController)))
+			{
+				return _messengerBindingService.HasActiveBinding(
+					unitOfWork,
+					NotificationChannelKind.MaxBot,
+					userId);
+			}
+		}
 
 		private bool IsSecretValid()
 		{

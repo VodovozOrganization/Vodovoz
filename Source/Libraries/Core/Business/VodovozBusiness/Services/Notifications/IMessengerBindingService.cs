@@ -34,6 +34,14 @@ namespace Vodovoz.Services.Notifications
 			CancellationToken cancellationToken = default);
 
 		/// <summary>
+		/// Есть ли у пользователя действующая привязка в канале
+		/// </summary>
+		bool HasActiveBinding(
+			IUnitOfWork unitOfWork,
+			NotificationChannelKind channelKind,
+			string externalUserId);
+
+		/// <summary>
 		/// Отписывает клиента от уведомлений в канале
 		/// </summary>
 		Task UnbindAsync(

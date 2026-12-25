@@ -101,6 +101,13 @@ namespace CustomerNotificationsWorker.Web
 				return;
 			}
 
+			if(HasActiveBinding(userId))
+			{
+				await ReplyAsync(peerId, BotReplies.AlreadyRegistered, cancellationToken);
+
+				return;
+			}
+
 			var token = GetString(message, "ref");
 
 			if(string.IsNullOrWhiteSpace(token))
@@ -239,6 +246,17 @@ namespace CustomerNotificationsWorker.Web
 
 		private Task ReplyAsync(string peerId, string text, CancellationToken cancellationToken) =>
 			_replySender.SendAsync(NotificationChannelKind.VkBot, peerId, text, cancellationToken);
+
+		private bool HasActiveBinding(string userId)
+		{
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(VkWebhookController)))
+			{
+				return _messengerBindingService.HasActiveBinding(
+					unitOfWork,
+					NotificationChannelKind.VkBot,
+					userId);
+			}
+		}
 
 		private bool IsSecretValid(JsonElement body)
 		{

@@ -74,6 +74,13 @@ namespace CustomerNotificationsWorker.Web
 				return Ok();
 			}
 
+			if(HasActiveBinding(chatId))
+			{
+				await ReplyAsync(chatId, BotReplies.AlreadyRegistered, cancellationToken);
+
+				return Ok();
+			}
+
 			if(IsStartCommand(text))
 			{
 				var token = ExtractStartToken(text);
@@ -185,6 +192,17 @@ namespace CustomerNotificationsWorker.Web
 				text,
 				cancellationToken,
 				requestContact);
+
+		private bool HasActiveBinding(string chatId)
+		{
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot(nameof(TelegramWebhookController)))
+			{
+				return _messengerBindingService.HasActiveBinding(
+					unitOfWork,
+					NotificationChannelKind.TelegramBot,
+					chatId);
+			}
+		}
 
 		private static bool IsStopCommand(string text) =>
 			text != null && text.Trim().StartsWith("/stop", StringComparison.OrdinalIgnoreCase);

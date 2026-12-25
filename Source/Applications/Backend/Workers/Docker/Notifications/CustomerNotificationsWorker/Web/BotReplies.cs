@@ -10,6 +10,9 @@ namespace CustomerNotificationsWorker.Web
 		public const string BindingSuccess =
 			"Номер зарегистрирован. Теперь уведомления будут приходить сюда.";
 
+		public const string AlreadyRegistered =
+			"Номер уже зарегистрирован. Уведомления уже приходят сюда.";
+
 		public const string LinkInvalid =
 			"Ссылка уже не действует. Откройте новую ссылку из SMS или запросите её в личном кабинете.";
 

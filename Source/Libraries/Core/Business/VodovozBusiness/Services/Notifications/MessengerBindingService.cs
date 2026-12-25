@@ -120,6 +120,25 @@ namespace Vodovoz.Services.Notifications
 		}
 
 		/// <inheritdoc/>
+		public bool HasActiveBinding(
+			IUnitOfWork unitOfWork,
+			NotificationChannelKind channelKind,
+			string externalUserId)
+		{
+			if(string.IsNullOrWhiteSpace(externalUserId))
+			{
+				return false;
+			}
+
+			var account = _messengerAccountRepository.GetByChannelAndExternalUserId(
+				unitOfWork,
+				channelKind,
+				externalUserId);
+
+			return account != null && account.CanReceiveNotifications;
+		}
+
+		/// <inheritdoc/>
 		public async Task UnbindAsync(
 			IUnitOfWork unitOfWork,
 			NotificationChannelKind channelKind,
