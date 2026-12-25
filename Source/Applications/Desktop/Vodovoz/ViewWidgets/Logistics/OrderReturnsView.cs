@@ -488,7 +488,12 @@ namespace Vodovoz
 								{
 									c.Text = n.OrderItem.PromoSet.DiscountReasonInfo;
 								}
-							})
+						})
+				.AddColumn("Списано \nбонусов")
+					.HeaderAlignment(0.5f)
+					.AddNumericRenderer(node => node.BonusesWrittenOff)
+					.Editing(false)
+					.XAlign(0.5f)
 				.AddColumn("Стоимость")
 					.AddNumericRenderer(node => node.Sum).Digits(2)
 					.AddTextRenderer(node => CurrencyWorks.CurrencyShortName)

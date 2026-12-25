@@ -193,6 +193,10 @@ namespace Vodovoz
 			}
 		}
 
+		public int BonusesWrittenOff => IsEquipment
+			? OrderEquipment.OrderItem?.BonusesWrittenOff ?? 0
+			: _orderItem.BonusesWrittenOff;
+
 		public decimal Sum
 		{
 			get
