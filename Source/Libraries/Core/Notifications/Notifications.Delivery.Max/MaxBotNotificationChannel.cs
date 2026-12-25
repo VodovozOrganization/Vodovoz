@@ -107,7 +107,12 @@ namespace Notifications.Delivery.Max
 				}
 				catch(HttpRequestException ex)
 				{
-					return NotificationDeliveryResult.RetryLater($"MAX недоступен: {ex.Message}");
+					var innerMessage = ex.InnerException?.Message;
+
+					return NotificationDeliveryResult.RetryLater(
+						string.IsNullOrWhiteSpace(innerMessage)
+							? $"MAX недоступен: {ex.Message}"
+							: $"MAX недоступен: {ex.Message} ({innerMessage})");
 				}
 
 				using(response)
