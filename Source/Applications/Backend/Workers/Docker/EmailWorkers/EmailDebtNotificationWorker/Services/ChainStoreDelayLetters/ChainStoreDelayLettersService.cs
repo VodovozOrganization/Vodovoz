@@ -20,6 +20,7 @@ using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories;
 using Vodovoz.EntityRepositories.Orders;
 using Vodovoz.EntityRepositories.Payments;
+using Vodovoz.Reports.Editing.Modifiers;
 using Vodovoz.Settings.Counterparty;
 using Vodovoz.Settings.Organizations;
 using VodovozOrder = Vodovoz.Domain.Orders.Order;
@@ -31,6 +32,7 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 	{
 		private const string _emailSubjectFormat = "Просрочка платежа по договору № {0} - просим оплатить.";
 		private const string _storedEmailDescription = "Напоминание об оплате (сети/тендеры)";
+		private const string _billContractSuffix = " с ООО \"Веселый Водовоз\"";
 
 		private readonly ILogger<ChainStoreDelayLettersService> _logger;
 		private readonly IUnitOfWorkFactory _uowFactory;
@@ -345,8 +347,10 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 
 				var isPaymentRedirected = _debtPaymentRedirectionService.IsPaymentRedirected(organization.Id);
 
+				var billModifier = isPaymentRedirected ? CreateBillModifier(client, organization.Id) : null;
+
 				var attachments = _emailAttachmentsCreateService
-					.CreateOrdersBillsAttachments(client.Id, organization.Id, new[] { order.Id })
+					.CreateOrdersBillsAttachments(client.Id, organization.Id, new[] { order.Id }, billModifier)
 					.ToList();
 
 				var deliveryYear = (order.DeliveryDate ?? today).Year;
@@ -440,6 +444,17 @@ namespace EmailDebtNotificationWorker.Services.ChainStoreDelayLetters
 				"Письмо по заказу {OrderId} не отправлено, состояние: {Status}",
 				letter.OrderId,
 				status);
+		}
+
+		private static AquaLineOrderBillModifier CreateBillModifier(Counterparty client, int organizationId)
+		{
+			var billModifier = new AquaLineOrderBillModifier();
+
+			billModifier.Setup(
+				DateTime.UtcNow.ToMoscowDateTime(),
+				client.WorksThroughOrganization?.Id == organizationId ? _billContractSuffix : null);
+
+			return billModifier;
 		}
 
 		private static string GetLetterContractNumber(Counterparty client, CounterpartyContract contract)

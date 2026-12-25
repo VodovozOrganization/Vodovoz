@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
+using Vodovoz.Reports.Editing;
 
 namespace BitrixApi.Library.Services
 {
@@ -53,7 +54,11 @@ namespace BitrixApi.Library.Services
 		}
 
 		/// <inheritdoc/>
-		public IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(int counterpartyId, int organizationId, IEnumerable<int> orderIds)
+		public IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(
+			int counterpartyId,
+			int organizationId,
+			IEnumerable<int> orderIds,
+			IReportModifier reportModifier = null)
 		{
 			var pdfs = new List<byte[]>();
 
@@ -61,6 +66,12 @@ namespace BitrixApi.Library.Services
 			{
 				var reportInfo = GetOrderBillReportInfo(orderId, organizationId)
 					?? throw new InvalidOperationException("Не удалось получить информацию по счету по заказу");
+
+				if(reportModifier != null)
+				{
+					reportInfo.Source = GetModifiedReportSource(reportInfo.GetPath(), reportModifier);
+				}
+
 				var pdfBytes = CreatePdfReportBytes(reportInfo);
 
 				pdfs.Add(pdfBytes);
@@ -139,14 +150,38 @@ namespace BitrixApi.Library.Services
 			return attachments;
 		}
 
+		private string GetModifiedReportSource(string reportPath, IReportModifier reportModifier)
+		{
+			using(var reportController = new ReportController(reportPath))
+			using(var reportStream = new MemoryStream())
+			{
+				reportController.AddModifier(reportModifier);
+				reportController.Modify();
+				reportController.Save(reportStream);
+				reportStream.Position = 0;
+
+				using(var reader = new StreamReader(reportStream))
+				{
+					return reader.ReadToEnd();
+				}
+			}
+		}
+
 		private byte[] CreatePdfReportBytes(ReportInfo reportInfo)
 		{
-			using(var stream = ReportExporter.ExportToMemoryStream(
-				reportInfo.GetReportUri(),
-				reportInfo.GetParametersString(),
-				reportInfo.ConnectionString,
-				OutputPresentationType.PDF,
-				true))
+			using(var stream = string.IsNullOrEmpty(reportInfo.Source)
+				? ReportExporter.ExportToMemoryStream(
+					reportInfo.GetReportUri(),
+					reportInfo.GetParametersString(),
+					reportInfo.ConnectionString,
+					OutputPresentationType.PDF,
+					true)
+				: ReportExporter.ExportToMemoryStream(
+					reportInfo.Source,
+					reportInfo.GetParametersString(),
+					reportInfo.ConnectionString,
+					OutputPresentationType.PDF,
+					true))
 			{
 				return stream.GetBuffer();
 			}

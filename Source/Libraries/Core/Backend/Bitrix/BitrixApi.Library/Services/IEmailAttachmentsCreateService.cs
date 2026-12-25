@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
+using Vodovoz.Reports.Editing;
 
 namespace BitrixApi.Library.Services
 {
@@ -23,8 +24,13 @@ namespace BitrixApi.Library.Services
 		/// <param name="counterpartyId">Id контрагента</param>
 		/// <param name="organizationId">Id организации</param>
 		/// <param name="orderIds">Список Id заказов</param>
+		/// <param name="reportModifier">Модификатор формы счета, null - форма без изменений</param>
 		/// <returns>Вложения с файлами</returns>
-		IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(int counterpartyId, int organizationId, IEnumerable<int> orderIds);
+		IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(
+			int counterpartyId,
+			int organizationId,
+			IEnumerable<int> orderIds,
+			IReportModifier reportModifier = null);
 		/// <summary>
 		/// Создает вложения для письма с общим счетом по заказам
 		/// </summary>
