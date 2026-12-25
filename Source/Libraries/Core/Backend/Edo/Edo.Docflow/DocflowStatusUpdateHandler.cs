@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Edo.Contracts.Messages.Events;
 using EdoNotifications.Application.Factories;
 using EdoNotifications.Contracts;
@@ -125,6 +125,11 @@ namespace Edo.Docflow
 					await _publishEndpoint.Publish(new OrderDocumentSentEvent(document.Id), cancellationToken);
 					break;
 
+				case EdoDocFlowStatus.WaitingForSignature:
+					document.Status = EdoDocumentStatus.WaitingForSignature;
+					await _publishEndpoint.Publish(new OrderDocumentSentEvent(document.Id), cancellationToken);
+					break;
+
 				case EdoDocFlowStatus.InProgress:
 					document.Status = EdoDocumentStatus.InProgress;
 
@@ -169,6 +174,10 @@ namespace Edo.Docflow
 					await HandleDiscrepancy(document, EdoDocumentStatus.NotAccepted, cancellationToken);
 					break;
 
+				case EdoDocFlowStatus.AmendmentRequested:
+					await HandleDiscrepancy(document, EdoDocumentStatus.AmendmentRequested, cancellationToken);
+					break;
+
 				case EdoDocFlowStatus.WaitingForCancellation:
 					if(document.CancellationRequestTime.HasValue)
 					{
@@ -211,6 +220,10 @@ namespace Edo.Docflow
 					document.Status = EdoDocumentStatus.Sent;
 					break;
 
+				case EdoDocFlowStatus.WaitingForSignature:
+					document.Status = EdoDocumentStatus.WaitingForSignature;
+					break;
+
 				case EdoDocFlowStatus.InProgress:
 					document.Status = EdoDocumentStatus.InProgress;
 					break;
@@ -251,6 +264,11 @@ namespace Edo.Docflow
 					await _publishEndpoint.Publish(new TransferDocumentProblemEvent(document.Id), cancellationToken);
 					break;
 
+				case EdoDocFlowStatus.AmendmentRequested:
+					document.Status = EdoDocumentStatus.AmendmentRequested;
+					await _publishEndpoint.Publish(new TransferDocumentProblemEvent(document.Id), cancellationToken);
+					break;
+
 				case EdoDocFlowStatus.NotStarted:
 				case EdoDocFlowStatus.Unknown:
 				case EdoDocFlowStatus.PreparingToSend:
@@ -273,6 +291,10 @@ namespace Edo.Docflow
 				case EdoDocFlowStatus.Sent:
 					document.Status = EdoDocumentStatus.Sent;
 					document.SendTime = updatedEvent.StatusChangeTime ?? DateTime.Now;
+					break;
+
+				case EdoDocFlowStatus.WaitingForSignature:
+					document.Status = EdoDocumentStatus.WaitingForSignature;
 					break;
 
 				case EdoDocFlowStatus.InProgress:
@@ -311,6 +333,11 @@ namespace Edo.Docflow
 
 
 				case EdoDocFlowStatus.NotAccepted:
+					await _publishEndpoint.Publish(new InformalOrderDocumentProblemEvent(document.Id), cancellationToken);
+					break;
+
+				case EdoDocFlowStatus.AmendmentRequested:
+					document.Status = EdoDocumentStatus.AmendmentRequested;
 					await _publishEndpoint.Publish(new InformalOrderDocumentProblemEvent(document.Id), cancellationToken);
 					break;
 

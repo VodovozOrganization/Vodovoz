@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Vodovoz.Core.Domain.Edo
 {
@@ -6,6 +6,9 @@ namespace Vodovoz.Core.Domain.Edo
 	{
 
 		[Display(Name = "Такском")]
-		Taxcom
+		Taxcom,
+
+		[Display(Name = "Диадок")]
+		Diadoc
 	}
 }
