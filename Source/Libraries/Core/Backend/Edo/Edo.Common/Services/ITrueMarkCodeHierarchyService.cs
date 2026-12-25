@@ -58,6 +58,21 @@ namespace Edo.Common.Services
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Расформировывает агрегатные коды над кодами документа, не меняя состав соседних групповых кодов
+		/// </summary>
+		/// <param name="unitOfWork">Единица работы</param>
+		/// <param name="edoTaskId">Id задачи, коды которой обрабатываются</param>
+		/// <param name="groupCodes">Групповые коды, указанные в документе целиком</param>
+		/// <param name="individualCodes">Экземплярные коды, указанные в документе поштучно</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		Task UnlinkParentAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			IEnumerable<TrueMarkIdentificationCode> individualCodes,
+			CancellationToken cancellationToken);
+
+		/// <summary>
 		/// Агрегатные коды на всех уровнях над кодами по текущим связям в нашей базе, без повторов
 		/// </summary>
 		/// <param name="unitOfWork">Единица работы</param>
