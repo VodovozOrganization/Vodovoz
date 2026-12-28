@@ -54,10 +54,17 @@ namespace Mindbox.Library.Services
 			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Постановка контрагентов в очередь Mindbox"))
 			{
 				var fromId = _settings.LastEnqueuedCounterpartyId > 0
-				? _settings.LastEnqueuedCounterpartyId
-				: 0;
+					? _settings.LastEnqueuedCounterpartyId
+					: 0;
 
-			var counterparties = GetCounterparties(unitOfWork, batchSize, fromId);
+				// Новые и Unknown-контрагенты выбираются отдельными страницами.
+				// Иначе большое количество старых Unknown может вытеснить новые записи из батча.
+				var newCounterparties = GetNewCounterparties(unitOfWork, batchSize, fromId);
+				var unknownCounterparties = GetUnknownCounterparties(unitOfWork, batchSize);
+				var counterparties = newCounterparties
+					.Concat(unknownCounterparties)
+					.OrderBy(counterparty => counterparty.Id)
+					.ToList();
 
 				if(counterparties.Count == 0)
 				{
@@ -67,6 +74,9 @@ namespace Mindbox.Library.Services
 				var now = DateTime.UtcNow;
 				var states = GetStates(unitOfWork, counterparties);
 				var publishEndpoint = _outbox.GetPublishEndpoint(unitOfWork);
+				var maxNewCounterpartyId = newCounterparties.Count > 0
+					? newCounterparties.Max(counterparty => counterparty.Id)
+					: (int?)null;
 
 				foreach(var counterparty in counterparties)
 				{
@@ -113,11 +123,18 @@ namespace Mindbox.Library.Services
 
 				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-				_settings.SetLastEnqueuedCounterpartyId(counterparties.Max(counterparty => counterparty.Id));
+				if(maxNewCounterpartyId.HasValue)
+				{
+					// Курсор двигаем только по новым контрагентам и только монотонно.
+					// Старые Unknown из отдельной выборки не должны откатывать его назад.
+					_settings.SetLastEnqueuedCounterpartyId(Math.Max(fromId, maxNewCounterpartyId.Value));
+				}
 
 				_logger.LogInformation(
-					"Опубликовано в outbox Mindbox контрагентов: {Count}",
-					counterparties.Count);
+					"Опубликовано в outbox Mindbox контрагентов: {Count}, новых: {NewCount}, Unknown: {UnknownCount}",
+					counterparties.Count,
+					newCounterparties.Count,
+					unknownCounterparties.Count);
 
 				return counterparties.Count;
 			}
@@ -204,7 +221,7 @@ namespace Mindbox.Library.Services
 			}
 		}
 
-		private static IList<Counterparty> GetCounterparties(
+		private static IList<Counterparty> GetNewCounterparties(
 			IUnitOfWork unitOfWork,
 			int batchSize,
 			int fromId)
@@ -216,14 +233,19 @@ namespace Mindbox.Library.Services
 				.Where(state => state.CounterpartyId == counterpartyAlias.Id)
 				.Select(state => state.CounterpartyId);
 
-			var withoutState = unitOfWork.Session
+			return unitOfWork.Session
 				.QueryOver<Counterparty>(() => counterpartyAlias)
 				.WithSubquery.WhereNotExists(stateForCounterparty)
 				.Where(counterparty => counterparty.Id > fromId)
 				.OrderBy(counterparty => counterparty.Id).Asc
 				.Take(batchSize)
 				.List();
+		}
 
+		private static IList<Counterparty> GetUnknownCounterparties(
+			IUnitOfWork unitOfWork,
+			int batchSize)
+		{
 			Counterparty counterpartyWithUnknownStateAlias = null;
 			MindboxCounterpartyState unknownStateAlias = null;
 
@@ -232,18 +254,12 @@ namespace Mindbox.Library.Services
 				.And(state => state.Status == MindboxCounterpartyOutboxStatus.Unknown)
 				.Select(state => state.CounterpartyId);
 
-			var withUnknownState = unitOfWork.Session
+			return unitOfWork.Session
 				.QueryOver<Counterparty>(() => counterpartyWithUnknownStateAlias)
 				.WithSubquery.WhereExists(unknownStateForCounterparty)
 				.OrderBy(counterparty => counterparty.Id).Asc
 				.Take(batchSize)
 				.List();
-
-			return withoutState
-				.Concat(withUnknownState)
-				.OrderBy(counterparty => counterparty.Id)
-				.Take(batchSize)
-				.ToList();
 		}
 
 		private static IDictionary<int, MindboxCounterpartyState> GetStates(

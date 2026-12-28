@@ -109,11 +109,16 @@ namespace Mindbox.Library.Services
 				return null;
 			}
 
-			var bonusInfo = GetBonusInfo(response.Order.BonusPointsInfoPerBalanceType);
+			var hasAmbiguousBalances = false;
+			var bonusInfo = lineIds is null
+				? GetBonusInfo(response.Order.BonusPointsInfoPerBalanceType, out hasAmbiguousBalances)
+				: null;
 
-			if(bonusInfo is null && lineIds is null)
+			if(lineIds is null && bonusInfo is null)
 			{
-				return null;
+				return hasAmbiguousBalances
+					? MindboxOrderBonuses.Unavailable()
+					: null;
 			}
 
 			var writtenOff = lineIds is null
@@ -139,21 +144,6 @@ namespace Mindbox.Library.Services
 				writtenOff, earned, result.ErrorId, result.DurationMs);
 
 			var totalPrice = response.Order.TotalPrice;
-
-			if(totalPrice.HasValue
-				&& response.Order.DeliveryCost > 0
-				&& response.Order.Lines != null)
-			{
-				var linesTotal = response.Order.Lines.Sum(line => line.PriceOfLine ?? 0);
-				var deliveryCost = response.Order.DeliveryCost.Value;
-
-				// totalPrice из GetOrderInfo уже включает deliveryCost.
-				// Если Mindbox вернул totalPrice без доставки, добавляем её.
-				if(linesTotal > 0 && totalPrice.Value < linesTotal + deliveryCost - 0.01m)
-				{
-					totalPrice += deliveryCost;
-				}
-			}
 
 			return new MindboxOrderBonuses
 			{
@@ -187,9 +177,15 @@ namespace Mindbox.Library.Services
 			return result.Where(line => ids.Contains(line.LineId)).ToList();
 		}
 
-		private MindboxGetOrderInfoBonusInfo GetBonusInfo(IEnumerable<MindboxGetOrderInfoBonusInfo> infos)
+		private MindboxGetOrderInfoBonusInfo GetBonusInfo(
+			IEnumerable<MindboxGetOrderInfoBonusInfo> infos,
+			out bool hasAmbiguousBalances)
 		{
-			var list = (infos ?? Enumerable.Empty<MindboxGetOrderInfoBonusInfo>()).ToList();
+			hasAmbiguousBalances = false;
+
+			var list = (infos ?? Enumerable.Empty<MindboxGetOrderInfoBonusInfo>())
+				.Where(info => info != null)
+				.ToList();
 
 			if(list.Count == 0)
 			{
@@ -207,9 +203,29 @@ namespace Mindbox.Library.Services
 				{
 					return matched;
 				}
+
+				hasAmbiguousBalances = true;
+
+				_logger.LogWarning(
+					"GetOrderInfo Mindbox: среди {Count} балльных счетов не найден настроенный {BalanceSystemName}",
+					list.Count,
+					_settings.BonusBalanceSystemName);
+
+				return null;
 			}
 
-			return list.Count == 1 ? list[0] : null;
+			if(list.Count == 1)
+			{
+				return list[0];
+			}
+
+			hasAmbiguousBalances = true;
+
+			_logger.LogWarning(
+				"GetOrderInfo Mindbox: в ответе несколько балльных счетов ({Count}), но Mindbox.BonusBalanceSystemName не настроен",
+				list.Count);
+
+			return null;
 		}
 
 		private static bool IsCanceledOrReturned(IEnumerable<MindboxGetOrderInfoLine> lines)
@@ -247,7 +263,9 @@ namespace Mindbox.Library.Services
 		{
 			return (line.AppliedPromotions ?? Enumerable.Empty<MindboxAppliedPromotion>())
 				.Where(promotion => MindboxStatusParser.Parse<MindboxAppliedPromotionType>(promotion.Type) == type)
-				.Sum(promotion => promotion.Amount);
+				.Sum(promotion => type == MindboxAppliedPromotionType.SpentBonusPoints
+					? promotion.SpentBonusPointsAmount ?? promotion.Amount
+					: promotion.Amount);
 		}
 
 		private static int ToInt(decimal value)

@@ -24,20 +24,25 @@ namespace Mindbox.Library.Services
 				return true;
 			}
 
+			var snapshotLines = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.ToList();
+			var currentLines = (current.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.ToList();
+
 			if(snapshot.DeliveryCost != current.DeliveryCost
 				|| snapshot.TotalPrice != current.TotalPrice
-				|| (snapshot.Lines?.Count ?? 0) != (current.Lines?.Count ?? 0))
+				|| snapshotLines.Count != currentLines.Count)
 			{
 				return true;
 			}
 
-			var snapshotLineSignatures = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
-				.Where(line => line != null)
+			var snapshotLineSignatures = snapshotLines
 				.Select(GetCompositionSignature)
 				.OrderBy(signature => signature, StringComparer.Ordinal);
 
-			var currentLineSignatures = (current.Lines ?? new List<MindboxOnlineOrderStateLine>())
-				.Where(line => line != null)
+			var currentLineSignatures = currentLines
 				.Select(GetCompositionSignature)
 				.OrderBy(signature => signature, StringComparer.Ordinal);
 

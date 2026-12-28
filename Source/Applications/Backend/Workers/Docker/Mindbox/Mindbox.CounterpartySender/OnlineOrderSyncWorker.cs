@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Mindbox.Library.Services;
+using NHibernate;
 using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients.Mindbox;
@@ -22,6 +24,66 @@ namespace Mindbox.CounterpartySender
 		private static readonly TimeSpan Delay = TimeSpan.FromMinutes(1);
 		private const int BatchSize = 100;
 		private const int DefaultSyncTimeoutMinutes = 10;
+		private const string CandidateQuery = @"
+			SELECT o.id
+			FROM online_orders AS o
+			INNER JOIN online_order_mindbox_state AS s
+				ON s.online_order_id = o.id
+			LEFT JOIN
+			(
+				SELECT
+					s2.online_order_id,
+					DATE_SUB(
+						ADDTIME(
+							COALESCE(s2.mindbox_last_change_at, s2.mindbox_snapshot_updated_at),
+							TIMEDIFF(NOW(), UTC_TIMESTAMP())),
+						INTERVAL 5 SECOND) AS baseline_local
+				FROM online_order_mindbox_state AS s2
+				WHERE s2.mindbox_status = 'Sent'
+			) AS b
+				ON b.online_order_id = o.id
+			WHERE o.id > :lastId
+				AND
+				(
+					(
+						s.mindbox_status = 'Sent'
+						AND
+						(
+							s.mindbox_snapshot IS NULL
+							OR CHAR_LENGTH(s.mindbox_snapshot) = 0
+							OR b.baseline_local IS NULL
+							OR o.version > b.baseline_local
+							OR EXISTS
+							(
+								SELECT 1
+								FROM orders AS ro
+								WHERE ro.online_order_id = o.id
+									AND
+									(
+										ro.version > b.baseline_local
+										OR ro.last_edited_time > b.baseline_local
+									)
+							)
+						)
+					)
+					OR
+					(
+						s.mindbox_status IN ('DataError', 'Error')
+						AND s.mindbox_order_id IS NOT NULL
+						AND o.online_order_status = 'Canceled'
+					)
+					OR
+					(
+						s.mindbox_status = 'Queued'
+						AND
+						(
+							s.mindbox_sync_requested_at IS NULL
+							OR s.mindbox_sync_requested_at < :staleCutoff
+						)
+					)
+				)
+			ORDER BY o.id
+			LIMIT 100";
 
 		private readonly IServiceScopeFactory _scopeFactory;
 		private readonly ILogger<OnlineOrderSyncWorker> _logger;
@@ -109,21 +171,19 @@ namespace Mindbox.CounterpartySender
 			{
 				using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Постановка онлайн-заказов в очередь Mindbox"))
 				{
-					var orders = unitOfWork.Session.Query<OnlineOrder>()
-						.Where(order =>
-							order.Id > lastId
-							&& order.MindboxState != null
-							&& (order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent
-								|| ((order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.DataError
-										|| order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Error)
-									&& order.MindboxState.MindboxOrderId != null
-									&& order.OnlineOrderStatus == OnlineOrderStatus.Canceled)
-								|| (order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Queued
-									&& (order.MindboxState.MindboxSyncRequestedAt == null
-										|| order.MindboxState.MindboxSyncRequestedAt < staleQueuedCutoff))))
-						.OrderBy(order => order.Id)
-						.Take(BatchSize)
-						.ToList();
+					var candidateIds = unitOfWork.Session
+						.CreateSQLQuery(CandidateQuery)
+						.AddScalar("id", NHibernateUtil.Int32)
+						.SetInt32("lastId", lastId)
+						.SetParameter("staleCutoff", staleQueuedCutoff, NHibernateUtil.DateTime)
+						.List<int>();
+
+					var orders = candidateIds.Count == 0
+						? new List<OnlineOrder>()
+						: unitOfWork.Session.Query<OnlineOrder>()
+							.Where(order => candidateIds.Contains(order.Id))
+							.OrderBy(order => order.Id)
+							.ToList();
 
 					if(orders.Count > 0)
 					{
@@ -137,6 +197,8 @@ namespace Mindbox.CounterpartySender
 					{
 						if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Queued)
 						{
+							var previousRequestedAt = order.MindboxState.MindboxSyncRequestedAt;
+
 							await enqueuer.EnqueueAsync(
 								unitOfWork,
 								order,
@@ -147,7 +209,7 @@ namespace Mindbox.CounterpartySender
 							_logger.LogWarning(
 								"Онлайн-заказ {OnlineOrderId} повторно поставлен в очередь Mindbox: синхронизация зависла в Queued с {RequestedAt}",
 								order.Id,
-								order.MindboxState.MindboxSyncRequestedAt);
+								previousRequestedAt);
 
 							continue;
 						}
@@ -165,6 +227,10 @@ namespace Mindbox.CounterpartySender
 								&& order.Orders.Any()
 								&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled))
 							{
+								order.MindboxLastChangeAt = DateTime.UtcNow;
+								order.MindboxSyncRequestedAt = null;
+								unitOfWork.Save(order);
+
 								_logger.LogInformation(
 									"Онлайн-заказ {OnlineOrderId}: snapshot Canceled, все связанные ERP-заказы отменены — пропускаем",
 									order.Id);
@@ -177,6 +243,10 @@ namespace Mindbox.CounterpartySender
 
 								if(!MindboxOnlineOrderStateComparer.HasChanges(snapshot, current))
 								{
+									order.MindboxLastChangeAt = DateTime.UtcNow;
+									order.MindboxSyncRequestedAt = null;
+									unitOfWork.Save(order);
+
 									_logger.LogInformation(
 										"Онлайн-заказ {OnlineOrderId}: изменений нет, snapshot={SnapshotStatus}, current={CurrentStatus} — пропускаем",
 										order.Id,

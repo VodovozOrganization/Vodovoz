@@ -341,7 +341,23 @@ namespace Mindbox.Library.Services
 					orderInfoOperation.DurationMs);
 			}
 
-			var bonusInfo = GetBonusInfo(response.Order.BonusPointsInfoPerBalanceType);
+			var hasAmbiguousBalances = false;
+			var bonusInfo = GetBonusInfo(
+				response.Order.BonusPointsInfoPerBalanceType,
+				out hasAmbiguousBalances);
+
+			if(hasAmbiguousBalances)
+			{
+				return MindboxLoyaltyOrderResult.Failure(
+					MindboxLoyaltyOrderOutcome.ProtocolError,
+					"Не удалось однозначно определить балльный счёт в ответе Mindbox",
+					orderInfoOperation.HttpStatusCode,
+					response.Status,
+					response.Order.ProcessingStatus,
+					orderInfoOperation.ErrorId,
+					orderInfoOperation.DurationMs);
+			}
+
 			var spentAmount = bonusInfo is null ? 0 : ToBonusPoints(bonusInfo.SpentAmount);
 			var earnedAmount = bonusInfo is null ? (int?)null : ToBonusPoints(bonusInfo.EarnedAmount);
 
@@ -387,8 +403,11 @@ namespace Mindbox.Library.Services
 		}
 
 		private MindboxGetOrderInfoBonusInfo GetBonusInfo(
-			IEnumerable<MindboxGetOrderInfoBonusInfo> infos)
+			IEnumerable<MindboxGetOrderInfoBonusInfo> infos,
+			out bool hasAmbiguousBalances)
 		{
+			hasAmbiguousBalances = false;
+
 			var list = infos?
 				.Where(info => info != null)
 				.ToList() ?? new List<MindboxGetOrderInfoBonusInfo>();
@@ -411,9 +430,29 @@ namespace Mindbox.Library.Services
 				{
 					return matched;
 				}
+
+				hasAmbiguousBalances = true;
+
+				_logger.LogWarning(
+					"GetOrderInfo Mindbox: среди {Count} балльных счетов не найден настроенный {BalanceSystemName}",
+					list.Count,
+					balanceSystemName);
+
+				return null;
 			}
 
-			return list.Count == 1 ? list[0] : null;
+			if(list.Count == 1)
+			{
+				return list[0];
+			}
+
+			hasAmbiguousBalances = true;
+
+			_logger.LogWarning(
+				"GetOrderInfo Mindbox: в ответе несколько балльных счетов ({Count}), но Mindbox.BonusBalanceSystemName не настроен",
+				list.Count);
+
+			return null;
 		}
 
 		private List<MindboxAuthorizedCartBonusPointsChange> GetBonusChanges(

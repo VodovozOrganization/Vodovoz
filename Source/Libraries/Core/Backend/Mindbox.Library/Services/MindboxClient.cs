@@ -24,6 +24,8 @@ namespace Mindbox.Library.Services
 		{
 			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
 		};
+		private static readonly string[] _testForbiddenNames = { "externalid", "externalID" };
+		private static readonly string[] _prodForbiddenNames = { "erptestID", "erptestOrderID", "Customertest" };
 
 		private readonly HttpClient _httpClient;
 		private readonly IMindboxSettings _settings;
@@ -438,7 +440,11 @@ namespace Mindbox.Library.Services
 						.SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, timeoutCts.Token)
 						.ConfigureAwait(false))
 					{
+						// В netstandard2.0 нет перегрузки ReadAsStringAsync с CancellationToken.
+						// Чтение тела уже выполнено SendAsync с HttpCompletionOption.ResponseContentRead.
+						timeoutCts.Token.ThrowIfCancellationRequested();
 						var rawResponse = await response.Content.ReadAsStringAsync();
+						timeoutCts.Token.ThrowIfCancellationRequested();
 						stopwatch.Stop();
 
 						var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
@@ -501,66 +507,36 @@ namespace Mindbox.Library.Services
 				throw new MindboxConfigurationException(endpointMessage);
 			}
 
-			using(var document = JsonDocument.Parse(json))
+			var forbiddenNames = _settings.IsTest
+				? _testForbiddenNames
+				: _prodForbiddenNames;
+			var violation = FindForbiddenProperty(json, forbiddenNames);
+
+			if(violation is null)
 			{
-				var forbiddenNames = _settings.IsTest
-					? new[] { "externalid", "externalID" }
-					: new[] { "erptestID", "erptestOrderID", "Customertest" };
-
-				var violation = FindForbiddenProperty(document.RootElement, forbiddenNames);
-
-				if(violation is null)
-				{
-					return;
-				}
-
-				var message =
-					$"Нарушение контура Mindbox {_settings.Environment}: в запросе обнаружено поле {violation}. Запрос не отправлен.";
-
-				_logger.LogError(
-					"Нарушение контура Mindbox: environment={Environment}, endpoint={EndpointId}, field={Field}",
-					_settings.Environment,
-					_settings.EndpointId,
-					violation);
-
-				throw new MindboxConfigurationException(message);
+				return;
 			}
+
+			var message =
+				$"Нарушение контура Mindbox {_settings.Environment}: в запросе обнаружено поле {violation}. Запрос не отправлен.";
+
+			_logger.LogError(
+				"Нарушение контура Mindbox: environment={Environment}, endpoint={EndpointId}, field={Field}",
+				_settings.Environment,
+				_settings.EndpointId,
+				violation);
+
+			throw new MindboxConfigurationException(message);
 		}
 
-		private static string FindForbiddenProperty(JsonElement element, IReadOnlyCollection<string> forbiddenNames)
+		private static string FindForbiddenProperty(string json, IReadOnlyCollection<string> forbiddenNames)
 		{
-			switch(element.ValueKind)
+			foreach(var name in forbiddenNames)
 			{
-				case JsonValueKind.Object:
-					foreach(var property in element.EnumerateObject())
-					{
-						if(forbiddenNames.Any(name => string.Equals(property.Name, name, StringComparison.Ordinal)))
-						{
-							return property.Name;
-						}
-
-						var nested = FindForbiddenProperty(property.Value, forbiddenNames);
-
-						if(nested != null)
-						{
-							return nested;
-						}
-					}
-
-					break;
-
-				case JsonValueKind.Array:
-					foreach(var item in element.EnumerateArray())
-					{
-						var nested = FindForbiddenProperty(item, forbiddenNames);
-
-						if(nested != null)
-						{
-							return nested;
-						}
-					}
-
-					break;
+				if(json.IndexOf($"\"{name}\":", StringComparison.Ordinal) >= 0)
+				{
+					return name;
+				}
 			}
 
 			return null;

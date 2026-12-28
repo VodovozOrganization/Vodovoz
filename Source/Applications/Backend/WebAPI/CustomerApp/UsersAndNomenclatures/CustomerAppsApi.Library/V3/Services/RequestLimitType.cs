@@ -4,13 +4,13 @@ namespace CustomerAppsApi.Library.V3.Services
 {
 	public enum RequestLimitType
 	{
-		[Display(Name = "Р»РёРјРёС‚ С‡Р°СЃС‚РѕС‚С‹ Р·Р°РїСЂРѕСЃР° С†РµРЅ Рё РѕСЃС‚Р°С‚РєРѕРІ")]
+		[Display(Name = "лимит частоты запроса цен и остатков")]
 		PricesAndStocksRequestFrequencyLimit,
-		[Display(Name = "Р»РёРјРёС‚ С‡Р°СЃС‚РѕС‚С‹ Р·Р°РїСЂРѕСЃР° РЅРѕРјРµРЅРєР»Р°С‚СѓСЂ")]
+		[Display(Name = "лимит частоты запроса номенклатур")]
 		NomenclaturesRequestFrequencyLimit,
-		[Display(Name = "Р»РёРјРёС‚ С‡Р°СЃС‚РѕС‚С‹ Р·Р°РїСЂРѕСЃР° Р°РґСЂРµСЃРѕРІ СЃР°РјРѕРІС‹РІРѕР·Р°")]
+		[Display(Name = "лимит частоты запроса адресов самовывоза")]
 		SelfDeliveriesAddressesRequestFrequencyLimit,
-		[Display(Name = "Р»РёРјРёС‚ С‡Р°СЃС‚РѕС‚С‹ Р·Р°РїСЂРѕСЃР° РїР°РєРµС‚РѕРІ Р°СЂРµРЅРґС‹")]
+		[Display(Name = "лимит частоты запроса пакетов аренды")]
 		RentPackagesRequestFrequencyLimit
 	}
 }

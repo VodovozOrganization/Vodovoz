@@ -8,7 +8,13 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 	[JsonConverter(typeof(JsonStringEnumConverter))]
 	public enum OrderBonusesEarnStatus
 	{
+		/// <summary>
+		/// Бонусы ожидают начисления
+		/// </summary>
 		Pending = 0,
+		/// <summary>
+		/// Бонусы начислены
+		/// </summary>
 		Earned = 1
 	}
 }

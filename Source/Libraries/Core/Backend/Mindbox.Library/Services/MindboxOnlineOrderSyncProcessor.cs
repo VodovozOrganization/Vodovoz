@@ -13,6 +13,7 @@ using Vodovoz.Core.Domain.Clients.Mindbox;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
+using Vodovoz.Settings.Nomenclature;
 
 namespace Mindbox.Library.Services
 {
@@ -24,6 +25,7 @@ namespace Mindbox.Library.Services
 		private readonly IMindboxAuthorizedLoyaltyOrderService _loyaltyOrderService;
 		private readonly IMindboxOnlineOrderStateBuilder _stateBuilder;
 		private readonly IMindboxSettings _settings;
+		private readonly INomenclatureSettings _nomenclatureSettings;
 		private readonly ILogger<MindboxOnlineOrderSyncProcessor> _logger;
 
 		public MindboxOnlineOrderSyncProcessor(
@@ -32,6 +34,7 @@ namespace Mindbox.Library.Services
 			IMindboxAuthorizedLoyaltyOrderService loyaltyOrderService,
 			IMindboxOnlineOrderStateBuilder stateBuilder,
 			IMindboxSettings settings,
+			INomenclatureSettings nomenclatureSettings,
 			ILogger<MindboxOnlineOrderSyncProcessor> logger)
 		{
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
@@ -39,6 +42,7 @@ namespace Mindbox.Library.Services
 			_loyaltyOrderService = loyaltyOrderService ?? throw new ArgumentNullException(nameof(loyaltyOrderService));
 			_stateBuilder = stateBuilder ?? throw new ArgumentNullException(nameof(stateBuilder));
 			_settings = settings ?? throw new ArgumentNullException(nameof(settings));
+			_nomenclatureSettings = nomenclatureSettings ?? throw new ArgumentNullException(nameof(nomenclatureSettings));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 		}
 
@@ -254,8 +258,11 @@ namespace Mindbox.Library.Services
 				if(MindboxOnlineOrderStateComparer.HasStatusChanges(snapshot, current))
 				{
 					var changedLines = MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current);
-					var updateAll = changedLines.Count == current.Lines.Count
-						&& current.Lines.All(line => line.Status == current.Status);
+					var currentLines = (current?.Lines ?? new List<MindboxOnlineOrderStateLine>())
+						.Where(line => line != null)
+						.ToList();
+					var updateAll = changedLines.Count == currentLines.Count
+						&& currentLines.All(line => line.Status == current.Status);
 
 					if(changedLines.Count == 0 && snapshot.Status == current.Status)
 					{
@@ -417,10 +424,25 @@ namespace Mindbox.Library.Services
 			CancellationToken cancellationToken,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLinesOverride = null)
 		{
+			if(current is null)
+			{
+				throw new InvalidOperationException("Не передано текущее состояние онлайн-заказа Mindbox");
+			}
+
+			if(current.Lines is null)
+			{
+				current.Lines = new List<MindboxOnlineOrderStateLine>();
+			}
+
 			var changedLines = changedLinesOverride
 				?? (updateAll
 					? current.Lines
 					: MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current));
+
+			if(changedLines is null)
+			{
+				changedLines = Array.Empty<MindboxOnlineOrderStateLine>();
+			}
 
 			if(!updateAll && changedLines.Count == 0)
 			{
@@ -493,7 +515,7 @@ namespace Mindbox.Library.Services
 						item.BonusesWrittenOff = 0;
 					}
 
-					foreach(var line in resultState.Lines)
+					foreach(var line in resultState.Lines ?? Enumerable.Empty<MindboxOnlineOrderStateLine>())
 					{
 						line.BonusesWrittenOff = 0;
 					}
@@ -569,14 +591,18 @@ namespace Mindbox.Library.Services
 			MindboxOrderLineStatus? newStatus,
 			bool updateAll)
 		{
-			if(snapshot.Lines is null)
+			if(snapshot?.Lines is null)
 			{
 				return;
 			}
 
+			var snapshotLines = snapshot.Lines
+				.Where(line => line != null)
+				.ToList();
+
 			if(updateAll)
 			{
-				foreach(var line in snapshot.Lines)
+				foreach(var line in snapshotLines)
 				{
 					if(newStatus.HasValue)
 					{
@@ -587,16 +613,21 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
-			var ids = new HashSet<string>(changedLines.Select(line => line.LineId), StringComparer.Ordinal);
-			var statusesByLineId = changedLines
+			var safeChangedLines = (changedLines ?? Array.Empty<MindboxOnlineOrderStateLine>())
 				.Where(line => line != null)
+				.ToList();
+
+			var ids = new HashSet<string>(
+				safeChangedLines.Select(line => line.LineId ?? string.Empty),
+				StringComparer.Ordinal);
+			var statusesByLineId = safeChangedLines
 				.GroupBy(line => line.LineId ?? string.Empty, StringComparer.Ordinal)
 				.ToDictionary(
 					group => group.Key,
 					group => group.Last().Status,
 					StringComparer.Ordinal);
 
-			foreach(var line in snapshot.Lines.Where(line => ids.Contains(line.LineId)))
+			foreach(var line in snapshotLines.Where(line => ids.Contains(line.LineId ?? string.Empty)))
 			{
 				if(newStatus.HasValue)
 				{
@@ -609,11 +640,23 @@ namespace Mindbox.Library.Services
 			}
 		}
 
+		/// <summary>
+		/// Проверяет, есть ли в составе заказа строки, отправленные в Mindbox до появления маппинга
+		/// </summary>
+		/// <remarks>
+		/// Доставка и промонаборы не входят в строки заказа Mindbox, а строки разделённого заказа
+		/// с распределением по позициям онлайн-заказа уже имеют связь с Mindbox через аллокации.
+		/// Для остальных строк без lineId используется синтетический идентификатор o{OrderItem.Id},
+		/// который может не совпасть с линией, созданной в Mindbox ранее.
+		/// </remarks>
 		private bool IsLegacyOrderWithoutLineMapping(OnlineOrder onlineOrder)
 		{
 			var items = onlineOrder.Orders?
-				.SelectMany(order => order.OrderItems)
+				.Where(order => order != null)
+				.SelectMany(order => order.OrderItems ?? Enumerable.Empty<OrderItem>())
 				.Where(item => item != null)
+				.Where(item => !IsDeliveryItem(item.Nomenclature?.Id))
+				.Where(item => item.PromoSet == null)
 				.ToList();
 
 			if(items is null || items.Count == 0)
@@ -624,8 +667,19 @@ namespace Mindbox.Library.Services
 			return items.Any(item =>
 				string.IsNullOrWhiteSpace(item.MindboxLineId)
 				&& (item.MindboxAllocations is null
-					|| !item.MindboxAllocations.Any(allocation =>
-						allocation != null && !string.IsNullOrWhiteSpace(allocation.MindboxLineId))));
+					|| !item.MindboxAllocations.Any(allocation => allocation != null)));
+		}
+
+		private bool IsDeliveryItem(int? nomenclatureId)
+		{
+			if(nomenclatureId is null)
+			{
+				return false;
+			}
+
+			return nomenclatureId == _nomenclatureSettings.PaidDeliveryNomenclatureId
+				|| nomenclatureId == _nomenclatureSettings.FastDeliveryNomenclatureId
+				|| _nomenclatureSettings.PaidDeliveriesNomenclaturesIds?.Contains(nomenclatureId.Value) == true;
 		}
 
 		private static bool IsSuccess(MindboxOperationResult result)
@@ -744,7 +798,7 @@ namespace Mindbox.Library.Services
 			ApplyAttempt(
 				onlineOrder,
 				now,
-				httpStatusCode ?? onlineOrder.MindboxLastHttpStatusCode ?? 0,
+				httpStatusCode ?? 0,
 				status,
 				error,
 				errorId);

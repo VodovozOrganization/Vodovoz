@@ -179,7 +179,16 @@ namespace Mindbox.Library.Services
 
 					if(operation.IsSuccess)
 					{
-						var batchBonuses = ParseResponse(operation.RawResponse, batch);
+						var batchBonuses = ParseResponse(operation.RawResponse, batch, out var parsed);
+
+						if(!parsed || batchBonuses.Count == 0)
+						{
+							_logger.LogWarning(
+								"Расчёт бонусов Mindbox: пустой или некорректный ответ, пачка не учтена");
+
+							_circuitBreaker.RegisterFailure(DateTime.UtcNow, false, "EmptyResponse");
+							return false;
+						}
 
 						_circuitBreaker.RegisterSuccess();
 						StoreCached(batch, batchBonuses, cacheSeconds);
@@ -356,8 +365,10 @@ namespace Mindbox.Library.Services
 
 		private IReadOnlyDictionary<string, int?> ParseResponse(
 			string rawResponse,
-			IReadOnlyList<MindboxBonusRequestItem> batch)
+			IReadOnlyList<MindboxBonusRequestItem> batch,
+			out bool parsed)
 		{
+			parsed = false;
 			var result = new Dictionary<string, int?>(StringComparer.Ordinal);
 
 			if(string.IsNullOrWhiteSpace(rawResponse))
@@ -421,6 +432,25 @@ namespace Mindbox.Library.Services
 				result[itemKey] = GetBonusAmount(item.EarnBonusPoints, balanceSystemName);
 			}
 
+			var missingKeys = requestedKeys
+				.Where(key => !result.ContainsKey(key))
+				.OrderBy(key => key, StringComparer.Ordinal)
+				.ToList();
+
+			if(missingKeys.Count > 0)
+			{
+				_logger.LogWarning(
+					"Расчёт бонусов Mindbox: в ответе нет позиций {MissingKeys}. Запрошено {RequestedCount}, получено {ReceivedCount}",
+					string.Join(", ", missingKeys),
+					requestedKeys.Count,
+					result.Count);
+
+				result.Clear();
+				return result;
+			}
+
+			parsed = true;
+
 			return result;
 		}
 
@@ -442,7 +472,7 @@ namespace Mindbox.Library.Services
 
 				if(string.Equals(points.Balance.SystemName, balanceSystemName, StringComparison.Ordinal))
 				{
-					return (int)Math.Floor(points.Amount);
+					return (int)Math.Round(points.Amount, MidpointRounding.AwayFromZero);
 				}
 			}
 
@@ -497,14 +527,23 @@ namespace Mindbox.Library.Services
 		private static IEnumerable<MindboxBonusRequestItem> Deduplicate(
 			IEnumerable<MindboxBonusRequestItem> items)
 		{
-			var seen = new HashSet<string>(StringComparer.Ordinal);
+			var seen = new Dictionary<string, decimal>(StringComparer.Ordinal);
 
 			foreach(var item in items)
 			{
-				if(seen.Add(item.ItemKey))
+				if(seen.TryGetValue(item.ItemKey, out var basePrice))
 				{
-					yield return item;
+					if(basePrice != item.BasePrice)
+					{
+						throw new InvalidOperationException(
+							$"Для товара {item.ItemKey} переданы разные базовые цены: {basePrice} и {item.BasePrice}");
+					}
+
+					continue;
 				}
+
+				seen.Add(item.ItemKey, item.BasePrice);
+				yield return item;
 			}
 		}
 

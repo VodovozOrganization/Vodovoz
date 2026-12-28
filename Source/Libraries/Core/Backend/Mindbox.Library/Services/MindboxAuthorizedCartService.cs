@@ -289,12 +289,30 @@ namespace Mindbox.Library.Services
 					response.Order.ProcessingStatus);
 			}
 
+			var duplicateLine = response.Order.Lines
+				.Where(line => line != null)
+				.GroupBy(line => line.LineNumber)
+				.FirstOrDefault(group => group.Count() > 1);
+
+			if(duplicateLine != null)
+			{
+				return FailParse(
+					operation,
+					$"В ответе CalculateAuthorizedCart несколько строк с lineNumber={duplicateLine.Key}",
+					erpCounterpartyId,
+					externalOrderId,
+					requestedAmount,
+					response.Status,
+					response.Order.ProcessingStatus);
+			}
+
 			var linesByNumber = response.Order.Lines
 				.Where(line => line != null)
 				.GroupBy(line => line.LineNumber)
-				.ToDictionary(group => group.Key, group => group.First());
+				.ToDictionary(group => group.Key, group => group.Single());
 
 			var bonusesByLineNumber = new Dictionary<int, int>();
+			var rawLinesSum = 0m;
 
 			foreach(var requestLine in request.Order?.Lines ?? new List<MindboxAuthorizedCartLine>())
 			{
@@ -316,7 +334,7 @@ namespace Mindbox.Library.Services
 						response.Order.ProcessingStatus);
 				}
 
-				var spentBonusPoints = 0;
+				var spentBonusPoints = 0m;
 
 				foreach(var promotion in responseLine.AppliedPromotions ?? new List<MindboxAppliedPromotion>())
 				{
@@ -329,7 +347,7 @@ namespace Mindbox.Library.Services
 
 					if(promotionType == MindboxAppliedPromotionType.SpentBonusPoints)
 					{
-						spentBonusPoints += ConvertToBonusPoints(promotion.Amount);
+						spentBonusPoints += promotion.SpentBonusPointsAmount ?? promotion.Amount;
 					}
 					else if(promotionType == MindboxAppliedPromotionType.Discount)
 					{
@@ -341,18 +359,18 @@ namespace Mindbox.Library.Services
 					}
 				}
 
-				bonusesByLineNumber[responseLine.LineNumber] = spentBonusPoints;
+				rawLinesSum += spentBonusPoints;
+				bonusesByLineNumber[responseLine.LineNumber] = ConvertToBonusPoints(spentBonusPoints);
 			}
 
-			var linesSum = bonusesByLineNumber.Values.Sum();
 			var spentAmount = ConvertToBonusPoints(bonusInfo.SpentAmountForCurrentOrder);
 
-			if(linesSum != spentAmount)
+			if(Math.Abs(rawLinesSum - bonusInfo.SpentAmountForCurrentOrder) > 0.0001m)
 			{
 				_logger.LogError(
 					"CalculateAuthorizedCart: сумма списания по позициям {LinesSum} не равна spentAmountForCurrentOrder {SpentAmount}, erpCounterpartyId={ErpCounterpartyId}, externalOrderId={ExternalOrderId}",
-					linesSum,
-					spentAmount,
+					rawLinesSum,
+					bonusInfo.SpentAmountForCurrentOrder,
 					erpCounterpartyId,
 					externalOrderId);
 
@@ -366,7 +384,33 @@ namespace Mindbox.Library.Services
 					response.Order.ProcessingStatus);
 			}
 
-			var bonusesToEarn = GetEarnedAmount(response.Order.BonusPointsChanges);
+			var roundedLinesSum = bonusesByLineNumber.Values.Sum();
+
+			if(roundedLinesSum != spentAmount)
+			{
+				_logger.LogWarning(
+					"CalculateAuthorizedCart: округлённая сумма списания по строкам {LinesSum} отличается от итоговой {SpentAmount}, erpCounterpartyId={ErpCounterpartyId}, externalOrderId={ExternalOrderId}",
+					roundedLinesSum,
+					spentAmount,
+					erpCounterpartyId,
+					externalOrderId);
+			}
+
+			var bonusesToEarn = GetEarnedAmount(
+				response.Order.BonusPointsChanges,
+				out var hasAmbiguousBalances);
+
+			if(hasAmbiguousBalances)
+			{
+				return FailParse(
+					operation,
+					"Не удалось однозначно определить балльный счёт в ответе Mindbox",
+					erpCounterpartyId,
+					externalOrderId,
+					requestedAmount,
+					response.Status,
+					response.Order.ProcessingStatus);
+			}
 
 			return MindboxAuthorizedCartResult.Success(
 				bonusInfo.Balance is null
@@ -571,14 +615,14 @@ namespace Mindbox.Library.Services
 			return infos.Count == 1 ? infos[0] : null;
 		}
 
-		private int GetEarnedAmount(IEnumerable<MindboxAuthorizedCartBonusPointsChange> changes)
+		private int GetEarnedAmount(
+			IEnumerable<MindboxAuthorizedCartBonusPointsChange> changes,
+			out bool hasAmbiguousBalances)
 		{
-			if(changes is null)
-			{
-				return 0;
-			}
-
-			var changesList = changes.Where(change => change != null).ToList();
+			hasAmbiguousBalances = false;
+			var changesList = changes?
+				.Where(change => change != null)
+				.ToList() ?? new List<MindboxAuthorizedCartBonusPointsChange>();
 
 			if(changesList.Count == 0)
 			{
@@ -589,18 +633,40 @@ namespace Mindbox.Library.Services
 
 			if(string.IsNullOrWhiteSpace(balanceSystemName))
 			{
-				return ConvertToBonusPoints(changesList[0].EarnedAmount);
+				if(changesList.Count == 1)
+				{
+					return ConvertToBonusPoints(changesList[0].EarnedAmount);
+				}
+
+				hasAmbiguousBalances = true;
+
+				_logger.LogWarning(
+					"CalculateAuthorizedCart: в ответе несколько балльных счетов ({Count}), но Mindbox.BonusBalanceSystemName не настроен",
+					changesList.Count);
+
+				return 0;
 			}
 
-			foreach(var change in changesList)
-			{
-				if(change.BalanceType?.Ids != null
+			var matching = changesList
+				.Where(change =>
+					change.BalanceType?.Ids != null
 					&& change.BalanceType.Ids.TryGetValue("systemName", out var systemName)
 					&& string.Equals(systemName, balanceSystemName, StringComparison.Ordinal))
-				{
-					return ConvertToBonusPoints(change.EarnedAmount);
-				}
+				.ToList();
+
+			if(matching.Count == 1)
+			{
+				return ConvertToBonusPoints(matching[0].EarnedAmount);
 			}
+
+			hasAmbiguousBalances = true;
+
+			_logger.LogWarning(
+				matching.Count == 0
+					? "CalculateAuthorizedCart: среди {Count} балльных счетов не найден настроенный {BalanceSystemName}"
+					: "CalculateAuthorizedCart: в ответе несколько балльных счетов ({Count}) с настроенным именем {BalanceSystemName}",
+				matching.Count == 0 ? changesList.Count : matching.Count,
+				balanceSystemName);
 
 			return 0;
 		}
