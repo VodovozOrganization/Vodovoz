@@ -4869,6 +4869,12 @@ namespace Vodovoz
 
 		protected void OnButtonWaitForPaymentClicked(object sender, EventArgs e)
 		{
+			// Актуализируем договор до валидации, чтобы проверялась организация, соответствующая текущим данным заказа
+			if(!Entity.IsLoadedFrom1C)
+			{
+				_orderContractUpdater.UpdateContract(UoW, Entity);
+			}
+
 			ValidationContext validationContext = new ValidationContext(Entity, null, new Dictionary<object, object> {
 				{ "NewStatus", OrderStatus.WaitForPayment }
 			});

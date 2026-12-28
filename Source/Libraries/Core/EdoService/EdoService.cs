@@ -1315,6 +1315,16 @@ namespace EdoService.Library
 					return canResendResult;
 				}
 
+				var checkOtherRequestsResult = CheckOtherRequests(
+					uow,
+					receiptTask.FormalEdoRequest,
+					receiptEdoTaskId,
+					includeRequestsWithoutTask: true);
+				if(checkOtherRequestsResult.IsFailure)
+				{
+					return Result.Failure(checkOtherRequestsResult.Errors);
+				}
+
 				receiptTask.ReceiptStatus = EdoReceiptStatus.New;
 
 				var productCodes = new ObservableList<TrueMarkProductCode>(

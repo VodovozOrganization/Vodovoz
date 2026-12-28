@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -14,8 +14,10 @@ using Edo.Problems.Exception;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using QS.Extensions.Observable.Collections.List;
 using QS.DomainModel.UoW;
 using TransactionalOutbox.MassTransit;
+using TrueMark.Codes.Pool;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Documents;
@@ -89,6 +91,35 @@ namespace EdoServices.Tests
 				Assert.Single(GetLogMessages()));
 			_trueMarkCodeService.DidNotReceiveWithAnyArgs().GetAggregateCodesContaining(default, default);
 			await _trueMarkCodeService.Received(1).RejectTaskProductCodesAsync(_uow, task, Arg.Any<CancellationToken>());
+		}
+
+		[Fact]
+		public async Task CancelReceiptTask_SolvesActiveProblems()
+		{
+			var activeProblem = new ExceptionEdoTaskProblem
+			{
+				SourceName = nameof(EdoCodePoolMissingCodeException),
+				State = TaskProblemState.Active
+			};
+			var solvedProblem = new ExceptionEdoTaskProblem
+			{
+				SourceName = "AlreadySolved",
+				State = TaskProblemState.Solved
+			};
+			var task = new ReceiptEdoTask
+			{
+				Id = _taskId,
+				FormalEdoRequest = Request(ReasonForLeaving.ForOwnNeeds),
+				Problems = new ObservableList<EdoTaskProblem> { activeProblem, solvedProblem }
+			};
+			AddItem(task);
+
+			await CancelAsync(task);
+
+			Assert.Equal(TaskProblemState.Solved, activeProblem.State);
+			Assert.Equal(TaskProblemState.Solved, solvedProblem.State);
+			await _uow.Received(1).SaveAsync(activeProblem, cancellationToken: Arg.Any<CancellationToken>());
+			await _uow.DidNotReceive().SaveAsync(solvedProblem, cancellationToken: Arg.Any<CancellationToken>());
 		}
 
 		[Fact]
