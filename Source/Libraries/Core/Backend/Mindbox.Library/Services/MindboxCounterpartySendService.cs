@@ -241,6 +241,7 @@ namespace Mindbox.Library.Services
 
 					return;
 				case MindboxSendOutcome.ProtocolError:
+				case MindboxSendOutcome.ConfigurationError:
 					state.Status = MindboxCounterpartyOutboxStatus.Error;
 
 					await SaveStateAsync(unitOfWork, state, isNewState, cancellationToken).ConfigureAwait(false);
@@ -306,6 +307,22 @@ namespace Mindbox.Library.Services
 						now)
 						.ConfigureAwait(false);
 
+					return;
+				default:
+					state.Status = MindboxCounterpartyOutboxStatus.Error;
+
+					await SaveStateAsync(unitOfWork, state, isNewState, cancellationToken).ConfigureAwait(false);
+
+					_logger.LogError(
+						"Неизвестный результат отправки Mindbox: erpId={ErpId}, transactionId={TransactionId}, operation={Operation}, httpCode={HttpCode}, status={Status}, errorId={ErrorId}, outcome={Outcome}, error={Error}",
+						counterpartyId,
+						transactionId,
+						_settings.CreateCustomerOperation,
+						result.HttpStatusCode,
+						result.Status,
+						result.ErrorId,
+						result.Outcome,
+						result.ErrorMessage);
 					return;
 			}
 		}

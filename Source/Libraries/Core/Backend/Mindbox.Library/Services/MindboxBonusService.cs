@@ -154,13 +154,14 @@ namespace Mindbox.Library.Services
 		{
 			var acquired = false;
 			var callStarted = false;
+			var isTrial = false;
 
 			try
 			{
 				await semaphore.WaitAsync(totalToken);
 				acquired = true;
 
-				if(!_circuitBreaker.TryBeginCall(DateTime.UtcNow))
+				if(!_circuitBreaker.TryBeginCall(DateTime.UtcNow, out isTrial))
 				{
 					_logger.LogInformation("Расчёт бонусов Mindbox: пачка пропущена из-за паузы");
 
@@ -215,6 +216,11 @@ namespace Mindbox.Library.Services
 			}
 			finally
 			{
+				if(callStarted)
+				{
+					_circuitBreaker.AbortTrial(isTrial);
+				}
+
 				if(acquired)
 				{
 					semaphore.Release();
@@ -266,6 +272,14 @@ namespace Mindbox.Library.Services
 
 					await SendAlertAsync("Mindbox CalculateProductList: неверный секретный ключ (401/403)");
 					_circuitBreaker.RegisterFailure(DateTime.UtcNow, false, null);
+					break;
+				case MindboxSendOutcome.ConfigurationError:
+					_logger.LogError(
+						"Расчёт бонусов Mindbox: неверная конфигурация контура. {Details}",
+						details);
+
+					await SendAlertAsync("Mindbox CalculateProductList: неверная конфигурация контура");
+					_circuitBreaker.RegisterFailure(DateTime.UtcNow, true, "ConfigurationError");
 					break;
 				case MindboxSendOutcome.RateLimited:
 					_logger.LogError(

@@ -46,7 +46,9 @@ namespace Mindbox.Library.Services
 			var intervalMinutes = retryIntervalMinutes > 0 ? retryIntervalMinutes : 60;
 			var maxHours = retryMaxHours > 0 ? retryMaxHours : 24;
 
-			for(var hour = 0; hour < maxHours; hour++)
+			var retryCount = Math.Max(1, maxHours * 60 / intervalMinutes);
+
+			for(var i = 0; i < retryCount; i++)
 			{
 				minutes.Add(intervalMinutes);
 			}
@@ -67,6 +69,32 @@ namespace Mindbox.Library.Services
 			int retryMaxHours)
 		{
 			return BuildIntervals(scheduleMinutes, retryIntervalMinutes, retryMaxHours).Length;
+		}
+
+		/// <summary>
+		/// Возвращает максимальный интервал расписания повторных попыток
+		/// </summary>
+		/// <param name="scheduleMinutes">Строка базовых интервалов в минутах</param>
+		/// <param name="retryIntervalMinutes">Интервал повторных попыток в минутах</param>
+		/// <param name="retryMaxHours">Максимальная длительность повторных попыток в часах</param>
+		/// <returns>Максимальный интервал расписания</returns>
+		public static TimeSpan GetMaxInterval(
+			string scheduleMinutes,
+			int retryIntervalMinutes,
+			int retryMaxHours)
+		{
+			var intervals = BuildIntervals(scheduleMinutes, retryIntervalMinutes, retryMaxHours);
+			var maxMinutes = 0;
+
+			for(var i = 0; i < intervals.Length; i++)
+			{
+				if(intervals[i].TotalMinutes > maxMinutes)
+				{
+					maxMinutes = (int)intervals[i].TotalMinutes;
+				}
+			}
+
+			return TimeSpan.FromMinutes(maxMinutes);
 		}
 	}
 }

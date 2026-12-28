@@ -1,4 +1,4 @@
-﻿namespace Mindbox.Library
+namespace Mindbox.Library
 {
 	/// <summary>
 	/// Результат отправки запроса в Mindbox
@@ -38,6 +38,11 @@
 		/// <summary>
 		/// Mindbox временно недоступен, нужен повтор
 		/// </summary>
-		TransientError = 6
+		TransientError = 6,
+
+		/// <summary>
+		/// Неверная конфигурация контура Mindbox, повтор не поможет
+		/// </summary>
+		ConfigurationError = 7
 	}
 }

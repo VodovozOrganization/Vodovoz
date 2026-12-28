@@ -35,14 +35,14 @@ namespace Mindbox.Library.Services
 		/// <param name="onlineOrder">Онлайн-заказ ERP</param>
 		/// <param name="state">Текущее состояние заказа</param>
 		/// <param name="changedLines">Позиции, у которых изменился статус</param>
-		/// <param name="newStatus">Новый статус позиций</param>
+		/// <param name="newStatus">Новый единый статус позиций; null — использовать статус каждой позиции</param>
 		/// <param name="updateAllLines">Признак смены статуса всех позиций заказа</param>
 		/// <returns>Запрос операции изменения статуса позиций</returns>
 		Contracts.MindboxOrderLinesStatusRequest BuildStatusRequest(
 			Vodovoz.Domain.Orders.OnlineOrder onlineOrder,
 			MindboxOnlineOrderState state,
 			System.Collections.Generic.IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			MindboxOrderLineStatus newStatus,
+			MindboxOrderLineStatus? newStatus,
 			bool updateAllLines);
 	}
 }

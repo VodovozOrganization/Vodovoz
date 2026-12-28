@@ -12,6 +12,8 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string BaseUrlSetting = "Mindbox.BaseUrl";
 		private const string SecretKeySetting = "Mindbox.SecretKey";
 		private const string EndpointIdSetting = "Mindbox.EndpointId";
+		private const string TestEndpointIdSetting = "Mindbox.TestEndpointId";
+		private const string ProdEndpointIdSetting = "Mindbox.ProdEndpointId";
 		private const string CreateCustomerOperationSetting = "Mindbox.CreateCustomerOperation";
 		private const string CreateCustomerOperationTypeSetting = "Mindbox.CreateCustomerOperationType";
 		private const string PointOfContactErpSetting = "Mindbox.PointOfContactErp";
@@ -21,6 +23,7 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string RetryScheduleMinutesSetting = "Mindbox.RetryScheduleMinutes";
 		private const string RetryIntervalMinutesSetting = "Mindbox.RetryIntervalMinutes";
 		private const string RetryMaxHoursSetting = "Mindbox.RetryMaxHours";
+		private const string OnlineOrderSyncTimeoutMinutesSetting = "Mindbox.OnlineOrderSyncTimeoutMinutes";
 		private const string PauseMinutesSetting = "Mindbox.PauseMinutes";
 		private const string TransientErrorsBeforePauseSetting = "Mindbox.TransientErrorsBeforePause";
 		private const string UnavailableAlertMinutesSetting = "Mindbox.UnavailableAlertMinutes";
@@ -42,8 +45,11 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string AuthorizedLoyaltyOrderTimeoutSecondsSetting = "Mindbox.AuthorizedLoyaltyOrderTimeoutSeconds";
 		private const string MindboxOrderIdNameSetting = "Mindbox.MindboxOrderIdName";
 		private const string UpdateOrderLinesStatusOperationSetting = "Mindbox.UpdateOrderLinesStatusOperation";
+		private const string UpdateOrderLinesStatusTimeoutSecondsSetting = "Mindbox.UpdateOrderLinesStatusTimeoutSeconds";
 		private const string GetOrderInfoOperationSetting = "Mindbox.GetOrderInfoOperation";
+		private const string GetOrderInfoTimeoutSecondsSetting = "Mindbox.GetOrderInfoTimeoutSeconds";
 		private const string GetBalanceHistoryOperationSetting = "Mindbox.GetBalanceHistoryOperation";
+		private const string GetBalanceHistoryTimeoutSecondsSetting = "Mindbox.GetBalanceHistoryTimeoutSeconds";
 		private const string BonusProgramModeSetting = "Mindbox.BonusProgramMode";
 		private const string BonusProgramEnabledSetting = "Mindbox.BonusProgramEnabled";
 		private const string BonusProgramClientIdsSetting = "Mindbox.BonusProgramClientIds";
@@ -125,6 +131,14 @@ namespace Vodovoz.Settings.Database.Mindbox
 		public string EndpointId => GetRequiredString(EndpointIdSetting);
 
 		/// <inheritdoc />
+		public string TestEndpointId =>
+			GetOptionalString(TestEndpointIdSetting, "vodovoz-spb.erp-test");
+
+		/// <inheritdoc />
+		public string ProdEndpointId =>
+			GetOptionalString(ProdEndpointIdSetting, "vodovoz-spb.Erp");
+
+		/// <inheritdoc />
 		public string CreateCustomerOperation => GetRequiredString(CreateCustomerOperationSetting);
 
 		/// <inheritdoc />
@@ -153,6 +167,10 @@ namespace Vodovoz.Settings.Database.Mindbox
 
 		/// <inheritdoc />
 		public int RetryMaxHours => GetOptionalInt(RetryMaxHoursSetting, 24);
+
+		/// <inheritdoc />
+		public int OnlineOrderSyncTimeoutMinutes =>
+			GetOptionalInt(OnlineOrderSyncTimeoutMinutesSetting, 10);
 
 		/// <inheritdoc />
 		public int PauseMinutes => GetOptionalInt(PauseMinutesSetting, 5);
@@ -229,12 +247,24 @@ namespace Vodovoz.Settings.Database.Mindbox
 			GetOptionalString(UpdateOrderLinesStatusOperationSetting, "Update.OrderStatus");
 
 		/// <inheritdoc />
+		public int UpdateOrderLinesStatusTimeoutSeconds =>
+			GetOptionalInt(UpdateOrderLinesStatusTimeoutSecondsSetting, 10);
+
+		/// <inheritdoc />
 		public string GetOrderInfoOperation =>
 			GetOptionalString(GetOrderInfoOperationSetting, "GetOrderInfo");
 
 		/// <inheritdoc />
+		public int GetOrderInfoTimeoutSeconds =>
+			GetOptionalInt(GetOrderInfoTimeoutSecondsSetting, 3);
+
+		/// <inheritdoc />
 		public string GetBalanceHistoryOperation =>
 			GetOptionalString(GetBalanceHistoryOperationSetting, "GetBalanceHistory");
+
+		/// <inheritdoc />
+		public int GetBalanceHistoryTimeoutSeconds =>
+			GetOptionalInt(GetBalanceHistoryTimeoutSecondsSetting, 3);
 
 		/// <inheritdoc />
 		public string BonusProgramMode =>

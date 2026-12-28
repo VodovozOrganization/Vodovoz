@@ -28,12 +28,10 @@ namespace Mindbox.Library.Services
 		private readonly HttpClient _httpClient;
 		private readonly IMindboxSettings _settings;
 		private readonly ILogger<MindboxClient> _logger;
-		private readonly IMindboxAlertSender _alertSender;
 
 		public MindboxClient(
 			IHttpClientFactory httpClientFactory,
 			IMindboxSettings settings,
-			IMindboxAlertSender alertSender,
 			ILogger<MindboxClient> logger)
 		{
 			if(httpClientFactory is null)
@@ -43,14 +41,8 @@ namespace Mindbox.Library.Services
 
 			_settings = settings ?? throw new ArgumentNullException(nameof(settings));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
-			_alertSender = alertSender ?? throw new ArgumentNullException(nameof(alertSender));
 			_httpClient = httpClientFactory.CreateClient(HttpClientName);
-
-			var timeoutSeconds = _settings.TimeoutSeconds > 0
-				? _settings.TimeoutSeconds
-				: 10;
-
-			_httpClient.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+			_httpClient.Timeout = Timeout.InfiniteTimeSpan;
 		}
 
 		/// <inheritdoc />
@@ -64,74 +56,31 @@ namespace Mindbox.Library.Services
 				throw new ArgumentNullException(nameof(request));
 			}
 
-			string externalId = null;
+			var externalId = request.Customer?.Ids?.ExternalId;
+			var stopwatch = Stopwatch.StartNew();
 
 			try
 			{
-				externalId = request.Customer?.Ids?.ExternalId;
 				var url = BuildOperationUrl(transactionId, request.DeviceUuid);
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				{
-					_logger.LogDebug(
-						"Отправка клиента в Mindbox: externalId={ExternalId}, transactionId={TransactionId}, operation={Operation}, pointOfContact={PointOfContact}, deviceUUID={DeviceUuid}",
-						externalId,
-						transactionId,
-						_settings.CreateCustomerOperation,
-						request.PointOfContact,
-						request.DeviceUuid);
+				_logger.LogDebug(
+					"Отправка клиента в Mindbox: externalId={ExternalId}, transactionId={TransactionId}, operation={Operation}, pointOfContact={PointOfContact}, deviceUUID={DeviceUuid}",
+					externalId,
+					transactionId,
+					_settings.CreateCustomerOperation,
+					request.PointOfContact,
+					request.DeviceUuid);
 
-					var stopwatch = Stopwatch.StartNew();
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, cancellationToken))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(externalId, transactionId, result);
-
-							return result;
-						}
-					}
-					catch(TaskCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(TaskCanceledException)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(externalId, transactionId, result);
-
-						return result;
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(externalId, transactionId, result);
-
-						return result;
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					externalId,
+					transactionId,
+					_settings.CreateCustomerOperation,
+					GetDefaultTimeoutSeconds(),
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -145,14 +94,7 @@ namespace Mindbox.Library.Services
 					externalId,
 					transactionId);
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					0,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -171,58 +113,17 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildCalculateProductListUrl();
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				{
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, cancellationToken))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, Guid.Empty, result, _settings.CalculateProductListOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(TaskCanceledException)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, Guid.Empty, result, _settings.CalculateProductListOperation);
-
-						return result;
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, Guid.Empty, result, _settings.CalculateProductListOperation);
-
-						return result;
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					Guid.Empty,
+					_settings.CalculateProductListOperation,
+					GetDefaultTimeoutSeconds(),
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -230,18 +131,9 @@ namespace Mindbox.Library.Services
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(
-					ex,
-					"Ошибка подготовки запроса CalculateProductList в Mindbox");
+				_logger.LogError(ex, "Ошибка подготовки запроса CalculateProductList в Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -272,61 +164,17 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildAuthorizedCartUrl();
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-				{
-					timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, Guid.Empty, result, _settings.CalculateAuthorizedCartOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(OperationCanceledException)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, Guid.Empty, result, _settings.CalculateAuthorizedCartOperation);
-
-						return result;
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, Guid.Empty, result, _settings.CalculateAuthorizedCartOperation);
-
-						return result;
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					Guid.Empty,
+					_settings.CalculateAuthorizedCartOperation,
+					timeoutSeconds,
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -334,18 +182,9 @@ namespace Mindbox.Library.Services
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(
-					ex,
-					"Ошибка подготовки запроса CalculateAuthorizedCart в Mindbox");
+				_logger.LogError(ex, "Ошибка подготовки запроса CalculateAuthorizedCart в Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -368,61 +207,17 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildLoyaltyOrderUrl(transactionId);
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-				{
-					timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, transactionId, result, _settings.CreateAuthorizedLoyaltyOrderOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(OperationCanceledException)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, transactionId, result, _settings.CreateAuthorizedLoyaltyOrderOperation);
-
-						return result;
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						var result = MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-
-						LogResult(null, transactionId, result, _settings.CreateAuthorizedLoyaltyOrderOperation);
-
-						return result;
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					transactionId,
+					_settings.CreateAuthorizedLoyaltyOrderOperation,
+					timeoutSeconds,
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -430,18 +225,9 @@ namespace Mindbox.Library.Services
 			}
 			catch(Exception ex)
 			{
-				_logger.LogError(
-					ex,
-					"Ошибка подготовки запроса CreateAuthorizedLoyaltyOrder в Mindbox");
+				_logger.LogError(ex, "Ошибка подготовки запроса CreateAuthorizedLoyaltyOrder в Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -461,53 +247,19 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildOrderLinesStatusUrl(transactionId);
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-				{
-					timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, transactionId, result, _settings.UpdateOrderLinesStatusOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(OperationCanceledException)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					transactionId,
+					_settings.UpdateOrderLinesStatusOperation,
+					_settings.UpdateOrderLinesStatusTimeoutSeconds > 0
+						? _settings.UpdateOrderLinesStatusTimeoutSeconds
+						: 10,
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -517,14 +269,7 @@ namespace Mindbox.Library.Services
 			{
 				_logger.LogError(ex, "Ошибка подготовки запроса изменения статуса позиций Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -543,53 +288,19 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildGetOrderInfoUrl();
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-				{
-					timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, Guid.Empty, result, _settings.GetOrderInfoOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(OperationCanceledException)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					Guid.Empty,
+					_settings.GetOrderInfoOperation,
+					_settings.GetOrderInfoTimeoutSeconds > 0
+						? _settings.GetOrderInfoTimeoutSeconds
+						: 3,
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -599,14 +310,7 @@ namespace Mindbox.Library.Services
 			{
 				_logger.LogError(ex, "Ошибка подготовки запроса GetOrderInfo Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -625,53 +329,19 @@ namespace Mindbox.Library.Services
 			try
 			{
 				var url = BuildGetBalanceHistoryUrl();
-				var json = await SerializeRequestAsync(request);
+				var json = SerializeRequest(request);
 
-				using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
-				using(var httpRequest = CreateRequest(url, content))
-				using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-				{
-					timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
-
-					try
-					{
-						using(var response = await _httpClient.SendAsync(httpRequest, timeoutCts.Token))
-						{
-							var rawResponse = await response.Content.ReadAsStringAsync();
-							stopwatch.Stop();
-
-							var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
-
-							LogResult(null, Guid.Empty, result, _settings.GetBalanceHistoryOperation);
-
-							return result;
-						}
-					}
-					catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-					{
-						throw;
-					}
-					catch(OperationCanceledException)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"Timeout",
-							"Превышено время ожидания ответа Mindbox",
-							stopwatch.ElapsedMilliseconds);
-					}
-					catch(HttpRequestException ex)
-					{
-						stopwatch.Stop();
-
-						return MindboxOperationResult.Transient(
-							0,
-							"ConnectionError",
-							ex.Message,
-							stopwatch.ElapsedMilliseconds);
-					}
-				}
+				return await SendOperationAsync(
+					json,
+					url,
+					null,
+					Guid.Empty,
+					_settings.GetBalanceHistoryOperation,
+					_settings.GetBalanceHistoryTimeoutSeconds > 0
+						? _settings.GetBalanceHistoryTimeoutSeconds
+						: 3,
+					stopwatch,
+					cancellationToken).ConfigureAwait(false);
 			}
 			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
 			{
@@ -681,14 +351,7 @@ namespace Mindbox.Library.Services
 			{
 				_logger.LogError(ex, "Ошибка подготовки запроса GetBalanceHistory Mindbox");
 
-				return MindboxOperationResult.Failure(
-					MindboxSendOutcome.ProtocolError,
-					0,
-					"RequestError",
-					ex.Message,
-					null,
-					stopwatch.ElapsedMilliseconds,
-					null);
+				return CreateRequestFailure(ex, stopwatch.ElapsedMilliseconds);
 			}
 		}
 
@@ -739,20 +402,89 @@ namespace Mindbox.Library.Services
 				+ $"&operation={Uri.EscapeDataString(_settings.CalculateAuthorizedCartOperation)}";
 		}
 
-		private async Task<string> SerializeRequestAsync<T>(T request)
+		private string SerializeRequest<T>(T request)
 		{
 			var json = JsonSerializer.Serialize(request, _jsonSerializerOptions);
 
 			ValidateEnvironment(json);
 
-			return await Task.FromResult(json);
+			return json;
+		}
+
+		private int GetDefaultTimeoutSeconds()
+		{
+			return _settings.TimeoutSeconds > 0 ? _settings.TimeoutSeconds : 10;
+		}
+
+		private async Task<MindboxOperationResult> SendOperationAsync(
+			string json,
+			string url,
+			string externalId,
+			Guid transactionId,
+			string operation,
+			int timeoutSeconds,
+			Stopwatch stopwatch,
+			CancellationToken cancellationToken)
+		{
+			using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
+			using(var httpRequest = CreateRequest(url, content))
+			using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+			{
+				timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+
+				try
+				{
+					using(var response = await _httpClient
+						.SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, timeoutCts.Token)
+						.ConfigureAwait(false))
+					{
+						var rawResponse = await response.Content.ReadAsStringAsync();
+						stopwatch.Stop();
+
+						var result = MapResponse((int)response.StatusCode, rawResponse, stopwatch.ElapsedMilliseconds);
+						LogResult(externalId, transactionId, result, operation);
+
+						return result;
+					}
+				}
+				catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
+				{
+					throw;
+				}
+				catch(OperationCanceledException)
+				{
+					stopwatch.Stop();
+
+					var result = MindboxOperationResult.Transient(
+						0,
+						"Timeout",
+						"Превышено время ожидания ответа Mindbox",
+						stopwatch.ElapsedMilliseconds);
+
+					LogResult(externalId, transactionId, result, operation);
+					return result;
+				}
+				catch(HttpRequestException ex)
+				{
+					stopwatch.Stop();
+
+					var result = MindboxOperationResult.Transient(
+						0,
+						"ConnectionError",
+						ex.Message,
+						stopwatch.ElapsedMilliseconds);
+
+					LogResult(externalId, transactionId, result, operation);
+					return result;
+				}
+			}
 		}
 
 		private void ValidateEnvironment(string json)
 		{
 			var expectedEndpointId = _settings.IsTest
-				? "vodovoz-spb.erp-test"
-				: "vodovoz-spb.Erp";
+				? _settings.TestEndpointId
+				: _settings.ProdEndpointId;
 
 			if(_settings.Environment == Vodovoz.Settings.Database.Mindbox.MindboxEnvironment.Unknown
 				|| !string.Equals(_settings.EndpointId, expectedEndpointId, StringComparison.Ordinal))
@@ -766,9 +498,7 @@ namespace Mindbox.Library.Services
 					_settings.EndpointId,
 					expectedEndpointId);
 
-				_alertSender.AlertAsync(endpointMessage, CancellationToken.None).GetAwaiter().GetResult();
-
-				throw new InvalidOperationException(endpointMessage);
+				throw new MindboxConfigurationException(endpointMessage);
 			}
 
 			using(var document = JsonDocument.Parse(json))
@@ -793,9 +523,7 @@ namespace Mindbox.Library.Services
 					_settings.EndpointId,
 					violation);
 
-				_alertSender.AlertAsync(message, CancellationToken.None).GetAwaiter().GetResult();
-
-				throw new InvalidOperationException(message);
+				throw new MindboxConfigurationException(message);
 			}
 		}
 
@@ -876,6 +604,22 @@ namespace Mindbox.Library.Services
 			return url + $"&transactionId={transactionId:D}";
 		}
 
+		private static MindboxOperationResult CreateRequestFailure(Exception ex, long durationMs)
+		{
+			var isConfigurationError = ex is MindboxConfigurationException;
+
+			return MindboxOperationResult.Failure(
+				isConfigurationError
+					? MindboxSendOutcome.ConfigurationError
+					: MindboxSendOutcome.ProtocolError,
+				0,
+				isConfigurationError ? "ConfigurationError" : "RequestError",
+				ex.Message,
+				null,
+				durationMs,
+				null);
+		}
+
 		private static MindboxOperationResult MapResponse(int httpStatusCode, string rawResponse, long durationMs)
 		{
 			var response = TryDeserialize(rawResponse);
@@ -885,15 +629,27 @@ namespace Mindbox.Library.Services
 
 			if(httpStatusCode == 200)
 			{
-				if(string.IsNullOrWhiteSpace(status)
-					|| MindboxStatusParser.Parse<MindboxResponseStatus>(status) == MindboxResponseStatus.Success
-					|| MindboxStatusParser.Parse<MindboxResponseStatus>(status)
-						== MindboxResponseStatus.TransactionAlreadyProcessed)
+				if(string.IsNullOrWhiteSpace(status))
+				{
+					return MindboxOperationResult.Failure(
+						MindboxSendOutcome.ProtocolError,
+						httpStatusCode,
+						status,
+						"Mindbox вернул HTTP 200 без статуса ответа",
+						errorId,
+						durationMs,
+						rawResponse);
+				}
+
+				var responseStatus = MindboxStatusParser.Parse<MindboxResponseStatus>(status);
+
+				if(responseStatus == MindboxResponseStatus.Success
+					|| responseStatus == MindboxResponseStatus.TransactionAlreadyProcessed)
 				{
 					return MindboxOperationResult.Success(httpStatusCode, status, durationMs, rawResponse);
 				}
 
-				if(MindboxStatusParser.Parse<MindboxResponseStatus>(status) == MindboxResponseStatus.ValidationError)
+				if(responseStatus == MindboxResponseStatus.ValidationError)
 				{
 					return MindboxOperationResult.Failure(
 						MindboxSendOutcome.ValidationError,

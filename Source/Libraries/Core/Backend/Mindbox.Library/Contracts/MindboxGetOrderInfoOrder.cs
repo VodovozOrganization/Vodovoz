@@ -15,6 +15,12 @@ namespace Mindbox.Library.Contracts
 		public string ProcessingStatus { get; set; }
 
 		/// <summary>
+		/// Идентификаторы заказа
+		/// </summary>
+		[JsonPropertyName("ids")]
+		public MindboxLoyaltyOrderResponseOrderIds Ids { get; set; }
+
+		/// <summary>
 		/// Итоговая стоимость заказа с учетом доставки
 		/// </summary>
 		[JsonPropertyName("totalPrice")]

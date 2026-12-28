@@ -43,8 +43,10 @@ namespace Mindbox.Library.Services
 		}
 
 		/// <inheritdoc />
-		public bool TryBeginCall(DateTime now)
+		public bool TryBeginCall(DateTime now, out bool isTrial)
 		{
+			isTrial = false;
+
 			lock(_syncRoot)
 			{
 				RefreshPauseState(now);
@@ -62,6 +64,7 @@ namespace Mindbox.Library.Services
 					}
 
 					_trialInProgress = true;
+					isTrial = true;
 				}
 
 				return true;
@@ -110,6 +113,20 @@ namespace Mindbox.Library.Services
 				_pausedUntil = now.AddMinutes(pauseMinutes);
 				_trialRequired = true;
 				_consecutiveFailures = 0;
+			}
+		}
+
+		/// <inheritdoc />
+		public void AbortTrial(bool isTrial)
+		{
+			if(!isTrial)
+			{
+				return;
+			}
+
+			lock(_syncRoot)
+			{
+				_trialInProgress = false;
 			}
 		}
 

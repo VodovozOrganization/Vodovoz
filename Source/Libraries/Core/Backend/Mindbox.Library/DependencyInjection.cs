@@ -16,7 +16,6 @@ namespace Mindbox.Library
 			services.AddHttpClient(nameof(MindboxClient));
 
 			services.AddSingleton<IMindboxCustomerRequestFactory, MindboxCustomerRequestFactory>();
-			services.AddSingleton<IMindboxRetryPolicy, MindboxRetryPolicy>();
 			services.AddSingleton<IMindboxSendingCircuitBreaker, MindboxSendingCircuitBreaker>();
 			services.AddSingleton<IMindboxBonusCircuitBreaker, MindboxBonusCircuitBreaker>();
 

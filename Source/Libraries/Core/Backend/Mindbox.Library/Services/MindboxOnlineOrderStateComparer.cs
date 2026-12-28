@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
@@ -30,25 +31,17 @@ namespace Mindbox.Library.Services
 				return true;
 			}
 
-			var snapshotLines = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
-				.ToDictionary(line => line.LineId, StringComparer.Ordinal);
+			var snapshotLineSignatures = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.Select(GetCompositionSignature)
+				.OrderBy(signature => signature, StringComparer.Ordinal);
 
-			foreach(var currentLine in current.Lines ?? new List<MindboxOnlineOrderStateLine>())
-			{
-				if(!snapshotLines.TryGetValue(currentLine.LineId, out var snapshotLine))
-				{
-					return true;
-				}
+			var currentLineSignatures = (current.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.Select(GetCompositionSignature)
+				.OrderBy(signature => signature, StringComparer.Ordinal);
 
-				if(snapshotLine.ProductId != currentLine.ProductId
-					|| snapshotLine.Quantity != currentLine.Quantity
-					|| snapshotLine.BasePricePerItem != currentLine.BasePricePerItem)
-				{
-					return true;
-				}
-			}
-
-			return false;
+			return !snapshotLineSignatures.SequenceEqual(currentLineSignatures, StringComparer.Ordinal);
 		}
 
 		/// <summary>
@@ -64,7 +57,22 @@ namespace Mindbox.Library.Services
 				return false;
 			}
 
-			return snapshot.Status != current.Status;
+			if(snapshot.Status != current.Status)
+			{
+				return true;
+			}
+
+			var snapshotStatusSignatures = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.Select(line => $"{line.LineId ?? string.Empty}\u001f{line.Status}")
+				.OrderBy(signature => signature, StringComparer.Ordinal);
+
+			var currentStatusSignatures = (current.Lines ?? new List<MindboxOnlineOrderStateLine>())
+				.Where(line => line != null)
+				.Select(line => $"{line.LineId ?? string.Empty}\u001f{line.Status}")
+				.OrderBy(signature => signature, StringComparer.Ordinal);
+
+			return !snapshotStatusSignatures.SequenceEqual(currentStatusSignatures, StringComparer.Ordinal);
 		}
 
 		/// <summary>
@@ -116,18 +124,39 @@ namespace Mindbox.Library.Services
 			}
 
 			var snapshotLines = snapshot.Lines
-				.ToDictionary(line => line.LineId, StringComparer.Ordinal);
+				.Where(line => line != null)
+				.GroupBy(line => line.LineId ?? string.Empty, StringComparer.Ordinal)
+				.ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
 
 			foreach(var currentLine in current.Lines)
 			{
-				if(!snapshotLines.TryGetValue(currentLine.LineId, out var snapshotLine)
-					|| snapshotLine.Status != currentLine.Status)
+				if(currentLine is null)
+				{
+					continue;
+				}
+
+				if(!snapshotLines.TryGetValue(currentLine.LineId ?? string.Empty, out var snapshotGroup)
+					|| !snapshotGroup.Any(snapshotLine => snapshotLine.Status == currentLine.Status))
 				{
 					result.Add(currentLine);
 				}
 			}
 
 			return result;
+		}
+
+		private static string GetCompositionSignature(MindboxOnlineOrderStateLine line)
+		{
+			return string.Concat(
+				line.LineId ?? string.Empty,
+				"\u001f",
+				line.ProductId ?? string.Empty,
+				"\u001f",
+				line.Quantity.ToString(CultureInfo.InvariantCulture),
+				"\u001f",
+				line.BasePricePerItem.ToString(CultureInfo.InvariantCulture),
+				"\u001f",
+				line.BonusesWrittenOff.ToString(CultureInfo.InvariantCulture));
 		}
 	}
 }

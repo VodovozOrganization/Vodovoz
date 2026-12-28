@@ -4,6 +4,7 @@ using System.Linq;
 using Mindbox.Library.Contracts;
 using Mindbox.Library.Mapping;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 using Vodovoz.Settings.Nomenclature;
@@ -81,7 +82,7 @@ namespace Mindbox.Library.Services
 					continue;
 				}
 
-				var product = BuildProductId(item);
+				var product = BuildProductId(item.PromoSet, item.Nomenclature);
 
 				if(product is null)
 				{
@@ -176,35 +177,12 @@ namespace Mindbox.Library.Services
 
 				foreach(var item in order.OrderItems.OrderBy(item => item.Id))
 				{
-					if(IsDeliveryItem(item.Nomenclature?.Id))
-					{
-						continue;
-					}
-
-					var product = BuildProductId(item);
-
-					if(product is null)
-					{
-						continue;
-					}
-
-					lineNumber++;
-					var quantity = item.CurrentCount;
-
-					lines.Add(new MindboxOnlineOrderStateLine
-					{
-						LineId = GetMindboxLineId(item),
-						LineNumber = lineNumber,
-						ProductId = product,
-						Quantity = quantity,
-						BasePricePerItem = quantity == 0
-							? 0
-							: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
-						BonusesWrittenOff = GetBonusesWrittenOff(item),
-						Status = orderStatus
-					});
-
-					bonusesWrittenOff += item.BonusesWrittenOff;
+					AddOrderItemLines(
+						item,
+						orderStatus,
+						lines,
+						ref lineNumber,
+						ref bonusesWrittenOff);
 				}
 			}
 
@@ -221,7 +199,7 @@ namespace Mindbox.Library.Services
 					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
 					.Sum(item => item.ActualSum),
 				TotalPrice = orders.Sum(order => order.OrderSum
-					+ order.OrderItems.Sum(item => item.BonusesWrittenOff)),
+					+ order.OrderItems.Sum(GetBonusesWrittenOff)),
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
@@ -237,35 +215,12 @@ namespace Mindbox.Library.Services
 
 			foreach(var item in order.OrderItems.OrderBy(item => item.Id))
 			{
-				if(IsDeliveryItem(item.Nomenclature?.Id))
-				{
-					continue;
-				}
-
-				var product = BuildProductId(item);
-
-				if(product is null)
-				{
-					continue;
-				}
-
-				lineNumber++;
-				var quantity = item.CurrentCount;
-
-				lines.Add(new MindboxOnlineOrderStateLine
-				{
-					LineId = GetMindboxLineId(item),
-					LineNumber = lineNumber,
-					ProductId = product,
-					Quantity = quantity,
-					BasePricePerItem = quantity == 0
-						? 0
-						: Math.Round((item.ActualSum + item.BonusesWrittenOff) / quantity, 2),
-					BonusesWrittenOff = GetBonusesWrittenOff(item),
-					Status = status
-				});
-
-				bonusesWrittenOff += item.BonusesWrittenOff;
+				AddOrderItemLines(
+					item,
+					status,
+					lines,
+					ref lineNumber,
+					ref bonusesWrittenOff);
 			}
 
 			return new MindboxOnlineOrderState
@@ -276,7 +231,7 @@ namespace Mindbox.Library.Services
 					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
 					.Sum(item => item.ActualSum),
 				TotalPrice = order.OrderSum
-					+ order.OrderItems.Sum(item => item.BonusesWrittenOff),
+					+ order.OrderItems.Sum(GetBonusesWrittenOff),
 				BonusesWrittenOff = bonusesWrittenOff,
 				BonusesToEarn = onlineOrder.BonusesToEarn,
 				Lines = lines
@@ -295,16 +250,14 @@ namespace Mindbox.Library.Services
 				throw new ArgumentNullException(nameof(onlineOrder));
 			}
 
-			if(onlineOrder.Orders != null && onlineOrder.Orders.Count > 0)
+			var sourceOrder = GetSourceOrder(onlineOrder);
+
+			if(sourceOrder != null)
 			{
-				var orderStatus = onlineOrder.Orders
-					.OrderByDescending(order => order.Id)
-					.First()
-					.OrderStatus;
-				return ResolveStatus(OrderStatusConverter.ConvertOrderStatus(orderStatus));
+				return ResolveStatus(OrderStatusConverter.ConvertOrderStatus(sourceOrder.OrderStatus));
 			}
 
-			return ResolveStatus(OrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus));
+			return ResolveStatus(onlineOrder.GetExternalOrderStatus());
 		}
 
 		/// <summary>
@@ -395,7 +348,7 @@ namespace Mindbox.Library.Services
 			OnlineOrder onlineOrder,
 			MindboxOnlineOrderState state,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			MindboxOrderLineStatus newStatus,
+			MindboxOrderLineStatus? newStatus,
 			bool updateAllLines)
 		{
 			if(onlineOrder is null)
@@ -418,7 +371,7 @@ namespace Mindbox.Library.Services
 				return new MindboxOrderLinesStatusRequest
 				{
 					ExecutionDateTimeUtc = DateTime.UtcNow,
-					OrderLinesStatus = newStatus.ToString(),
+					OrderLinesStatus = newStatus?.ToString(),
 					Order = order
 				};
 			}
@@ -428,7 +381,7 @@ namespace Mindbox.Library.Services
 				{
 					LineId = line.LineId,
 					Quantity = line.Quantity,
-					Status = newStatus.ToString()
+					Status = (newStatus ?? line.Status).ToString()
 				})
 				.ToList();
 
@@ -439,19 +392,112 @@ namespace Mindbox.Library.Services
 			};
 		}
 
-		private string BuildProductId(OnlineOrderItem item)
+		private string BuildProductId(PromotionalSet promoSet, Nomenclature nomenclature)
 		{
-			if(item.PromoSet != null && item.PromoSet.Id > 0)
+			if(promoSet != null && promoSet.Id > 0)
 			{
-				return MindboxItemIdBuilder.Build(item.PromoSet);
+				return MindboxItemIdBuilder.Build(promoSet);
 			}
 
-			if(item.Nomenclature != null && item.Nomenclature.Id > 0)
+			if(nomenclature != null && nomenclature.Id > 0)
 			{
-				return MindboxItemIdBuilder.Build(item.Nomenclature);
+				return MindboxItemIdBuilder.Build(nomenclature);
 			}
 
 			return null;
+		}
+
+		private void AddOrderItemLines(
+			OrderItem item,
+			MindboxOrderLineStatus status,
+			ICollection<MindboxOnlineOrderStateLine> lines,
+			ref int lineNumber,
+			ref int bonusesWrittenOff)
+		{
+			if(IsDeliveryItem(item.Nomenclature?.Id))
+			{
+				return;
+			}
+
+			var product = BuildProductId(item.PromoSet, item.Nomenclature);
+
+			if(product is null)
+			{
+				return;
+			}
+
+			var allocations = item.MindboxAllocations?
+				.Where(allocation => allocation != null)
+				.ToList() ?? new List<OnlineOrderItemOrderItem>();
+
+			if(allocations.Count == 0)
+			{
+				lineNumber++;
+				var quantity = item.CurrentCount;
+
+				lines.Add(new MindboxOnlineOrderStateLine
+				{
+					LineId = GetMindboxLineId(item),
+					LineNumber = lineNumber,
+					ProductId = product,
+					Quantity = quantity,
+					BasePricePerItem = quantity == 0
+						? 0
+						: Math.Round(item.Sum / quantity, 2),
+					BonusesWrittenOff = item.BonusesWrittenOff,
+					Status = status
+				});
+
+				bonusesWrittenOff += item.BonusesWrittenOff;
+				return;
+			}
+
+			var totalBonuses = allocations.Sum(allocation => allocation.BonusesWrittenOff);
+			var totalQuantity = item.CurrentCount;
+			var basePricePerItem = totalQuantity == 0
+				? 0
+				: Math.Round(item.Sum / totalQuantity, 2);
+
+			var allocationLines = allocations
+				.GroupBy(
+					allocation => GetMindboxLineId(item, allocation),
+					StringComparer.Ordinal)
+				.Select(group => new
+				{
+					LineId = group.Key,
+					Quantity = group.Sum(allocation => allocation.Quantity),
+					BonusesWrittenOff = group.Sum(allocation => allocation.BonusesWrittenOff)
+				});
+
+			foreach(var allocationLine in allocationLines)
+			{
+				lineNumber++;
+
+				lines.Add(new MindboxOnlineOrderStateLine
+				{
+					LineId = allocationLine.LineId,
+					LineNumber = lineNumber,
+					ProductId = product,
+					Quantity = allocationLine.Quantity,
+					BasePricePerItem = basePricePerItem,
+					BonusesWrittenOff = allocationLine.BonusesWrittenOff,
+					Status = status
+				});
+
+				bonusesWrittenOff += allocationLine.BonusesWrittenOff;
+			}
+		}
+
+		private static string GetMindboxLineId(
+			OrderItem item,
+			OnlineOrderItemOrderItem allocation)
+		{
+			if(allocation != null && !string.IsNullOrWhiteSpace(allocation.MindboxLineId))
+			{
+				return allocation.MindboxLineId;
+			}
+
+			return GetMindboxLineId(item);
 		}
 
 		private static string GetMindboxLineId(OrderItem item)
@@ -473,26 +519,13 @@ namespace Mindbox.Library.Services
 
 		private static int GetBonusesWrittenOff(OrderItem item)
 		{
-			var allocation = item.MindboxAllocations?.FirstOrDefault();
+			var allocations = item.MindboxAllocations?
+				.Where(allocation => allocation != null)
+				.ToList();
 
-			return allocation != null
-				? allocation.BonusesWrittenOff
+			return allocations != null && allocations.Count > 0
+				? allocations.Sum(allocation => allocation.BonusesWrittenOff)
 				: item.BonusesWrittenOff;
-		}
-
-		private string BuildProductId(OrderItem item)
-		{
-			if(item.PromoSet != null && item.PromoSet.Id > 0)
-			{
-				return MindboxItemIdBuilder.Build(item.PromoSet);
-			}
-
-			if(item.Nomenclature != null && item.Nomenclature.Id > 0)
-			{
-				return MindboxItemIdBuilder.Build(item.Nomenclature);
-			}
-
-			return null;
 		}
 
 		private MindboxOrderLineStatus ResolveStatus(Order order)

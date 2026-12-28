@@ -51,6 +51,16 @@ namespace Vodovoz.Settings.Database.Mindbox
 		string EndpointId { get; }
 
 		/// <summary>
+		/// Ожидаемый endpointId тестового контура Mindbox
+		/// </summary>
+		string TestEndpointId { get; }
+
+		/// <summary>
+		/// Ожидаемый endpointId боевого контура Mindbox
+		/// </summary>
+		string ProdEndpointId { get; }
+
+		/// <summary>
 		/// Название операции создания клиента
 		/// </summary>
 		string CreateCustomerOperation { get; }
@@ -94,6 +104,11 @@ namespace Vodovoz.Settings.Database.Mindbox
 		/// Максимальное время повторов в часах
 		/// </summary>
 		int RetryMaxHours { get; }
+
+		/// <summary>
+		/// Таймаут считающегося зависшим онлайн-заказа в статусе Queued в минутах
+		/// </summary>
+		int OnlineOrderSyncTimeoutMinutes { get; }
 
 		/// <summary>
 		/// Длительность паузы в минутах
@@ -186,14 +201,29 @@ namespace Vodovoz.Settings.Database.Mindbox
 		string UpdateOrderLinesStatusOperation { get; }
 
 		/// <summary>
+		/// Таймаут запроса UpdateOrderLinesStatus в секундах
+		/// </summary>
+		int UpdateOrderLinesStatusTimeoutSeconds { get; }
+
+		/// <summary>
 		/// Название операции получения информации о заказе
 		/// </summary>
 		string GetOrderInfoOperation { get; }
 
 		/// <summary>
+		/// Таймаут запроса GetOrderInfo в секундах
+		/// </summary>
+		int GetOrderInfoTimeoutSeconds { get; }
+
+		/// <summary>
 		/// Название операции получения истории баланса
 		/// </summary>
 		string GetBalanceHistoryOperation { get; }
+
+		/// <summary>
+		/// Таймаут запроса GetBalanceHistory в секундах
+		/// </summary>
+		int GetBalanceHistoryTimeoutSeconds { get; }
 
 		/// <summary>
 		/// Таймаут запроса CalculateAuthorizedCart в секундах

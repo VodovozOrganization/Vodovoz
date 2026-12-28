@@ -61,7 +61,7 @@ namespace Mindbox.Library.Services
 				return MindboxAuthorizedCartResult.Failure("Mindbox на паузе");
 			}
 
-			if(!_circuitBreaker.TryBeginCall(DateTime.UtcNow))
+			if(!_circuitBreaker.TryBeginCall(DateTime.UtcNow, out var isTrial))
 			{
 				_logger.LogWarning(
 					"CalculateAuthorizedCart пропущен из-за паузы или пробного вызова: erpCounterpartyId={ErpCounterpartyId}, externalOrderId={ExternalOrderId}",
@@ -71,6 +71,10 @@ namespace Mindbox.Library.Services
 				return MindboxAuthorizedCartResult.Failure("Mindbox на паузе");
 			}
 
+			var callStarted = true;
+
+			try
+			{
 			var operation = await _client.CalculateAuthorizedCartAsync(request, cancellationToken);
 
 			if(operation.Outcome == MindboxSendOutcome.ValidationError
@@ -86,12 +90,8 @@ namespace Mindbox.Library.Services
 					operation.ErrorId,
 					operation.DurationMs);
 
-				if(request.Order?.BonusPoints != null && request.Order.BonusPoints.Count > 0)
-				{
-					request.Order.BonusPoints[0].Amount = 0;
-				}
-
-				operation = await _client.CalculateAuthorizedCartAsync(request, cancellationToken);
+				var retryRequest = CreateRequestWithoutBonusPoints(request);
+				operation = await _client.CalculateAuthorizedCartAsync(retryRequest, cancellationToken);
 			}
 
 			if(!operation.IsSuccess)
@@ -133,6 +133,40 @@ namespace Mindbox.Library.Services
 				result.Outcome);
 
 			return result;
+			}
+			finally
+			{
+				if(callStarted)
+				{
+					_circuitBreaker.AbortTrial(isTrial);
+				}
+			}
+		}
+
+		private static MindboxAuthorizedCartRequest CreateRequestWithoutBonusPoints(
+			MindboxAuthorizedCartRequest request)
+		{
+			if(request?.Order is null)
+			{
+				return request;
+			}
+
+			return new MindboxAuthorizedCartRequest
+			{
+				Customer = request.Customer,
+				Order = new MindboxAuthorizedCartOrder
+				{
+					DeliveryCost = request.Order.DeliveryCost,
+					Lines = request.Order.Lines,
+					BonusPoints = (request.Order.BonusPoints ?? new List<MindboxAuthorizedCartBonusPoint>())
+						.Select(bonusPoint => new MindboxAuthorizedCartBonusPoint
+						{
+							Amount = 0,
+							BalanceType = bonusPoint?.BalanceType
+						})
+						.ToList()
+				}
+			};
 		}
 
 		private MindboxAuthorizedCartResult ParseResponse(
@@ -420,6 +454,11 @@ namespace Mindbox.Library.Services
 					await SendAlertAsync("Mindbox CalculateAuthorizedCart: неверный секретный ключ (401/403)", CancellationToken.None);
 					_circuitBreaker.RegisterFailure(DateTime.UtcNow, false, null);
 					break;
+				case MindboxSendOutcome.ConfigurationError:
+					_logger.LogError("CalculateAuthorizedCart: неверная конфигурация контура. {Details}", details);
+					await SendAlertAsync("Mindbox CalculateAuthorizedCart: неверная конфигурация контура", CancellationToken.None);
+					_circuitBreaker.RegisterFailure(DateTime.UtcNow, true, "ConfigurationError");
+					break;
 				case MindboxSendOutcome.RateLimited:
 					_logger.LogError("CalculateAuthorizedCart: превышен лимит вызовов. {Details}", details);
 					await SendAlertAsync("Mindbox CalculateAuthorizedCart: превышен лимит вызовов (429)", CancellationToken.None);
@@ -525,9 +564,11 @@ namespace Mindbox.Library.Services
 				{
 					return matchingInfo;
 				}
+
+				return null;
 			}
 
-			return infos[0];
+			return infos.Count == 1 ? infos[0] : null;
 		}
 
 		private int GetEarnedAmount(IEnumerable<MindboxAuthorizedCartBonusPointsChange> changes)

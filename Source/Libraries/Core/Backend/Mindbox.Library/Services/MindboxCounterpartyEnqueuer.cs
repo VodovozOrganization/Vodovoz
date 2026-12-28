@@ -113,6 +113,8 @@ namespace Mindbox.Library.Services
 
 				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 
+				_settings.SetLastEnqueuedCounterpartyId(counterparties.Max(counterparty => counterparty.Id));
+
 				_logger.LogInformation(
 					"Опубликовано в outbox Mindbox контрагентов: {Count}",
 					counterparties.Count);
@@ -217,7 +219,7 @@ namespace Mindbox.Library.Services
 			var withoutState = unitOfWork.Session
 				.QueryOver<Counterparty>(() => counterpartyAlias)
 				.WithSubquery.WhereNotExists(stateForCounterparty)
-				.Where(counterparty => counterparty.Id >= fromId)
+				.Where(counterparty => counterparty.Id > fromId)
 				.OrderBy(counterparty => counterparty.Id).Asc
 				.Take(batchSize)
 				.List();
@@ -233,7 +235,6 @@ namespace Mindbox.Library.Services
 			var withUnknownState = unitOfWork.Session
 				.QueryOver<Counterparty>(() => counterpartyWithUnknownStateAlias)
 				.WithSubquery.WhereExists(unknownStateForCounterparty)
-				.Where(counterparty => counterparty.Id >= fromId)
 				.OrderBy(counterparty => counterparty.Id).Asc
 				.Take(batchSize)
 				.List();

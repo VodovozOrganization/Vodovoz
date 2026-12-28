@@ -6,10 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Mindbox.Library.Contracts;
+using Mindbox.Library.Mapping;
 using NHibernate;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients.Mindbox;
-using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
@@ -68,201 +68,240 @@ namespace Mindbox.Library.Services
 		{
 			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Синхронизация онлайн-заказа с Mindbox"))
 			{
-			var onlineOrder = unitOfWork.GetById<OnlineOrder>(onlineOrderId);
+				var onlineOrder = unitOfWork.GetById<OnlineOrder>(onlineOrderId);
 
-			if(onlineOrder is null)
-			{
-				_logger.LogWarning("Онлайн-заказ {OnlineOrderId} не найден", onlineOrderId);
-				return;
-			}
-
-			if(transactionId == Guid.Empty)
-			{
-				transactionId = onlineOrder.MindboxTransactionId ?? Guid.NewGuid();
-			}
-
-			var now = DateTime.UtcNow;
-			var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
-
-			if(snapshot is null
-				&& onlineOrder.MindboxOrderId > 0
-				&& onlineOrder.MindboxTransactionId.HasValue)
-			{
-				// Заказ мог быть создан синхронно в registrar. Повторяем с тем же transactionId,
-				// чтобы Mindbox вернул TransactionAlreadyProcessed, а не создавал заказ заново.
-				transactionId = onlineOrder.MindboxTransactionId.Value;
-			}
-
-			var current = _stateBuilder.BuildState(onlineOrder);
-			var linkedOrders = onlineOrder.Orders?.ToList();
-			var canceledLinkedOrders = linkedOrders?
-				.Where(order => order.OrderStatus == OrderStatus.Canceled)
-				.ToList();
-
-			var isSingleLinkedOrderCanceled = linkedOrders != null
-				&& linkedOrders.Count == 1
-				&& canceledLinkedOrders != null
-				&& canceledLinkedOrders.Count == 1;
-
-			var isAllLinkedOrdersCanceled = linkedOrders != null
-				&& linkedOrders.Count > 0
-				&& canceledLinkedOrders != null
-				&& canceledLinkedOrders.Count == linkedOrders.Count;
-
-			var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
-				|| isSingleLinkedOrderCanceled
-				|| isAllLinkedOrdersCanceled
-				|| current.Status == MindboxOrderLineStatus.Canceled;
-
-			if(isCanceled
-				&& snapshot != null
-				&& snapshot.Status == MindboxOrderLineStatus.Canceled)
-			{
-				// Отмена уже применена в Mindbox. Повторно не отправляем.
-				onlineOrder.MindboxSyncRequestedAt = null;
-				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
-				onlineOrder.MindboxLastAttemptAt = now;
-				Save(unitOfWork, onlineOrder);
-				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
-				return;
-			}
-
-			if(snapshot is null && isCanceled)
-			{
-				if(onlineOrder.MindboxOrderId is null || onlineOrder.MindboxOrderId <= 0)
+				if(onlineOrder is null)
 				{
+					_logger.LogWarning("Онлайн-заказ {OnlineOrderId} не найден", onlineOrderId);
+					return;
+				}
+
+				if(transactionId == Guid.Empty)
+				{
+					transactionId = onlineOrder.MindboxTransactionId ?? Guid.NewGuid();
+				}
+
+				var now = DateTime.UtcNow;
+				var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
+
+				if(snapshot is null
+					&& onlineOrder.MindboxOrderId > 0
+					&& onlineOrder.MindboxTransactionId.HasValue)
+				{
+					// Заказ мог быть создан синхронно в registrar. Повторяем с тем же transactionId,
+					// чтобы Mindbox вернул TransactionAlreadyProcessed, а не создавал заказ заново.
+					transactionId = onlineOrder.MindboxTransactionId.Value;
+				}
+
+				var current = _stateBuilder.BuildState(onlineOrder);
+				var linkedOrders = onlineOrder.Orders?.ToList();
+				var canceledLinkedOrders = linkedOrders?
+					.Where(order => order.OrderStatus == OrderStatus.Canceled)
+					.ToList();
+
+				var isSingleLinkedOrderCanceled = linkedOrders != null
+					&& linkedOrders.Count == 1
+					&& canceledLinkedOrders != null
+					&& canceledLinkedOrders.Count == 1;
+
+				var isAllLinkedOrdersCanceled = linkedOrders != null
+					&& linkedOrders.Count > 0
+					&& canceledLinkedOrders != null
+					&& canceledLinkedOrders.Count == linkedOrders.Count;
+
+				var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
+					|| isSingleLinkedOrderCanceled
+					|| isAllLinkedOrdersCanceled
+					|| current.Status == MindboxOrderLineStatus.Canceled;
+
+				if(isCanceled
+					&& snapshot != null
+					&& snapshot.Status == MindboxOrderLineStatus.Canceled)
+				{
+					// Отмена уже применена в Mindbox. Повторно не отправляем.
 					onlineOrder.MindboxSyncRequestedAt = null;
-					onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Unknown;
+					onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 					onlineOrder.MindboxLastAttemptAt = now;
-					onlineOrder.MindboxLastError = "Заказ отменён до регистрации в Mindbox";
 					Save(unitOfWork, onlineOrder);
 					await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 					return;
 				}
 
-				// Заказ уже был создан в Mindbox, но снимок не сохранился из-за ошибки.
-				// Отменяем его по текущему состоянию, используя MindboxOrderId заказа.
-				await SendStatusAsync(
-					unitOfWork, onlineOrder, null, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
-					.ConfigureAwait(false);
-				return;
-			}
-
-			if(snapshot is null)
-			{
-				await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
-					.ConfigureAwait(false);
-				return;
-			}
-
-			if(isCanceled)
-			{
-				await SendStatusAsync(
-					unitOfWork, onlineOrder, snapshot, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
-					.ConfigureAwait(false);
-				return;
-			}
-
-			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
-			var returnedOrders = linkedOrders?
-				.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
-				.ToList();
-
-			if(snapshot != null
-				&& returnedOrders != null
-				&& returnedOrders.Count > 0
-				&& snapshot.Lines != null
-				&& snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted))
-			{
-				await SendStatusAsync(
-					unitOfWork,
-					onlineOrder,
-					snapshot,
-					current,
-					transactionId,
-					MindboxOrderLineStatus.Returned,
-					false,
-					cancellationToken,
-					current.Lines)
-					.ConfigureAwait(false);
-				return;
-			}
-
-			var nonCanceledUndeliveryOrders = linkedOrders?
-				.Where(order => order.OrderStatus != OrderStatus.Canceled
-					&& undeliveryStatuses.Contains(order.OrderStatus))
-				.ToList();
-
-			if(snapshot != null
-				&& nonCanceledUndeliveryOrders != null
-				&& nonCanceledUndeliveryOrders.Count > 0
-				&& (snapshot.Lines == null
-					|| !snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted)))
-			{
-				// Недовоз до доставки: сначала фактическое количество (117), затем OrderCompleted (118).
-				await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
-					.ConfigureAwait(false);
-
-				if(onlineOrder.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent)
+				if(snapshot is null && isCanceled)
 				{
-					var updatedSnapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot) ?? snapshot;
+					if(onlineOrder.MindboxOrderId is null || onlineOrder.MindboxOrderId <= 0)
+					{
+						onlineOrder.MindboxSyncRequestedAt = null;
+						onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Unknown;
+						onlineOrder.MindboxLastAttemptAt = now;
+						onlineOrder.MindboxLastError = "Заказ отменён до регистрации в Mindbox";
+						Save(unitOfWork, onlineOrder);
+						await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+						return;
+					}
 
+					// Заказ уже был создан в Mindbox, но снимок не сохранился из-за ошибки.
+					// Отменяем его по текущему состоянию, используя MindboxOrderId заказа.
 					await SendStatusAsync(
-						unitOfWork,
-						onlineOrder,
-						updatedSnapshot,
-						current,
-						transactionId,
-						MindboxOrderLineStatus.OrderCompleted,
-						true,
-						cancellationToken)
-						.ConfigureAwait(false);
-				}
-
-				return;
-			}
-
-			if(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current))
-			{
-				if(IsLegacyOrderWithoutLineMapping(onlineOrder))
-				{
-					await MarkDataErrorAsync(
-						unitOfWork,
-						onlineOrder,
-						"Не удалось однозначно сопоставить строки заказа Mindbox: заказ создан до запуска интеграции",
-						cancellationToken)
+						unitOfWork, onlineOrder, null, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
 						.ConfigureAwait(false);
 					return;
 				}
 
-				var recalculated = RecalculateBonuses(snapshot, current);
-				await SendCreateAsync(unitOfWork, onlineOrder, recalculated, transactionId, cancellationToken)
-					.ConfigureAwait(false);
-				return;
-			}
+				if(snapshot is null)
+				{
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+						.ConfigureAwait(false);
+					return;
+				}
 
-			if(MindboxOnlineOrderStateComparer.HasStatusChanges(snapshot, current))
-			{
-				var changedLines = MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current);
-				var updateAll = changedLines.Count == current.Lines.Count;
-				await SendStatusAsync(
-					unitOfWork,
-					onlineOrder,
-					snapshot,
-					current,
-					transactionId,
-					current.Status,
-					updateAll,
-					cancellationToken)
-					.ConfigureAwait(false);
-				return;
-			}
+				if(isCanceled)
+				{
+					await SendStatusAsync(
+						unitOfWork, onlineOrder, snapshot, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
+						.ConfigureAwait(false);
+					return;
+				}
 
-			onlineOrder.MindboxSyncRequestedAt = null;
-			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
-			onlineOrder.MindboxLastAttemptAt = now;
-			Save(unitOfWork, onlineOrder);
-			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+				var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+				var returnedOrders = linkedOrders?
+					.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
+					.ToList();
+
+				if(snapshot != null
+					&& returnedOrders != null
+					&& returnedOrders.Count > 0
+					&& snapshot.Lines != null
+					&& snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted))
+				{
+					await SendStatusAsync(
+						unitOfWork,
+						onlineOrder,
+						snapshot,
+						current,
+						transactionId,
+						MindboxOrderLineStatus.Returned,
+						false,
+						cancellationToken,
+						current.Lines)
+						.ConfigureAwait(false);
+					return;
+				}
+
+				var nonCanceledUndeliveryOrders = linkedOrders?
+					.Where(order => order.OrderStatus != OrderStatus.Canceled
+						&& undeliveryStatuses.Contains(order.OrderStatus))
+					.ToList();
+
+				if(snapshot != null
+					&& nonCanceledUndeliveryOrders != null
+					&& nonCanceledUndeliveryOrders.Count > 0
+					&& (snapshot.Lines == null
+						|| !snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted)))
+				{
+					// Недовоз до доставки: сначала фактическое количество (117), затем OrderCompleted (118).
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+						.ConfigureAwait(false);
+
+					if(onlineOrder.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent)
+					{
+						var updatedSnapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot) ?? snapshot;
+
+						await SendStatusAsync(
+							unitOfWork,
+							onlineOrder,
+							updatedSnapshot,
+							current,
+							transactionId,
+							MindboxOrderLineStatus.OrderCompleted,
+							true,
+							cancellationToken)
+							.ConfigureAwait(false);
+					}
+
+					return;
+				}
+
+				if(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current))
+				{
+					if(IsLegacyOrderWithoutLineMapping(onlineOrder))
+					{
+						await MarkDataErrorAsync(
+							unitOfWork,
+							onlineOrder,
+							"Не удалось однозначно сопоставить строки заказа Mindbox: заказ создан до запуска интеграции",
+							cancellationToken)
+							.ConfigureAwait(false);
+						return;
+					}
+
+					if(snapshot.BonusesWrittenOff > 0 || current.BonusesWrittenOff > 0)
+					{
+						await MarkDataErrorAsync(
+							unitOfWork,
+							onlineOrder,
+							"Состав онлайн-заказа изменился после отправки в Mindbox. Автоматический пересчёт списанных бонусов отключён, требуется ручная обработка.",
+							cancellationToken)
+							.ConfigureAwait(false);
+						return;
+					}
+
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+						.ConfigureAwait(false);
+					return;
+				}
+
+				if(MindboxOnlineOrderStateComparer.HasStatusChanges(snapshot, current))
+				{
+					var changedLines = MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current);
+					var updateAll = changedLines.Count == current.Lines.Count
+						&& current.Lines.All(line => line.Status == current.Status);
+
+					if(changedLines.Count == 0 && snapshot.Status == current.Status)
+					{
+						onlineOrder.MindboxSyncRequestedAt = null;
+						onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+						Save(unitOfWork, onlineOrder);
+						await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+						return;
+					}
+
+					if(updateAll || changedLines.Count == 0)
+					{
+						await SendStatusAsync(
+							unitOfWork,
+							onlineOrder,
+							snapshot,
+							current,
+							transactionId,
+							current.Status,
+							true,
+							cancellationToken)
+							.ConfigureAwait(false);
+					}
+					else
+					{
+						await SendStatusAsync(
+							unitOfWork,
+							onlineOrder,
+							snapshot,
+							current,
+							transactionId,
+							null,
+							false,
+							cancellationToken,
+							changedLines)
+							.ConfigureAwait(false);
+					}
+
+					return;
+				}
+
+				onlineOrder.MindboxSyncRequestedAt = null;
+				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+				onlineOrder.MindboxLastAttemptAt = now;
+				Save(unitOfWork, onlineOrder);
+				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 			}
 		}
 
@@ -293,7 +332,14 @@ namespace Mindbox.Library.Services
 
 			if(result.Outcome == MindboxLoyaltyOrderOutcome.BonusesChanged)
 			{
-				await MarkDataErrorAsync(unitOfWork, onlineOrder, result.ErrorMessage, cancellationToken);
+				await MarkDataErrorAsync(
+					unitOfWork,
+					onlineOrder,
+					result.ErrorMessage,
+					cancellationToken,
+					result.HttpStatusCode,
+					result.Status,
+					result.ErrorId);
 				return;
 			}
 
@@ -301,15 +347,29 @@ namespace Mindbox.Library.Services
 			{
 				var error = BuildError(result.HttpStatusCode, result.Status, result.ErrorMessage, result.ErrorId);
 
-				if(IsTransient(result.HttpStatusCode))
+				if(IsTransient(result))
 				{
-					await MarkTransientAsync(unitOfWork, onlineOrder, result.HttpStatusCode, result.Status, error, cancellationToken);
+					await MarkTransientAsync(
+						unitOfWork,
+						onlineOrder,
+						result.HttpStatusCode,
+						result.Status,
+						error,
+						cancellationToken,
+						result.ErrorId);
 					throw new MindboxTransientException(error);
 				}
 
 				if(result.HttpStatusCode == 400)
 				{
-					await MarkDataErrorAsync(unitOfWork, onlineOrder, error, cancellationToken);
+					await MarkDataErrorAsync(
+						unitOfWork,
+						onlineOrder,
+						error,
+						cancellationToken,
+						result.HttpStatusCode,
+						result.Status,
+						result.ErrorId);
 				}
 				else
 				{
@@ -352,7 +412,7 @@ namespace Mindbox.Library.Services
 			MindboxOnlineOrderState snapshot,
 			MindboxOnlineOrderState current,
 			Guid transactionId,
-			MindboxOrderLineStatus newStatus,
+			MindboxOrderLineStatus? newStatus,
 			bool updateAll,
 			CancellationToken cancellationToken,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLinesOverride = null)
@@ -410,13 +470,13 @@ namespace Mindbox.Library.Services
 			var now = DateTime.UtcNow;
 			var isSuccess = IsSuccess(result)
 				|| (newStatus == MindboxOrderLineStatus.Canceled
-					&& IsAlreadyCanceled(result));
+					&& await IsCanceledInMindboxAsync(onlineOrder, cancellationToken).ConfigureAwait(false));
 
 			if(isSuccess)
 			{
 				var resultState = snapshot ?? current;
 				ApplyStatuses(resultState, changedLines, newStatus, updateAll);
-				resultState.Status = newStatus;
+				resultState.Status = newStatus ?? current.Status;
 				resultState.TotalPrice = current.TotalPrice;
 				resultState.DeliveryCost = current.DeliveryCost;
 
@@ -460,47 +520,39 @@ namespace Mindbox.Library.Services
 			if(MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status)
 				== MindboxResponseStatus.PriceHasBeenChanged)
 			{
-				await MarkDataErrorAsync(unitOfWork, onlineOrder, error, cancellationToken);
+				await MarkDataErrorAsync(
+					unitOfWork,
+					onlineOrder,
+					error,
+					cancellationToken,
+					result.HttpStatusCode,
+					result.Status,
+					result.ErrorId);
 				return;
 			}
 
-			if(IsTransient(result.HttpStatusCode))
+			if(IsTransient(result))
 			{
-				await MarkTransientAsync(unitOfWork, onlineOrder, result.HttpStatusCode, result.Status, error, cancellationToken);
+				await MarkTransientAsync(
+					unitOfWork,
+					onlineOrder,
+					result.HttpStatusCode,
+					result.Status,
+					error,
+					cancellationToken,
+					result.ErrorId);
 				throw new MindboxTransientException(error);
 			}
 
 			await MarkErrorAsync(unitOfWork, onlineOrder, result.HttpStatusCode, result.Status, error, cancellationToken);
 		}
 
-		private static MindboxOnlineOrderState RecalculateBonuses(
-			MindboxOnlineOrderState snapshot,
-			MindboxOnlineOrderState current)
-		{
-			var snapshotLines = (snapshot.Lines ?? new List<MindboxOnlineOrderStateLine>())
-				.ToDictionary(line => line.LineId, StringComparer.Ordinal);
-
-			foreach(var currentLine in current.Lines)
-			{
-				if(snapshotLines.TryGetValue(currentLine.LineId, out var snapshotLine) && snapshotLine.Quantity > 0)
-				{
-					var perUnit = (decimal)snapshotLine.BonusesWrittenOff / snapshotLine.Quantity;
-					currentLine.BonusesWrittenOff = (int)Math.Round(perUnit * currentLine.Quantity, MidpointRounding.AwayFromZero);
-				}
-				else
-				{
-					currentLine.BonusesWrittenOff = 0;
-				}
-			}
-
-			current.BonusesWrittenOff = current.Lines.Sum(line => line.BonusesWrittenOff);
-			return current;
-		}
-
 		private static void ApplyLineBonuses(OnlineOrder onlineOrder, MindboxOnlineOrderState state)
 		{
 			var lines = (state.Lines ?? new List<MindboxOnlineOrderStateLine>())
-				.ToDictionary(line => line.LineId, StringComparer.Ordinal);
+				.Where(line => line != null)
+				.GroupBy(line => line.LineId ?? string.Empty, StringComparer.Ordinal)
+				.ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
 			foreach(var item in onlineOrder.OnlineOrderItems)
 			{
@@ -514,7 +566,7 @@ namespace Mindbox.Library.Services
 		private static void ApplyStatuses(
 			MindboxOnlineOrderState snapshot,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			MindboxOrderLineStatus newStatus,
+			MindboxOrderLineStatus? newStatus,
 			bool updateAll)
 		{
 			if(snapshot.Lines is null)
@@ -526,27 +578,54 @@ namespace Mindbox.Library.Services
 			{
 				foreach(var line in snapshot.Lines)
 				{
-					line.Status = newStatus;
+					if(newStatus.HasValue)
+					{
+						line.Status = newStatus.Value;
+					}
 				}
 
 				return;
 			}
 
 			var ids = new HashSet<string>(changedLines.Select(line => line.LineId), StringComparer.Ordinal);
+			var statusesByLineId = changedLines
+				.Where(line => line != null)
+				.GroupBy(line => line.LineId ?? string.Empty, StringComparer.Ordinal)
+				.ToDictionary(
+					group => group.Key,
+					group => group.Last().Status,
+					StringComparer.Ordinal);
 
 			foreach(var line in snapshot.Lines.Where(line => ids.Contains(line.LineId)))
 			{
-				line.Status = newStatus;
+				if(newStatus.HasValue)
+				{
+					line.Status = newStatus.Value;
+				}
+				else if(statusesByLineId.TryGetValue(line.LineId ?? string.Empty, out var lineStatus))
+				{
+					line.Status = lineStatus;
+				}
 			}
 		}
 
 		private bool IsLegacyOrderWithoutLineMapping(OnlineOrder onlineOrder)
 		{
-			var lastExportedCounterpartyId = _settings.LastEnqueuedCounterpartyId;
+			var items = onlineOrder.Orders?
+				.SelectMany(order => order.OrderItems)
+				.Where(item => item != null)
+				.ToList();
 
-			return lastExportedCounterpartyId > 0
-				&& onlineOrder.CounterpartyId.HasValue
-				&& onlineOrder.CounterpartyId.Value < lastExportedCounterpartyId;
+			if(items is null || items.Count == 0)
+			{
+				return false;
+			}
+
+			return items.Any(item =>
+				string.IsNullOrWhiteSpace(item.MindboxLineId)
+				&& (item.MindboxAllocations is null
+					|| !item.MindboxAllocations.Any(allocation =>
+						allocation != null && !string.IsNullOrWhiteSpace(allocation.MindboxLineId))));
 		}
 
 		private static bool IsSuccess(MindboxOperationResult result)
@@ -557,41 +636,118 @@ namespace Mindbox.Library.Services
 					== MindboxResponseStatus.TransactionAlreadyProcessed;
 		}
 
-		private static bool IsAlreadyCanceled(MindboxOperationResult result)
+		private async Task<bool> IsCanceledInMindboxAsync(
+			OnlineOrder onlineOrder,
+			CancellationToken cancellationToken)
 		{
-			return result.HttpStatusCode == 400
-				&& !string.IsNullOrWhiteSpace(result.ErrorMessage)
-				&& result.ErrorMessage.IndexOf(
-					"уже были возвращены или отменены",
-					StringComparison.OrdinalIgnoreCase) >= 0;
+			var request = new MindboxGetOrderInfoRequest
+			{
+				Order = new MindboxGetOrderInfoRequestOrder
+				{
+					Ids = MindboxIdentifierBuilder.BuildOrderIds(_settings, onlineOrder.Id)
+				}
+			};
+
+			var operation = await _client
+				.GetOrderInfoAsync(request, cancellationToken)
+				.ConfigureAwait(false);
+
+			if(!operation.IsSuccess)
+			{
+				return false;
+			}
+
+			MindboxGetOrderInfoResponse response;
+
+			try
+			{
+				response = JsonSerializer.Deserialize<MindboxGetOrderInfoResponse>(operation.RawResponse);
+			}
+			catch(JsonException)
+			{
+				return false;
+			}
+
+			if(response?.Order is null
+				|| MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.Order.ProcessingStatus)
+					!= MindboxOrderProcessingStatus.Found
+				|| response.Order.Lines is null
+				|| response.Order.Lines.Count == 0)
+			{
+				return false;
+			}
+
+			return response.Order.Lines.All(line =>
+			{
+				if(line.Status?.Ids == null
+					|| !line.Status.Ids.TryGetValue("externalId", out var statusValue))
+				{
+					return false;
+				}
+
+				var lineStatus = MindboxStatusParser.Parse<MindboxOrderLineStatus>(statusValue);
+				return lineStatus == MindboxOrderLineStatus.Canceled
+					|| lineStatus == MindboxOrderLineStatus.Returned;
+			});
 		}
 
-		private static bool IsTransient(int httpStatusCode)
+		private static bool IsTransient(MindboxOperationResult result)
 		{
-			return httpStatusCode == 0 || httpStatusCode == 401 || httpStatusCode == 403
-				|| httpStatusCode == 429 || httpStatusCode >= 500;
+			if(result.Outcome == MindboxSendOutcome.ConfigurationError
+				|| result.Outcome == MindboxSendOutcome.Unauthorized
+				|| result.Outcome == MindboxSendOutcome.NotFound
+				|| result.Outcome == MindboxSendOutcome.ValidationError
+				|| result.Outcome == MindboxSendOutcome.ProtocolError)
+			{
+				return false;
+			}
+
+			return result.Outcome == MindboxSendOutcome.TransientError || IsTransientHttp(result.HttpStatusCode);
+		}
+
+		private static bool IsTransient(MindboxLoyaltyOrderResult result)
+		{
+			return result.Outcome == MindboxLoyaltyOrderOutcome.ServiceUnavailable
+				&& IsTransientHttp(result.HttpStatusCode);
+		}
+
+		private static bool IsTransientHttp(int httpStatusCode)
+		{
+			return httpStatusCode == 0 || httpStatusCode == 429 || httpStatusCode >= 500;
 		}
 
 		private async Task MarkTransientAsync(
 			IUnitOfWork unitOfWork, OnlineOrder onlineOrder, int httpStatusCode, string status,
-			string error, CancellationToken cancellationToken)
+			string error, CancellationToken cancellationToken, string errorId = null)
 		{
 			var now = DateTime.UtcNow;
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Queued;
 			onlineOrder.MindboxSyncRequestedAt = now;
-			ApplyAttempt(onlineOrder, now, httpStatusCode, status, error, onlineOrder.MindboxLastErrorId);
+			ApplyAttempt(onlineOrder, now, httpStatusCode, status, error, errorId);
 			Save(unitOfWork, onlineOrder);
 			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 			_logger.LogWarning("Временная ошибка Mindbox: onlineOrderId={OnlineOrderId}, error={Error}", onlineOrder.Id, error);
 		}
 
 		private async Task MarkDataErrorAsync(
-			IUnitOfWork unitOfWork, OnlineOrder onlineOrder, string error, CancellationToken cancellationToken)
+			IUnitOfWork unitOfWork,
+			OnlineOrder onlineOrder,
+			string error,
+			CancellationToken cancellationToken,
+			int? httpStatusCode = null,
+			string status = null,
+			string errorId = null)
 		{
 			var now = DateTime.UtcNow;
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.DataError;
 			onlineOrder.MindboxSyncRequestedAt = null;
-			ApplyAttempt(onlineOrder, now, onlineOrder.MindboxLastHttpStatusCode ?? 0, null, error, null);
+			ApplyAttempt(
+				onlineOrder,
+				now,
+				httpStatusCode ?? onlineOrder.MindboxLastHttpStatusCode ?? 0,
+				status,
+				error,
+				errorId);
 			Save(unitOfWork, onlineOrder);
 			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 			_logger.LogError("Ошибка данных Mindbox: onlineOrderId={OnlineOrderId}, error={Error}", onlineOrder.Id, error);

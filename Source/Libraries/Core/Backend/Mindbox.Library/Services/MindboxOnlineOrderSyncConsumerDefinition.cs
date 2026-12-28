@@ -1,5 +1,6 @@
 using System;
 using MassTransit;
+using NHibernate;
 using Vodovoz.Settings.Database.Mindbox;
 
 namespace Mindbox.Library.Services
@@ -37,6 +38,7 @@ namespace Mindbox.Library.Services
 						_settings.RetryIntervalMinutes,
 						_settings.RetryMaxHours));
 				retryConfigurator.Handle<MindboxTransientException>();
+				retryConfigurator.Handle<StaleObjectStateException>();
 				retryConfigurator.Ignore<OperationCanceledException>();
 			});
 		}

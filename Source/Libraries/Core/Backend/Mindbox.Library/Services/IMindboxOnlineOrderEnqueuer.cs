@@ -18,12 +18,14 @@ namespace Mindbox.Library.Services
 		/// <param name="onlineOrder">Онлайн-заказ ERP</param>
 		/// <param name="changeAt">Время последнего изменения в ERP</param>
 		/// <param name="cancellationToken">Токен отмены</param>
+		/// <param name="resetSyncRequestedAt">Признак повторной постановки зависшего заказа в очередь</param>
 		/// <returns>Задача постановки в очередь</returns>
 		Task EnqueueAsync(
 			IUnitOfWork unitOfWork,
 			OnlineOrder onlineOrder,
 			DateTime changeAt,
-			CancellationToken cancellationToken);
+			CancellationToken cancellationToken,
+			bool resetSyncRequestedAt = false);
 
 		/// <summary>
 		/// Ставит в очередь отмену онлайн-заказа

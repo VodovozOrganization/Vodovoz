@@ -35,12 +35,14 @@ namespace Mindbox.Library.Services
 			IUnitOfWork unitOfWork,
 			OnlineOrder onlineOrder,
 			DateTime changeAt,
-			CancellationToken cancellationToken)
+			CancellationToken cancellationToken,
+			bool resetSyncRequestedAt = false)
 		{
 			if(unitOfWork is null) throw new ArgumentNullException(nameof(unitOfWork));
 			if(onlineOrder is null) throw new ArgumentNullException(nameof(onlineOrder));
 
-			await EnqueueCoreAsync(unitOfWork, onlineOrder, changeAt, cancellationToken).ConfigureAwait(false);
+			await EnqueueCoreAsync(unitOfWork, onlineOrder, changeAt, cancellationToken, resetSyncRequestedAt)
+				.ConfigureAwait(false);
 		}
 
 		/// <inheritdoc />
@@ -63,7 +65,8 @@ namespace Mindbox.Library.Services
 			IUnitOfWork unitOfWork,
 			OnlineOrder onlineOrder,
 			DateTime changeAt,
-			CancellationToken cancellationToken)
+			CancellationToken cancellationToken,
+			bool resetSyncRequestedAt = false)
 		{
 			if(!_settings.IsEnabled || !_settings.BonusProgramEnabled)
 			{
@@ -94,6 +97,10 @@ namespace Mindbox.Library.Services
 					onlineOrder.MindboxTransactionId = Guid.NewGuid();
 				}
 
+				onlineOrder.MindboxSyncRequestedAt = now;
+			}
+			else if(resetSyncRequestedAt)
+			{
 				onlineOrder.MindboxSyncRequestedAt = now;
 			}
 

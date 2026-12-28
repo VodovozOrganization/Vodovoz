@@ -1,4 +1,4 @@
-﻿namespace Mindbox.Library
+namespace Mindbox.Library
 {
 	/// <summary>
 	/// Результат выполнения операции в Mindbox
@@ -19,14 +19,6 @@
 		/// Признак временной ошибки, при которой нужен повтор
 		/// </summary>
 		public bool IsRetryable => Outcome == MindboxSendOutcome.TransientError;
-
-		/// <summary>
-		/// Признак глобальной ошибки, при которой нужно остановить всю очередь
-		/// </summary>
-		public bool ShouldPauseQueue =>
-			Outcome == MindboxSendOutcome.Unauthorized
-			|| Outcome == MindboxSendOutcome.NotFound
-			|| Outcome == MindboxSendOutcome.RateLimited;
 
 		/// <summary>
 		/// HTTP-код ответа

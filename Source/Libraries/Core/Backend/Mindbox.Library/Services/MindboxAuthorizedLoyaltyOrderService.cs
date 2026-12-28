@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Mindbox.Library.Contracts;
+using Mindbox.Library.Mapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,15 +52,6 @@ namespace Mindbox.Library.Services
 				.CreateAuthorizedLoyaltyOrderAsync(request, transactionId, cancellationToken)
 				.ConfigureAwait(false);
 
-			if(operation.Outcome == MindboxSendOutcome.TransientError)
-			{
-				await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
-
-				operation = await _client
-					.CreateAuthorizedLoyaltyOrderAsync(request, transactionId, cancellationToken)
-					.ConfigureAwait(false);
-			}
-
 			var details = string.Format(
 				"onlineOrderId={0}, externalOrderId={1}, erpCounterpartyId={2}, transactionId={3}, requested={4}, httpCode={5}, status={6}, processingStatus={7}, errorId={8}, durationMs={9}, outcome={10}",
 				onlineOrderId,
@@ -109,13 +101,18 @@ namespace Mindbox.Library.Services
 			{
 				_logger.LogError("CreateAuthorizedLoyaltyOrder: ошибка. {Details}", details);
 
-				await SendAlertAsync(
-					$"Mindbox CreateAuthorizedLoyaltyOrder: ошибка, HTTP {operation.HttpStatusCode}, status {operation.Status}",
-					cancellationToken)
-					.ConfigureAwait(false);
+				var isConfigurationError = operation.Outcome == MindboxSendOutcome.ConfigurationError;
+
+				if(!isConfigurationError)
+				{
+					await SendAlertAsync(
+						$"Mindbox CreateAuthorizedLoyaltyOrder: ошибка, HTTP {operation.HttpStatusCode}, status {operation.Status}",
+						cancellationToken)
+						.ConfigureAwait(false);
+				}
 
 				return MindboxLoyaltyOrderResult.Failure(
-					MindboxLoyaltyOrderOutcome.ServiceUnavailable,
+					MapFailureOutcome(operation.Outcome),
 					operation.ErrorMessage,
 					operation.HttpStatusCode,
 					operation.Status,
@@ -129,15 +126,11 @@ namespace Mindbox.Library.Services
 			{
 				_logger.LogInformation("CreateAuthorizedLoyaltyOrder: транзакция уже обработана. {Details}", details);
 
-				return MindboxLoyaltyOrderResult.Success(
-					null,
+				return await ResolveTransactionAlreadyProcessedAsync(
+					onlineOrderId,
 					requestedAmount,
-					null,
-					operation.HttpStatusCode,
-					operation.Status,
-					null,
-					operation.ErrorId,
-					operation.DurationMs);
+					operation,
+					cancellationToken).ConfigureAwait(false);
 			}
 
 			MindboxLoyaltyOrderResponse response;
@@ -217,10 +210,28 @@ namespace Mindbox.Library.Services
 			}
 
 			var changes = GetBonusChanges(response.Order.BonusPointsChanges);
+
+			if(changes.Count == 0 && requestedAmount == 0)
+			{
+				_logger.LogInformation(
+					"CreateAuthorizedLoyaltyOrder: заказ создан без списания бонусов. {Details}",
+					details);
+
+				return MindboxLoyaltyOrderResult.Success(
+					response.Order.Ids?.MindboxId,
+					0,
+					null,
+					operation.HttpStatusCode,
+					response.Status,
+					response.Order.ProcessingStatus,
+					operation.ErrorId,
+					operation.DurationMs);
+			}
+
 			var spentAmount = changes.Sum(change => Math.Abs(ToBonusPoints(change.SpentAmount)));
 			var earnedAmount = changes.Sum(change => ToBonusPoints(change.EarnedAmount));
 
-			if(changes.Count == 0 || spentAmount != requestedAmount)
+			if(spentAmount != requestedAmount)
 			{
 				_logger.LogWarning(
 					"CreateAuthorizedLoyaltyOrder: списано {Spent}, запрошено {Requested}. {Details}",
@@ -255,12 +266,154 @@ namespace Mindbox.Library.Services
 			return MindboxLoyaltyOrderResult.Success(
 				response.Order.Ids?.MindboxId,
 				spentAmount,
-				(int)Math.Round((double)earnedAmount, MidpointRounding.AwayFromZero),
+				ToBonusPoints(earnedAmount),
 				operation.HttpStatusCode,
 				response.Status,
 				response.Order.ProcessingStatus,
 				operation.ErrorId,
 				operation.DurationMs);
+		}
+
+		private async Task<MindboxLoyaltyOrderResult> ResolveTransactionAlreadyProcessedAsync(
+			int onlineOrderId,
+			int requestedAmount,
+			MindboxOperationResult operation,
+			CancellationToken cancellationToken)
+		{
+			var request = new MindboxGetOrderInfoRequest
+			{
+				Order = new MindboxGetOrderInfoRequestOrder
+				{
+					Ids = MindboxIdentifierBuilder.BuildOrderIds(_settings, onlineOrderId)
+				}
+			};
+
+			var orderInfoOperation = await _client
+				.GetOrderInfoAsync(request, cancellationToken)
+				.ConfigureAwait(false);
+
+			if(!orderInfoOperation.IsSuccess)
+			{
+				return MindboxLoyaltyOrderResult.Failure(
+					MapFailureOutcome(orderInfoOperation.Outcome),
+					$"Не удалось получить данные уже обработанного заказа: {orderInfoOperation.ErrorMessage}",
+					orderInfoOperation.HttpStatusCode,
+					orderInfoOperation.Status,
+					null,
+					orderInfoOperation.ErrorId,
+					orderInfoOperation.DurationMs);
+			}
+
+			MindboxGetOrderInfoResponse response;
+
+			try
+			{
+				response = JsonSerializer.Deserialize<MindboxGetOrderInfoResponse>(orderInfoOperation.RawResponse);
+			}
+			catch(JsonException ex)
+			{
+				_logger.LogError(
+					ex,
+					"Не удалось разобрать GetOrderInfo для уже обработанного онлайн-заказа {OnlineOrderId}",
+					onlineOrderId);
+
+				return MindboxLoyaltyOrderResult.Failure(
+					MindboxLoyaltyOrderOutcome.ServiceUnavailable,
+					ex.Message,
+					orderInfoOperation.HttpStatusCode,
+					orderInfoOperation.Status,
+					null,
+					orderInfoOperation.ErrorId,
+					orderInfoOperation.DurationMs);
+			}
+
+			if(response?.Order is null
+				|| MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.Order.ProcessingStatus)
+					!= MindboxOrderProcessingStatus.Found)
+			{
+				return MindboxLoyaltyOrderResult.Failure(
+					MindboxLoyaltyOrderOutcome.ServiceUnavailable,
+					"Не удалось найти уже обработанный заказ в Mindbox",
+					orderInfoOperation.HttpStatusCode,
+					response?.Status,
+					response?.Order?.ProcessingStatus,
+					orderInfoOperation.ErrorId,
+					orderInfoOperation.DurationMs);
+			}
+
+			var bonusInfo = GetBonusInfo(response.Order.BonusPointsInfoPerBalanceType);
+			var spentAmount = bonusInfo is null ? 0 : ToBonusPoints(bonusInfo.SpentAmount);
+			var earnedAmount = bonusInfo is null ? (int?)null : ToBonusPoints(bonusInfo.EarnedAmount);
+
+			if(spentAmount != requestedAmount)
+			{
+				return MindboxLoyaltyOrderResult.Failure(
+					MindboxLoyaltyOrderOutcome.BonusesChanged,
+					"Сумма списания не совпала с запрошенной",
+					orderInfoOperation.HttpStatusCode,
+					response.Status,
+					response.Order.ProcessingStatus,
+					orderInfoOperation.ErrorId,
+					orderInfoOperation.DurationMs);
+			}
+
+			return MindboxLoyaltyOrderResult.Success(
+				response.Order.Ids?.MindboxId,
+				spentAmount,
+				earnedAmount,
+				orderInfoOperation.HttpStatusCode,
+				response.Status,
+				response.Order.ProcessingStatus,
+				orderInfoOperation.ErrorId,
+				orderInfoOperation.DurationMs);
+		}
+
+		private static MindboxLoyaltyOrderOutcome MapFailureOutcome(MindboxSendOutcome outcome)
+		{
+			switch(outcome)
+			{
+				case MindboxSendOutcome.ConfigurationError:
+					return MindboxLoyaltyOrderOutcome.ConfigurationError;
+				case MindboxSendOutcome.Unauthorized:
+					return MindboxLoyaltyOrderOutcome.Unauthorized;
+				case MindboxSendOutcome.NotFound:
+					return MindboxLoyaltyOrderOutcome.NotFound;
+				case MindboxSendOutcome.ProtocolError:
+				case MindboxSendOutcome.ValidationError:
+					return MindboxLoyaltyOrderOutcome.ProtocolError;
+				default:
+					return MindboxLoyaltyOrderOutcome.ServiceUnavailable;
+			}
+		}
+
+		private MindboxGetOrderInfoBonusInfo GetBonusInfo(
+			IEnumerable<MindboxGetOrderInfoBonusInfo> infos)
+		{
+			var list = infos?
+				.Where(info => info != null)
+				.ToList() ?? new List<MindboxGetOrderInfoBonusInfo>();
+
+			if(list.Count == 0)
+			{
+				return null;
+			}
+
+			var balanceSystemName = _settings.BonusBalanceSystemName;
+
+			if(!string.IsNullOrWhiteSpace(balanceSystemName))
+			{
+				var matched = list.FirstOrDefault(info =>
+					info.BalanceType?.Ids != null
+					&& info.BalanceType.Ids.TryGetValue("systemName", out var systemName)
+					&& string.Equals(systemName, balanceSystemName, StringComparison.Ordinal));
+
+				if(matched != null)
+				{
+					return matched;
+				}
+			}
+
+			return list.Count == 1 ? list[0] : null;
 		}
 
 		private List<MindboxAuthorizedCartBonusPointsChange> GetBonusChanges(
@@ -290,9 +443,13 @@ namespace Mindbox.Library.Services
 				{
 					return matching;
 				}
+
+				return new List<MindboxAuthorizedCartBonusPointsChange>();
 			}
 
-			return list;
+			return list.Count == 1
+				? list
+				: new List<MindboxAuthorizedCartBonusPointsChange>();
 		}
 
 		private async Task SendAlertAsync(string message, CancellationToken cancellationToken)
