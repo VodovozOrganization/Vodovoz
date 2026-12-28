@@ -16,10 +16,12 @@ using QS.ViewModels;
 using QS.ViewModels.Control.EEVM;
 using Vodovoz.Core.Domain.Interfaces;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Counterparties;
+using Vodovoz.Errors.Orders;
 using Vodovoz.Filters.ViewModels;
 using Vodovoz.Services;
 using Vodovoz.TempAdapters;
@@ -250,6 +252,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				? Entity.OnlinePaymentSource.GetEnumTitle()
 				: string.Empty;
 		public string ValidationErrors { get; private set; }
+		public bool IsOrderSumIncorrect { get; private set; }
 
 		public string OperatorsComments
 		{
@@ -561,6 +564,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 		private void TryValidateOnlineOrder()
 		{
 			ValidationErrors = null;
+			IsOrderSumIncorrect = false;
 			
 			if(Entity.OnlineOrderStatus != OnlineOrderStatus.New)
 			{
@@ -572,9 +576,13 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			if(result.IsFailure)
 			{
 				ValidationErrors = result.GetErrorsString();
+				IsOrderSumIncorrect = result.Errors.Any(error =>
+					error.Code == Error.GenerateCode(typeof(OnlineOrderErrors), nameof(OnlineOrderErrors.IncorrectOrderSum))
+					|| error.Code == Error.GenerateCode(typeof(OnlineOrderErrors), nameof(OnlineOrderErrors.OnlineOrderSumIsNotPositive)));
 			}
 			
 			OnPropertyChanged(nameof(ValidationErrors));
+			OnPropertyChanged(nameof(IsOrderSumIncorrect));
 		}
 		
 		private void OnEntityPropertyChanged(object sender, PropertyChangedEventArgs e)

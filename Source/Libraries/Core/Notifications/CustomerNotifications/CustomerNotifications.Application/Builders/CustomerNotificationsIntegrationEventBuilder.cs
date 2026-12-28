@@ -22,17 +22,14 @@ namespace CustomerNotifications.Application.Builders
 	{
 		private readonly ICustomerNotificationsSettingsProvider _customerNotificationSettingsProvider;
 		private readonly IGenericRepository<RouteListItem> _routeListItemRepository;
-		private readonly IGenericRepository<Order> _orderRepository;
 
 		public CustomerNotificationsIntegrationEventBuilder(
 			ICustomerNotificationsSettingsProvider customerNotificationSettingsProvider,
 			IGenericRepository<RouteListItem> routeListItemRepository,
-			IGenericRepository<UndeliveredOrder> undeliveredOrdersRepository,
-			IGenericRepository<Order> orderRepository)
+			IGenericRepository<UndeliveredOrder> undeliveredOrdersRepository)
 		{
 			_customerNotificationSettingsProvider = customerNotificationSettingsProvider ?? throw new ArgumentNullException(nameof(customerNotificationSettingsProvider));
 			_routeListItemRepository = routeListItemRepository ?? throw new ArgumentNullException(nameof(routeListItemRepository));
-			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
 		}
 
 		public async Task<CustomerNotificationIntegrationEvent> BuildAsync(
@@ -101,7 +98,7 @@ namespace CustomerNotifications.Application.Builders
 			}
 			else if(domainEvent.CustomerNotificationEventType == CustomerNotificationEventType.OrderRescheduled)
 			{
-				notificationText = await ApplyOrderRescheduledAsync(unitOfWork, domainEvent, notificationText, cancellationToken);
+				notificationText = ApplyOrderRescheduled(domainEvent, notificationText);
 			}
 
 			var integrationEvent = new CustomerNotificationIntegrationEvent
@@ -176,27 +173,17 @@ namespace CustomerNotifications.Application.Builders
 			return text.Replace(NotificationTemplates.BottlesReturned, bottlesInfo);
 		}
 
-		private async Task<string> ApplyOrderRescheduledAsync(
-			IUnitOfWork unitOfWork,
+		private string ApplyOrderRescheduled(
 			CustomerNotificationDomainEvent domainEvent,
-			string text,
-			CancellationToken cancellationToken)
+			string text)
 		{
 			if(domainEvent.RescheduledNewOrderId is null)
 			{
 				throw new ArgumentNullException($"Для события {domainEvent.CustomerNotificationEventType} должен быть заполнен идентификатор перенесенного заказа: {nameof(domainEvent.RescheduledNewOrderId)}.");
 			}
 
-			var rescheduledOrder =
-				   (await _orderRepository.GetAsync(
-					   unitOfWork,
-					   x => x.Id == domainEvent.RescheduledNewOrderId,
-					   cancellationToken: cancellationToken))
-				   .Value
-				   .Single();
-
 			return text
-				.Replace(NotificationTemplates.RescheduleDate, rescheduledOrder.DeliveryDate?.ToString("D") ?? "")
+				.Replace(NotificationTemplates.RescheduleDate, domainEvent.RescheduledOrderDeliveryDate?.ToString("D") ?? "")
 				.Replace(NotificationTemplates.RescheduleReason, domainEvent.UndeliveryCustomerMessage);
 		}
 	}

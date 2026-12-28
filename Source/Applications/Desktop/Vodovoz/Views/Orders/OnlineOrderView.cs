@@ -61,6 +61,15 @@ namespace Vodovoz.Views.Orders
 			ConfigureInfo();
 			ConfigureItemsWidgets();
 			ConfigureTreeRentWidgets();
+
+			ViewModel.PropertyChanged += (sender, args) =>
+			{
+				if(args.PropertyName == nameof(OnlineOrderViewModel.IsOrderSumIncorrect))
+				{
+					treeViewPromoItems?.QueueDraw();
+					treeViewNotPromoItems?.QueueDraw();
+				}
+			};
 		}
 
 		private void ConfigureInfo()
@@ -338,6 +347,10 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
 					.AddNumericRenderer(node => node.ActualSum)
+					.AddSetter((cell, node) =>
+						cell.CellBackgroundGdk = ViewModel.IsOrderSumIncorrect
+							? GdkColors.DangerBase
+							: GdkColors.PrimaryBase)
 					.XAlign(0.5f)
 				.AddColumn("Скидка\n(онлайн заказ)")
 					.AddNumericRenderer(node => node.GetDiscount)
@@ -448,7 +461,8 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 					.AddSetter((cell, node) =>
 					{
-						if(node is OnlineOrderPromoSetNode && node.ReceivedSum != node.OurSum)
+						if(node is OnlineOrderPromoSetNode
+							&& (node.ReceivedSum != node.OurSum || ViewModel.IsOrderSumIncorrect))
 						{
 							cell.CellBackgroundGdk = GdkColors.DangerBase;
 						}
@@ -549,6 +563,10 @@ namespace Vodovoz.Views.Orders
 					.XAlign(0.5f)
 				.AddColumn("Сумма\n(онлайн заказ)")
 					.AddNumericRenderer(node => node.ActualSum)
+					.AddSetter((cell, node) =>
+						cell.CellBackgroundGdk = ViewModel.IsOrderSumIncorrect
+							? GdkColors.DangerBase
+							: GdkColors.PrimaryBase)
 					.XAlign(0.5f)
 				.AddColumn("")
 				.Finish();

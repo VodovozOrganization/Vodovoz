@@ -71,6 +71,12 @@ namespace Mindbox.CounterpartySender
 					OR
 					(
 						s.mindbox_status IN ('DataError', 'Error')
+						AND NOT
+						(
+							s.mindbox_snapshot IS NULL
+							AND o.online_order_status = 'Canceled'
+							AND (s.mindbox_order_id IS NULL OR s.mindbox_order_id <= 0)
+						)
 						AND
 						(
 							(

@@ -576,9 +576,11 @@ namespace Vodovoz.JournalViewModels
 				query.Where(() => orderAlias.Id == FilterViewModel.OrderId.Value);
 			}
 
-			if(FilterViewModel.OnlineOrderId != null)
+			if(FilterViewModel.OnlineOrderId.HasValue)
 			{
-				query.Where(() => orderAlias.OnlinePaymentNumber == FilterViewModel.OnlineOrderId);
+				query.Where(() =>
+					orderAlias.OnlineOrder.Id == FilterViewModel.OnlineOrderId.Value
+					|| orderAlias.OnlinePaymentNumber == FilterViewModel.OnlineOrderId.Value);
 			}
 
 			if(FilterViewModel.IsForSalesDepartment != null)
@@ -751,7 +753,12 @@ namespace Vodovoz.JournalViewModels
 					.Select(() => lastEditorAlias.Patronymic).WithAlias(() => resultAlias.LastEditorPatronymic)
 					.Select(() => orderAlias.LastEditedTime).WithAlias(() => resultAlias.LastEditedTime)
 					.Select(() => orderAlias.DriverCallId).WithAlias(() => resultAlias.DriverCallId)
-					.Select(() => orderAlias.OnlinePaymentNumber).WithAlias(() => resultAlias.OnlineOrder)
+					.Select(
+						Projections.Conditional(
+							Restrictions.IsNull(Projections.Property(() => orderAlias.OnlineOrder)),
+							Projections.Property(() => orderAlias.OnlinePaymentNumber),
+							Projections.Property(() => orderAlias.OnlineOrder.Id)))
+						.WithAlias(() => resultAlias.OnlineOrder)
 					.Select(() => counterpartyAlias.Name).WithAlias(() => resultAlias.Counterparty)
 					.Select(() => counterpartyAlias.INN).WithAlias(() => resultAlias.Inn)
 					.Select(() => districtAlias.DistrictName).WithAlias(() => resultAlias.DistrictName)
