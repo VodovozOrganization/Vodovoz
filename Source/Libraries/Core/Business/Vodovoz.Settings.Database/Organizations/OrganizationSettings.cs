@@ -25,6 +25,7 @@ namespace Vodovoz.Settings.Database.Organizations
 		public int KulerServiceOrganizationId => _settingsController.GetIntValue("kuler_service_organization_id");
 		public int GubernatorovOrganizationId => _settingsController.GetIntValue("gubernatorov_organization_id");
 		public int AquaLineOrganizationId => _settingsController.GetIntValue("aqua_line_organization_id");
+		public DateTime AquaLineStartDate => _settingsController.GetDateTimeValue("aqua_line_start_date");
 		public int CommonCashDistributionOrganisationId =>
 			_settingsController.GetIntValue("common_cash_distribution_organisation_id");
 		public TimeSpan LatestCreateTimeForSouthOrganizationInByCardOrder =>

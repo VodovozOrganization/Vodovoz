@@ -58,6 +58,7 @@ using Vodovoz.Settings.Common;
 using Vodovoz.Settings.Delivery;
 using Vodovoz.Settings.Nomenclature;
 using Vodovoz.Settings.Orders;
+using Vodovoz.Settings.Organizations;
 using Vodovoz.Tools.CallTasks;
 using Vodovoz.Tools.Orders;
 using VodovozBusiness.Controllers;
@@ -670,6 +671,7 @@ namespace Vodovoz.Domain.Orders
 			var deliveryRepository = validationContext.GetRequiredService<IDeliveryRepository>();
 			var orderStateKey = validationContext.GetRequiredService<OrderStateKey>();
 			var clientDeliveryPointsChecker = validationContext.GetRequiredService<IClientDeliveryPointsChecker>();
+			var organizationSettings = validationContext.GetRequiredService<IOrganizationSettings>();
 
 			if(DeliveryDate == null || DeliveryDate == default(DateTime))
 				yield return new ValidationResult("В заказе не указана дата доставки.",
@@ -959,6 +961,16 @@ namespace Vodovoz.Domain.Orders
 				yield return new ValidationResult(
 					$"Дата доставки заказа должна быть не более {_futureDeliveryDaysLimit} дней вперед. Измените, пожалуйста, дату доставки.",
 					new[] { this.GetPropertyName(o => o.DeliveryDate) }
+				);
+			}
+
+			if(Contract?.Organization?.Id == organizationSettings.VodovozOrganizationId
+				&& DeliveryDate >= organizationSettings.AquaLineStartDate)
+			{
+				yield return new ValidationResult(
+					"Заказ на организацию ООО \"Веселый Водовоз\" не может быть оформлен на дату доставки " +
+					$"начиная с {organizationSettings.AquaLineStartDate:dd.MM.yyyy}",
+					new[] { nameof(DeliveryDate) }
 				);
 			}
 

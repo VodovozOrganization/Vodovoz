@@ -22,6 +22,11 @@ namespace Vodovoz.Settings.Organizations
 		int AquaLineOrganizationId { get; }
 
 		/// <summary>
+		/// Дата, с которой "Аква Лайн" заменяет ВВ
+		/// </summary>
+		DateTime AquaLineStartDate { get; }
+
+		/// <summary>
 		/// Id орагнизации МБН
 		/// </summary>
 		int VodovozMbnOrganizationId { get; }
