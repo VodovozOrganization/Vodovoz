@@ -22,6 +22,11 @@ namespace Vodovoz.Settings.Organizations
 		int AquaLineOrganizationId { get; }
 
 		/// <summary>
+		/// Дата, с которой "Аква Лайн" учитывается в рассылках о задолженности, закрытии и открытии поставок
+		/// </summary>
+		DateTime AquaLineStartDate { get; }
+
+		/// <summary>
 		/// Id орагнизации МБН
 		/// </summary>
 		int VodovozMbnOrganizationId { get; }
