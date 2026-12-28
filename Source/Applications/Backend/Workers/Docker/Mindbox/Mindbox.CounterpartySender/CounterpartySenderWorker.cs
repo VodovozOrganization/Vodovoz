@@ -17,26 +17,22 @@ namespace Mindbox.CounterpartySender
 	{
 		private readonly ILogger<CounterpartySenderWorker> _logger;
 		private readonly IServiceScopeFactory _scopeFactory;
-		private readonly CounterpartySenderWorkerOptions _options;
+		private readonly IOptionsMonitor<CounterpartySenderWorkerOptions> _optionsMonitor;
 
 		public CounterpartySenderWorker(
 			ILogger<CounterpartySenderWorker> logger,
 			IServiceScopeFactory scopeFactory,
-			IOptions<CounterpartySenderWorkerOptions> options)
+			IOptionsMonitor<CounterpartySenderWorkerOptions> optionsMonitor)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
-			_options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+			_optionsMonitor = optionsMonitor ?? throw new ArgumentNullException(nameof(optionsMonitor));
 		}
 
 		/// <inheritdoc />
 		protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 		{
 			_logger.LogInformation("Воркер отправки контрагентов в Mindbox запущен");
-			var delaySeconds = _options.DelaySeconds > 0
-				? _options.DelaySeconds
-				: CounterpartySenderWorkerOptions.DefaultDelaySeconds;
-			var delay = TimeSpan.FromSeconds(delaySeconds);
 
 			while(!stoppingToken.IsCancellationRequested)
 			{
@@ -59,6 +55,12 @@ namespace Mindbox.CounterpartySender
 				{
 					_logger.LogError(ex, "Ошибка постановки контрагентов в очередь Mindbox");
 				}
+
+				var currentOptions = _optionsMonitor.CurrentValue;
+				var delaySeconds = currentOptions.DelaySeconds > 0
+					? currentOptions.DelaySeconds
+					: CounterpartySenderWorkerOptions.DefaultDelaySeconds;
+				var delay = TimeSpan.FromSeconds(delaySeconds);
 
 				try
 				{
