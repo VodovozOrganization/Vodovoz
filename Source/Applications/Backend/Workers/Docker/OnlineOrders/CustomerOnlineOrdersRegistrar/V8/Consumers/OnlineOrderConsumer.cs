@@ -201,7 +201,6 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				onlineOrder.BonusesToEarn = mindboxResult.BonusesToEarn;
 				onlineOrder.MindboxStatus = Vodovoz.Core.Domain.Clients.Mindbox.MindboxCounterpartyOutboxStatus.Sent;
 				onlineOrder.MindboxLastAttemptAt = DateTime.UtcNow;
-				onlineOrder.MindboxAttempts++;
 				onlineOrder.MindboxLastHttpStatusCode = mindboxResult.HttpStatusCode;
 				onlineOrder.MindboxLastStatus = mindboxResult.Status;
 				onlineOrder.MindboxLastErrorId = mindboxResult.ErrorId;

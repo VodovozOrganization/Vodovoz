@@ -24,6 +24,7 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string RetryIntervalMinutesSetting = "Mindbox.RetryIntervalMinutes";
 		private const string RetryMaxHoursSetting = "Mindbox.RetryMaxHours";
 		private const string OnlineOrderSyncTimeoutMinutesSetting = "Mindbox.OnlineOrderSyncTimeoutMinutes";
+		private const string OnlineOrderErrorRetryMaxAttemptsSetting = "Mindbox.OnlineOrderErrorRetryMaxAttempts";
 		private const string PauseMinutesSetting = "Mindbox.PauseMinutes";
 		private const string TransientErrorsBeforePauseSetting = "Mindbox.TransientErrorsBeforePause";
 		private const string UnavailableAlertMinutesSetting = "Mindbox.UnavailableAlertMinutes";
@@ -189,6 +190,10 @@ namespace Vodovoz.Settings.Database.Mindbox
 		/// <inheritdoc />
 		public int OnlineOrderSyncTimeoutMinutes =>
 			GetOptionalInt(OnlineOrderSyncTimeoutMinutesSetting, 10);
+
+		/// <inheritdoc />
+		public int OnlineOrderErrorRetryMaxAttempts =>
+			GetOptionalInt(OnlineOrderErrorRetryMaxAttemptsSetting, 5);
 
 		/// <inheritdoc />
 		public int PauseMinutes => GetOptionalInt(PauseMinutesSetting, 5);

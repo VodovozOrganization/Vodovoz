@@ -99,8 +99,9 @@ namespace Mindbox.Library.Services
 
 				var current = _stateBuilder.BuildState(onlineOrder);
 				var linkedOrders = onlineOrder.Orders?.ToList();
+				var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
 				var canceledLinkedOrders = linkedOrders?
-					.Where(order => order.OrderStatus == OrderStatus.Canceled)
+					.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
 					.ToList();
 
 				var isSingleLinkedOrderCanceled = linkedOrders != null
@@ -126,6 +127,7 @@ namespace Mindbox.Library.Services
 					onlineOrder.MindboxSyncRequestedAt = null;
 					onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 					onlineOrder.MindboxLastAttemptAt = now;
+					onlineOrder.MindboxAttempts = 0;
 					Save(unitOfWork, onlineOrder);
 					await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 					return;
@@ -167,7 +169,6 @@ namespace Mindbox.Library.Services
 					return;
 				}
 
-				var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
 				var returnedOrders = linkedOrders?
 					.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
 					.ToList();
@@ -268,6 +269,7 @@ namespace Mindbox.Library.Services
 					{
 						onlineOrder.MindboxSyncRequestedAt = null;
 						onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+						onlineOrder.MindboxAttempts = 0;
 						Save(unitOfWork, onlineOrder);
 						await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 						return;
@@ -307,6 +309,7 @@ namespace Mindbox.Library.Services
 				onlineOrder.MindboxSyncRequestedAt = null;
 				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 				onlineOrder.MindboxLastAttemptAt = now;
+				onlineOrder.MindboxAttempts = 0;
 				Save(unitOfWork, onlineOrder);
 				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 			}
@@ -399,6 +402,7 @@ namespace Mindbox.Library.Services
 			onlineOrder.MindboxSyncRequestedAt = null;
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 			ApplyAttempt(onlineOrder, now, result.HttpStatusCode, result.Status, null, result.ErrorId);
+			onlineOrder.MindboxAttempts = 0;
 			Save(unitOfWork, onlineOrder);
 			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -448,6 +452,7 @@ namespace Mindbox.Library.Services
 			{
 				onlineOrder.MindboxSyncRequestedAt = null;
 				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+				onlineOrder.MindboxAttempts = 0;
 				Save(unitOfWork, onlineOrder);
 				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 				return;
@@ -528,6 +533,7 @@ namespace Mindbox.Library.Services
 				onlineOrder.MindboxSyncRequestedAt = null;
 				onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 				ApplyAttempt(onlineOrder, now, result.HttpStatusCode, result.Status, null, result.ErrorId);
+				onlineOrder.MindboxAttempts = 0;
 				Save(unitOfWork, onlineOrder);
 				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -664,7 +670,7 @@ namespace Mindbox.Library.Services
 				return false;
 			}
 
-			return items.Any(item =>
+			return items.All(item =>
 				string.IsNullOrWhiteSpace(item.MindboxLineId)
 				&& (item.MindboxAllocations is null
 					|| !item.MindboxAllocations.Any(allocation => allocation != null)));

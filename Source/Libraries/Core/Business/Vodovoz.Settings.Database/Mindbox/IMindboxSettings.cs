@@ -111,6 +111,12 @@ namespace Vodovoz.Settings.Database.Mindbox
 		int OnlineOrderSyncTimeoutMinutes { get; }
 
 		/// <summary>
+		/// Максимальное количество повторных попыток автоматической синхронизации онлайн-заказа
+		/// в статусах DataError и Error
+		/// </summary>
+		int OnlineOrderErrorRetryMaxAttempts { get; }
+
+		/// <summary>
 		/// Длительность паузы в минутах
 		/// </summary>
 		int PauseMinutes { get; }

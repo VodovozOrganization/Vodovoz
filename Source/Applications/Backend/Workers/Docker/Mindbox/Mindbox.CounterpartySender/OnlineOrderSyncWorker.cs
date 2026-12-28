@@ -11,6 +11,7 @@ using NHibernate;
 using NHibernate.Linq;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients.Mindbox;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
 
@@ -43,6 +44,7 @@ namespace Mindbox.CounterpartySender
 			) AS b
 				ON b.online_order_id = o.id
 			WHERE o.id > :lastId
+				AND s.mindbox_status IN ('Sent', 'DataError', 'Error', 'Queued')
 				AND
 				(
 					(
@@ -69,8 +71,44 @@ namespace Mindbox.CounterpartySender
 					OR
 					(
 						s.mindbox_status IN ('DataError', 'Error')
-						AND s.mindbox_order_id IS NOT NULL
-						AND o.online_order_status = 'Canceled'
+						AND
+						(
+							(
+								s.mindbox_order_id IS NOT NULL
+								AND o.online_order_status = 'Canceled'
+							)
+							OR
+							(
+								s.mindbox_last_attempt_at IS NOT NULL
+								AND EXISTS
+								(
+									SELECT 1
+									FROM orders AS ro
+									WHERE ro.online_order_id = o.id
+										AND
+										(
+											ro.version > DATE_SUB(
+												ADDTIME(s.mindbox_last_attempt_at, TIMEDIFF(NOW(), UTC_TIMESTAMP())),
+												INTERVAL 5 SECOND)
+											OR ro.last_edited_time > DATE_SUB(
+												ADDTIME(s.mindbox_last_attempt_at, TIMEDIFF(NOW(), UTC_TIMESTAMP())),
+												INTERVAL 5 SECOND)
+										)
+								)
+							)
+							OR
+							(
+								s.mindbox_attempts < :maxErrorAttempts
+								AND
+								(
+									s.mindbox_last_attempt_at IS NULL
+									OR TIMESTAMPDIFF(MINUTE, s.mindbox_last_attempt_at, :nowUtc)
+										>= LEAST(
+											:retryIntervalMinutes * s.mindbox_attempts,
+											:maxRetryMinutes)
+								)
+							)
+						)
 					)
 					OR
 					(
@@ -152,13 +190,26 @@ namespace Mindbox.CounterpartySender
 			var enqueuer = services.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
 			var stateBuilder = services.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
 			var staleQueuedCutoff = CalculateStaleQueuedCutoff(settings);
+			var nowUtc = DateTime.UtcNow;
+			var maxErrorAttempts = Math.Max(1, settings.OnlineOrderErrorRetryMaxAttempts);
+			var retryIntervalMinutes = Math.Max(1, settings.RetryIntervalMinutes);
+			var maxRetryMinutes = Math.Max(
+				retryIntervalMinutes,
+				settings.RetryMaxHours * 60);
 			var lastId = 0;
 
 			while(true)
 			{
 				using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Постановка онлайн-заказов в очередь Mindbox"))
 				{
-					var orders = GetCandidateOrders(unitOfWork, lastId, staleQueuedCutoff);
+					var orders = GetCandidateOrders(
+						unitOfWork,
+						lastId,
+						staleQueuedCutoff,
+						nowUtc,
+						maxErrorAttempts,
+						retryIntervalMinutes,
+						maxRetryMinutes);
 					LogSelectedOrders(orders);
 
 					foreach(var order in orders)
@@ -207,13 +258,21 @@ namespace Mindbox.CounterpartySender
 		private static List<OnlineOrder> GetCandidateOrders(
 			IUnitOfWork unitOfWork,
 			int lastId,
-			DateTime staleQueuedCutoff)
+			DateTime staleQueuedCutoff,
+			DateTime nowUtc,
+			int maxErrorAttempts,
+			int retryIntervalMinutes,
+			int maxRetryMinutes)
 		{
 			var candidateIds = unitOfWork.Session
 				.CreateSQLQuery(CandidateQuery)
 				.AddScalar("id", NHibernateUtil.Int32)
 				.SetInt32("lastId", lastId)
 				.SetParameter("staleCutoff", staleQueuedCutoff, NHibernateUtil.DateTime)
+				.SetParameter("nowUtc", nowUtc, NHibernateUtil.DateTime)
+				.SetInt32("maxErrorAttempts", maxErrorAttempts)
+				.SetInt32("retryIntervalMinutes", retryIntervalMinutes)
+				.SetInt32("maxRetryMinutes", maxRetryMinutes)
 				.List<int>();
 
 			if(candidateIds.Count == 0)
@@ -337,15 +396,31 @@ namespace Mindbox.CounterpartySender
 			MindboxOnlineOrderState snapshot,
 			OnlineOrder order)
 		{
-			return snapshot.Status == MindboxOrderLineStatus.Canceled
-				&& order.Orders.Any()
-				&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled);
+			if(snapshot.Status != MindboxOrderLineStatus.Canceled)
+			{
+				return false;
+			}
+
+			if(order.OnlineOrderStatus == OnlineOrderStatus.Canceled)
+			{
+				return true;
+			}
+
+			if(order.Orders is null || !order.Orders.Any())
+			{
+				return false;
+			}
+
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+
+			return order.Orders.All(linkedOrder => undeliveryStatuses.Contains(linkedOrder.OrderStatus));
 		}
 
 		private static void MarkOrderSkipped(IUnitOfWork unitOfWork, OnlineOrder order)
 		{
 			order.MindboxLastChangeAt = DateTime.UtcNow;
 			order.MindboxSyncRequestedAt = null;
+			order.MindboxAttempts = 0;
 			unitOfWork.Save(order);
 		}
 
