@@ -7,8 +7,14 @@ using Vodovoz.Core.Domain.Orders;
 
 namespace CustomerOrdersApi.Library.V8.Dto.Orders
 {
+	/// <summary>
+	/// Данные для создания онлайн-заказа
+	/// </summary>
 	public class CreatingOnlineOrder : ICreatingOnlineOrder
 	{
+		/// <summary>
+		/// Имя очереди для сообщений о создании онлайн-заказа
+		/// </summary>
 		public const string ExchangeAndQueueName = "creating-online-orders-v8";
 		/// <summary>
 		/// Источник заказа

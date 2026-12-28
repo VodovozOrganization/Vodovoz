@@ -45,6 +45,9 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders.Promotions.Discounts
 		/// Список товаров
 		/// </summary>
 		public IEnumerable<OnlineOrderItemDto> OnlineOrderItems { get; set; }
+		/// <summary>
+		/// Время получения запроса в UTC
+		/// </summary>
 		[JsonIgnore]
 		public DateTime RequestTime { get; } = DateTime.UtcNow;
 	}

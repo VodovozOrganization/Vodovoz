@@ -3,6 +3,9 @@ using Vodovoz.Core.Domain.Clients;
 
 namespace CustomerOrdersApi.Library.V8.Dto.Orders
 {
+	/// <summary>
+	/// Данные для создания заявки на звонок
+	/// </summary>
 	public class CreatingRequestForCallDto
 	{
 		/// <summary>

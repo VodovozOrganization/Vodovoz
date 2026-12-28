@@ -10,6 +10,10 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// </summary>
 		public int? OnlineOrderId { get; set; }
 
+		/// <summary>
+		/// Создаёт результат с идентификатором изменённого онлайн-заказа
+		/// </summary>
+		/// <param name="onlineOrderId">Идентификатор онлайн-заказа</param>
 		public static ChangedOrderDto Create(int? onlineOrderId) =>
 			new()
 			{

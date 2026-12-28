@@ -23,6 +23,12 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		[JsonPropertyName("onlinePaymentSource")]
 		public IEnumerable<OnlinePaymentSource> OnlinePaymentSources { get; set; }
 
+		/// <summary>
+		/// Создаёт список доступных способов оплаты для источника заказа
+		/// </summary>
+		/// <param name="source">Источник заказа</param>
+		/// <param name="onlineOrderPaymentType">Текущий тип оплаты, который нужно исключить из доступных</param>
+		/// <returns>Доступные типы и источники оплаты</returns>
 		public static AvailablePaymentMethods Create(Source source, OnlineOrderPaymentType onlineOrderPaymentType)
 		{
 			var availablePayments = new AvailablePaymentMethods();

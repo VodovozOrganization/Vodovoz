@@ -3,6 +3,9 @@ using Vodovoz.Core.Domain.Clients;
 
 namespace CustomerOrdersApi.Library.V8.Dto.Orders
 {
+	/// <summary>
+	/// Запрос на отмену заказа
+	/// </summary>
 	public class CancelOrderDto
 	{
 		/// <summary>

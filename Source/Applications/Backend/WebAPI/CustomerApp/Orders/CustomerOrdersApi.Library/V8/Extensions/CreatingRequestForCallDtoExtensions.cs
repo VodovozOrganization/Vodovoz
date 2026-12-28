@@ -7,8 +7,19 @@ using RequestForCallType = CustomerOrdersApi.Library.V8.Dto.Orders.RequestsForCa
 
 namespace CustomerOrdersApi.Library.V8.Extensions
 {
+	/// <summary>
+	/// Расширения для DTO создания заявки на звонок
+	/// </summary>
 	public static class CreatingRequestForCallDtoExtensions
 	{
+		/// <summary>
+		/// Преобразует DTO в сущность заявки на звонок соответствующего типа
+		/// </summary>
+		/// <param name="source">Данные заявки на звонок</param>
+		/// <param name="nomenclature">Номенклатура, по которой создаётся заявка</param>
+		/// <param name="counterparty">Контрагент, по которому создаётся заявка</param>
+		/// <returns>Сущность заявки на звонок</returns>
+		/// <exception cref="InvalidEnumArgumentException">Передан неизвестный тип заявки на звонок</exception>
 		public static RequestForCallBase ToRequestForCall(
 			this CreatingRequestForCallDto source,
 			Nomenclature nomenclature,

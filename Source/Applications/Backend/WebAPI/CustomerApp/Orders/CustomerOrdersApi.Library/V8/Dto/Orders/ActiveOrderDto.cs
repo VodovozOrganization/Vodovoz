@@ -12,6 +12,11 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// </summary>
 		public string TextStatusMessage { get; private set; }
 
+		/// <summary>
+		/// Обновляет текстовое сообщение о статусе заказа
+		/// </summary>
+		/// <param name="establishedRoute">Установлен ли маршрут курьера</param>
+		/// <param name="isOrderWasSelectedAsNext">Выбран ли заказ следующим адресом маршрута</param>
 		public void UpdateTextStatusMessage(bool establishedRoute, bool isOrderWasSelectedAsNext)
 		{
 			switch(OrderStatus)

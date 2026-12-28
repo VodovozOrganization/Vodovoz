@@ -1,5 +1,8 @@
 namespace CustomerOrdersApi.Library.V8.Dto.Orders
 {
+	/// <summary>
+	/// Информация о позиции заказа
+	/// </summary>
 	public class OrderItemDto
 	{
 		private OrderItemDto(
@@ -49,6 +52,15 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// </summary>
 		public bool GiftItem { get; set; }
 
+		/// <summary>
+		/// Создаёт информацию о позиции заказа
+		/// </summary>
+		/// <param name="nomenclatureId">Идентификатор номенклатуры</param>
+		/// <param name="count">Количество</param>
+		/// <param name="price">Цена</param>
+		/// <param name="isDiscountInMoney">Скидка задана в деньгах</param>
+		/// <param name="discount">Скидка</param>
+		/// <param name="giftItem">Признак подарка</param>
 		public static OrderItemDto Create(
 			int nomenclatureId,
 			decimal count,

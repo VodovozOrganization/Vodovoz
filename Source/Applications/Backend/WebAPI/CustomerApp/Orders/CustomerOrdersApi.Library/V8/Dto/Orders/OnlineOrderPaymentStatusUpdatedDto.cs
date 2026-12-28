@@ -4,6 +4,9 @@ using Vodovoz.Core.Domain.Orders;
 
 namespace CustomerOrdersApi.Library.V8.Dto.Orders
 {
+	/// <summary>
+	/// Данные об обновлении статуса оплаты онлайн-заказа
+	/// </summary>
 	public class OnlineOrderPaymentStatusUpdatedDto
 	{
 		/// <summary>
