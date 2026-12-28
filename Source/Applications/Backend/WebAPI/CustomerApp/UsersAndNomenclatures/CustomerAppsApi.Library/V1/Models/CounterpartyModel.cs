@@ -305,12 +305,13 @@ namespace CustomerAppsApi.Library.V1.Models
 					counterpartyId);
 			}
 
-			// Если отправка не удалась, переводим контрагента в очередь на повторную отправку.
-			// Для успешно отправленного контрагента EnqueueCounterpartyAsync ничего не делает.
+			// В этом хосте outbox относится к шине email, поэтому сообщение Mindbox отсюда
+			// опубликовать нельзя: его отправила бы не та шина. Возвращаем запись в ожидание,
+			// чтобы контрагента подхватил Mindbox.CounterpartySender с шиной online_orders.
 			try
 			{
 				_mindboxCounterpartyEnqueuer
-					.EnqueueCounterpartyAsync(counterpartyId, CancellationToken.None)
+					.MarkForRetryAsync(counterpartyId, CancellationToken.None)
 					.GetAwaiter()
 					.GetResult();
 			}
@@ -318,7 +319,7 @@ namespace CustomerAppsApi.Library.V1.Models
 			{
 				_logger.LogWarning(
 					ex,
-					"Не удалось поставить контрагента {CounterpartyId} в очередь Mindbox после регистрации",
+					"Не удалось перевести контрагента {CounterpartyId} в очередь Mindbox после регистрации",
 					counterpartyId);
 			}
 		}

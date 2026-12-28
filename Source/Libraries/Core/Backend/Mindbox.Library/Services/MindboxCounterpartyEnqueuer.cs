@@ -221,6 +221,43 @@ namespace Mindbox.Library.Services
 			}
 		}
 
+		/// <inheritdoc />
+		public async Task MarkForRetryAsync(int counterpartyId, CancellationToken cancellationToken)
+		{
+			if(cancellationToken.IsCancellationRequested)
+			{
+				return;
+			}
+
+			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Возврат контрагента в очередь Mindbox"))
+			{
+				var state = unitOfWork.Session.Get<MindboxCounterpartyState>(counterpartyId);
+
+				if(state is null
+					|| state.Status == MindboxCounterpartyOutboxStatus.Sent
+					|| state.Status == MindboxCounterpartyOutboxStatus.DataError
+					|| state.Status == MindboxCounterpartyOutboxStatus.Error)
+				{
+					return;
+				}
+
+				if(state.Status == MindboxCounterpartyOutboxStatus.Unknown)
+				{
+					return;
+				}
+
+				state.Status = MindboxCounterpartyOutboxStatus.Unknown;
+				state.UpdatedAt = DateTime.UtcNow;
+				unitOfWork.Save(state);
+
+				await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+				_logger.LogInformation(
+					"Контрагент {CounterpartyId} переведен в ожидание повторной отправки в Mindbox",
+					counterpartyId);
+			}
+		}
+
 		private static IList<Counterparty> GetNewCounterparties(
 			IUnitOfWork unitOfWork,
 			int batchSize,

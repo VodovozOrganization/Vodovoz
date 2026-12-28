@@ -22,5 +22,14 @@ namespace Mindbox.Library.Services
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Задача постановки контрагента в очередь</returns>
 		Task EnqueueCounterpartyAsync(int counterpartyId, CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Возвращает контрагента в состояние ожидания повторной отправки, не публикуя сообщение.
+		/// Нужен хостам, у которых нет шины online_orders: контрагента заберёт фоновая отправка.
+		/// </summary>
+		/// <param name="counterpartyId">Идентификатор контрагента</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Задача перевода контрагента в ожидание повторной отправки</returns>
+		Task MarkForRetryAsync(int counterpartyId, CancellationToken cancellationToken);
 	}
 }
