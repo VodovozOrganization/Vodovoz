@@ -17,14 +17,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxOrderBonusesService : IMindboxOrderBonusesService
 	{
-		private const string SuccessStatus = "Success";
-		private const string FoundStatus = "Found";
-		private const string SpentBonusPointsType = "spentBonusPoints";
-		private const string EarnedBonusPointsType = "earnedBonusPoints";
-		private const string CanceledLineStatus = "Canceled";
-		private const string ReturnedLineStatus = "Returned";
-		private const string CompletedLineStatus = "OrderCompleted";
-
 		private readonly IMindboxClient _client;
 		private readonly IMindboxSettings _settings;
 		private readonly ILogger<MindboxOrderBonusesService> _logger;
@@ -47,7 +39,8 @@ namespace Mindbox.Library.Services
 		{
 			if(onlineOrder is null
 				|| onlineOrder.Source != Source.MobileApp
-				|| !_settings.IsEnabled)
+				|| !_settings.IsEnabled
+				|| !_settings.BonusProgramEnabled)
 			{
 				return null;
 			}
@@ -100,7 +93,8 @@ namespace Mindbox.Library.Services
 			}
 
 			if(response?.Order is null
-				|| !string.Equals(response.Order.ProcessingStatus, FoundStatus, StringComparison.OrdinalIgnoreCase))
+				|| MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.Order.ProcessingStatus)
+					!= MindboxOrderProcessingStatus.Found)
 			{
 				_logger.LogWarning(
 					"Заказ {OnlineOrderId} не найден в ответе Mindbox: processingStatus={ProcessingStatus}",
@@ -124,11 +118,11 @@ namespace Mindbox.Library.Services
 
 			var writtenOff = lineIds is null
 				? ToInt(bonusInfo?.SpentAmount ?? 0)
-				: ToInt(lines.Sum(line => GetPromotionAmount(line, SpentBonusPointsType)));
+				: ToInt(lines.Sum(line => GetPromotionAmount(line, MindboxAppliedPromotionType.SpentBonusPoints)));
 
 			var earned = lineIds is null
 				? ToInt(bonusInfo?.EarnedAmount ?? 0)
-				: ToInt(lines.Sum(line => GetPromotionAmount(line, EarnedBonusPointsType)));
+				: ToInt(lines.Sum(line => GetPromotionAmount(line, MindboxAppliedPromotionType.EarnedBonusPoints)));
 
 			if(writtenOff == 0 && earned == 0)
 			{
@@ -175,7 +169,7 @@ namespace Mindbox.Library.Services
 		private static bool IsSuccess(MindboxOperationResult result)
 		{
 			return result.IsSuccess
-				&& string.Equals(result.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase);
+				&& MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status) == MindboxResponseStatus.Success;
 		}
 
 		private static List<MindboxGetOrderInfoLine> FilterLines(
@@ -223,8 +217,8 @@ namespace Mindbox.Library.Services
 			return lines.All(line =>
 			{
 				var status = GetLineStatus(line);
-				return string.Equals(status, CanceledLineStatus, StringComparison.OrdinalIgnoreCase)
-					|| string.Equals(status, ReturnedLineStatus, StringComparison.OrdinalIgnoreCase);
+				return status == MindboxOrderLineStatus.Canceled
+					|| status == MindboxOrderLineStatus.Returned;
 			});
 		}
 
@@ -233,26 +227,26 @@ namespace Mindbox.Library.Services
 			var active = lines.Where(line =>
 			{
 				var status = GetLineStatus(line);
-				return !string.Equals(status, CanceledLineStatus, StringComparison.OrdinalIgnoreCase)
-					&& !string.Equals(status, ReturnedLineStatus, StringComparison.OrdinalIgnoreCase);
+				return status != MindboxOrderLineStatus.Canceled
+					&& status != MindboxOrderLineStatus.Returned;
 			}).ToList();
 
-			return active.Count > 0 && active.All(line =>
-				string.Equals(GetLineStatus(line), CompletedLineStatus, StringComparison.OrdinalIgnoreCase));
+			return active.Count > 0
+				&& active.All(line => GetLineStatus(line) == MindboxOrderLineStatus.OrderCompleted);
 		}
 
-		private static string GetLineStatus(MindboxGetOrderInfoLine line)
+		private static MindboxOrderLineStatus GetLineStatus(MindboxGetOrderInfoLine line)
 		{
 			return line.Status?.Ids != null
 				&& line.Status.Ids.TryGetValue("externalId", out var status)
-					? status
-					: null;
+					? MindboxStatusParser.Parse<MindboxOrderLineStatus>(status)
+					: MindboxOrderLineStatus.Unknown;
 		}
 
-		private static decimal GetPromotionAmount(MindboxGetOrderInfoLine line, string type)
+		private static decimal GetPromotionAmount(MindboxGetOrderInfoLine line, MindboxAppliedPromotionType type)
 		{
 			return (line.AppliedPromotions ?? Enumerable.Empty<MindboxAppliedPromotion>())
-				.Where(promotion => string.Equals(promotion.Type, type, StringComparison.OrdinalIgnoreCase))
+				.Where(promotion => MindboxStatusParser.Parse<MindboxAppliedPromotionType>(promotion.Type) == type)
 				.Sum(promotion => promotion.Amount);
 		}
 

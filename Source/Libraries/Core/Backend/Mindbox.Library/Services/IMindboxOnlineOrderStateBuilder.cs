@@ -17,7 +17,7 @@ namespace Mindbox.Library.Services
 		/// </summary>
 		/// <param name="onlineOrder">Онлайн-заказ ERP</param>
 		/// <returns>Статус позиций в терминах Mindbox</returns>
-		string ResolveStatus(Vodovoz.Domain.Orders.OnlineOrder onlineOrder);
+		MindboxOrderLineStatus ResolveStatus(Vodovoz.Domain.Orders.OnlineOrder onlineOrder);
 
 		/// <summary>
 		/// Собирает запрос создания/обновления состава
@@ -42,7 +42,7 @@ namespace Mindbox.Library.Services
 			Vodovoz.Domain.Orders.OnlineOrder onlineOrder,
 			MindboxOnlineOrderState state,
 			System.Collections.Generic.IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			string newStatus,
+			MindboxOrderLineStatus newStatus,
 			bool updateAllLines);
 	}
 }

@@ -14,10 +14,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxAuthorizedCartService : IMindboxAuthorizedCartService
 	{
-		private const string SuccessStatus = "Success";
-		private const string CalculatedStatus = "Calculated";
-		private const string SpentBonusPointsType = "spentBonusPoints";
-		private const string DiscountType = "discount";
 		private const string BonusPointsLocation = "order/bonusPoints";
 
 		private readonly IMindboxClient _client;
@@ -187,7 +183,7 @@ namespace Mindbox.Library.Services
 					requestedAmount);
 			}
 
-			if(!string.Equals(response.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxResponseStatus>(response.Status) != MindboxResponseStatus.Success)
 			{
 				return FailParse(
 					operation,
@@ -199,7 +195,8 @@ namespace Mindbox.Library.Services
 					response.Order.ProcessingStatus);
 			}
 
-			if(!string.Equals(response.Order.ProcessingStatus, CalculatedStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.Order.ProcessingStatus)
+				!= MindboxOrderProcessingStatus.Calculated)
 			{
 				_logger.LogWarning(
 					"CalculateAuthorizedCart: processingStatus={ProcessingStatus}, erpCounterpartyId={ErpCounterpartyId}, externalOrderId={ExternalOrderId}",
@@ -233,7 +230,8 @@ namespace Mindbox.Library.Services
 			}
 
 			if(!string.IsNullOrWhiteSpace(bonusInfo.Status)
-				&& !string.Equals(bonusInfo.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase))
+				&& MindboxStatusParser.Parse<MindboxResponseStatus>(bonusInfo.Status)
+					!= MindboxResponseStatus.Success)
 			{
 				return FailParse(
 					operation,
@@ -293,11 +291,13 @@ namespace Mindbox.Library.Services
 						continue;
 					}
 
-					if(string.Equals(promotion.Type, SpentBonusPointsType, StringComparison.OrdinalIgnoreCase))
+					var promotionType = MindboxStatusParser.Parse<MindboxAppliedPromotionType>(promotion.Type);
+
+					if(promotionType == MindboxAppliedPromotionType.SpentBonusPoints)
 					{
 						spentBonusPoints += ConvertToBonusPoints(promotion.Amount);
 					}
-					else if(string.Equals(promotion.Type, DiscountType, StringComparison.OrdinalIgnoreCase))
+					else if(promotionType == MindboxAppliedPromotionType.Discount)
 					{
 						_logger.LogWarning(
 							"CalculateAuthorizedCart: скидочная акция в позиции проигнорирована, lineNumber={LineNumber}, erpCounterpartyId={ErpCounterpartyId}, externalOrderId={ExternalOrderId}",

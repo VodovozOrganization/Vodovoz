@@ -14,8 +14,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxBalanceService : IMindboxBalanceService
 	{
-		private const string SuccessStatus = "Success";
-
 		private readonly IMindboxClient _client;
 		private readonly IMindboxSettings _settings;
 		private readonly ILogger<MindboxBalanceService> _logger;
@@ -57,7 +55,8 @@ namespace Mindbox.Library.Services
 				return MindboxBalanceInfo.Zero();
 			}
 
-			if(!result.IsSuccess || !string.Equals(result.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase))
+			if(!result.IsSuccess
+				|| MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status) != MindboxResponseStatus.Success)
 			{
 				_logger.LogError(
 					"Ошибка GetBalanceHistory Mindbox: erpCounterpartyId={ErpCounterpartyId}, httpCode={HttpCode}, status={Status}, errorId={ErrorId}, durationMs={DurationMs}",

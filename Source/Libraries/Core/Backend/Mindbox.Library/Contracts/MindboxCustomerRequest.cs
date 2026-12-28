@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace Mindbox.Library.Contracts
 {
@@ -7,6 +7,9 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxCustomerRequest
 	{
+		/// <summary>
+		/// Данные клиента
+		/// </summary>
 		[JsonPropertyName("customer")]
 		public MindboxCustomer Customer { get; set; }
 

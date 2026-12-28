@@ -13,12 +13,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxAuthorizedLoyaltyOrderService : IMindboxAuthorizedLoyaltyOrderService
 	{
-		private const string SuccessStatus = "Success";
-		private const string TransactionAlreadyProcessedStatus = "TransactionAlreadyProcessed";
-		private const string CreatedStatus = "Created";
-		private const string ProcessedStatus = "Processed";
-		private const string UpdatedStatus = "Updated";
-		private const string PriceHasBeenChangedStatus = "PriceHasBeenChanged";
 		private const string BonusPointsLocation = "order/bonusPoints";
 
 		private readonly IMindboxClient _client;
@@ -130,7 +124,8 @@ namespace Mindbox.Library.Services
 					operation.DurationMs);
 			}
 
-			if(string.Equals(operation.Status, TransactionAlreadyProcessedStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxResponseStatus>(operation.Status)
+				== MindboxResponseStatus.TransactionAlreadyProcessed)
 			{
 				_logger.LogInformation("CreateAuthorizedLoyaltyOrder: транзакция уже обработана. {Details}", details);
 
@@ -177,7 +172,7 @@ namespace Mindbox.Library.Services
 					operation.DurationMs);
 			}
 
-			if(!string.Equals(response.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxResponseStatus>(response.Status) != MindboxResponseStatus.Success)
 			{
 				return MindboxLoyaltyOrderResult.Failure(
 					MindboxLoyaltyOrderOutcome.ServiceUnavailable,
@@ -189,7 +184,8 @@ namespace Mindbox.Library.Services
 					operation.DurationMs);
 			}
 
-			if(string.Equals(response.Order.ProcessingStatus, PriceHasBeenChangedStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.Order.ProcessingStatus)
+				== MindboxOrderProcessingStatus.PriceHasBeenChanged)
 			{
 				_logger.LogWarning("CreateAuthorizedLoyaltyOrder: цена изменилась. {Details}", details);
 
@@ -203,9 +199,12 @@ namespace Mindbox.Library.Services
 					operation.DurationMs);
 			}
 
-			if(!string.Equals(response.Order.ProcessingStatus, CreatedStatus, StringComparison.OrdinalIgnoreCase)
-				&& !string.Equals(response.Order.ProcessingStatus, ProcessedStatus, StringComparison.OrdinalIgnoreCase)
-				&& !string.Equals(response.Order.ProcessingStatus, UpdatedStatus, StringComparison.OrdinalIgnoreCase))
+			var processingStatus = MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(
+				response.Order.ProcessingStatus);
+
+			if(processingStatus != MindboxOrderProcessingStatus.Created
+				&& processingStatus != MindboxOrderProcessingStatus.Processed
+				&& processingStatus != MindboxOrderProcessingStatus.Updated)
 			{
 				return MindboxLoyaltyOrderResult.Failure(
 					MindboxLoyaltyOrderOutcome.ServiceUnavailable,

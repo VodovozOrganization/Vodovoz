@@ -64,7 +64,7 @@ namespace Mindbox.Library.Services
 				return false;
 			}
 
-			return !string.Equals(snapshot.Status, current.Status, StringComparison.Ordinal);
+			return snapshot.Status != current.Status;
 		}
 
 		/// <summary>
@@ -121,7 +121,7 @@ namespace Mindbox.Library.Services
 			foreach(var currentLine in current.Lines)
 			{
 				if(!snapshotLines.TryGetValue(currentLine.LineId, out var snapshotLine)
-					|| !string.Equals(snapshotLine.Status, currentLine.Status, StringComparison.Ordinal))
+					|| snapshotLine.Status != currentLine.Status)
 				{
 					result.Add(currentLine);
 				}

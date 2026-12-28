@@ -17,8 +17,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxBonusService : IMindboxBonusService
 	{
-		private const string CalculatedStatus = "Calculated";
-
 		private readonly IMindboxClient _client;
 		private readonly IMindboxSettings _settings;
 		private readonly IMindboxBonusCircuitBreaker _circuitBreaker;
@@ -54,7 +52,7 @@ namespace Mindbox.Library.Services
 				return bonuses;
 			}
 
-			if(!_settings.BonusCalculationEnabled)
+			if(!_settings.BonusCalculationEnabled || !_settings.BonusProgramEnabled)
 			{
 				_logger.LogDebug("Расчёт бонусов Mindbox выключен настройкой");
 
@@ -375,7 +373,8 @@ namespace Mindbox.Library.Services
 				return result;
 			}
 
-			if(!string.Equals(response.ProductList.ProcessingStatus, CalculatedStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(response.ProductList.ProcessingStatus)
+				!= MindboxOrderProcessingStatus.Calculated)
 			{
 				_logger.LogWarning(
 					"Расчёт бонусов Mindbox: processingStatus={ProcessingStatus}",

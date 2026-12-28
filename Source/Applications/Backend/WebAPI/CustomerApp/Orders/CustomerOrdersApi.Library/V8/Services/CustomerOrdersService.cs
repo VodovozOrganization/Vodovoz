@@ -201,7 +201,9 @@ namespace CustomerOrdersApi.Library.V8.Services
 				return (400, "Контрагент не найден", null);
 			}
 
-			if(getProfileInfoDto.Source != Source.MobileApp || !_mindboxSettings.IsEnabled)
+			if(getProfileInfoDto.Source != Source.MobileApp
+				|| !_mindboxSettings.IsEnabled
+				|| !_mindboxSettings.BonusProgramEnabled)
 			{
 				return (200, null, new ProfileInfoDto());
 			}

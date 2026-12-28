@@ -10,6 +10,16 @@ namespace Mindbox.Library.Services
 	/// </summary>
 	public interface IMindboxAuthorizedLoyaltyOrderService
 	{
+		/// <summary>
+		/// Создаёт заказ в Mindbox с применёнными бонусами
+		/// </summary>
+		/// <param name="request">Запрос создания заказа с бонусами</param>
+		/// <param name="onlineOrderId">Идентификатор онлайн-заказа ERP</param>
+		/// <param name="externalOrderId">Внешний идентификатор онлайн-заказа</param>
+		/// <param name="erpCounterpartyId">Идентификатор контрагента ERP</param>
+		/// <param name="transactionId">Идентификатор транзакции Mindbox</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результат создания заказа с бонусами</returns>
 		Task<MindboxLoyaltyOrderResult> CreateAsync(
 			MindboxLoyaltyOrderRequest request,
 			int onlineOrderId,

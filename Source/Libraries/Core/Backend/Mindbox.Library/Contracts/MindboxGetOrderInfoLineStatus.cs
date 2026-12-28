@@ -8,6 +8,9 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxGetOrderInfoLineStatus
 	{
+		/// <summary>
+		/// Идентификаторы сущности в Mindbox
+		/// </summary>
 		[JsonPropertyName("ids")]
 		public Dictionary<string, string> Ids { get; set; }
 	}

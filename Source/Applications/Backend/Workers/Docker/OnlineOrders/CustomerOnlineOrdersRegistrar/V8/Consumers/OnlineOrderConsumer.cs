@@ -458,6 +458,11 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 
 		private bool IsBonusProgramEnabled(int counterpartyId)
 		{
+			if(!_mindboxSettings.BonusProgramEnabled)
+			{
+				return false;
+			}
+
 			var mode = _mindboxSettings.BonusProgramMode?.Trim();
 
 			if(string.Equals(mode, "All", StringComparison.OrdinalIgnoreCase))

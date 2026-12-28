@@ -196,11 +196,6 @@ namespace Vodovoz.Settings.Database.Mindbox
 		string GetBalanceHistoryOperation { get; }
 
 		/// <summary>
-		/// JSON-маппинг статусов заказа ERP в статусы позиций Mindbox
-		/// </summary>
-		string OrderLineStatusMapping { get; }
-
-		/// <summary>
 		/// Таймаут запроса CalculateAuthorizedCart в секундах
 		/// </summary>
 		int AuthorizedCartTimeoutSeconds { get; }
@@ -219,6 +214,12 @@ namespace Vodovoz.Settings.Database.Mindbox
 		/// Режим бонусной программы: Disabled, Clients, All
 		/// </summary>
 		string BonusProgramMode { get; }
+
+		/// <summary>
+		/// Глобальный выключатель бонусной программы Mindbox.
+		/// При значении false бонусные операции и синхронизация онлайн-заказов не выполняются.
+		/// </summary>
+		bool BonusProgramEnabled { get; }
 
 		/// <summary>
 		/// Список идентификаторов клиентов бонусной программы через запятую

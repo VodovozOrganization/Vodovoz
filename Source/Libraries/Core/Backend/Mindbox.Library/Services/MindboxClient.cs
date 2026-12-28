@@ -19,9 +19,6 @@ namespace Mindbox.Library.Services
 	public sealed class MindboxClient : IMindboxClient
 	{
 		private const string HttpClientName = nameof(MindboxClient);
-		private const string SuccessStatus = "Success";
-		private const string TransactionAlreadyProcessedStatus = "TransactionAlreadyProcessed";
-		private const string ValidationErrorStatus = "ValidationError";
 
 		private static readonly JsonSerializerOptions _jsonSerializerOptions = new JsonSerializerOptions
 		{
@@ -889,13 +886,14 @@ namespace Mindbox.Library.Services
 			if(httpStatusCode == 200)
 			{
 				if(string.IsNullOrWhiteSpace(status)
-					|| status.Equals(SuccessStatus, StringComparison.OrdinalIgnoreCase)
-					|| status.Equals(TransactionAlreadyProcessedStatus, StringComparison.OrdinalIgnoreCase))
+					|| MindboxStatusParser.Parse<MindboxResponseStatus>(status) == MindboxResponseStatus.Success
+					|| MindboxStatusParser.Parse<MindboxResponseStatus>(status)
+						== MindboxResponseStatus.TransactionAlreadyProcessed)
 				{
 					return MindboxOperationResult.Success(httpStatusCode, status, durationMs, rawResponse);
 				}
 
-				if(status.Equals(ValidationErrorStatus, StringComparison.OrdinalIgnoreCase))
+				if(MindboxStatusParser.Parse<MindboxResponseStatus>(status) == MindboxResponseStatus.ValidationError)
 				{
 					return MindboxOperationResult.Failure(
 						MindboxSendOutcome.ValidationError,

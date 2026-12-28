@@ -44,8 +44,8 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string UpdateOrderLinesStatusOperationSetting = "Mindbox.UpdateOrderLinesStatusOperation";
 		private const string GetOrderInfoOperationSetting = "Mindbox.GetOrderInfoOperation";
 		private const string GetBalanceHistoryOperationSetting = "Mindbox.GetBalanceHistoryOperation";
-		private const string OrderLineStatusMappingSetting = "Mindbox.OrderLineStatusMapping";
 		private const string BonusProgramModeSetting = "Mindbox.BonusProgramMode";
+		private const string BonusProgramEnabledSetting = "Mindbox.BonusProgramEnabled";
 		private const string BonusProgramClientIdsSetting = "Mindbox.BonusProgramClientIds";
 		private const string EnvironmentSetting = "Mindbox.Environment";
 		private const string TechnicalClientIdSetting = "Mindbox.TechnicalClientId";
@@ -237,14 +237,12 @@ namespace Vodovoz.Settings.Database.Mindbox
 			GetOptionalString(GetBalanceHistoryOperationSetting, "GetBalanceHistory");
 
 		/// <inheritdoc />
-		public string OrderLineStatusMapping =>
-			GetOptionalString(
-				OrderLineStatusMappingSetting,
-				"{\"OrderPerformed\":\"Created\",\"WaitingForPayment\":\"WaitingForPayment\",\"OrderCollecting\":\"OrderCollecting\",\"OrderDelivering\":\"OrderDelivering\",\"OrderCompleted\":\"OrderCompleted\",\"Canceled\":\"Canceled\",\"Paid\":\"Paid\"}");
-
-		/// <inheritdoc />
 		public string BonusProgramMode =>
 			GetOptionalString(BonusProgramModeSetting, "Disabled");
+
+		/// <inheritdoc />
+		public bool BonusProgramEnabled =>
+			GetOptionalBool(BonusProgramEnabledSetting, false);
 
 		/// <inheritdoc />
 		public string BonusProgramClientIds =>

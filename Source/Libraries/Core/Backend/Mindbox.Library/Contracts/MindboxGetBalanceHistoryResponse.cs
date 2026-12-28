@@ -8,9 +8,15 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxGetBalanceHistoryResponse
 	{
+		/// <summary>
+		/// Статус ответа Mindbox
+		/// </summary>
 		[JsonPropertyName("status")]
 		public string Status { get; set; }
 
+		/// <summary>
+		/// Список балансов клиента
+		/// </summary>
 		[JsonPropertyName("balances")]
 		public List<MindboxBalanceHistoryItem> Balances { get; set; }
 	}

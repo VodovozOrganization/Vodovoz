@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using Mindbox.Library.Contracts;
 using Mindbox.Library.Mapping;
 using Vodovoz.Core.Domain.Orders;
@@ -17,9 +16,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxOnlineOrderStateBuilder : IMindboxOnlineOrderStateBuilder
 	{
-		private const string DefaultLineStatus = "Created";
-		private const string CanceledStatus = "Canceled";
-
 		private static readonly IExternalOrderStatusConverter OrderStatusConverter = new ExternalOrderStatusConverter();
 
 		private readonly IMindboxSettings _settings;
@@ -217,7 +213,9 @@ namespace Mindbox.Library.Services
 			return new MindboxOnlineOrderState
 			{
 				OnlineOrderId = onlineOrder.Id,
-				Status = allCanceled ? CanceledStatus : ResolveStatus(sourceOrder),
+				Status = allCanceled
+					? MindboxOrderLineStatus.Canceled
+					: ResolveStatus(sourceOrder),
 				DeliveryCost = orders
 					.SelectMany(order => order.OrderItems)
 					.Where(item => IsDeliveryItem(item.Nomenclature?.Id))
@@ -290,14 +288,12 @@ namespace Mindbox.Library.Services
 		/// </summary>
 		/// <param name="onlineOrder">Онлайн-заказ ERP</param>
 		/// <returns>Статус позиций в терминах Mindbox</returns>
-		public string ResolveStatus(OnlineOrder onlineOrder)
+		public MindboxOrderLineStatus ResolveStatus(OnlineOrder onlineOrder)
 		{
 			if(onlineOrder is null)
 			{
 				throw new ArgumentNullException(nameof(onlineOrder));
 			}
-
-			var mapping = GetMapping();
 
 			if(onlineOrder.Orders != null && onlineOrder.Orders.Count > 0)
 			{
@@ -305,31 +301,10 @@ namespace Mindbox.Library.Services
 					.OrderByDescending(order => order.Id)
 					.First()
 					.OrderStatus;
-				var orderStatusName = OrderStatusConverter.ConvertOrderStatus(orderStatus).ToString();
-
-				if(mapping.TryGetValue(orderStatusName, out var orderStatusValue))
-				{
-					return orderStatusValue;
-				}
-			}
-			else
-			{
-				var onlineOrderStatusName = onlineOrder.OnlineOrderStatus.ToString();
-
-				if(mapping.TryGetValue(onlineOrderStatusName, out var onlineOrderStatusValue))
-				{
-					return onlineOrderStatusValue;
-				}
+				return ResolveStatus(OrderStatusConverter.ConvertOrderStatus(orderStatus));
 			}
 
-			var externalStatusName = onlineOrder.GetExternalOrderStatus().ToString();
-
-			if(mapping.TryGetValue(externalStatusName, out var externalStatusValue))
-			{
-				return externalStatusValue;
-			}
-
-			return DefaultLineStatus;
+			return ResolveStatus(OrderStatusConverter.ConvertOnlineOrderStatus(onlineOrder.OnlineOrderStatus));
 		}
 
 		/// <summary>
@@ -398,7 +373,7 @@ namespace Mindbox.Library.Services
 							{
 								Ids = new MindboxLoyaltyOrderLineStatusIds
 								{
-									ExternalId = line.Status
+									ExternalId = line.Status.ToString()
 								}
 							}
 						})
@@ -420,7 +395,7 @@ namespace Mindbox.Library.Services
 			OnlineOrder onlineOrder,
 			MindboxOnlineOrderState state,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			string newStatus,
+			MindboxOrderLineStatus newStatus,
 			bool updateAllLines)
 		{
 			if(onlineOrder is null)
@@ -443,7 +418,7 @@ namespace Mindbox.Library.Services
 				return new MindboxOrderLinesStatusRequest
 				{
 					ExecutionDateTimeUtc = DateTime.UtcNow,
-					OrderLinesStatus = newStatus,
+					OrderLinesStatus = newStatus.ToString(),
 					Order = order
 				};
 			}
@@ -453,7 +428,7 @@ namespace Mindbox.Library.Services
 				{
 					LineId = line.LineId,
 					Quantity = line.Quantity,
-					Status = newStatus
+					Status = newStatus.ToString()
 				})
 				.ToList();
 
@@ -520,17 +495,30 @@ namespace Mindbox.Library.Services
 			return null;
 		}
 
-		private string ResolveStatus(Order order)
+		private MindboxOrderLineStatus ResolveStatus(Order order)
 		{
-			var mapping = GetMapping();
-			var orderStatusName = OrderStatusConverter.ConvertOrderStatus(order.OrderStatus).ToString();
+			return ResolveStatus(OrderStatusConverter.ConvertOrderStatus(order.OrderStatus));
+		}
 
-			if(mapping.TryGetValue(orderStatusName, out var orderStatusValue))
+		private static MindboxOrderLineStatus ResolveStatus(ExternalOrderStatus externalStatus)
+		{
+			switch(externalStatus)
 			{
-				return orderStatusValue;
+				case ExternalOrderStatus.OrderPerformed:
+					return MindboxOrderLineStatus.Created;
+				case ExternalOrderStatus.WaitingForPayment:
+					return MindboxOrderLineStatus.WaitingForPayment;
+				case ExternalOrderStatus.OrderCollecting:
+					return MindboxOrderLineStatus.OrderCollecting;
+				case ExternalOrderStatus.OrderDelivering:
+					return MindboxOrderLineStatus.OrderDelivering;
+				case ExternalOrderStatus.OrderCompleted:
+					return MindboxOrderLineStatus.OrderCompleted;
+				case ExternalOrderStatus.Canceled:
+					return MindboxOrderLineStatus.Canceled;
+				default:
+					return MindboxOrderLineStatus.Created;
 			}
-
-			return DefaultLineStatus;
 		}
 
 		private bool IsDeliveryItem(int? nomenclatureId)
@@ -545,38 +533,5 @@ namespace Mindbox.Library.Services
 				|| _nomenclatureSettings.PaidDeliveriesNomenclaturesIds?.Contains(nomenclatureId.Value) == true;
 		}
 
-		private IDictionary<string, string> GetMapping()
-		{
-			var mapping = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-			if(string.IsNullOrWhiteSpace(_settings.OrderLineStatusMapping))
-			{
-				return mapping;
-			}
-
-			try
-			{
-				var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(_settings.OrderLineStatusMapping);
-
-				if(parsed is null)
-				{
-					return mapping;
-				}
-
-				foreach(var pair in parsed)
-				{
-					if(!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
-					{
-						mapping[pair.Key] = pair.Value;
-					}
-				}
-			}
-			catch(JsonException)
-			{
-				return mapping;
-			}
-
-			return mapping;
-		}
 	}
 }

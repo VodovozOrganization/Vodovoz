@@ -19,12 +19,6 @@ namespace Mindbox.Library.Services
 	/// <inheritdoc />
 	public sealed class MindboxOnlineOrderSyncProcessor : IMindboxOnlineOrderSyncProcessor
 	{
-		private const string SuccessStatus = "Success";
-		private const string TransactionAlreadyProcessedStatus = "TransactionAlreadyProcessed";
-		private const string PriceHasBeenChangedStatus = "PriceHasBeenChanged";
-		private const string CanceledStatus = "Canceled";
-		private const string ReturnedStatus = "Returned";
-
 		private readonly IUnitOfWorkFactory _unitOfWorkFactory;
 		private readonly IMindboxClient _client;
 		private readonly IMindboxAuthorizedLoyaltyOrderService _loyaltyOrderService;
@@ -118,11 +112,11 @@ namespace Mindbox.Library.Services
 			var isCanceled = onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
 				|| isSingleLinkedOrderCanceled
 				|| isAllLinkedOrdersCanceled
-				|| string.Equals(current.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase);
+				|| current.Status == MindboxOrderLineStatus.Canceled;
 
 			if(isCanceled
 				&& snapshot != null
-				&& string.Equals(snapshot.Status, CanceledStatus, StringComparison.OrdinalIgnoreCase))
+				&& snapshot.Status == MindboxOrderLineStatus.Canceled)
 			{
 				// Отмена уже применена в Mindbox. Повторно не отправляем.
 				onlineOrder.MindboxSyncRequestedAt = null;
@@ -149,7 +143,7 @@ namespace Mindbox.Library.Services
 				// Заказ уже был создан в Mindbox, но снимок не сохранился из-за ошибки.
 				// Отменяем его по текущему состоянию, используя MindboxOrderId заказа.
 				await SendStatusAsync(
-					unitOfWork, onlineOrder, null, current, transactionId, CanceledStatus, true, cancellationToken)
+					unitOfWork, onlineOrder, null, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
 					.ConfigureAwait(false);
 				return;
 			}
@@ -164,7 +158,7 @@ namespace Mindbox.Library.Services
 			if(isCanceled)
 			{
 				await SendStatusAsync(
-					unitOfWork, onlineOrder, snapshot, current, transactionId, CanceledStatus, true, cancellationToken)
+					unitOfWork, onlineOrder, snapshot, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
 					.ConfigureAwait(false);
 				return;
 			}
@@ -178,7 +172,7 @@ namespace Mindbox.Library.Services
 				&& returnedOrders != null
 				&& returnedOrders.Count > 0
 				&& snapshot.Lines != null
-				&& snapshot.Lines.Any(line => string.Equals(line.Status, "OrderCompleted", StringComparison.OrdinalIgnoreCase)))
+				&& snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted))
 			{
 				await SendStatusAsync(
 					unitOfWork,
@@ -186,7 +180,7 @@ namespace Mindbox.Library.Services
 					snapshot,
 					current,
 					transactionId,
-					ReturnedStatus,
+					MindboxOrderLineStatus.Returned,
 					false,
 					cancellationToken,
 					current.Lines)
@@ -203,7 +197,7 @@ namespace Mindbox.Library.Services
 				&& nonCanceledUndeliveryOrders != null
 				&& nonCanceledUndeliveryOrders.Count > 0
 				&& (snapshot.Lines == null
-					|| !snapshot.Lines.Any(line => string.Equals(line.Status, "OrderCompleted", StringComparison.OrdinalIgnoreCase))))
+					|| !snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted)))
 			{
 				// Недовоз до доставки: сначала фактическое количество (117), затем OrderCompleted (118).
 				await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
@@ -219,7 +213,7 @@ namespace Mindbox.Library.Services
 						updatedSnapshot,
 						current,
 						transactionId,
-						"OrderCompleted",
+						MindboxOrderLineStatus.OrderCompleted,
 						true,
 						cancellationToken)
 						.ConfigureAwait(false);
@@ -252,7 +246,14 @@ namespace Mindbox.Library.Services
 				var changedLines = MindboxOnlineOrderStateComparer.GetLinesWithChangedStatus(snapshot, current);
 				var updateAll = changedLines.Count == current.Lines.Count;
 				await SendStatusAsync(
-					unitOfWork, onlineOrder, snapshot, current, transactionId, current.Status, updateAll, cancellationToken)
+					unitOfWork,
+					onlineOrder,
+					snapshot,
+					current,
+					transactionId,
+					current.Status,
+					updateAll,
+					cancellationToken)
 					.ConfigureAwait(false);
 				return;
 			}
@@ -351,7 +352,7 @@ namespace Mindbox.Library.Services
 			MindboxOnlineOrderState snapshot,
 			MindboxOnlineOrderState current,
 			Guid transactionId,
-			string newStatus,
+			MindboxOrderLineStatus newStatus,
 			bool updateAll,
 			CancellationToken cancellationToken,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLinesOverride = null)
@@ -408,7 +409,7 @@ namespace Mindbox.Library.Services
 
 			var now = DateTime.UtcNow;
 			var isSuccess = IsSuccess(result)
-				|| (string.Equals(newStatus, CanceledStatus, StringComparison.OrdinalIgnoreCase)
+				|| (newStatus == MindboxOrderLineStatus.Canceled
 					&& IsAlreadyCanceled(result));
 
 			if(isSuccess)
@@ -419,7 +420,7 @@ namespace Mindbox.Library.Services
 				resultState.TotalPrice = current.TotalPrice;
 				resultState.DeliveryCost = current.DeliveryCost;
 
-				if(string.Equals(newStatus, CanceledStatus, StringComparison.OrdinalIgnoreCase))
+				if(newStatus == MindboxOrderLineStatus.Canceled)
 				{
 					resultState.BonusesWrittenOff = 0;
 					resultState.BonusesToEarn = 0;
@@ -456,7 +457,8 @@ namespace Mindbox.Library.Services
 
 			var error = BuildError(result.HttpStatusCode, result.Status, result.ErrorMessage, result.ErrorId);
 
-			if(string.Equals(result.Status, PriceHasBeenChangedStatus, StringComparison.OrdinalIgnoreCase))
+			if(MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status)
+				== MindboxResponseStatus.PriceHasBeenChanged)
 			{
 				await MarkDataErrorAsync(unitOfWork, onlineOrder, error, cancellationToken);
 				return;
@@ -512,7 +514,7 @@ namespace Mindbox.Library.Services
 		private static void ApplyStatuses(
 			MindboxOnlineOrderState snapshot,
 			IReadOnlyCollection<MindboxOnlineOrderStateLine> changedLines,
-			string newStatus,
+			MindboxOrderLineStatus newStatus,
 			bool updateAll)
 		{
 			if(snapshot.Lines is null)
@@ -550,8 +552,9 @@ namespace Mindbox.Library.Services
 		private static bool IsSuccess(MindboxOperationResult result)
 		{
 			return result.IsSuccess
-				|| string.Equals(result.Status, SuccessStatus, StringComparison.OrdinalIgnoreCase)
-				|| string.Equals(result.Status, TransactionAlreadyProcessedStatus, StringComparison.OrdinalIgnoreCase);
+				|| MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status) == MindboxResponseStatus.Success
+				|| MindboxStatusParser.Parse<MindboxResponseStatus>(result.Status)
+					== MindboxResponseStatus.TransactionAlreadyProcessed;
 		}
 
 		private static bool IsAlreadyCanceled(MindboxOperationResult result)

@@ -7,6 +7,9 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxGetOrderInfoRequest
 	{
+		/// <summary>
+		/// Данные заказа
+		/// </summary>
 		[JsonPropertyName("order")]
 		public MindboxGetOrderInfoRequestOrder Order { get; set; }
 	}

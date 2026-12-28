@@ -8,9 +8,15 @@ namespace Mindbox.Library.Contracts
 	/// </summary>
 	public sealed class MindboxOrderLinesStatusOrder
 	{
+		/// <summary>
+		/// Идентификаторы сущности в Mindbox
+		/// </summary>
 		[JsonPropertyName("ids")]
 		public Dictionary<string, string> Ids { get; set; }
 
+		/// <summary>
+		/// Строки заказа
+		/// </summary>
 		[JsonPropertyName("lines")]
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public List<MindboxOrderLinesStatusLine> Lines { get; set; }

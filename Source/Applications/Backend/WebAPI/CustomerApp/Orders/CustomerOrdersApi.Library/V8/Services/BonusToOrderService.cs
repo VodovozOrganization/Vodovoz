@@ -168,6 +168,11 @@ namespace CustomerOrdersApi.Library.V8.Services
 
 		private bool IsBonusProgramEnabled(int erpCounterpartyId)
 		{
+			if(!_mindboxSettings.BonusProgramEnabled)
+			{
+				return false;
+			}
+
 			var mode = _mindboxSettings.BonusProgramMode?.Trim();
 
 			if(string.Equals(mode, BonusProgramModeAll, StringComparison.OrdinalIgnoreCase))

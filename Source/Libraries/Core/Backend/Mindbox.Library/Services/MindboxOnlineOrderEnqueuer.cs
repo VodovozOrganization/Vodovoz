@@ -65,7 +65,7 @@ namespace Mindbox.Library.Services
 			DateTime changeAt,
 			CancellationToken cancellationToken)
 		{
-			if(!_settings.IsEnabled)
+			if(!_settings.IsEnabled || !_settings.BonusProgramEnabled)
 			{
 				return;
 			}
