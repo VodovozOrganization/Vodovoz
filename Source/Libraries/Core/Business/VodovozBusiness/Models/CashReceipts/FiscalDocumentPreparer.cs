@@ -5,6 +5,7 @@ using System.Linq;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Goods;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.TrueMark;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
@@ -104,6 +105,7 @@ namespace Vodovoz.Models.CashReceipts
 					continue;
 				}
 
+				var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
 				decimal wholeDiscount = 0;
 
 				//i == 1 чтобы пропуcтить последний элемент, у него расчет происходит из остатков
@@ -111,9 +113,9 @@ namespace Vodovoz.Models.CashReceipts
 				{
 					var inventPosition = CreateInventPosition(orderItem);
 
-					if(wholeDiscount < orderItem.DiscountMoney)
+					if(wholeDiscount < totalDiscount)
 					{
-						var partDiscount = Math.Round(orderItem.DiscountMoney / orderItem.Count, 1);
+						var partDiscount = Math.Round(totalDiscount / orderItem.Count, 1);
 						wholeDiscount += partDiscount;
 						inventPosition.DiscSum = partDiscount;
 					}
@@ -131,7 +133,7 @@ namespace Vodovoz.Models.CashReceipts
 				//добавление последнего элемента с остатками от целой скидки
 				var orderItemCode = orderItemsCodes[(int)orderItem.Count - 1];
 
-				var residueDiscount = orderItem.DiscountMoney - wholeDiscount;
+				var residueDiscount = totalDiscount - wholeDiscount;
 				if(residueDiscount < 0)
 				{
 					residueDiscount = 0;
@@ -171,7 +173,7 @@ namespace Vodovoz.Models.CashReceipts
 				{
 					var inventPosition = CreateInventPosition(orderItem);
 					fiscalDocument.InventPositions.Add(inventPosition);
-					cashReceiptSum += orderItem.Sum;
+					cashReceiptSum += inventPosition.PriceWithoutDiscount * inventPosition.Quantity - inventPosition.DiscSum;
 					continue;
 				}
 
@@ -202,14 +204,15 @@ namespace Vodovoz.Models.CashReceipts
 					var inventPosition = CreateInventPosition(orderItem);
 					inventPosition.ProductMark = code.CashReceiptCode;
 					fiscalDocument.InventPositions.Add(inventPosition);
-					cashReceiptSum += orderItem.Sum;
+					cashReceiptSum += inventPosition.PriceWithoutDiscount * inventPosition.Quantity - inventPosition.DiscSum;
 					unprocessedCodesCount -= 1;
 					continue;
 				}
 
 				var orderItemsCountWithoutLast = orderItem.Count - 1;
-				var partDiscount = Math.Round(orderItem.DiscountMoney / orderItem.Count, 1);
-				var lastPartDiscount = Math.Round(orderItem.DiscountMoney - (orderItemsCountWithoutLast * partDiscount), 2);
+				var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
+				var partDiscount = Math.Round(totalDiscount / orderItem.Count, 1);
+				var lastPartDiscount = Math.Round(totalDiscount - (orderItemsCountWithoutLast * partDiscount), 2);
 
 				for(var i = 0; i < orderItem.Count; i++)
 				{
@@ -269,7 +272,7 @@ namespace Vodovoz.Models.CashReceipts
 				Name = orderItem.Nomenclature.OfficialName,
 				PriceWithoutDiscount = Math.Round(orderItem.Price, 2),
 				Quantity = orderItem.Count,
-				DiscSum = orderItem.DiscountMoney
+				DiscSum = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count)
 			};
 
 			SetVatProperties(orderItem, inventPosition);
@@ -292,11 +295,10 @@ namespace Vodovoz.Models.CashReceipts
 
 		private void FillMoneyPositions(FiscalDocument fiscalDocument, CashReceipt cashReceipt)
 		{
-			var order = cashReceipt.Order;
-			var soldItems = order.OrderItems.Where(x => x.Count > 0 && x.Sum > 0);
-			var sum = soldItems.Sum(x => x.Sum);
+			var sum = fiscalDocument.InventPositions
+				.Sum(x => x.PriceWithoutDiscount * x.Quantity - x.DiscSum);
 
-			AddMoneyPosition(fiscalDocument, order.PaymentType, sum);
+			AddMoneyPosition(fiscalDocument, cashReceipt.Order.PaymentType, sum);
 		}
 
 		private void FillMoneyPositions(FiscalDocument fiscalDocument, PaymentType orderPaymentType, decimal cashReceiptSum)

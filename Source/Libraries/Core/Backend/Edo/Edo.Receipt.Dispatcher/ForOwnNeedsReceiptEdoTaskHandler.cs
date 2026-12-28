@@ -723,7 +723,7 @@ namespace Edo.Receipt.Dispatcher
 			{
 				var inventPosition = CreateInventPosition(unmarkedOrderItem);
 				inventPosition.Quantity = unmarkedOrderItem.Count;
-				inventPosition.DiscountSum = unmarkedOrderItem.DiscountMoney;
+				inventPosition.DiscountSum = unmarkedOrderItem.GetDiscountMoneyWithBonuses(unmarkedOrderItem.Count);
 
 				fiscalDocument.InventPositions.Add(inventPosition);
 			}
@@ -1417,15 +1417,16 @@ namespace Edo.Receipt.Dispatcher
 			var expandedMarkedItems = markedOrderItems.SelectMany(orderItem =>
 			{
 				var multipliedItems = new List<(OrderItemEntity OrderItem, decimal DiscountPerSingleItem)>();
+				var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
 
 				decimal wholeDiscount = 0;
 				//i == 1 чтобы пропуcтить последний элемент, у него расчет происходит из остатков
 				for(int i = 1; i < orderItem.Count; i++)
 				{
 					var itemDiscount = 0m;
-					if(wholeDiscount < orderItem.DiscountMoney)
+					if(wholeDiscount < totalDiscount)
 					{
-						var partDiscount = Math.Round(orderItem.DiscountMoney / orderItem.Count, 1);
+						var partDiscount = Math.Round(totalDiscount / orderItem.Count, 1);
 						wholeDiscount += partDiscount;
 						itemDiscount = partDiscount;
 					}
@@ -1433,7 +1434,7 @@ namespace Edo.Receipt.Dispatcher
 				}
 
 				//добавление последнего элемента с остатками от целой скидки
-				var residueDiscount = orderItem.DiscountMoney - wholeDiscount;
+				var residueDiscount = totalDiscount - wholeDiscount;
 				if(residueDiscount < 0)
 				{
 					residueDiscount = 0;
@@ -1844,7 +1845,7 @@ namespace Edo.Receipt.Dispatcher
 
 			var sum = receiptEdoTask.FormalEdoRequest.Order.OrderItems
 				.Where(x => x.Count > 0)
-				.Sum(x => x.Sum);
+				.Sum(x => x.Price * x.Count - x.GetDiscountMoneyWithBonuses(x.Count));
 
 			var hasReceipt = await _edoRepository.HasReceiptOnSumToday(sum, cancellationToken);
 			return hasReceipt;

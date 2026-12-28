@@ -1341,7 +1341,11 @@ namespace Vodovoz.Domain.Orders
 
 
 		public virtual decimal? ActualGoodsTotalSum =>
-			OrderItems.Sum(item => Decimal.Round(item.Price * item.ActualCount - item.DiscountMoney ?? 0, 2));
+			OrderItems.Sum(item => Decimal.Round(
+				item.Price * item.ActualCount
+				- item.DiscountMoney
+				- (item.ActualCount > 0 ? item.BonusesWrittenOff : 0) ?? 0,
+				2));
 
 		public virtual bool CanBeMovedFromClosedToAcepted =>
 			_routeListItemRepository.WasOrderInAnyRouteList(UoW, this)

@@ -33,6 +33,7 @@ namespace Vodovoz.Domain.Orders
 		IOrderItemWageCalculationSource,
 		IProduct,
 		IOrderSaleItem,
+		IOrderItemWithBonuses,
 		IRecalculateRentCount,
 		IPreserveDiscount
 	{
@@ -139,6 +140,7 @@ namespace Vodovoz.Domain.Orders
 				if(SetField(ref _bonusesWrittenOff, value))
 				{
 					OnPropertyChanged(nameof(ActualSum));
+					RecalculateVAT();
 					Order?.NotifyOrderItemBonusesChanged();
 				}
 			}
