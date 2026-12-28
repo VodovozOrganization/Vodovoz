@@ -624,10 +624,12 @@ namespace CustomerOrdersApi.Library.V8.Services
 		public void CreateOrderRating(OrderRatingInfoForCreateDto orderRatingInfo)
 		{
 			var negativeRating = _orderSettings.GetOrderRatingForMandatoryProcessing;
+			var comment = UpdateOrderRatingComment(orderRatingInfo.Comment);
+
 			var orderRating = OrderRating.Create(
 				orderRatingInfo.Source,
 				orderRatingInfo.Rating,
-				orderRatingInfo.Comment,
+				comment,
 				orderRatingInfo.OnlineOrderId,
 				orderRatingInfo.OrderId,
 				orderRatingInfo.OrderRatingReasonsIds,
@@ -636,6 +638,18 @@ namespace CustomerOrdersApi.Library.V8.Services
 			using var uow = _unitOfWorkFactory.CreateWithoutRoot();
 			uow.Save(orderRating);
 			uow.Commit();
+		}
+
+		private string UpdateOrderRatingComment(string comment)
+		{
+			if(!string.IsNullOrWhiteSpace(comment)
+				&& comment.Length > OrderRating.CommentMaxLength)
+			{
+				const int maxLength = OrderRating.CommentMaxLength - 3;
+				comment = comment[..maxLength] + "...";
+			}
+
+			return comment;
 		}
 
 		public bool TryUpdateOnlineOrderPaymentStatus(OnlineOrderPaymentStatusUpdatedDto paymentStatusUpdatedDto)

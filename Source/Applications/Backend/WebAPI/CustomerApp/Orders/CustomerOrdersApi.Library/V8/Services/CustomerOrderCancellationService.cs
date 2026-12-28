@@ -349,9 +349,10 @@ namespace CustomerOrdersApi.Library.V8.Services
 					return Result.Success<(Order, OnlineOrder)>((null, onlineOrder));
 				}
 
-				_logger.LogWarning("Онлайн заказ {OnlineOrderId} имеет тип оплаты PaidOnline, но не связан с активным заказом",
+				_logger.LogInformation(
+					"Онлайн заказ {OnlineOrderId} имеет тип оплаты PaidOnline, но не связан с активным заказом",
 					onlineOrderId.Value);
-				return Result.Failure<(Order, OnlineOrder)>(OnlineOrderErrors.IsOnlineOrderDoesNotHaveALinkedOrder);
+				return Result.Success<(Order, OnlineOrder)>((null, onlineOrder));
 			}
 
 			return Result.Failure<(Order, OnlineOrder)>(OrderErrors.NotFound);
@@ -499,7 +500,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 				_saleHandler,
 				_nomenclatureSettings,
 				_callTaskWorker,
-				needCreateDeliveryFreeBalanceOperation: false);
+				needCreateDeliveryFreeBalanceOperation: true);
 
 			_logger.LogInformation("Установлен статус недовоза для заказа {OrderId}", order.Id);
 
