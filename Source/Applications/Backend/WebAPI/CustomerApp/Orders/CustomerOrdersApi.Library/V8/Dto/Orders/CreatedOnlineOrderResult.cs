@@ -9,11 +9,6 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// Создаёт пустой экземпляр результата создания онлайн-заказа
 		/// </summary>
 		public CreatedOnlineOrderResult() { }
-		private CreatedOnlineOrderResult((int OnlineOrderId, int Code) data)
-		{
-			OnlineOrderId = data.OnlineOrderId;
-			Code = data.Code;
-		}
 		/// <summary>
 		/// Id онлайн заказа
 		/// </summary>
@@ -42,7 +37,11 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// Создаёт результат с идентификатором заказа и HTTP-кодом
 		/// </summary>
 		/// <param name="data">Пара идентификатора онлайн-заказа и HTTP-кода</param>
-		public static CreatedOnlineOrderResult Create((int OnlineOrderId, int Code) data) => new CreatedOnlineOrderResult(data);
+		public static CreatedOnlineOrderResult Create((int OnlineOrderId, int Code) data) => new CreatedOnlineOrderResult
+		{
+			OnlineOrderId = data.OnlineOrderId,
+			Code = data.Code
+		};
 
 		/// <summary>
 		/// Создаёт результат создания онлайн-заказа

@@ -151,124 +151,24 @@ namespace Mindbox.CounterpartySender
 			var unitOfWorkFactory = services.GetRequiredService<IUnitOfWorkFactory>();
 			var enqueuer = services.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
 			var stateBuilder = services.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
-
-			var syncTimeoutMinutes = settings.OnlineOrderSyncTimeoutMinutes > 0
-				? settings.OnlineOrderSyncTimeoutMinutes
-				: DefaultSyncTimeoutMinutes;
-			var maxRetryInterval = MindboxRetrySchedule
-				.GetMaxInterval(
-					settings.RetryScheduleMinutes,
-					settings.RetryIntervalMinutes,
-					settings.RetryMaxHours)
-				.TotalMinutes;
-			var effectiveSyncTimeoutMinutes = Math.Max(
-				syncTimeoutMinutes,
-				(int)Math.Ceiling(maxRetryInterval) + 1);
-			var staleQueuedCutoff = DateTime.UtcNow.AddMinutes(-effectiveSyncTimeoutMinutes);
+			var staleQueuedCutoff = CalculateStaleQueuedCutoff(settings);
 			var lastId = 0;
 
 			while(true)
 			{
 				using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Постановка онлайн-заказов в очередь Mindbox"))
 				{
-					var candidateIds = unitOfWork.Session
-						.CreateSQLQuery(CandidateQuery)
-						.AddScalar("id", NHibernateUtil.Int32)
-						.SetInt32("lastId", lastId)
-						.SetParameter("staleCutoff", staleQueuedCutoff, NHibernateUtil.DateTime)
-						.List<int>();
-
-					var orders = candidateIds.Count == 0
-						? new List<OnlineOrder>()
-						: unitOfWork.Session.Query<OnlineOrder>()
-							.Where(order => candidateIds.Contains(order.Id))
-							.OrderBy(order => order.Id)
-							.ToList();
-
-					if(orders.Count > 0)
-					{
-						_logger.LogInformation(
-							"Проверка онлайн-заказов Mindbox: выбрано {Count}, ids={OnlineOrderIds}",
-							orders.Count,
-							string.Join(",", orders.Select(order => order.Id)));
-					}
+					var orders = GetCandidateOrders(unitOfWork, lastId, staleQueuedCutoff);
+					LogSelectedOrders(orders);
 
 					foreach(var order in orders)
 					{
-						if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Queued)
-						{
-							var previousRequestedAt = order.MindboxState.MindboxSyncRequestedAt;
-
-							await enqueuer.EnqueueAsync(
-								unitOfWork,
-								order,
-								order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
-								cancellationToken,
-								resetSyncRequestedAt: true).ConfigureAwait(false);
-
-							_logger.LogWarning(
-								"Онлайн-заказ {OnlineOrderId} повторно поставлен в очередь Mindbox: синхронизация зависла в Queued с {RequestedAt}",
-								order.Id,
-								previousRequestedAt);
-
-							continue;
-						}
-
-						MindboxOnlineOrderState current = null;
-
-						if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent
-							&& !string.IsNullOrWhiteSpace(order.MindboxState.MindboxSnapshot))
-						{
-							var snapshot = MindboxOnlineOrderStateComparer.DeserializeSnapshot(
-								order.MindboxState.MindboxSnapshot);
-
-							if(snapshot != null
-								&& snapshot.Status == MindboxOrderLineStatus.Canceled
-								&& order.Orders.Any()
-								&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled))
-							{
-								order.MindboxLastChangeAt = DateTime.UtcNow;
-								order.MindboxSyncRequestedAt = null;
-								unitOfWork.Save(order);
-
-								_logger.LogInformation(
-									"Онлайн-заказ {OnlineOrderId}: snapshot Canceled, все связанные ERP-заказы отменены — пропускаем",
-									order.Id);
-								continue;
-							}
-
-							if(snapshot != null)
-							{
-								current = stateBuilder.BuildState(order);
-
-								if(!MindboxOnlineOrderStateComparer.HasChanges(snapshot, current))
-								{
-									order.MindboxLastChangeAt = DateTime.UtcNow;
-									order.MindboxSyncRequestedAt = null;
-									unitOfWork.Save(order);
-
-									_logger.LogInformation(
-										"Онлайн-заказ {OnlineOrderId}: изменений нет, snapshot={SnapshotStatus}, current={CurrentStatus} — пропускаем",
-										order.Id,
-										snapshot.Status,
-										current?.Status);
-									continue;
-								}
-							}
-						}
-
-						await enqueuer.EnqueueAsync(
+						await ProcessOrderAsync(
 							unitOfWork,
 							order,
-							order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
+							stateBuilder,
+							enqueuer,
 							cancellationToken).ConfigureAwait(false);
-
-						_logger.LogInformation(
-							"Онлайн-заказ {OnlineOrderId} поставлен в очередь: snapshot={SnapshotStatus}, current={CurrentStatus}, transactionId={TransactionId}",
-							order.Id,
-							MindboxOnlineOrderStateComparer.DeserializeSnapshot(order.MindboxState.MindboxSnapshot)?.Status,
-							current?.Status,
-							order.MindboxTransactionId);
 					}
 
 					if(orders.Count > 0)
@@ -284,6 +184,190 @@ namespace Mindbox.CounterpartySender
 					lastId = orders[orders.Count - 1].Id;
 				}
 			}
+		}
+
+		private static DateTime CalculateStaleQueuedCutoff(IMindboxSettings settings)
+		{
+			var syncTimeoutMinutes = settings.OnlineOrderSyncTimeoutMinutes > 0
+				? settings.OnlineOrderSyncTimeoutMinutes
+				: DefaultSyncTimeoutMinutes;
+			var maxRetryInterval = MindboxRetrySchedule
+				.GetMaxInterval(
+					settings.RetryScheduleMinutes,
+					settings.RetryIntervalMinutes,
+					settings.RetryMaxHours)
+				.TotalMinutes;
+			var effectiveSyncTimeoutMinutes = Math.Max(
+				syncTimeoutMinutes,
+				(int)Math.Ceiling(maxRetryInterval) + 1);
+
+			return DateTime.UtcNow.AddMinutes(-effectiveSyncTimeoutMinutes);
+		}
+
+		private static List<OnlineOrder> GetCandidateOrders(
+			IUnitOfWork unitOfWork,
+			int lastId,
+			DateTime staleQueuedCutoff)
+		{
+			var candidateIds = unitOfWork.Session
+				.CreateSQLQuery(CandidateQuery)
+				.AddScalar("id", NHibernateUtil.Int32)
+				.SetInt32("lastId", lastId)
+				.SetParameter("staleCutoff", staleQueuedCutoff, NHibernateUtil.DateTime)
+				.List<int>();
+
+			if(candidateIds.Count == 0)
+			{
+				return new List<OnlineOrder>();
+			}
+
+			return unitOfWork.Session.Query<OnlineOrder>()
+				.Where(order => candidateIds.Contains(order.Id))
+				.OrderBy(order => order.Id)
+				.ToList();
+		}
+
+		private void LogSelectedOrders(IReadOnlyCollection<OnlineOrder> orders)
+		{
+			if(orders.Count == 0)
+			{
+				return;
+			}
+
+			_logger.LogInformation(
+				"Проверка онлайн-заказов Mindbox: выбрано {Count}, ids={OnlineOrderIds}",
+				orders.Count,
+				string.Join(",", orders.Select(order => order.Id)));
+		}
+
+		private async Task ProcessOrderAsync(
+			IUnitOfWork unitOfWork,
+			OnlineOrder order,
+			IMindboxOnlineOrderStateBuilder stateBuilder,
+			IMindboxOnlineOrderEnqueuer enqueuer,
+			CancellationToken cancellationToken)
+		{
+			if(order.MindboxState.MindboxStatus == MindboxCounterpartyOutboxStatus.Queued)
+			{
+				await RequeueStaleOrderAsync(unitOfWork, order, enqueuer, cancellationToken)
+					.ConfigureAwait(false);
+				return;
+			}
+
+			if(TrySkipOrderWithoutChanges(unitOfWork, order, stateBuilder, out var current))
+			{
+				return;
+			}
+
+			await EnqueueOrderAsync(unitOfWork, order, current, enqueuer, cancellationToken)
+				.ConfigureAwait(false);
+		}
+
+		private async Task RequeueStaleOrderAsync(
+			IUnitOfWork unitOfWork,
+			OnlineOrder order,
+			IMindboxOnlineOrderEnqueuer enqueuer,
+			CancellationToken cancellationToken)
+		{
+			var previousRequestedAt = order.MindboxState.MindboxSyncRequestedAt;
+
+			await enqueuer.EnqueueAsync(
+				unitOfWork,
+				order,
+				order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
+				cancellationToken,
+				resetSyncRequestedAt: true).ConfigureAwait(false);
+
+			_logger.LogWarning(
+				"Онлайн-заказ {OnlineOrderId} повторно поставлен в очередь Mindbox: синхронизация зависла в Queued с {RequestedAt}",
+				order.Id,
+				previousRequestedAt);
+		}
+
+		private bool TrySkipOrderWithoutChanges(
+			IUnitOfWork unitOfWork,
+			OnlineOrder order,
+			IMindboxOnlineOrderStateBuilder stateBuilder,
+			out MindboxOnlineOrderState current)
+		{
+			current = null;
+
+			if(order.MindboxState.MindboxStatus != MindboxCounterpartyOutboxStatus.Sent
+				|| string.IsNullOrWhiteSpace(order.MindboxState.MindboxSnapshot))
+			{
+				return false;
+			}
+
+			var snapshot = MindboxOnlineOrderStateComparer.DeserializeSnapshot(
+				order.MindboxState.MindboxSnapshot);
+
+			if(snapshot is null)
+			{
+				return false;
+			}
+
+			if(IsCanceledSnapshotForAllCanceledOrders(snapshot, order))
+			{
+				MarkOrderSkipped(unitOfWork, order);
+
+				_logger.LogInformation(
+					"Онлайн-заказ {OnlineOrderId}: snapshot Canceled, все связанные ERP-заказы отменены — пропускаем",
+					order.Id);
+				return true;
+			}
+
+			current = stateBuilder.BuildState(order);
+
+			if(MindboxOnlineOrderStateComparer.HasChanges(snapshot, current))
+			{
+				return false;
+			}
+
+			MarkOrderSkipped(unitOfWork, order);
+
+			_logger.LogInformation(
+				"Онлайн-заказ {OnlineOrderId}: изменений нет, snapshot={SnapshotStatus}, current={CurrentStatus} — пропускаем",
+				order.Id,
+				snapshot.Status,
+				current?.Status);
+			return true;
+		}
+
+		private static bool IsCanceledSnapshotForAllCanceledOrders(
+			MindboxOnlineOrderState snapshot,
+			OnlineOrder order)
+		{
+			return snapshot.Status == MindboxOrderLineStatus.Canceled
+				&& order.Orders.Any()
+				&& order.Orders.All(linkedOrder => linkedOrder.OrderStatus == OrderStatus.Canceled);
+		}
+
+		private static void MarkOrderSkipped(IUnitOfWork unitOfWork, OnlineOrder order)
+		{
+			order.MindboxLastChangeAt = DateTime.UtcNow;
+			order.MindboxSyncRequestedAt = null;
+			unitOfWork.Save(order);
+		}
+
+		private async Task EnqueueOrderAsync(
+			IUnitOfWork unitOfWork,
+			OnlineOrder order,
+			MindboxOnlineOrderState current,
+			IMindboxOnlineOrderEnqueuer enqueuer,
+			CancellationToken cancellationToken)
+		{
+			await enqueuer.EnqueueAsync(
+				unitOfWork,
+				order,
+				order.MindboxState.MindboxLastChangeAt ?? DateTime.UtcNow,
+				cancellationToken).ConfigureAwait(false);
+
+			_logger.LogInformation(
+				"Онлайн-заказ {OnlineOrderId} поставлен в очередь: snapshot={SnapshotStatus}, current={CurrentStatus}, transactionId={TransactionId}",
+				order.Id,
+				MindboxOnlineOrderStateComparer.DeserializeSnapshot(order.MindboxState.MindboxSnapshot)?.Status,
+				current?.Status,
+				order.MindboxTransactionId);
 		}
 	}
 }

@@ -9,10 +9,6 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// Создаёт пустой экземпляр информации о созданном онлайн-заказе
 		/// </summary>
 		public CreatedOnlineOrder() { }
-		private CreatedOnlineOrder(int onlineOrderId)
-		{
-			OnlineOrderId = onlineOrderId;
-		}
 		/// <summary>
 		/// Id онлайн заказа
 		/// </summary>
@@ -33,8 +29,9 @@ namespace CustomerOrdersApi.Library.V8.Dto.Orders
 		/// </summary>
 		/// <param name="data">Результат создания онлайн-заказа</param>
 		/// <returns>Информация о созданном онлайн-заказе</returns>
-		public static CreatedOnlineOrder Create(CreatedOnlineOrderResult data) => new CreatedOnlineOrder(data.OnlineOrderId)
+		public static CreatedOnlineOrder Create(CreatedOnlineOrderResult data) => new CreatedOnlineOrder
 		{
+			OnlineOrderId = data.OnlineOrderId,
 			BonusesWrittenOff = data.BonusesWrittenOff,
 			BonusesToEarn = data.BonusesToEarn
 		};

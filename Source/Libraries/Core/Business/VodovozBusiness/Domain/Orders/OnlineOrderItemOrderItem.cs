@@ -1,8 +1,8 @@
-using QS.DomainModel.Entity;
+﻿using QS.DomainModel.Entity;
 using System.ComponentModel.DataAnnotations;
-using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Domain.Orders;
 
-namespace Vodovoz.Domain.Orders
+namespace VodovozBusiness.Domain.Orders
 {
 	/// <summary>
 	/// Соответствие строки онлайн-заказа строке заказа ERP

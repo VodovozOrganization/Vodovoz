@@ -1,5 +1,5 @@
-using FluentNHibernate.Mapping;
-using Vodovoz.Domain.Orders;
+﻿using FluentNHibernate.Mapping;
+using VodovozBusiness.Domain.Orders;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 {
