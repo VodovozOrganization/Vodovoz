@@ -206,7 +206,7 @@ namespace Receipt.Dispatcher.Tests
 
 		// Проверка, что если не получается распределить группы - все возьмется из пула
 		[Fact]
-		public async Task CreateMarkedFiscalDocuments_Should_Create_Equal_Count_Of_FiscalInventPositions_As_OrderItems_Count_And_Have_Correct_Price_For_TrueMarkAccountableItems_And_Use_Codes_From_Pool()
+		public async Task CreateMarkedFiscalDocuments_Should_Create_Equal_Count_Of_FiscalInventPositions_As_OrderItems_Count_And_Have_Correct_Price_For_TrueMarkAccountableItems_And_Use_Scanned_Codes_Of_Group_Without_Enough_Goods()
 		{
 			// Arrange
 
@@ -272,13 +272,14 @@ namespace Receipt.Dispatcher.Tests
 						&& x.Count > 0)
 					.Sum(x => x.Sum));
 
-			Assert.All(
-				receiptEdoTask.Items
-					.Where(x => x.ProductCode.SourceCode != null)
-					.Select(x => x.ProductCode.SourceCode.Gtin),
-				x => Assert
-					.DoesNotContain(x, receiptEdoTask.FiscalDocuments
-					.SelectMany(x => x.InventPositions.Select(x => x.EdoTaskItem.ProductCode.ResultCode.Gtin))));
+			// товаров на упаковку не хватает: её коды идут поштучно, лишние удаляются из задачи
+			var scannedPositions = receiptEdoTask.FiscalDocuments
+				.SelectMany(x => x.InventPositions)
+				.Where(x => x.EdoTaskItem.ProductCode.SourceCode != null)
+				.ToList();
+			Assert.Equal(10, scannedPositions.Count);
+			Assert.All(scannedPositions, x => Assert.Same(x.EdoTaskItem.ProductCode.SourceCode, x.EdoTaskItem.ProductCode.ResultCode));
+			Assert.Equal(10, receiptEdoTask.Items.Count(x => x.ProductCode.SourceCode != null));
 		}
 
 		// Если чистую стоимость за единицу товара для группового кода нельзя получить без остатка (до копеек),
@@ -358,6 +359,9 @@ namespace Receipt.Dispatcher.Tests
 			Assert.Equal(12, receiptEdoTask.Items.Count);
 			AssertOnlyUnusedItemsDeleted(receiptEdoTask, scannedItems);
 			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
+
+			// дерево упаковки не разбирается: родители расформировываются у итоговых кодов чека
+			await _trueMarkCodeHierarchyService.DidNotReceiveWithAnyArgs().DisaggregateRelatedCodesAsync(default, default, default);
 		}
 
 		// Проверка расформирования группы, один групповой код в одной строке заказа: количества в строке заказа
@@ -520,10 +524,12 @@ namespace Receipt.Dispatcher.Tests
 			AssertDeletedScansReturnedToPool(receiptEdoTask, scannedItems);
 		}
 
-		[Fact]
-		public async Task OwnNeedsReceiptDistributionDeletesUnusedScans()
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task OwnNeedsReceiptDistributionDeletesUnusedScans(bool grouped)
 		{
-			var task = CreateTaskWithUnusedScans(false);
+			var task = CreateTaskWithUnusedScans(grouped);
 			var scannedItems = task.Items.ToArray();
 			var document = new EdoFiscalDocument { Index = 0 };
 			task.FiscalDocuments.Add(document);
@@ -690,9 +696,8 @@ namespace Receipt.Dispatcher.Tests
 			await _trueMarkCodesPool.DidNotReceive().PutCodeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
 		}
 
-		// Для собственных нужд без упаковок отсканированные коды не сохраняются: см. OwnNeedsReceiptDistributionDeletesUnusedScans
+		// Для собственных нужд отсканированные коды не сохраняются: см. OwnNeedsReceiptDistributionDeletesUnusedScans
 		[Theory]
-		[InlineData(false, true)]
 		[InlineData(true, false)]
 		[InlineData(true, true)]
 		public async Task ReceiptDistributionPreservesUnusedScans(bool resale, bool grouped)
@@ -1078,9 +1083,20 @@ namespace Receipt.Dispatcher.Tests
 			Assert.All(positions, x => Assert.Contains(poolCodes, code => ReferenceEquals(code, x.EdoTaskItem.ProductCode.ResultCode)));
 			Assert.Equal(scannedItems, receiptEdoTask.Items.ToArray());
 			Assert.Equal(ProductCodeProblem.Duplicate, scannedItems[2].ProductCode.Problem);
-			await _trueMarkCodeHierarchyService.Received(1).DisaggregateRelatedCodesAsync(
+			await _trueMarkCodeHierarchyService.Received(1).UnlinkParentAggregateCodesAsync(
 				_unitOfWork,
-				Arg.Is<TrueMarkAnyCode>(x => x.IsTrueMarkGroupCode && x.TrueMarkGroupCode == groupCode),
+				Arg.Any<int>(),
+				Arg.Is<IEnumerable<TrueMarkGroupCode>>(x => !x.Any()),
+				Arg.Is<IEnumerable<TrueMarkIdentificationCode>>(x => x.Single() == bottles[2]),
+				Arg.Any<CancellationToken>());
+			// дерево разбирается только у кодов из пула, упаковка занятой бутылки - нет
+			await _trueMarkCodeHierarchyService.Received(6).DisaggregateRelatedCodesAsync(
+				_unitOfWork,
+				Arg.Is<TrueMarkAnyCode>(x => x.IsTrueMarkIdentificationCode && poolCodes.Contains(x.TrueMarkIdentificationCode)),
+				Arg.Any<CancellationToken>());
+			await _trueMarkCodeHierarchyService.DidNotReceive().DisaggregateRelatedCodesAsync(
+				Arg.Any<IUnitOfWork>(),
+				Arg.Is<TrueMarkAnyCode>(x => x.IsTrueMarkGroupCode),
 				Arg.Any<CancellationToken>());
 		}
 
@@ -1422,6 +1438,8 @@ namespace Receipt.Dispatcher.Tests
 					Id = groupCodeAutoIncrementId++,
 					IsInvalid = isInValid,
 					GTIN = CreateNewGroupGtinCode(groupGtinId),
+					CheckCodeKey = "93",
+					CheckCodeValue = $"Group#Test.CheckCode#{groupCodeAutoIncrementId}"
 				};
 
 				if(parentGroupCodeId != null)
@@ -1633,6 +1651,7 @@ namespace Receipt.Dispatcher.Tests
 				_codesPoolProvider,
 				trueMarkCodeRepository,
 				productCodeRepository ?? Substitute.For<IGenericRepository<TrueMarkProductCode>>(),
+				Substitute.For<IGenericRepository<GtinEntity>>(),
 				Substitute.For<IEdoOrderContactProvider>(),
 				saveCodesService,
 				Substitute.For<IOrganizationSettings>(),

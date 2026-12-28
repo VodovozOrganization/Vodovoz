@@ -138,7 +138,7 @@ namespace Edo.Common.Services
 		}
 
 		/// <inheritdoc/>
-		public async Task UnlinkAggregateCodesAsync(
+		public Task UnlinkAggregateCodesAsync(
 			IUnitOfWork unitOfWork,
 			int edoTaskId,
 			IEnumerable<TrueMarkIdentificationCode> codes,
@@ -149,16 +149,49 @@ namespace Edo.Common.Services
 				throw new ArgumentNullException(nameof(codes));
 			}
 
-			var individualCodes = codes
+			return UnlinkParentAggregateCodesAsync(
+				unitOfWork,
+				edoTaskId,
+				Array.Empty<TrueMarkGroupCode>(),
+				codes,
+				cancellationToken);
+		}
+
+		/// <inheritdoc/>
+		public async Task UnlinkParentAggregateCodesAsync(
+			IUnitOfWork unitOfWork,
+			int edoTaskId,
+			IEnumerable<TrueMarkGroupCode> groupCodes,
+			IEnumerable<TrueMarkIdentificationCode> individualCodes,
+			CancellationToken cancellationToken)
+		{
+			if(groupCodes is null)
+			{
+				throw new ArgumentNullException(nameof(groupCodes));
+			}
+
+			if(individualCodes is null)
+			{
+				throw new ArgumentNullException(nameof(individualCodes));
+			}
+
+			var wholeGroupCodes = groupCodes
+				.Where(x => x != null)
+				.GroupBy(x => x.Id)
+				.Select(x => x.First())
+				.ToArray();
+
+			var codes = individualCodes
 				.Where(x => x != null)
 				.GroupBy(x => (x.ParentGroupCodeId, x.ParentTransportCodeId))
 				.Select(x => x.First())
 				.ToArray();
 
-			var groupCodes = GetGroupCodesToDelete(unitOfWork, Array.Empty<TrueMarkGroupCode>(), individualCodes);
-			var transportCodes = GetTransportCodesToDelete(unitOfWork, groupCodes, individualCodes);
+			// Состав групповых кодов, указанных целиком, не меняется: расформировываются только их транспортные коды
+			var parentGroupCodes = GetGroupCodesToDelete(unitOfWork, Array.Empty<TrueMarkGroupCode>(), codes);
+			var transportCodes = GetTransportCodesToDelete(unitOfWork, wholeGroupCodes.Concat(parentGroupCodes), codes);
 
-			var aggregateCodes = groupCodes
+			var aggregateCodes = parentGroupCodes
 				.Select(x => (TrueMarkAnyCode)x)
 				.Concat(transportCodes.Select(x => (TrueMarkAnyCode)x))
 				.ToArray();
@@ -176,7 +209,7 @@ namespace Edo.Common.Services
 			_logger.LogInformation(
 				"Сняты связи агрегатных кодов задачи {EdoTaskId}: групповых {GroupCodesCount}, транспортных {TransportCodesCount}",
 				edoTaskId,
-				groupCodes.Count,
+				parentGroupCodes.Count,
 				transportCodes.Count);
 		}
 

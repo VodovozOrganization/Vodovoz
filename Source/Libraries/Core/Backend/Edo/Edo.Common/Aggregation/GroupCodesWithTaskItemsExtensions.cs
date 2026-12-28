@@ -146,5 +146,24 @@ namespace Edo.Common.Aggregation
 				.Where(x => movedGroupCodeIds.Contains(x.Code.TrueMarkGroupCode.Id))
 				.ToList();
 		}
+
+		/// <summary>
+		/// Перенести в поштучный подбор групповые коды без кода проверки:
+		/// убрать их из целого назначения, их элементы задачи вернуть в необработанные. Коды и связи не меняются
+		/// </summary>
+		/// <param name="groupCodesWithTaskItems">Групповые коды с элементами задачи</param>
+		/// <param name="unprocessedTaskItems">Необработанные элементы задачи</param>
+		/// <returns>Перенесённые групповые коды</returns>
+		public static IReadOnlyList<TrueMarkGroupCode> MoveGroupCodesWithoutCheckCodeToIndividualSelection(
+			this IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedTaskItems)
+		{
+			var groupCodeIdsWithoutCheckCode = groupCodesWithTaskItems.Keys
+				.Where(x => !TrueMarkCodeHelper.HasCheckCode(x.CheckCodeKey, x.CheckCodeValue))
+				.Select(x => x.Id)
+				.ToList();
+
+			return groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(groupCodeIdsWithoutCheckCode, unprocessedTaskItems);
+		}
 	}
 }

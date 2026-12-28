@@ -108,7 +108,8 @@ namespace Receipt.Dispatcher.Tests
 				providerFactory, new TransferRequestCreator(repository), repository, receiptSettings, _validator,
 				new ReceiptTrueMarkCodesPool(_uow), _codesPoolProvider,
 				Substitute.For<ITrueMarkCodeRepository>(),
-				Substitute.For<IGenericRepository<TrueMarkProductCode>>(), Substitute.For<IEdoOrderContactProvider>(),
+				Substitute.For<IGenericRepository<TrueMarkProductCode>>(), Substitute.For<IGenericRepository<GtinEntity>>(),
+				Substitute.For<IEdoOrderContactProvider>(),
 				Substitute.For<ISaveCodesService>(), Substitute.For<IOrganizationSettings>(), _bus, cancellation, identificationCodeService);
 			_tenderHandler = new TenderEdoTaskHandler(Substitute.For<ILogger<TenderEdoTaskHandler>>(),
 				_uow, taskValidator, providerFactory, registrar, Substitute.For<ITrueMarkCodeRepository>(),
