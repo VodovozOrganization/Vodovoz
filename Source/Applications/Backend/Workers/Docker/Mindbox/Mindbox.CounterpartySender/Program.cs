@@ -58,7 +58,10 @@ namespace Mindbox.CounterpartySender
 						.AddCore()
 						.AddInfrastructure()
 						.AddTrackedUoW()
-						.AddMindbox();
+						.AddMindbox(hostContext.Configuration);
+
+					services.Configure<CounterpartySenderWorkerOptions>(
+						hostContext.Configuration.GetSection(CounterpartySenderWorkerOptions.SectionName));
 
 					services.AddScoped<IMindboxAlertSender, ZabbixMindboxAlertSender>();
 					services.AddScoped<Vodovoz.Settings.Nomenclature.INomenclatureSettings, Vodovoz.Settings.Database.Nomenclature.NomenclatureSettings>();

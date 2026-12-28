@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Mindbox.Library.Mapping;
 using Mindbox.Library.Services;
+using Vodovoz.Settings.Database.Mindbox;
 
 namespace Mindbox.Library
 {
@@ -10,8 +12,18 @@ namespace Mindbox.Library
 		/// Регистрирует сервисы интеграции с Mindbox.
 		/// Требует зарегистрированные IMindboxSettings, IUnitOfWorkFactory и IHttpClientFactory.
 		/// </summary>
-		public static IServiceCollection AddMindbox(this IServiceCollection services)
+		/// <param name="services">Коллекция сервисов</param>
+		/// <param name="configuration">Конфигурация приложения с секцией Mindbox</param>
+		public static IServiceCollection AddMindbox(
+			this IServiceCollection services,
+			IConfiguration configuration = null)
 		{
+			services.AddOptions();
+			if(configuration != null)
+			{
+				services.Configure<MindboxOptions>(configuration.GetSection(MindboxOptions.SectionName));
+			}
+
 			services.AddMemoryCache();
 			services.AddHttpClient(nameof(MindboxClient));
 

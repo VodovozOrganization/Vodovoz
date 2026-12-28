@@ -1,4 +1,4 @@
-﻿using CustomerAppsApi.Configs;
+using CustomerAppsApi.Configs;
 using CustomerAppsApi.Library;
 using CustomerAppsApi.Middleware;
 using CustomerAppsApi.Services;
@@ -73,7 +73,7 @@ namespace CustomerAppsApi
 				.AddCore()
 				.AddCoreApplicationServices()
 				.AddBusiness(Configuration)
-				.AddMindbox()
+				.AddMindbox(Configuration)
 				.AddTrackedUoW()
 				.AddInfrastructure()
 				.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<IUnitOfWorkFactory>().CreateWithoutRoot())

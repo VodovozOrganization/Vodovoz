@@ -81,7 +81,7 @@ namespace CustomerOnlineOrdersRegistrar
 						.AddCoreApplicationOrderServices()
 						.AddCoreDataRepositories()
 						.AddOsrm()
-						.AddMindbox()
+						.AddMindbox(hostContext.Configuration)
 
 						.AddScoped<IRouteListService, RouteListService>()
 						.AddScoped<IRouteListSpecialConditionsService, RouteListSpecialConditionsService>()

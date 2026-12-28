@@ -1,6 +1,7 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Mindbox.Library.Services;
 using System;
 using System.Threading;
@@ -14,23 +15,28 @@ namespace Mindbox.CounterpartySender
 	/// </summary>
 	public class CounterpartySenderWorker : BackgroundService
 	{
-		private const int DelaySeconds = 10;
-
 		private readonly ILogger<CounterpartySenderWorker> _logger;
 		private readonly IServiceScopeFactory _scopeFactory;
+		private readonly CounterpartySenderWorkerOptions _options;
 
 		public CounterpartySenderWorker(
 			ILogger<CounterpartySenderWorker> logger,
-			IServiceScopeFactory scopeFactory)
+			IServiceScopeFactory scopeFactory,
+			IOptions<CounterpartySenderWorkerOptions> options)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+			_options = options?.Value ?? throw new ArgumentNullException(nameof(options));
 		}
 
 		/// <inheritdoc />
 		protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 		{
 			_logger.LogInformation("Воркер отправки контрагентов в Mindbox запущен");
+			var delaySeconds = _options.DelaySeconds > 0
+				? _options.DelaySeconds
+				: CounterpartySenderWorkerOptions.DefaultDelaySeconds;
+			var delay = TimeSpan.FromSeconds(delaySeconds);
 
 			while(!stoppingToken.IsCancellationRequested)
 			{
@@ -56,7 +62,7 @@ namespace Mindbox.CounterpartySender
 
 				try
 				{
-					await Task.Delay(TimeSpan.FromSeconds(DelaySeconds), stoppingToken);
+					await Task.Delay(delay, stoppingToken);
 				}
 				catch(OperationCanceledException)
 				{

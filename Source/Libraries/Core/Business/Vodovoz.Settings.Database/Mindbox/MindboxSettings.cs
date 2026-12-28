@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Microsoft.Extensions.Options;
 
 namespace Vodovoz.Settings.Database.Mindbox
 {
@@ -57,10 +58,14 @@ namespace Vodovoz.Settings.Database.Mindbox
 		private const string TechnicalClientIdSetting = "Mindbox.TechnicalClientId";
 
 		private readonly ISettingsController _settingsController;
+		private readonly IOptions<MindboxOptions> _mindboxOptions;
 
-		public MindboxSettings(ISettingsController settingsController)
+		public MindboxSettings(
+			ISettingsController settingsController,
+			IOptions<MindboxOptions> mindboxOptions)
 		{
 			_settingsController = settingsController ?? throw new ArgumentNullException(nameof(settingsController));
+			_mindboxOptions = mindboxOptions ?? throw new ArgumentNullException(nameof(mindboxOptions));
 		}
 
 		/// <inheritdoc />
@@ -125,7 +130,20 @@ namespace Vodovoz.Settings.Database.Mindbox
 		public string BaseUrl => GetOptionalString(BaseUrlSetting, "https://api.s.mindbox.ru");
 
 		/// <inheritdoc />
-		public string SecretKey => GetRequiredString(SecretKeySetting);
+		public string SecretKey
+		{
+			get
+			{
+				var secretKey = _mindboxOptions.Value?.SecretKey;
+
+				if(!string.IsNullOrWhiteSpace(secretKey))
+				{
+					return secretKey;
+				}
+
+				return GetRequiredString(SecretKeySetting);
+			}
+		}
 
 		/// <inheritdoc />
 		public string EndpointId => GetRequiredString(EndpointIdSetting);

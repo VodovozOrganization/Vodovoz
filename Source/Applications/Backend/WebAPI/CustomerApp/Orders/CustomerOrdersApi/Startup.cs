@@ -82,7 +82,7 @@ namespace CustomerOrdersApi
 				.AddVersion6()
 				.AddVersion7()
 				.AddVersion8()
-				.AddMindbox()
+				.AddMindbox(Configuration)
 				.AddVersioning()
 				.AddOsrm()
 				.AddSwaggerGen(opt =>
