@@ -295,54 +295,45 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 
 			// ActualSum у позиций заказа вычисляемое, поэтому выбираем исходные поля
 			// и повторяем расчёт суммы в памяти.
-			const string orderItemsSumQuery = @"
-				select
-					item.Order.Id,
+			var orderItemsSums = uow.Session.Query<OrderItem>()
+				.Where(item => orderIds.Contains(item.Order.Id))
+				.Select(item => new
+				{
+					OrderId = item.Order.Id,
 					item.Price,
 					item.Count,
 					item.ActualCount,
 					item.DiscountMoney,
 					item.BonusesWrittenOff
-				from OrderItem item
-				where item.Order.Id in (:orderIds)";
-
-			var orderItemsSums = uow.Session
-				.CreateQuery(orderItemsSumQuery)
-				.SetParameterList("orderIds", orderIds)
-				.List<object[]>()
-				.Select(row => new
+				})
+				.ToList()
+				.Select(item => new
 				{
-					OrderId = (int)row[0],
+					item.OrderId,
 					Sum = GetOrderItemActualSum(
-						(decimal)row[1],
-						(decimal)row[2],
-						(decimal?)row[3],
-						(decimal)row[4],
-						(int)row[5])
+						item.Price,
+						item.Count,
+						item.ActualCount,
+						item.DiscountMoney,
+						item.BonusesWrittenOff)
 				})
 				.GroupBy(item => item.OrderId)
 				.ToDictionary(group => group.Key, group => group.Sum(item => item.Sum));
 
-			const string orderDepositItemsSumQuery = @"
-				select
-					item.Order.Id,
+			var orderDepositItemsSums = uow.Session.Query<OrderDepositItem>()
+				.Where(item => orderIds.Contains(item.Order.Id))
+				.Select(item => new
+				{
+					OrderId = item.Order.Id,
 					item.Deposit,
 					item.Count,
 					item.ActualCount
-				from OrderDepositItem item
-				where item.Order.Id in (:orderIds)";
-
-			var orderDepositItemsSums = uow.Session
-				.CreateQuery(orderDepositItemsSumQuery)
-				.SetParameterList("orderIds", orderIds)
-				.List<object[]>()
-				.Select(row => new
+				})
+				.ToList()
+				.Select(item => new
 				{
-					OrderId = (int)row[0],
-					Sum = GetOrderDepositItemActualSum(
-						(decimal)row[1],
-						(int)row[2],
-						(int?)row[3])
+					item.OrderId,
+					Sum = GetOrderDepositItemActualSum(item.Deposit, item.Count, item.ActualCount)
 				})
 				.GroupBy(item => item.OrderId)
 				.ToDictionary(group => group.Key, group => group.Sum(item => item.Sum));
