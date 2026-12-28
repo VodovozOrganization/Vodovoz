@@ -80,10 +80,11 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.FastDelivery
 				Projections.Property(() => orderItemAlias.Count),
 				Projections.Property(() => orderItemAlias.ActualCount));
 
-			var sumProjection = Projections.SqlFunction(new SQLFunctionTemplate(NHibernateUtil.Decimal, "(?1 * ?2 - ?3)"),
+			var sumProjection = Projections.SqlFunction(new SQLFunctionTemplate(NHibernateUtil.Decimal, "(?1 * ?2 - ?3 - ?4)"),
 				NHibernateUtil.Decimal, Projections.Property(() => orderItemAlias.Price),
 				amountPrjection,
-				Projections.Property(() => orderItemAlias.DiscountMoney));
+				Projections.Property(() => orderItemAlias.DiscountMoney),
+				Projections.Property(() => orderItemAlias.BonusesWrittenOff));
 
 			return itemsQuery
 				.SelectList(list => list

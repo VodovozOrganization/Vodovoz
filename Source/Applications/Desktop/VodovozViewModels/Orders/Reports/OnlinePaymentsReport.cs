@@ -374,7 +374,9 @@ namespace Vodovoz.ViewModels.Orders.Reports
 			let orderTotalSum =
 				(decimal?)(from orderItem in unitOfWork.Session.Query<OrderItem>()
 						   where orderItem.Order.Id == order.Id
-						   select orderItem.ActualSum).Sum() ?? 0m
+						   select (orderItem.ActualCount ?? orderItem.Count) * orderItem.Price
+							   - orderItem.DiscountMoney
+							   - orderItem.BonusesWrittenOff).Sum() ?? 0m
 			select new OrderRow
 			{
 				OrderCreateDate = order.CreateDate,

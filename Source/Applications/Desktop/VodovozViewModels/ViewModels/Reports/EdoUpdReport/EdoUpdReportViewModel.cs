@@ -186,6 +186,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.EdoUpdReport
 					.Select(() => orderItemAlias.Price).WithAlias(() => resultAlias.Price)
 					.Select(() => orderItemAlias.Count).WithAlias(() => resultAlias.Count)
 					.Select(() => orderItemAlias.DiscountMoney).WithAlias(() => resultAlias.DiscountMoney)
+					.Select(() => orderItemAlias.BonusesWrittenOff).WithAlias(() => resultAlias.BonusesWrittenOff)
 					.Select(() => edoContainerAlias.EdoDocFlowStatus).WithAlias(() => resultAlias.EdoDocFlowStatus)
 					.SelectSubQuery(edoUpdLastStatusNewDocflowSubquery).WithAlias(() => resultAlias.NewEdoDocFlowStatus)
 					.Select(() => edoContainerAlias.ErrorDescription).WithAlias(() => resultAlias.EdoDocError)
@@ -307,4 +308,3 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.EdoUpdReport
 		}
 	}
 }
-

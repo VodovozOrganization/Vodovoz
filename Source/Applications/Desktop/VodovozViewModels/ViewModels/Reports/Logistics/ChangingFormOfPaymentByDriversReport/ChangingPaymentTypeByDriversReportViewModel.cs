@@ -205,7 +205,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.Logistics.ChangingPaymentTypeByD
 					from oi in unitOfWork.Session.Query<OrderItem>()
 					where
 						oi.Order.Id == o.Id
-					select (oi.ActualCount ?? oi.Count) * oi.Price - oi.DiscountMoney
+					select (oi.ActualCount ?? oi.Count) * oi.Price - oi.DiscountMoney - oi.BonusesWrittenOff
 				).Sum()
 
 				where
