@@ -11,9 +11,6 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 {
 	public class EmailBodyGenerator : IEmailBodyGenerator
 	{
-		private const string _contactEmail = "client.buh@vodovoz-spb.ru";
-		private const string _newContactEmail = "vodovoz-spb@yandex.ru";
-
 		private const string _paymentRedirectionParagraph =
 			"\n<p><strong>Оплату необходимо произвести в пользу ООО «Аква Лайн» согласно приложенному уведомлению "
 			+ "о перечислении денежных средств на расчетный счет ООО «Аква Лайн».</strong></p>";
@@ -110,8 +107,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 			IList<(Order Order, decimal Debt)> ordersWithDebt,
 			Dictionary<int, string> documentNumbersDict,
 			string unsubscribeUrl,
-			bool isPaymentRedirected = false,
-			bool useNewContactEmail = false)
+			bool isPaymentRedirected = false)
 		{
 			var ordersHtml = new StringBuilder();
 			decimal totalDebt = 0;
@@ -204,7 +200,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
                         <p>С уважением,<br />
                         Отдел сопровождения клиентов<br />
                         <span class='phone'>+7(812) 3170000 доб. 700</span><br />
-                        {(useNewContactEmail ? _newContactEmail : _contactEmail)}</p>
+                        vodovoz-spb@yandex.ru</p>
                     </div>
                 </div>
 

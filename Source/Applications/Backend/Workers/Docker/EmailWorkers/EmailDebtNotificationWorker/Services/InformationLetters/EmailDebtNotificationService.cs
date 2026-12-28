@@ -181,7 +181,6 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 
 			var author = _employeeRepository.GetEmployeeForCurrentUser(uow);
 
-			var isAquaLineActive = _debtPaymentRedirectionService.IsAquaLineActive();
 			var isPaymentRedirected = _debtPaymentRedirectionService.IsPaymentRedirected(organization.Id);
 
 			var orderWithoutShipmentForDebt = new OrderWithoutShipmentForDebt
@@ -212,8 +211,7 @@ namespace EmailDebtNotificationWorker.Services.InformationLetters
 				ordersWithDebts,
 				documentNumbersDict,
 				unsubscribeUrl,
-				isPaymentRedirected: isPaymentRedirected,
-				useNewContactEmail: isAquaLineActive);
+				isPaymentRedirected: isPaymentRedirected);
 
 			await uow.SaveAsync(storedEmail, cancellationToken: cancellationToken);
 

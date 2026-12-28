@@ -33,15 +33,13 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 		/// <param name="documentNumbersDict">Словарь с номерами документов</param>
 		/// <param name="unsubscribeUrl">Ссылка для отписки</param>
 		/// <param name="isPaymentRedirected">Добавлять ли просьбу оплатить задолженность в пользу другой организации</param>
-		/// <param name="useNewContactEmail">Указывать ли в подписи новую электронную почту</param>
 		/// <returns>Тело информационного письма с задолженностью</returns>
 		string GenerateDebtEmailBody(
 			Counterparty client,
 			IList<(Order Order, decimal Debt)> ordersWithDebt,
 			Dictionary<int, string> documentNumbersDict,
 			string unsubscribeUrl,
-			bool isPaymentRedirected = false,
-			bool useNewContactEmail = false);
+			bool isPaymentRedirected = false);
 
 		/// <summary>
 		/// Создает и возвращает тело письма о закрытии поставок
