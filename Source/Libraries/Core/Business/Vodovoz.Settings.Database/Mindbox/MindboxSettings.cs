@@ -11,7 +11,6 @@ namespace Vodovoz.Settings.Database.Mindbox
 	{
 		private const string IsEnabledSetting = "Mindbox.IsEnabled";
 		private const string BaseUrlSetting = "Mindbox.BaseUrl";
-		private const string SecretKeySetting = "Mindbox.SecretKey";
 		private const string EndpointIdSetting = "Mindbox.EndpointId";
 		private const string TestEndpointIdSetting = "Mindbox.TestEndpointId";
 		private const string ProdEndpointIdSetting = "Mindbox.ProdEndpointId";
@@ -136,12 +135,13 @@ namespace Vodovoz.Settings.Database.Mindbox
 			{
 				var secretKey = _mindboxOptions.Value?.SecretKey;
 
-				if(!string.IsNullOrWhiteSpace(secretKey))
+				if(string.IsNullOrWhiteSpace(secretKey))
 				{
-					return secretKey;
+					throw new SettingException(
+						"В конфигурации не задан секретный ключ Mindbox. Укажите значение Mindbox:SecretKey");
 				}
 
-				return GetRequiredString(SecretKeySetting);
+				return secretKey;
 			}
 		}
 

@@ -11,7 +11,7 @@ namespace Vodovoz.Settings.Database.Mindbox
 		public const string SectionName = "Mindbox";
 
 		/// <summary>
-		/// Секретный ключ для доступа к API Mindbox
+		/// Секретный ключ для доступа к API Mindbox. Обязательная настройка
 		/// </summary>
 		public string SecretKey { get; set; }
 	}
