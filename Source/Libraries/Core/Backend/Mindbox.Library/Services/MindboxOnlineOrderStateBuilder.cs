@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Mindbox.Library.Contracts;
 using Mindbox.Library.Mapping;
@@ -168,6 +169,7 @@ namespace Mindbox.Library.Services
 			var sourceOrder = GetSourceOrder(onlineOrder)
 				?? orders.OrderByDescending(order => order.Id).First();
 			var lines = new List<MindboxOnlineOrderStateLine>();
+			var promoSetLines = new Dictionary<string, PromoSetLineAccumulator>(StringComparer.Ordinal);
 			var lineNumber = 0;
 			var bonusesWrittenOff = 0;
 
@@ -178,15 +180,19 @@ namespace Mindbox.Library.Services
 				foreach(var item in order.OrderItems.OrderBy(item => item.Id))
 				{
 					AddOrderItemLines(
+						onlineOrder,
 						item,
 						orderStatus,
 						lines,
+						promoSetLines,
 						ref lineNumber,
 						ref bonusesWrittenOff);
 				}
 			}
 
-			var allCanceled = orders.All(order => order.OrderStatus == OrderStatus.Canceled);
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+			var allCanceled = orders.All(order => undeliveryStatuses.Contains(order.OrderStatus));
+			FinalizePromoSetLines(promoSetLines.Values);
 
 			return new MindboxOnlineOrderState
 			{
@@ -210,18 +216,23 @@ namespace Mindbox.Library.Services
 		{
 			var status = ResolveStatus(order);
 			var lines = new List<MindboxOnlineOrderStateLine>();
+			var promoSetLines = new Dictionary<string, PromoSetLineAccumulator>(StringComparer.Ordinal);
 			var lineNumber = 0;
 			var bonusesWrittenOff = 0;
 
 			foreach(var item in order.OrderItems.OrderBy(item => item.Id))
 			{
 				AddOrderItemLines(
+					onlineOrder,
 					item,
 					status,
 					lines,
+					promoSetLines,
 					ref lineNumber,
 					ref bonusesWrittenOff);
 			}
+
+			FinalizePromoSetLines(promoSetLines.Values);
 
 			return new MindboxOnlineOrderState
 			{
@@ -408,14 +419,50 @@ namespace Mindbox.Library.Services
 		}
 
 		private void AddOrderItemLines(
+			OnlineOrder onlineOrder,
 			OrderItem item,
 			MindboxOrderLineStatus status,
 			ICollection<MindboxOnlineOrderStateLine> lines,
+			IDictionary<string, PromoSetLineAccumulator> promoSetLines,
 			ref int lineNumber,
 			ref int bonusesWrittenOff)
 		{
 			if(IsDeliveryItem(item.Nomenclature?.Id))
 			{
+				return;
+			}
+
+			if(item.PromoSet != null
+				&& TryGetOnlineOrderPromoSet(onlineOrder, item, out var onlineOrderPromoSet)
+				&& onlineOrderPromoSet.PromoSet != null)
+			{
+				var itemBonuses = GetBonusesWrittenOff(item);
+				var lineId = onlineOrderPromoSet.Id.ToString();
+
+				if(!promoSetLines.TryGetValue(lineId, out var promoSetLineInfo))
+				{
+					lineNumber++;
+
+					var promoSetLine = new MindboxOnlineOrderStateLine
+					{
+						LineId = lineId,
+						LineNumber = lineNumber,
+						ProductId = MindboxItemIdBuilder.Build(onlineOrderPromoSet.PromoSet),
+						Quantity = onlineOrderPromoSet.Count,
+						BasePricePerItem = onlineOrderPromoSet.Price,
+						BonusesWrittenOff = 0,
+						Status = status
+					};
+
+					lines.Add(promoSetLine);
+					promoSetLineInfo = new PromoSetLineAccumulator(onlineOrderPromoSet, promoSetLine);
+					promoSetLines.Add(lineId, promoSetLineInfo);
+				}
+
+				promoSetLineInfo.Line.Status = status;
+				promoSetLineInfo.Line.BonusesWrittenOff += itemBonuses;
+				promoSetLineInfo.Items.Add(item);
+				bonusesWrittenOff += itemBonuses;
 				return;
 			}
 
@@ -452,7 +499,6 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
-			var totalBonuses = allocations.Sum(allocation => allocation.BonusesWrittenOff);
 			var totalQuantity = item.CurrentCount;
 			var basePricePerItem = totalQuantity == 0
 				? 0
@@ -467,10 +513,36 @@ namespace Mindbox.Library.Services
 					LineId = group.Key,
 					Quantity = group.Sum(allocation => allocation.Quantity),
 					BonusesWrittenOff = group.Sum(allocation => allocation.BonusesWrittenOff)
-				});
+				})
+				.ToList();
 
-			foreach(var allocationLine in allocationLines)
+			var allocatedQuantity = allocationLines.Sum(line => line.Quantity);
+			var remainingQuantity = totalQuantity;
+
+			for(var i = 0; i < allocationLines.Count; i++)
 			{
+				var allocationLine = allocationLines[i];
+				decimal quantity;
+
+				if(i == allocationLines.Count - 1)
+				{
+					quantity = remainingQuantity;
+				}
+				else if(allocatedQuantity > 0)
+				{
+					quantity = Math.Round(
+						allocationLine.Quantity * totalQuantity / allocatedQuantity,
+						5,
+						MidpointRounding.AwayFromZero);
+					quantity = Math.Min(quantity, remainingQuantity);
+				}
+				else
+				{
+					quantity = 0;
+				}
+
+				quantity = Math.Max(quantity, 0);
+				remainingQuantity -= quantity;
 				lineNumber++;
 
 				lines.Add(new MindboxOnlineOrderStateLine
@@ -478,7 +550,7 @@ namespace Mindbox.Library.Services
 					LineId = allocationLine.LineId,
 					LineNumber = lineNumber,
 					ProductId = product,
-					Quantity = allocationLine.Quantity,
+					Quantity = quantity,
 					BasePricePerItem = basePricePerItem,
 					BonusesWrittenOff = allocationLine.BonusesWrittenOff,
 					Status = status
@@ -486,6 +558,111 @@ namespace Mindbox.Library.Services
 
 				bonusesWrittenOff += allocationLine.BonusesWrittenOff;
 			}
+		}
+
+		private static void FinalizePromoSetLines(IEnumerable<PromoSetLineAccumulator> promoSetLines)
+		{
+			foreach(var promoSetLine in promoSetLines)
+			{
+				promoSetLine.Line.Quantity = CalculatePromoSetQuantity(
+					promoSetLine.OnlineOrderPromoSet,
+					promoSetLine.Items);
+			}
+		}
+
+		private static decimal CalculatePromoSetQuantity(
+			OnlineOrderPromoSet onlineOrderPromoSet,
+			IReadOnlyCollection<OrderItem> items)
+		{
+			var promoSetItems = onlineOrderPromoSet.PromoSet?.PromotionalSetItems?
+				.Where(item => item?.Nomenclature != null && item.Count > 0)
+				.ToList();
+
+			if(promoSetItems is null || promoSetItems.Count == 0)
+			{
+				return onlineOrderPromoSet.Count;
+			}
+
+			var deliveredByNomenclature = items
+				.Where(item => item?.Nomenclature != null)
+				.GroupBy(item => item.Nomenclature.Id)
+				.ToDictionary(
+					group => group.Key,
+					group => group.Sum(item => item.CurrentCount));
+
+			var expectedByNomenclature = promoSetItems
+				.GroupBy(item => item.Nomenclature.Id)
+				.ToDictionary(
+					group => group.Key,
+					group => group.Sum(item => (decimal)item.Count));
+
+			decimal? deliveredSets = null;
+
+			foreach(var expected in expectedByNomenclature)
+			{
+				deliveredByNomenclature.TryGetValue(expected.Key, out var delivered);
+				var sets = delivered / expected.Value;
+				deliveredSets = deliveredSets.HasValue
+					? Math.Min(deliveredSets.Value, sets)
+					: sets;
+			}
+
+			return deliveredSets.HasValue
+				? Math.Round(deliveredSets.Value, 5, MidpointRounding.AwayFromZero)
+				: onlineOrderPromoSet.Count;
+		}
+
+		private sealed class PromoSetLineAccumulator
+		{
+			public PromoSetLineAccumulator(
+				OnlineOrderPromoSet onlineOrderPromoSet,
+				MindboxOnlineOrderStateLine line)
+			{
+				OnlineOrderPromoSet = onlineOrderPromoSet;
+				Line = line;
+			}
+
+			public OnlineOrderPromoSet OnlineOrderPromoSet { get; }
+
+			public MindboxOnlineOrderStateLine Line { get; }
+
+			public List<OrderItem> Items { get; } = new List<OrderItem>();
+		}
+
+		private static bool TryGetOnlineOrderPromoSet(
+			OnlineOrder onlineOrder,
+			OrderItem item,
+			out OnlineOrderPromoSet onlineOrderPromoSet)
+		{
+			onlineOrderPromoSet = null;
+
+			var onlineOrderV2 = onlineOrder as OnlineOrderV2;
+
+			if(onlineOrderV2?.PromoSets is null || item.PromoSet is null)
+			{
+				return false;
+			}
+
+			var promoSets = onlineOrderV2.PromoSets
+				.Where(promoSet => promoSet?.PromoSet != null)
+				.ToList();
+
+			if(!string.IsNullOrWhiteSpace(item.MindboxLineId)
+				&& int.TryParse(item.MindboxLineId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lineId))
+			{
+				onlineOrderPromoSet = promoSets.FirstOrDefault(
+					promoSet => promoSet.Id == lineId && promoSet.PromoSet.Id == item.PromoSet.Id);
+
+				if(onlineOrderPromoSet != null)
+				{
+					return true;
+				}
+			}
+
+			onlineOrderPromoSet = promoSets.FirstOrDefault(
+				promoSet => promoSet.PromoSet.Id == item.PromoSet.Id);
+
+			return onlineOrderPromoSet != null;
 		}
 
 		private static string GetMindboxLineId(

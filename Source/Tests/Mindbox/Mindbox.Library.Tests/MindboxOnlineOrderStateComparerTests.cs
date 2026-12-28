@@ -22,6 +22,38 @@ namespace Mindbox.Library.Tests
 			Assert.False(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current));
 		}
 
+		[Fact]
+		public void HasCompositionChanges_IgnoresDecimalScale()
+		{
+			var snapshotLine = CreateLine();
+			snapshotLine.Quantity = 2.00000m;
+			snapshotLine.BasePricePerItem = 497.00m;
+
+			var currentLine = CreateLine();
+			currentLine.Quantity = 2m;
+			currentLine.BasePricePerItem = 497m;
+
+			var snapshot = CreateState(new List<MindboxOnlineOrderStateLine> { snapshotLine });
+			var current = CreateState(new List<MindboxOnlineOrderStateLine> { currentLine });
+
+			Assert.False(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current));
+		}
+
+		[Fact]
+		public void HasCompositionChanges_DetectsQuantityChange()
+		{
+			var snapshotLine = CreateLine();
+			snapshotLine.Quantity = 2.00000m;
+
+			var currentLine = CreateLine();
+			currentLine.Quantity = 1.00000m;
+
+			var snapshot = CreateState(new List<MindboxOnlineOrderStateLine> { snapshotLine });
+			var current = CreateState(new List<MindboxOnlineOrderStateLine> { currentLine });
+
+			Assert.True(MindboxOnlineOrderStateComparer.HasCompositionChanges(snapshot, current));
+		}
+
 		private static MindboxOnlineOrderState CreateState(
 			List<MindboxOnlineOrderStateLine> lines)
 		{

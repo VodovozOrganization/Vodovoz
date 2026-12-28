@@ -157,11 +157,27 @@ namespace Mindbox.Library.Services
 				"\u001f",
 				line.ProductId ?? string.Empty,
 				"\u001f",
-				line.Quantity.ToString(CultureInfo.InvariantCulture),
+				NormalizeDecimal(line.Quantity),
 				"\u001f",
-				line.BasePricePerItem.ToString(CultureInfo.InvariantCulture),
+				NormalizeDecimal(line.BasePricePerItem),
 				"\u001f",
 				line.BonusesWrittenOff.ToString(CultureInfo.InvariantCulture));
+		}
+
+		private static string NormalizeDecimal(decimal value)
+		{
+			var formatted = value.ToString(CultureInfo.InvariantCulture);
+
+			if(formatted.IndexOf('.') < 0)
+			{
+				return formatted;
+			}
+
+			var trimmed = formatted.TrimEnd('0');
+
+			return trimmed.EndsWith(".", StringComparison.Ordinal)
+				? trimmed.Substring(0, trimmed.Length - 1)
+				: trimmed;
 		}
 	}
 }

@@ -384,25 +384,38 @@ namespace Vodovoz.Core.Application.Orders.Services
 					}
 				}
 
-				ApplyPromoSetBonuses(order, existingOrderItems, onlineOrderPromoSet.BonusesWrittenOff);
+				ApplyPromoSetBonuses(
+					order,
+					existingOrderItems,
+					onlineOrderPromoSet.BonusesWrittenOff,
+					onlineOrderPromoSet.Id.ToString());
 			}
 		}
 
 		private static void ApplyPromoSetBonuses(
 			Order order,
 			IReadOnlyCollection<OrderItem> existingOrderItems,
-			int bonusesWrittenOff)
+			int bonusesWrittenOff,
+			string mindboxLineId)
 		{
-			if(bonusesWrittenOff <= 0)
-			{
-				return;
-			}
-
 			var addedOrderItems = order.OrderItems
 				.Where(orderItem => !existingOrderItems.Contains(orderItem))
 				.ToList();
 
 			if(addedOrderItems.Count == 0)
+			{
+				return;
+			}
+
+			if(!string.IsNullOrWhiteSpace(mindboxLineId))
+			{
+				foreach(var orderItem in addedOrderItems)
+				{
+					orderItem.MindboxLineId = mindboxLineId;
+				}
+			}
+
+			if(bonusesWrittenOff <= 0)
 			{
 				return;
 			}
