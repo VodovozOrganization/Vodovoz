@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -215,7 +215,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 		protected virtual void ValidateTotalSum()
 		{
 			var producedOrderSum = OnlineOrder.OnlineOrderSum;
-			var currentOrderSum = CalculatedOrderItemPrices.Sum(x => x.Sum);
+			var currentOrderSum = CalculatedOrderItemPrices.Sum(x => x.Sum) - OnlineOrder.BonusesWrittenOff;
 
 			if(!HasAnyOrderPositions)
 			{

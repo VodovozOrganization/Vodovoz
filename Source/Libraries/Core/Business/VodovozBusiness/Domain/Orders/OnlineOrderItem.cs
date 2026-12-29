@@ -1,4 +1,4 @@
-﻿using QS.DomainModel.Entity;
+using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using System;
@@ -41,6 +41,9 @@ namespace Vodovoz.Domain.Orders
 		private decimal _discountPercentFromDiscountReasons;
 		private decimal _discountMoneyFromDiscountReasons;
 		private bool _isDiscountInMoneyFromDiscountReasons;
+		private int _bonusesWrittenOff;
+		private decimal _currentSum;
+		private decimal? _priceWithoutBonuses;
 
 		protected OnlineOrderItem() { }
 
@@ -163,6 +166,30 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isDiscountInMoneyFromDiscountReasons, value);
 		}
 
+		[Display(Name = "Бонусы, списанные на позицию")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _bonusesWrittenOff;
+			set => SetField(ref _bonusesWrittenOff, value);
+		}
+
+		/// <summary>
+		/// Цена с учетом всех скидок ERP, но без списания бонусов
+		/// </summary>
+		[Display(Name = "Цена без списания бонусов")]
+		public virtual decimal? PriceWithoutBonuses
+		{
+			get => _priceWithoutBonuses;
+			set => SetField(ref _priceWithoutBonuses, value);
+		}
+
+		[Display(Name = "Сумма позиции после скидок")]
+		public virtual decimal CurrentSum
+		{
+			get => _currentSum;
+			set => SetField(ref _currentSum, value);
+		}
+
 		[Display(Name = "Количество из промонабора")]
 		public virtual decimal CountFromPromoSet { get; set; }
 		
@@ -250,7 +277,7 @@ namespace Vodovoz.Domain.Orders
 		/// </summary>
 		public virtual decimal GetDiscountFromDiscountReasons => IsDiscountInMoneyFromDiscountReasons ? DiscountMoneyFromDiscountReasons : DiscountPercentFromDiscountReasons;
 		public virtual decimal Sum => Math.Round(Price * Count - MoneyDiscount, 2);
-		public virtual decimal ActualSum => Sum;
+		public virtual decimal ActualSum => Math.Round(Sum - BonusesWrittenOff, 2);
 		public virtual decimal CurrentCount => Count;
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 
@@ -345,7 +372,8 @@ namespace Vodovoz.Domain.Orders
 			IEnumerable<DiscountReasonBase> discountReasons,
 			Nomenclature nomenclature,
 			OnlineOrder onlineOrder,
-			bool giftItem = false
+			bool giftItem = false,
+			decimal? priceWithoutBonuses = null
 		)
 		{
 			var onlineOrderItem = new OnlineOrderItem
@@ -356,7 +384,8 @@ namespace Vodovoz.Domain.Orders
 				Price = price,
 				Nomenclature = nomenclature,
 				OnlineOrder = onlineOrder,
-				GiftItem = giftItem
+				GiftItem = giftItem,
+				PriceWithoutBonuses = priceWithoutBonuses
 			};
 			
 			if(discountReasons != null)
@@ -371,7 +400,9 @@ namespace Vodovoz.Domain.Orders
 			}
 
 			var currentPrice = onlineOrderItem.CurrentRawPrice;
-			var discountMoney = currentPrice - currentSum;
+			var discountMoney = priceWithoutBonuses.HasValue
+				? currentPrice - priceWithoutBonuses.Value * count
+				: currentPrice - currentSum;
 			onlineOrderItem.IsDiscountInMoney = onlineOrderItem.DiscountReasons.Any(x => x.ValueType == DiscountUnits.money);
 
 			var discount = currentPrice == 0

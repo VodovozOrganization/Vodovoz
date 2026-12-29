@@ -1,22 +1,27 @@
 using CustomerNotifications.Application.Builders;
+using System;
 using CustomerNotifications.Contracts;
 using CustomerOrdersApi.HealthCheck;
 using CustomerOrdersApi.Services;
 using DriverApi.Notifications.Client;
 using MassTransit;
 using MessageTransport;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using System.IO;
+using System.Reflection;
 using Notifications.Infrastructure;
 using QS.HistoryLog;
 using QS.Project.Core;
 using QS.Services;
 using CustomerOrdersApi.Library;
 using CustomerOrdersApi.Library.Config;
+using Mindbox.Library;
 using Notifications.Core;
 using Osrm;
 using Vodovoz;
@@ -77,10 +82,31 @@ namespace CustomerOrdersApi
 				.AddVersion5()
 				.AddVersion6()
 				.AddVersion7()
+				.AddVersion8()
+				.AddMindbox(Configuration)
 				.AddVersioning()
 				.AddOsrm()
 				.AddSwaggerGen(opt =>
-					opt.CustomSchemaIds(type => type.FullName))
+				{
+					opt.CustomSchemaIds(type => type.FullName);
+
+					var xmlFiles = new[]
+					{
+						$"{Assembly.GetExecutingAssembly().GetName().Name}.xml",
+						"CustomerOrdersApi.Library.xml",
+						"Vodovoz.Core.Data.xml"
+					};
+
+					foreach(var xmlFile in xmlFiles)
+					{
+						var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+
+						if(File.Exists(xmlPath))
+						{
+							opt.IncludeXmlComments(xmlPath);
+						}
+					}
+				})
 
 				.AddScoped<IRouteListService, RouteListService>()
 				.AddScoped<IRouteListSpecialConditionsService, RouteListSpecialConditionsService>()
@@ -113,7 +139,10 @@ namespace CustomerOrdersApi
 			services.AddAuthentication("Basic")
 				.AddScheme<SignatureOptions, CustomAuthenticationHandler>(
 				"Basic",
-				conf => Configuration.GetSection(SignatureOptions.Path).Bind(conf));
+				conf => Configuration.GetSection(SignatureOptions.Path).Bind(conf))
+				.AddScheme<AuthenticationSchemeOptions, InternalApiAuthenticationHandler>(
+					InternalApiAuthenticationHandler.SchemeName,
+					_ => { });
 
 			services.ConfigureHealthCheckService<CustomerOrdersApiHealthCheck, ServiceInfoProvider>();
 		}

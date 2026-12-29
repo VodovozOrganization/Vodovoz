@@ -346,7 +346,8 @@ namespace Vodovoz.ViewModels.Orders
 						Entity.OldOrder.OnlineOrder?.Id, 
 						Entity.OldOrder.Id, 
 						Entity.NewOrder.Id,						
-						Entity.UndeliveryDetalization?.Name // Пока будут заполнять //Entity.UndeliveryDetalization?.CustomerNotificationText
+						Entity.UndeliveryDetalization?.Name, // Пока будут заполнять //Entity.UndeliveryDetalization?.CustomerNotificationText
+						rescheduledOrderDeliveryDate: Entity.NewOrder.DeliveryDate
 						);
 
 					_customerNotificationPublisher.TryPublish(UoW, customerOrderRescheduledEvent);

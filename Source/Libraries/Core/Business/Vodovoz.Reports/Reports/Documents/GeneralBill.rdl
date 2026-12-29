@@ -70,7 +70,7 @@
     CONCAT(employees.last_name, ' ', employees.name, ' ', employees.patronymic) AS author,
     dp.compiled_address_short AS delivery_address,
     (
-        select NUMBER_TO_STRING_DESCRIPTION(sum(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2)))
+        select NUMBER_TO_STRING_DESCRIPTION(sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))))
         from order_items oi
         where oi.order_id = o.id
     ) AS order_sum_string
@@ -197,9 +197,9 @@ SELECT
     order_items.price AS item_price,
     IFNULL(order_items.include_nds, 0) as include_nds,
     order_items.discount,
-    order_items.discount_money,
+    order_items.discount_money + IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)) AS discount_money,
     order_items.price * IFNULL(actual_count, count) AS sum,
-    order_items.price * IFNULL(actual_count, count) - order_items.discount_money AS total
+    GREATEST(0, ROUND(order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2)) AS total
 FROM
     order_items
         LEFT JOIN

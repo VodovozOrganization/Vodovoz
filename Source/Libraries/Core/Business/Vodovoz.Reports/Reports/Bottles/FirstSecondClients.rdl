@@ -801,7 +801,7 @@ SELECT
     o.delivery_point_id AS delivery_point_id,
     o.order_status as order_status,
 	(
-		SELECT ROUND(SUM(IFNULL(oi2.actual_count, oi2.count) * oi2.price - oi2.discount_money), 2)
+		SELECT ROUND(SUM(GREATEST(0, ROUND(IFNULL(oi2.actual_count, oi2.count) * oi2.price - oi2.discount_money - IFNULL(oi2.bonuses_written_off, 0) * SIGN(IFNULL(oi2.actual_count, oi2.count)), 2))), 2)
 		FROM order_items oi2
 		WHERE oi2.order_id = o.id
 	) AS order_total_sum,

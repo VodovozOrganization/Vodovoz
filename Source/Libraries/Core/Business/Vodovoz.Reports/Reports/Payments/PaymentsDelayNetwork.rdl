@@ -1014,7 +1014,7 @@
                orders.sum_to_receive,
                IFNULL(
                        (SELECT
-                            SUM(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money)
+                            SUM(GREATEST(0, ROUND(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)), 2)))
                         FROM
                             order_items
                         WHERE
@@ -1030,7 +1030,7 @@
                    orders.sum_to_receive,
                    IFNULL(
                            (SELECT
-                                SUM(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money)
+                                SUM(GREATEST(0, ROUND(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)), 2)))
                             FROM
                                 order_items
                             WHERE

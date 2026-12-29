@@ -25,7 +25,7 @@
                             ')' 
                     ) as document,
                     (
-                    	SELECT ROUND(IFNULL(SUM(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money), 0), 2)
+                    SELECT ROUND(IFNULL(SUM(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))), 0), 2)
                         FROM order_items oi
                         WHERE oi.order_id = o.id
                     ) as debt,
@@ -42,7 +42,7 @@
                         ) THEN 'NotPaid'
                         WHEN 
                         (
-                            SELECT ROUND(IFNULL(SUM(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money), 0), 2)
+                            SELECT ROUND(IFNULL(SUM(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))), 0), 2)
                             FROM order_items oi
                             WHERE oi.order_id = o.id
                         )
@@ -264,7 +264,7 @@ WHERE
                 SELECT # Не оплаченные и частично оплаченные заказы (до начала периода)
                     (
                         (
-                            SELECT round(sum(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money), 2)
+                            SELECT round(sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))), 2)
                             FROM order_items oi
                             WHERE oi.order_id = o.id
                         )

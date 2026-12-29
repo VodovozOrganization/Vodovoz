@@ -1,4 +1,4 @@
-﻿using NHibernate;
+using NHibernate;
 using NHibernate.Criterion;
 using NHibernate.Dialect.Function;
 using NHibernate.Transform;
@@ -254,9 +254,11 @@ namespace Vodovoz.JournalViewModels
 				query.Where(o => o.Author == FilterViewModel.Author);
 			}
 
-			if(FilterViewModel.OnlineOrderId != null)
+			if(FilterViewModel.OnlineOrderId.HasValue)
 			{
-				query.Where(() => orderAlias.OnlinePaymentNumber == FilterViewModel.OnlineOrderId);
+				query.Where(() =>
+					orderAlias.OnlineOrder.Id == FilterViewModel.OnlineOrderId.Value
+					|| orderAlias.OnlinePaymentNumber == FilterViewModel.OnlineOrderId.Value);
 			}
 
 			var startDate = FilterViewModel.StartDate;
@@ -350,12 +352,13 @@ namespace Vodovoz.JournalViewModels
 											.Select(
 												Projections.Sum(
 													Projections.SqlFunction(
-														new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(IFNULL(?1, ?2) * ?3 - ?4, 2)"),
+														new SQLFunctionTemplate(NHibernateUtil.Decimal, "GREATEST(0, ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5 * SIGN(IFNULL(?1, ?2)), 2))"),
 														NHibernateUtil.Decimal,
 														Projections.Property<OrderItem>(x => x.ActualCount),
 														Projections.Property<OrderItem>(x => x.Count),
 														Projections.Property<OrderItem>(x => x.Price),
-														Projections.Property<OrderItem>(x => x.DiscountMoney)
+														Projections.Property<OrderItem>(x => x.DiscountMoney),
+														Projections.Property<OrderItem>(x => x.BonusesWrittenOff)
 													)
 												)
 											);
@@ -408,7 +411,12 @@ namespace Vodovoz.JournalViewModels
 				   .Select(() => lastEditorAlias.Patronymic).WithAlias(() => resultAlias.LastEditorPatronymic)
 				   .Select(() => orderAlias.LastEditedTime).WithAlias(() => resultAlias.LastEditedTime)
 				   .Select(() => orderAlias.DriverCallId).WithAlias(() => resultAlias.DriverCallId)
-				   .Select(() => orderAlias.OnlinePaymentNumber).WithAlias(() => resultAlias.OnlineOrder)
+				   .Select(
+					   Projections.Conditional(
+						   Restrictions.IsNull(Projections.Property(() => orderAlias.OnlineOrder)),
+						   Projections.Property(() => orderAlias.OnlinePaymentNumber),
+						   Projections.Property(() => orderAlias.OnlineOrder.Id)))
+					   .WithAlias(() => resultAlias.OnlineOrder)
 				   .Select(() => counterpartyAlias.Name).WithAlias(() => resultAlias.Counterparty)
 				   .Select(() => counterpartyAlias.INN).WithAlias(() => resultAlias.Inn)
 				   .Select(() => districtAlias.DistrictName).WithAlias(() => resultAlias.DistrictName)

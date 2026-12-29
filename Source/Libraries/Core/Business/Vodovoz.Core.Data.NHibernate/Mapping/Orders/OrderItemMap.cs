@@ -34,6 +34,9 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Orders
 			Map(x => x.DiscountMoney)
 				.Column("discount_money");
 
+			Map(x => x.BonusesWrittenOff)
+				.Column("bonuses_written_off");
+
 			Map(x => x.OriginalDiscountMoney)
 				.Column("original_discount_money");
 

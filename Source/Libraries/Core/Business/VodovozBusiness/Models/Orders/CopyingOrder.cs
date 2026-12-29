@@ -416,6 +416,8 @@ namespace Vodovoz.Models.Orders
 			if(isCopiedFromUndelivery)
 			{
 				newOrderItem.CopiedFromUndelivery = orderItem;
+				newOrderItem.BonusesWrittenOff = orderItem.BonusesWrittenOff;
+				newOrderItem.MindboxLineId = orderItem.MindboxLineId;
 			}
 			if(withDiscounts)
 			{
@@ -423,6 +425,28 @@ namespace Vodovoz.Models.Orders
 			}
 
 			_resultOrder.AddOrderItem(_uow, _contractUpdater, _saleHandler, newOrderItem);
+
+			if(!isCopiedFromUndelivery)
+			{
+				return;
+			}
+
+			foreach(var allocation in orderItem.MindboxAllocations ?? Enumerable.Empty<OnlineOrderItemOrderItem>())
+			{
+				if(allocation == null)
+				{
+					continue;
+				}
+
+				newOrderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+				{
+					OnlineOrderItem = allocation.OnlineOrderItem,
+					OrderItem = newOrderItem,
+					MindboxLineId = allocation.MindboxLineId,
+					Quantity = allocation.Quantity,
+					BonusesWrittenOff = allocation.BonusesWrittenOff
+				});
+			}
 		}
 
 		private void CopyingDiscounts(OrderItem orderItemFrom, OrderItem orderItemTo, bool withStockBottleDiscount)

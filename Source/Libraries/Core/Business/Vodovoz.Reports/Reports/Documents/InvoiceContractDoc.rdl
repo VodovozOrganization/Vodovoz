@@ -317,7 +317,7 @@ WHERE
     order_items.price AS item_price,
     order_items.discount AS item_discount,
     order_items.price * IFNULL(actual_count, count) AS total_wo_disc,
-    order_items.price * IFNULL(actual_count, count) - order_items.discount_money AS total
+    GREATEST(0, ROUND(order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2)) AS total
 FROM
     order_items
         LEFT JOIN

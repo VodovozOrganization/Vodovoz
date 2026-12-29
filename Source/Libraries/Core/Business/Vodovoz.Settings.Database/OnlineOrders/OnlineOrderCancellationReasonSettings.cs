@@ -14,5 +14,8 @@ namespace Vodovoz.Settings.Database.OnlineOrders
 
 		public int GetDuplicateOnlineOrderCancellationReasonId =>
 			_settingsController.GetValue<int>("OnlineOrder.DuplicateCancellationReasonId");
+
+		public int GetAwaitingClientCancellationReasonId =>
+			_settingsController.GetValue<int>("OnlineOrder.AwaitingClientCancellationReasonId");
 	}
 }

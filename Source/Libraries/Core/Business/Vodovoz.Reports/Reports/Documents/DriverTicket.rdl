@@ -94,7 +94,7 @@
         select NUMBER_TO_STRING_DESCRIPTION(
             ifnull(
                 sum(
-                    Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2)
+                    GREATEST(0, Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(ifnull(oi.actual_count, oi.count)), 2))
                 ),
             0)
         )
@@ -373,7 +373,7 @@ WHERE
     measurement_units.digits AS digits,
     IFNULL(actual_count, count) AS count,
     order_items.price * (1 - order_items.discount/100) AS item_price,
-    order_items.price * IFNULL(actual_count, count) - order_items.discount_money AS total,
+    GREATEST(0, ROUND(order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2)) AS total,
     IFNULL(order_items.include_nds, 0) AS include_nds
 FROM order_items
          LEFT JOIN

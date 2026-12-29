@@ -305,13 +305,13 @@ namespace Vodovoz.ViewModels.Reports
             
             var orderSumSubquery = QueryOver.Of(() => orderItemAlias)
 	            .Where(() => orderAlias.Id == orderItemAlias.Order.Id)
-	            .Select(Projections.Sum(() => (orderItemAlias.Count * orderItemAlias.Price) - orderItemAlias.DiscountMoney)); 
+	            .Select(Projections.Sum(() => (orderItemAlias.Count * orderItemAlias.Price) - orderItemAlias.DiscountMoney - orderItemAlias.BonusesWrittenOff));
             
             var bottleSumSubquery = QueryOver.Of(() => orderItemAlias)
 	            .Where(() => orderAlias.Id == orderItemAlias.Order.Id)
 	            .JoinAlias(() => orderItemAlias.Nomenclature, () => nomenclatureAlias)
 	            .Where(() => nomenclatureAlias.Category == NomenclatureCategory.water && nomenclatureAlias.TareVolume == TareVolume.Vol19L)
-	            .Select(Projections.Sum(() => (orderItemAlias.Count * orderItemAlias.Price) - orderItemAlias.DiscountMoney));
+	            .Select(Projections.Sum(() => (orderItemAlias.Count * orderItemAlias.Price) - orderItemAlias.DiscountMoney - orderItemAlias.BonusesWrittenOff));
 
             var result = query
                 .SelectList(list => list

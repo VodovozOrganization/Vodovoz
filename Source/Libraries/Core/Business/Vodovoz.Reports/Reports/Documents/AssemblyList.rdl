@@ -21,7 +21,7 @@
     mu.digits AS digits,
     IFNULL(order_items.actual_count, order_items.count) AS items_count,
     nomenclature.storage_cell,
-    order_items.price - (order_items.discount_money / IFNULL(order_items.actual_count,order_items.count)) AS price,
+    order_items.price - ((order_items.discount_money + IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count,order_items.count))) / IFNULL(order_items.actual_count,order_items.count)) AS price,
     GET_TOTAL_SUM_FOR_ORDER_ITEM(order_items.id) AS total_item_price
 FROM order_items
     LEFT JOIN nomenclature ON nomenclature.id = order_items.nomenclature_id

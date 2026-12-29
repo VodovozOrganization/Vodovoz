@@ -23,6 +23,7 @@ using Vodovoz.Domain.Orders.Documents;
 using Vodovoz.Domain.Organizations;
 using Vodovoz.Domain.Payments;
 using Vodovoz.EntityRepositories.Counterparties;
+using Vodovoz.NHibernateProjections.Orders;
 using VodovozBusiness.Domain.Operations;
 using VodovozBusiness.EntityRepositories.Nodes;
 using System.Threading.Tasks;
@@ -436,7 +437,7 @@ namespace Vodovoz.Infrastructure.Persistance.Counterparties
 							data.Order.Id).Distinct().Count(),
 					clientsGroups.Sum(data =>
 							data.Item != null
-							? (data.Item.ActualCount ?? data.Item.Count) * data.Item.Price - data.Item.DiscountMoney
+							? data.Item.ActualSum
 							: 0),
 					calculationSettings);
 
@@ -601,16 +602,7 @@ namespace Vodovoz.Infrastructure.Persistance.Counterparties
 				.Where(() => orderAlias.OrderPaymentStatus != OrderPaymentStatus.Paid)
 				.Where(() => orderAlias.PaymentType == PaymentType.Cashless)
 				.Where(() => orderAlias.OrderStatus.IsIn(orderStatuses))
-				.Select(Projections.Sum(
-					Projections.SqlFunction(
-						new SQLFunctionTemplate(NHibernateUtil.Decimal, "(?1 * IFNULL(?2, ?3) - ?4)"),
-						NHibernateUtil.Decimal,
-						Projections.Property(() => orderItemAlias.Price),
-						Projections.Property(() => orderItemAlias.ActualCount),
-						Projections.Property(() => orderItemAlias.Count),
-						Projections.Property(() => orderItemAlias.DiscountMoney)
-					)
-				));
+				.Select(Projections.Sum(OrderProjections.GetOrderItemSumProjection()));
 
 			var partialPaidOrdersSumSubquery = QueryOver.Of(() => paymentItemAlias)
 				.JoinAlias(() => paymentItemAlias.CashlessMovementOperation, () => cashlessMovementOperationAlias)
@@ -670,16 +662,7 @@ namespace Vodovoz.Infrastructure.Persistance.Counterparties
 				.Where(() => orderAlias.OrderPaymentStatus != OrderPaymentStatus.Paid)
 				.Where(() => orderAlias.PaymentType == PaymentType.Cashless)
 				.Where(() => orderAlias.OrderStatus.IsIn(orderStatuses))
-				.Select(Projections.Sum(
-					Projections.SqlFunction(
-						new SQLFunctionTemplate(NHibernateUtil.Decimal, "(?1 * IFNULL(?2, ?3) - ?4)"),
-						NHibernateUtil.Decimal,
-						Projections.Property(() => orderItemAlias.Price),
-						Projections.Property(() => orderItemAlias.ActualCount),
-						Projections.Property(() => orderItemAlias.Count),
-						Projections.Property(() => orderItemAlias.DiscountMoney)
-					)
-				));
+				.Select(Projections.Sum(OrderProjections.GetOrderItemSumProjection()));
 
 			var partialPaidOrdersSumSubquery = QueryOver.Of(() => paymentItemAlias)
 				.JoinAlias(() => paymentItemAlias.CashlessMovementOperation, () => cashlessMovementOperationAlias)

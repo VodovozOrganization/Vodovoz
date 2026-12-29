@@ -26,6 +26,7 @@ using Vodovoz.EntityRepositories;
 using Vodovoz.Settings.Common;
 using Vodovoz.Settings.Contacts;
 using Vodovoz.Settings.Delivery;
+using Vodovoz.NHibernateProjections.Orders;
 using VodovozBusiness.Domain.Operations;
 using VodovozBusiness.EntityRepositories.Nodes;
 using Order = Vodovoz.Domain.Orders.Order;
@@ -479,14 +480,7 @@ namespace Vodovoz.Infrastructure.Persistance.Contacts
 
 			var orderItemsSumSubquery = QueryOver.Of(() => orderItemAlias)
 			   .Where(() => orderItemAlias.Order.Id == orderAlias.Id)
-			   .Select(Projections.SqlFunction(
-				   new SQLFunctionTemplate(NHibernateUtil.Decimal, "COALESCE(SUM(?1 * IFNULL(?2, ?3) - ?4), 0)"),
-				   NHibernateUtil.Decimal,
-				   Projections.Property(() => orderItemAlias.Price),
-				   Projections.Property(() => orderItemAlias.ActualCount),
-				   Projections.Property(() => orderItemAlias.Count),
-				   Projections.Property(() => orderItemAlias.DiscountMoney)
-			   ));
+			   .Select(OrderProjections.GetOrderSumProjection());
 
 			var dateAddExpression = Projections.SqlFunction(
 				new SQLFunctionTemplate(
@@ -586,14 +580,7 @@ namespace Vodovoz.Infrastructure.Persistance.Contacts
 
 			var orderItemsSumSubquery = QueryOver.Of(() => orderItemAlias)
 			   .Where(() => orderItemAlias.Order.Id == orderAlias.Id)
-			   .Select(Projections.SqlFunction(
-				   new SQLFunctionTemplate(NHibernateUtil.Decimal, "COALESCE(SUM(?1 * IFNULL(?2, ?3) - ?4), 0)"),
-				   NHibernateUtil.Decimal,
-				   Projections.Property(() => orderItemAlias.Price),
-				   Projections.Property(() => orderItemAlias.ActualCount),
-				   Projections.Property(() => orderItemAlias.Count),
-				   Projections.Property(() => orderItemAlias.DiscountMoney)
-			   ));
+			   .Select(OrderProjections.GetOrderSumProjection());
 
 			var orderPaymentsSumSubquery = QueryOver.Of(() => paymentItemAlias)
 			   .JoinAlias(() => paymentItemAlias.CashlessMovementOperation, () => cashlessMovementOperationAlias)

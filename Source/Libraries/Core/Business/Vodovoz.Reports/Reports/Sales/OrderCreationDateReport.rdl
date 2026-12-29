@@ -531,7 +531,7 @@
 	) AS author,
 	n.name AS name,
 	FORMAT(IFNULL(i.actual_count, i.count), mu.digits) AS count,
-	CAST(i.price * IFNULL(i.actual_count, i.count) - discount_money AS DECIMAL(11,2)) AS sum
+	CAST(GREATEST(0, i.price * IFNULL(i.actual_count, i.count) - discount_money - IFNULL(i.bonuses_written_off, 0) * SIGN(IFNULL(i.actual_count, i.count))) AS DECIMAL(11,2)) AS sum
 FROM order_items i
 LEFT JOIN orders o ON i.order_id = o.id
 LEFT JOIN nomenclature n ON i.nomenclature_id = n.id

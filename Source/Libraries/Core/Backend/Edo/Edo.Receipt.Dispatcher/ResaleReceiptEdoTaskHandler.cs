@@ -436,7 +436,7 @@ namespace Edo.Receipt.Dispatcher
 			{
 				var inventPosition = CreateInventPosition(unmarkedOrderItem);
 				inventPosition.Quantity = unmarkedOrderItem.Count;
-				inventPosition.DiscountSum = unmarkedOrderItem.DiscountMoney;
+				inventPosition.DiscountSum = unmarkedOrderItem.GetDiscountMoneyWithBonuses(unmarkedOrderItem.Count);
 
 				fiscalDocument.InventPositions.Add(inventPosition);
 			}
@@ -858,36 +858,19 @@ namespace Edo.Receipt.Dispatcher
 		{
 			// предоставляет каждую единицу товара отдельным элементом
 			// с рассчитанной пропорциональной скидкой
-			var expandedMarkedItems = markedOrderItems.SelectMany(orderItem =>
+			var expandedMarkedItems = new List<(OrderItemEntity OrderItem, decimal DiscountPerSingleItem)>();
+
+			foreach(var orderItem in markedOrderItems)
 			{
-				var multipliedItems = new List<(OrderItemEntity OrderItem, decimal DiscountPerSingleItem)>();
+				var discounts = orderItem.GetDiscountMoneyWithBonusesBySingleItems();
 
-				decimal wholeDiscount = 0;
-				//i == 1 чтобы пропуcтить последний элемент, у него расчет происходит из остатков
-				for(int i = 1; i < orderItem.Count; i++)
+				foreach(var discount in discounts)
 				{
-					var itemDiscount = 0m;
-					if(wholeDiscount < orderItem.DiscountMoney)
-					{
-						var partDiscount = Math.Round(orderItem.DiscountMoney / orderItem.Count, 1);
-						wholeDiscount += partDiscount;
-						itemDiscount = partDiscount;
-					}
-					multipliedItems.Add((orderItem, itemDiscount));
+					expandedMarkedItems.Add((orderItem, discount));
 				}
+			}
 
-				//добавление последнего элемента с остатками от целой скидки
-				var residueDiscount = orderItem.DiscountMoney - wholeDiscount;
-				if(residueDiscount < 0)
-				{
-					residueDiscount = 0;
-				}
-				multipliedItems.Add((orderItem, residueDiscount));
-
-				return multipliedItems;
-			});
-
-			return expandedMarkedItems.ToList();
+			return expandedMarkedItems;
 		}
 
 		/// <summary>

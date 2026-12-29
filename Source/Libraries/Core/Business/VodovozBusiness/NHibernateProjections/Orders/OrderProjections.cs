@@ -16,15 +16,7 @@ namespace Vodovoz.NHibernateProjections.Orders
 		/// <returns></returns>
 		public static IProjection GetOrderSumProjection()
 		{
-			OrderItem orderItemAlias = null;
-
-			return Projections.Sum(
-			Projections.SqlFunction(new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(?1 * IFNULL(?2, ?3) - ?4, 2)"),
-				NHibernateUtil.Decimal,
-					Projections.Property(() => orderItemAlias.Price),
-					Projections.Property(() => orderItemAlias.ActualCount),
-					Projections.Property(() => orderItemAlias.Count),
-					Projections.Property(() => orderItemAlias.DiscountMoney)));
+			return Projections.Sum(GetOrderItemSumProjection());
 		}
 
 		/// <summary>
@@ -38,12 +30,16 @@ namespace Vodovoz.NHibernateProjections.Orders
 		{
 			OrderItem orderItemAlias = null;
 
-			return Projections.SqlFunction(new SQLFunctionTemplate(NHibernateUtil.Decimal, "ROUND(?1 * IFNULL(?2, ?3) - ?4, 2)"),
+			return Projections.SqlFunction(
+				new SQLFunctionTemplate(
+					NHibernateUtil.Decimal,
+					"GREATEST(0, ROUND(IFNULL(?1, ?2) * ?3 - ?4 - ?5 * SIGN(IFNULL(?1, ?2)), 2))"),
 				NHibernateUtil.Decimal,
-					Projections.Property(() => orderItemAlias.Price),
 					Projections.Property(() => orderItemAlias.ActualCount),
 					Projections.Property(() => orderItemAlias.Count),
-					Projections.Property(() => orderItemAlias.DiscountMoney));
+					Projections.Property(() => orderItemAlias.Price),
+					Projections.Property(() => orderItemAlias.DiscountMoney),
+					Projections.Property(() => orderItemAlias.BonusesWrittenOff));
 		}
 
 		/// <summary>
