@@ -319,9 +319,11 @@ namespace CustomerAppsApi.Library.V2.Models
 					break;
 			}
 
-			if(externalCounterparty.Email?.Address != counterpartyDto.Email)
+			var trimmedEmail = counterpartyDto.Email?.Trim();
+
+			if(externalCounterparty.Email?.Address != trimmedEmail)
 			{
-				externalCounterparty.Email = CreateNewEmail(counterpartyDto.Email, counterparty);
+				externalCounterparty.Email = CreateNewEmail(trimmedEmail, counterparty);
 			}
 
 			if(!isDryRun)
@@ -356,7 +358,7 @@ namespace CustomerAppsApi.Library.V2.Models
 			var emailType = _emailRepository.GetEmailTypeForReceipts(_uow);
 			return new Email
 			{
-				Address = emailAddress,
+				Address = emailAddress?.Trim(),
 				Counterparty = counterparty,
 				EmailType = emailType
 			};
