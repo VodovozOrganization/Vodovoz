@@ -27,7 +27,7 @@ namespace BitrixApi.Library.Services
 		private const string _generalBillFileName = "Общий_счет";
 		private const string _letterOfClaimFileName = "Письмо_претензии";
 		private const string _orderWithoutShipmentForDebtFileName = "Счет_на_долг";
-		private const string _debtTransferNoticeFileName = "Уведомление_о_перечислении_денежных_средств";
+		private const string _debtTransferNoticeFileName = "Уведомление";
 
 		private readonly IReportInfoFactory _reportInfoFactory;
 
