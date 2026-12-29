@@ -39,6 +39,7 @@ namespace Mindbox.Library.Services
 				await _processor.SyncAsync(
 					context.Message.OnlineOrderId,
 					context.Message.TransactionId,
+					context.GetRetryAttempt(),
 					context.CancellationToken).ConfigureAwait(false);
 
 				_logger.LogInformation(

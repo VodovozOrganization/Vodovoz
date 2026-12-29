@@ -47,6 +47,18 @@ namespace Mindbox.Library.Services
 				.Where(order => order != null)
 				.ToList() ?? new List<Order>();
 
+			var activeOrders = MindboxOnlineOrderLinkedOrderPolicy.GetActiveOrders(linkedOrders);
+
+			if(activeOrders.Count > 1)
+			{
+				return BuildStateFromErpOrders(onlineOrder, activeOrders);
+			}
+
+			if(activeOrders.Count == 1)
+			{
+				return BuildStateFromErpOrder(onlineOrder, activeOrders[0]);
+			}
+
 			if(linkedOrders.Count > 1)
 			{
 				return BuildStateFromErpOrders(onlineOrder, linkedOrders);

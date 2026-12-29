@@ -248,12 +248,7 @@ namespace Mindbox.CounterpartySender
 			var syncTimeoutMinutes = settings.OnlineOrderSyncTimeoutMinutes > 0
 				? settings.OnlineOrderSyncTimeoutMinutes
 				: DefaultSyncTimeoutMinutes;
-			var maxRetryInterval = MindboxRetrySchedule
-				.GetMaxInterval(
-					settings.RetryScheduleMinutes,
-					settings.RetryIntervalMinutes,
-					settings.RetryMaxHours)
-				.TotalMinutes;
+			var maxRetryInterval = MindboxOnlineOrderSyncRetryPolicy.ShortRetryIntervals.Max().TotalMinutes;
 			var effectiveSyncTimeoutMinutes = Math.Max(
 				syncTimeoutMinutes,
 				(int)Math.Ceiling(maxRetryInterval) + 1);

@@ -189,7 +189,8 @@ namespace Mindbox.Library.Services
 					operation.Status,
 					response.Order.ProcessingStatus,
 					operation.ErrorId,
-					operation.DurationMs);
+					operation.DurationMs,
+					response.Order.Ids?.MindboxId);
 			}
 
 			var processingStatus = MindboxStatusParser.Parse<MindboxOrderProcessingStatus>(
@@ -246,7 +247,8 @@ namespace Mindbox.Library.Services
 					response.Status,
 					response.Order.ProcessingStatus,
 					operation.ErrorId,
-					operation.DurationMs);
+					operation.DurationMs,
+					response.Order.Ids?.MindboxId);
 			}
 
 			_logger.LogInformation(
@@ -272,6 +274,44 @@ namespace Mindbox.Library.Services
 				response.Order.ProcessingStatus,
 				operation.ErrorId,
 				operation.DurationMs);
+		}
+
+		/// <inheritdoc />
+		public async Task<MindboxOperationResult> CancelAsync(
+			int onlineOrderId,
+			Guid transactionId,
+			CancellationToken cancellationToken)
+		{
+			if(onlineOrderId <= 0)
+			{
+				throw new ArgumentOutOfRangeException(nameof(onlineOrderId));
+			}
+
+			var request = new MindboxOrderLinesStatusRequest
+			{
+				ExecutionDateTimeUtc = DateTime.UtcNow,
+				OrderLinesStatus = "Canceled",
+				Order = new MindboxOrderLinesStatusOrder
+				{
+					Ids = MindboxIdentifierBuilder.BuildOrderIds(_settings, onlineOrderId)
+				}
+			};
+
+			var operation = await _client
+				.UpdateOrderLinesStatusAsync(request, transactionId, cancellationToken)
+				.ConfigureAwait(false);
+
+			_logger.LogInformation(
+				"CancelAuthorizedLoyaltyOrder: onlineOrderId={OnlineOrderId}, transactionId={TransactionId}, httpCode={HttpCode}, status={Status}, outcome={Outcome}, errorId={ErrorId}, durationMs={DurationMs}",
+				onlineOrderId,
+				transactionId,
+				operation.HttpStatusCode,
+				operation.Status,
+				operation.Outcome,
+				operation.ErrorId,
+				operation.DurationMs);
+
+			return operation;
 		}
 
 		private async Task<MindboxLoyaltyOrderResult> ResolveTransactionAlreadyProcessedAsync(
@@ -370,7 +410,8 @@ namespace Mindbox.Library.Services
 					response.Status,
 					response.Order.ProcessingStatus,
 					orderInfoOperation.ErrorId,
-					orderInfoOperation.DurationMs);
+					orderInfoOperation.DurationMs,
+					response.Order.Ids?.MindboxId);
 			}
 
 			return MindboxLoyaltyOrderResult.Success(

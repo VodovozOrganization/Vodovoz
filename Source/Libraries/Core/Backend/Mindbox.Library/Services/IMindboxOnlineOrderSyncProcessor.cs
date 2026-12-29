@@ -14,8 +14,9 @@ namespace Mindbox.Library.Services
 		/// </summary>
 		/// <param name="onlineOrderId">Идентификатор онлайн-заказа ERP</param>
 		/// <param name="transactionId">Идентификатор транзакции для идемпотентности</param>
+		/// <param name="retryAttempt">Номер повтора обработки сообщения</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Задача синхронизации</returns>
-		Task SyncAsync(int onlineOrderId, Guid transactionId, CancellationToken cancellationToken);
+		Task SyncAsync(int onlineOrderId, Guid transactionId, int retryAttempt, CancellationToken cancellationToken);
 	}
 }

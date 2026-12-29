@@ -27,5 +27,17 @@ namespace Mindbox.Library.Services
 			int erpCounterpartyId,
 			Guid transactionId,
 			CancellationToken cancellationToken);
+
+		/// <summary>
+		/// Отменяет заказ с бонусами в Mindbox
+		/// </summary>
+		/// <param name="onlineOrderId">Идентификатор онлайн-заказа ERP</param>
+		/// <param name="transactionId">Идентификатор транзакции для идемпотентности</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Результат отмены заказа в Mindbox</returns>
+		Task<MindboxOperationResult> CancelAsync(
+			int onlineOrderId,
+			Guid transactionId,
+			CancellationToken cancellationToken);
 	}
 }

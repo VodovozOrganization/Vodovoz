@@ -47,7 +47,7 @@ namespace Mindbox.Library.Services
 		}
 
 		/// <inheritdoc />
-		public async Task SyncAsync(int onlineOrderId, Guid transactionId, CancellationToken cancellationToken)
+		public async Task SyncAsync(int onlineOrderId, Guid transactionId, int retryAttempt, CancellationToken cancellationToken)
 		{
 			// Сохранение результата после HTTP-запроса может столкнуться с параллельным
 			// изменением онлайн-заказа (registrar, ERP-статус и т.п.).
@@ -56,7 +56,7 @@ namespace Mindbox.Library.Services
 			{
 				try
 				{
-					await SyncCoreAsync(onlineOrderId, transactionId, cancellationToken).ConfigureAwait(false);
+					await SyncCoreAsync(onlineOrderId, transactionId, retryAttempt, cancellationToken).ConfigureAwait(false);
 					return;
 				}
 				catch(StaleObjectStateException) when(attempt == 0)
@@ -68,7 +68,7 @@ namespace Mindbox.Library.Services
 			}
 		}
 
-		private async Task SyncCoreAsync(int onlineOrderId, Guid transactionId, CancellationToken cancellationToken)
+		private async Task SyncCoreAsync(int onlineOrderId, Guid transactionId, int retryAttempt, CancellationToken cancellationToken)
 		{
 			using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Синхронизация онлайн-заказа с Mindbox"))
 			{
@@ -89,17 +89,17 @@ namespace Mindbox.Library.Services
 				var snapshot = DeserializeSnapshot(onlineOrder.MindboxSnapshot);
 
 				if(snapshot is null
-					&& onlineOrder.MindboxOrderId > 0
 					&& onlineOrder.MindboxTransactionId.HasValue)
 				{
-					// Заказ мог быть создан синхронно в registrar. Повторяем с тем же transactionId,
-					// чтобы Mindbox вернул TransactionAlreadyProcessed, а не создавал заказ заново.
+					// Создание заказа в Mindbox ещё не подтверждено снимком. Повторяем с тем же
+					// transactionId, чтобы Mindbox не создавал заказ заново.
 					transactionId = onlineOrder.MindboxTransactionId.Value;
 				}
 
 				var current = _stateBuilder.BuildState(onlineOrder);
 				var linkedOrders = onlineOrder.Orders?.ToList();
 				var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+				var hasActiveLinkedOrders = MindboxOnlineOrderLinkedOrderPolicy.GetActiveOrders(linkedOrders).Count > 0;
 				var canceledLinkedOrders = linkedOrders?
 					.Where(order => undeliveryStatuses.Contains(order.OrderStatus))
 					.ToList();
@@ -149,14 +149,14 @@ namespace Mindbox.Library.Services
 					// Заказ уже был создан в Mindbox, но снимок не сохранился из-за ошибки.
 					// Отменяем его по текущему состоянию, используя MindboxOrderId заказа.
 					await SendStatusAsync(
-						unitOfWork, onlineOrder, null, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
+						unitOfWork, onlineOrder, null, current, transactionId, retryAttempt, MindboxOrderLineStatus.Canceled, true, cancellationToken)
 						.ConfigureAwait(false);
 					return;
 				}
 
 				if(snapshot is null)
 				{
-					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, retryAttempt, cancellationToken)
 						.ConfigureAwait(false);
 					return;
 				}
@@ -164,7 +164,7 @@ namespace Mindbox.Library.Services
 				if(isCanceled)
 				{
 					await SendStatusAsync(
-						unitOfWork, onlineOrder, snapshot, current, transactionId, MindboxOrderLineStatus.Canceled, true, cancellationToken)
+						unitOfWork, onlineOrder, snapshot, current, transactionId, retryAttempt, MindboxOrderLineStatus.Canceled, true, cancellationToken)
 						.ConfigureAwait(false);
 					return;
 				}
@@ -174,6 +174,7 @@ namespace Mindbox.Library.Services
 					.ToList();
 
 				if(snapshot != null
+					&& !hasActiveLinkedOrders
 					&& returnedOrders != null
 					&& returnedOrders.Count > 0
 					&& snapshot.Lines != null
@@ -185,6 +186,7 @@ namespace Mindbox.Library.Services
 						snapshot,
 						current,
 						transactionId,
+						retryAttempt,
 						MindboxOrderLineStatus.Returned,
 						false,
 						cancellationToken,
@@ -199,13 +201,14 @@ namespace Mindbox.Library.Services
 					.ToList();
 
 				if(snapshot != null
+					&& !hasActiveLinkedOrders
 					&& nonCanceledUndeliveryOrders != null
 					&& nonCanceledUndeliveryOrders.Count > 0
 					&& (snapshot.Lines == null
 						|| !snapshot.Lines.Any(line => line.Status == MindboxOrderLineStatus.OrderCompleted)))
 				{
 					// Недовоз до доставки: сначала фактическое количество (117), затем OrderCompleted (118).
-					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, retryAttempt, cancellationToken)
 						.ConfigureAwait(false);
 
 					if(onlineOrder.MindboxStatus == MindboxCounterpartyOutboxStatus.Sent)
@@ -218,6 +221,7 @@ namespace Mindbox.Library.Services
 							updatedSnapshot,
 							current,
 							transactionId,
+							retryAttempt,
 							MindboxOrderLineStatus.OrderCompleted,
 							true,
 							cancellationToken)
@@ -251,7 +255,7 @@ namespace Mindbox.Library.Services
 						return;
 					}
 
-					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, cancellationToken)
+					await SendCreateAsync(unitOfWork, onlineOrder, current, transactionId, retryAttempt, cancellationToken)
 						.ConfigureAwait(false);
 					return;
 				}
@@ -283,6 +287,7 @@ namespace Mindbox.Library.Services
 							snapshot,
 							current,
 							transactionId,
+							retryAttempt,
 							current.Status,
 							true,
 							cancellationToken)
@@ -296,6 +301,7 @@ namespace Mindbox.Library.Services
 							snapshot,
 							current,
 							transactionId,
+							retryAttempt,
 							null,
 							false,
 							cancellationToken,
@@ -320,6 +326,7 @@ namespace Mindbox.Library.Services
 			OnlineOrder onlineOrder,
 			MindboxOnlineOrderState state,
 			Guid transactionId,
+			int retryAttempt,
 			CancellationToken cancellationToken)
 		{
 			var counterpartyId = onlineOrder.CounterpartyId ?? onlineOrder.Counterparty?.Id ?? 0;
@@ -359,15 +366,16 @@ namespace Mindbox.Library.Services
 
 				if(IsTransient(result))
 				{
-					await MarkTransientAsync(
+					await HandleTransientAsync(
 						unitOfWork,
 						onlineOrder,
 						result.HttpStatusCode,
 						result.Status,
 						error,
+						retryAttempt,
 						cancellationToken,
 						result.ErrorId);
-					throw new MindboxTransientException(error);
+					return;
 				}
 
 				if(result.HttpStatusCode == 400)
@@ -423,6 +431,7 @@ namespace Mindbox.Library.Services
 			MindboxOnlineOrderState snapshot,
 			MindboxOnlineOrderState current,
 			Guid transactionId,
+			int retryAttempt,
 			MindboxOrderLineStatus? newStatus,
 			bool updateAll,
 			CancellationToken cancellationToken,
@@ -561,15 +570,16 @@ namespace Mindbox.Library.Services
 
 			if(IsTransient(result))
 			{
-				await MarkTransientAsync(
+				await HandleTransientAsync(
 					unitOfWork,
 					onlineOrder,
 					result.HttpStatusCode,
 					result.Status,
 					error,
+					retryAttempt,
 					cancellationToken,
 					result.ErrorId);
-				throw new MindboxTransientException(error);
+				return;
 			}
 
 			await MarkErrorAsync(unitOfWork, onlineOrder, result.HttpStatusCode, result.Status, error, cancellationToken);
@@ -776,6 +786,43 @@ namespace Mindbox.Library.Services
 			return httpStatusCode == 0 || httpStatusCode == 429 || httpStatusCode >= 500;
 		}
 
+		private async Task HandleTransientAsync(
+			IUnitOfWork unitOfWork,
+			OnlineOrder onlineOrder,
+			int httpStatusCode,
+			string status,
+			string error,
+			int retryAttempt,
+			CancellationToken cancellationToken,
+			string errorId = null)
+		{
+			if(retryAttempt >= MindboxOnlineOrderSyncRetryPolicy.MaxShortRetries)
+			{
+				await MarkErrorAsync(
+					unitOfWork,
+					onlineOrder,
+					httpStatusCode,
+					status,
+					error,
+					cancellationToken,
+					errorId)
+					.ConfigureAwait(false);
+				return;
+			}
+
+			await MarkTransientAsync(
+				unitOfWork,
+				onlineOrder,
+				httpStatusCode,
+				status,
+				error,
+				cancellationToken,
+				errorId)
+				.ConfigureAwait(false);
+
+			throw new MindboxTransientException(error);
+		}
+
 		private async Task MarkTransientAsync(
 			IUnitOfWork unitOfWork, OnlineOrder onlineOrder, int httpStatusCode, string status,
 			string error, CancellationToken cancellationToken, string errorId = null)
@@ -815,12 +862,12 @@ namespace Mindbox.Library.Services
 
 		private async Task MarkErrorAsync(
 			IUnitOfWork unitOfWork, OnlineOrder onlineOrder, int httpStatusCode, string status,
-			string error, CancellationToken cancellationToken)
+			string error, CancellationToken cancellationToken, string errorId = null)
 		{
 			var now = DateTime.UtcNow;
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
 			onlineOrder.MindboxSyncRequestedAt = null;
-			ApplyAttempt(onlineOrder, now, httpStatusCode, status, error, null);
+			ApplyAttempt(onlineOrder, now, httpStatusCode, status, error, errorId);
 			Save(unitOfWork, onlineOrder);
 			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 			_logger.LogError("Ошибка синхронизации Mindbox: onlineOrderId={OnlineOrderId}, error={Error}", onlineOrder.Id, error);

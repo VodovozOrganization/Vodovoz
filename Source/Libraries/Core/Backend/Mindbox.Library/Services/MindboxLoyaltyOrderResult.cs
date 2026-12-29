@@ -80,11 +80,13 @@ namespace Mindbox.Library.Services
 			string status = null,
 			string processingStatus = null,
 			string errorId = null,
-			long durationMs = 0)
+			long durationMs = 0,
+			long? mindboxOrderId = null)
 		{
 			return new MindboxLoyaltyOrderResult
 			{
 				Outcome = outcome,
+				MindboxOrderId = mindboxOrderId,
 				ErrorMessage = errorMessage,
 				HttpStatusCode = httpStatusCode,
 				Status = status,

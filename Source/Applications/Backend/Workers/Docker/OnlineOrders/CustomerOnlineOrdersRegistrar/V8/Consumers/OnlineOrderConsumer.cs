@@ -7,6 +7,7 @@ using Mindbox.Library.Contracts;
 using Mindbox.Library.Mapping;
 using Mindbox.Library.Services;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Domain.Clients.Mindbox;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Goods;
 using Vodovoz.Domain.Orders;
@@ -83,6 +84,30 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 		protected virtual async Task<(int OnlineOrderId, int Code)> TryRegisterOnlineOrderAsync(ICreatingOnlineOrder message, CancellationToken cancellationToken)
 		{
 			using var uow = _unitOfWorkFactory.CreateWithoutRoot($"Создание онлайн заказа из ИПЗ {message.Source.GetEnumTitle()}");
+
+			var existingOnlineOrder = _onlineOrderRepository.GetOnlineOrderByExternalId(uow, message.ExternalOrderId);
+
+			if(existingOnlineOrder != null)
+			{
+				if(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(
+					existingOnlineOrder,
+					message.BonusesToWriteOff ?? 0))
+				{
+					Logger.LogInformation(
+						"Повтор регистрации онлайн-заказа {ExternalOrderId}: возобновляем обработку заказа {OnlineOrderId}",
+						message.ExternalOrderId,
+						existingOnlineOrder.Id);
+
+					return await ResumeBonusRegistrationAsync(uow, existingOnlineOrder, message, cancellationToken);
+				}
+
+				Logger.LogInformation(
+					"Пришел дубль уже зарегистрированного заказа {ExternalOrderId}, пропускаем",
+					message.ExternalOrderId);
+
+				return (0, 409);
+			}
+
 			// Необходимо сделать асинхронным
 			var onlineOrder = _onlineOrderFactory.CreateOnlineOrder(
 				uow,
@@ -101,20 +126,13 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				return (0, 400);
 			}
 
-			if(requestedBonuses > 0)
-			{
-				onlineOrder.MindboxTransactionId = Guid.NewGuid();
-			}
-
-			var validationResult = _onlineOrderValidatorCreator
-				.Create(onlineOrder)
-				.Validate(uow);
-			
 			var externalOrderId = message.ExternalOrderId;
 			var needSpecialProcessingDuplicate = NeedSpecialProcessingDuplicate(uow, onlineOrder);
 
 			if(needSpecialProcessingDuplicate != null)
 			{
+				MindboxOnlineOrderRegistrationPolicy.ResetBonuses(onlineOrder);
+
 				if(needSpecialProcessingDuplicate == OnlineOrderDuplicateProcess.NeedCancel)
 				{
 					Logger.LogInformation("Пришел возможный дубль {ExternalOrderId} отменяем", externalOrderId);
@@ -127,6 +145,17 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				{
 					Logger.LogInformation("Пришел возможный дубль {ExternalOrderId} отправляем на ручное", externalOrderId);
 				}
+			}
+
+			if(needSpecialProcessingDuplicate is null && requestedBonuses > 0)
+			{
+				if(!CanApplyBonuses(uow, message))
+				{
+					LastErrorCode = "BonusesChanged";
+					return (0, 409);
+				}
+
+				onlineOrder.MindboxTransactionId = Guid.NewGuid();
 			}
 
 			try
@@ -152,12 +181,6 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 
 			if(requestedBonuses > 0)
 			{
-				if(!CanApplyBonuses(uow, message))
-				{
-					LastErrorCode = "BonusesChanged";
-					return (0, 409);
-				}
-
 				var mindboxResult = await CreateMindboxOrderAsync(uow, onlineOrder, message, cancellationToken);
 
 				if(!mindboxResult.IsSuccess)
@@ -176,34 +199,10 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 						return (onlineOrder.Id, 200);
 					}
 
-					try
-					{
-						uow.Session.Delete(onlineOrder);
-						await uow.CommitAsync(cancellationToken);
-					}
-					catch(Exception e)
-					{
-						Logger.LogError(e, "Не удалось удалить онлайн заказ {OnlineOrderId} после ошибки Mindbox", onlineOrder.Id);
-					}
-
-					LastErrorCode = mindboxResult.Outcome == MindboxLoyaltyOrderOutcome.BonusesChanged
-						? "BonusesChanged"
-						: "BonusServiceUnavailable";
-
-					LastBonusesWrittenOff = 0;
-					LastBonusesToEarn = null;
-
-					return (0, mindboxResult.Outcome == MindboxLoyaltyOrderOutcome.BonusesChanged ? 409 : 503);
+					return await HandleMindboxFailureAsync(uow, onlineOrder, mindboxResult, cancellationToken);
 				}
 
-				onlineOrder.MindboxOrderId = mindboxResult.MindboxOrderId;
-				onlineOrder.BonusesWrittenOff = mindboxResult.BonusesWrittenOff;
-				onlineOrder.BonusesToEarn = mindboxResult.BonusesToEarn;
-				onlineOrder.MindboxStatus = Vodovoz.Core.Domain.Clients.Mindbox.MindboxCounterpartyOutboxStatus.Sent;
-				onlineOrder.MindboxLastAttemptAt = DateTime.UtcNow;
-				onlineOrder.MindboxLastHttpStatusCode = mindboxResult.HttpStatusCode;
-				onlineOrder.MindboxLastStatus = mindboxResult.Status;
-				onlineOrder.MindboxLastErrorId = mindboxResult.ErrorId;
+				ApplyMindboxSuccess(onlineOrder, mindboxResult);
 
 				LastBonusesWrittenOff = mindboxResult.BonusesWrittenOff;
 				LastBonusesToEarn = mindboxResult.BonusesToEarn;
@@ -225,6 +224,73 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					"Онлайн-заказ {OnlineOrderId} без списания бонусов поставлен в очередь Mindbox",
 					onlineOrder.Id);
 			}
+
+			return await FinishRegistrationAsync(uow, onlineOrder, message, cancellationToken);
+		}
+
+		private async Task<(int OnlineOrderId, int Code)> ResumeBonusRegistrationAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			ICreatingOnlineOrder message,
+			CancellationToken cancellationToken)
+		{
+			if(onlineOrder.MindboxStatus != MindboxCounterpartyOutboxStatus.Sent)
+			{
+				if(!onlineOrder.MindboxTransactionId.HasValue)
+				{
+					onlineOrder.MindboxTransactionId = Guid.NewGuid();
+					await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+					await uow.CommitAsync(cancellationToken);
+				}
+
+				var mindboxResult = await CreateMindboxOrderAsync(uow, onlineOrder, message, cancellationToken);
+
+				if(!mindboxResult.IsSuccess)
+				{
+					if(HasCreatedErpOrder(uow, onlineOrder))
+					{
+						Logger.LogWarning(
+							"Ошибка Mindbox {Outcome} после создания ERP-заказа по онлайн-заказу {OnlineOrderId}. Возвращаем онлайн-заказ без ошибки",
+							mindboxResult.Outcome,
+							onlineOrder.Id);
+
+						LastErrorCode = null;
+						LastBonusesWrittenOff = onlineOrder.BonusesWrittenOff;
+						LastBonusesToEarn = onlineOrder.BonusesToEarn;
+
+						return (onlineOrder.Id, 200);
+					}
+
+					return await HandleMindboxFailureAsync(uow, onlineOrder, mindboxResult, cancellationToken);
+				}
+
+				ApplyMindboxSuccess(onlineOrder, mindboxResult);
+
+				LastBonusesWrittenOff = mindboxResult.BonusesWrittenOff;
+				LastBonusesToEarn = mindboxResult.BonusesToEarn;
+
+				await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+				await uow.CommitAsync(cancellationToken);
+			}
+			else
+			{
+				LastBonusesWrittenOff = onlineOrder.BonusesWrittenOff;
+				LastBonusesToEarn = onlineOrder.BonusesToEarn;
+			}
+
+			return await FinishRegistrationAsync(uow, onlineOrder, message, cancellationToken);
+		}
+
+		private async Task<(int OnlineOrderId, int Code)> FinishRegistrationAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			ICreatingOnlineOrder message,
+			CancellationToken cancellationToken)
+		{
+			var externalOrderId = message.ExternalOrderId;
+			var validationResult = _onlineOrderValidatorCreator
+				.Create(onlineOrder)
+				.Validate(uow);
 
 			if(validationResult.IsFailure)
 			{
@@ -287,6 +353,137 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			return (onlineOrder.Id, 200);
 		}
 
+		private async Task<(int OnlineOrderId, int Code)> HandleMindboxFailureAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			MindboxLoyaltyOrderResult mindboxResult,
+			CancellationToken cancellationToken)
+		{
+			if(mindboxResult.Outcome == MindboxLoyaltyOrderOutcome.BonusesChanged)
+			{
+				var mindboxOrderMayExist = onlineOrder.MindboxOrderId > 0
+					|| mindboxResult.MindboxOrderId > 0
+					|| !string.IsNullOrWhiteSpace(mindboxResult.ProcessingStatus);
+
+				if(mindboxOrderMayExist)
+				{
+					var cancelResult = await _mindboxLoyaltyOrderService.CancelAsync(
+						onlineOrder.Id,
+						Guid.NewGuid(),
+						cancellationToken);
+
+					if(!MindboxOnlineOrderRegistrationPolicy.IsCancellationConfirmed(cancelResult))
+					{
+						onlineOrder.MindboxOrderId = mindboxResult.MindboxOrderId ?? onlineOrder.MindboxOrderId;
+						onlineOrder.OnlineOrderStatus = OnlineOrderStatus.Canceled;
+						onlineOrder.MindboxTransactionId = Guid.NewGuid();
+						await MarkMindboxErrorAsync(uow, onlineOrder, mindboxResult, cancellationToken);
+
+						LastErrorCode = "BonusesChanged";
+						LastBonusesWrittenOff = 0;
+						LastBonusesToEarn = null;
+
+						return (0, 409);
+					}
+				}
+
+				await DeleteOnlineOrderAsync(uow, onlineOrder, cancellationToken);
+
+				LastErrorCode = "BonusesChanged";
+				LastBonusesWrittenOff = 0;
+				LastBonusesToEarn = null;
+
+				return (0, 409);
+			}
+
+			await MarkMindboxErrorAsync(uow, onlineOrder, mindboxResult, cancellationToken);
+
+			LastErrorCode = "BonusServiceUnavailable";
+			LastBonusesWrittenOff = 0;
+			LastBonusesToEarn = null;
+
+			return (0, 503);
+		}
+
+		private async Task MarkMindboxErrorAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			MindboxLoyaltyOrderResult mindboxResult,
+			CancellationToken cancellationToken)
+		{
+			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
+			onlineOrder.MindboxSyncRequestedAt = null;
+			onlineOrder.MindboxLastAttemptAt = DateTime.UtcNow;
+			onlineOrder.MindboxAttempts += 1;
+			onlineOrder.MindboxLastHttpStatusCode = mindboxResult.HttpStatusCode;
+			onlineOrder.MindboxLastStatus = mindboxResult.Status;
+			onlineOrder.MindboxLastErrorId = mindboxResult.ErrorId;
+			onlineOrder.MindboxLastError = BuildMindboxError(mindboxResult);
+
+			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+			await uow.CommitAsync(cancellationToken);
+		}
+
+		private async Task DeleteOnlineOrderAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			CancellationToken cancellationToken)
+		{
+			try
+			{
+				uow.Session.Delete(onlineOrder);
+				await uow.CommitAsync(cancellationToken);
+			}
+			catch(Exception e)
+			{
+				Logger.LogError(e, "Не удалось удалить онлайн заказ {OnlineOrderId} после ошибки Mindbox", onlineOrder.Id);
+			}
+		}
+
+		private static void ApplyMindboxSuccess(OnlineOrder onlineOrder, MindboxLoyaltyOrderResult mindboxResult)
+		{
+			onlineOrder.MindboxOrderId = mindboxResult.MindboxOrderId;
+			onlineOrder.BonusesWrittenOff = mindboxResult.BonusesWrittenOff;
+			onlineOrder.BonusesToEarn = mindboxResult.BonusesToEarn;
+			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+			onlineOrder.MindboxSyncRequestedAt = null;
+			onlineOrder.MindboxLastAttemptAt = DateTime.UtcNow;
+			onlineOrder.MindboxLastHttpStatusCode = mindboxResult.HttpStatusCode;
+			onlineOrder.MindboxLastStatus = mindboxResult.Status;
+			onlineOrder.MindboxLastErrorId = mindboxResult.ErrorId;
+			onlineOrder.MindboxLastError = null;
+			onlineOrder.MindboxAttempts = 0;
+		}
+
+		private static string BuildMindboxError(MindboxLoyaltyOrderResult mindboxResult)
+		{
+			var parts = new List<string>();
+
+			if(mindboxResult.HttpStatusCode != 0)
+			{
+				parts.Add($"httpCode={mindboxResult.HttpStatusCode}");
+			}
+
+			if(!string.IsNullOrWhiteSpace(mindboxResult.Status))
+			{
+				parts.Add($"status={mindboxResult.Status}");
+			}
+
+			if(!string.IsNullOrWhiteSpace(mindboxResult.ErrorMessage))
+			{
+				parts.Add(mindboxResult.ErrorMessage);
+			}
+
+			if(!string.IsNullOrWhiteSpace(mindboxResult.ErrorId))
+			{
+				parts.Add($"errorId={mindboxResult.ErrorId}");
+			}
+
+			var error = string.Join("; ", parts);
+
+			return error.Length <= 2000 ? error : error.Substring(0, 2000);
+		}
+
 		private static bool HasCreatedErpOrder(IUnitOfWork uow, OnlineOrder onlineOrder)
 		{
 			if(onlineOrder.Orders?.Any() == true)
@@ -304,6 +501,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			ICreatingOnlineOrder message,
 			CancellationToken cancellationToken)
 		{
+			var counterpartyId = onlineOrder.CounterpartyId ?? message.ErpCounterpartyId ?? 0;
 			var lines = new List<MindboxLoyaltyOrderLine>();
 			var lineNumber = 0;
 			var lineStatus = onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
@@ -410,7 +608,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				{
 					Ids = MindboxIdentifierBuilder.BuildCustomerIds(
 						_mindboxSettings,
-						message.ErpCounterpartyId.Value)
+						counterpartyId)
 				},
 				Order = new MindboxLoyaltyOrder
 				{
@@ -421,7 +619,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 					{
 						new()
 						{
-							Amount = message.BonusesToWriteOff ?? 0,
+							Amount = onlineOrder.BonusesWrittenOff,
 							BalanceType = new MindboxAuthorizedCartBalanceType
 							{
 								Ids = balanceTypeIds
@@ -436,7 +634,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				request,
 				onlineOrder.Id,
 				onlineOrder.ExternalOrderId,
-				message.ErpCounterpartyId.Value,
+				counterpartyId,
 				onlineOrder.MindboxTransactionId.Value,
 				cancellationToken);
 		}

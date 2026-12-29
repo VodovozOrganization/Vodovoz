@@ -327,6 +327,72 @@ namespace Vodovoz.Domain.Orders
 
 		#region Внутрение
 
+		public override void CalculateVATType()
+		{
+			if(!NHibernateUtil.IsInitialized(Nomenclature))
+			{
+				NHibernateUtil.Initialize(Nomenclature);
+			}
+
+			if(!NHibernateUtil.IsInitialized(Order))
+			{
+				NHibernateUtil.Initialize(Order);
+			}
+
+			if(Order == null || Nomenclature == null)
+			{
+				return;
+			}
+
+			var organization = Order.Contract?.Organization;
+			var vatRateVersion = Nomenclature.GetEffectiveVatRateVersion(organization, Order.DeliveryDate);
+
+			if(vatRateVersion == null)
+			{
+				throw new InvalidOperationException($"У товара #{Nomenclature.Id} отсутствует версия НДС на дату доставки #{Order.DeliveryDate}");
+			}
+
+			ValueAddedTax = CanUseVAT() ? vatRateVersion.VatRate.VatNumericValue : 0;
+
+			RecalculateVAT();
+		}
+
+		protected override void RecalculateVAT()
+		{
+			if(Order == null)
+			{
+				return;
+			}
+
+			if(!CanUseVAT())
+			{
+				IncludeNDS = null;
+				return;
+			}
+
+			if(ValueAddedTax.HasValue)
+			{
+				IncludeNDS = Math.Round(ActualSum * ValueAddedTax.Value / (1 + ValueAddedTax.Value), 2);
+			}
+		}
+
+		private bool CanUseVAT()
+		{
+			if(!NHibernateUtil.IsInitialized(Order))
+			{
+				NHibernateUtil.Initialize(Order);
+			}
+
+			var canUseVAT = true;
+
+			if(Order.Contract?.Organization != null)
+			{
+				canUseVAT = Nomenclature.GetEffectiveVatRateVersion(Order.Contract.Organization, Order.DeliveryDate)?.VatRate.VatNumericValue != 0;
+			}
+
+			return canUseVAT;
+		}
+
 		#endregion
 
 		/// <summary>
