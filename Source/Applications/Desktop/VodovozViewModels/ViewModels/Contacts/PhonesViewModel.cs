@@ -1,4 +1,4 @@
-﻿using QS.Commands;
+using QS.Commands;
 using QS.DomainModel.UoW;
 using QS.Services;
 using QS.ViewModels;
@@ -15,6 +15,7 @@ using QS.ViewModels.Dialog;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Contacts;
 using Vodovoz.EntityRepositories;
+using Vodovoz.EntityRepositories.Notifications;
 using Vodovoz.Settings.Contacts;
 using VodovozBusiness.Domain.Contacts;
 using VodovozBusiness.Services.Clients;
@@ -26,6 +27,7 @@ namespace Vodovoz.ViewModels.ViewModels.Contacts
 		private readonly ICommonServices _commonServices;
 		private IObservableList<Phone> _phonesList;
 		private readonly IContactSettings _contactsParameters;
+		private readonly IMessengerAccountRepository _messengerAccountRepository;
 		private IPhoneRepository phoneRepository;
 		private readonly Dictionary<Phone, PhoneViewModel> _phoneViewModels = new Dictionary<Phone, PhoneViewModel>();
 
@@ -35,6 +37,7 @@ namespace Vodovoz.ViewModels.ViewModels.Contacts
 			ILifetimeScope scope,
 			IPhoneTypeSettings phoneTypeSettings,
 			IPhoneRepository phoneRepository,
+			IMessengerAccountRepository messengerAccountRepository,
 			IContactSettings contactsParameters,
 			ICommonServices commonServices,
 			IExternalCounterpartyHandler externalCounterpartyHandler)
@@ -44,6 +47,7 @@ namespace Vodovoz.ViewModels.ViewModels.Contacts
 			ExternalCounterpartyHandler = externalCounterpartyHandler ?? throw new ArgumentNullException(nameof(externalCounterpartyHandler));
 			UoW = uow ?? throw new ArgumentNullException(nameof(uow));
 			this.phoneRepository = phoneRepository ?? throw new ArgumentNullException(nameof(phoneRepository));
+			_messengerAccountRepository = messengerAccountRepository ?? throw new ArgumentNullException(nameof(messengerAccountRepository));
 			_contactsParameters = contactsParameters ?? throw new ArgumentNullException(nameof(contactsParameters));
 			_commonServices = commonServices ?? throw new ArgumentNullException(nameof(commonServices));
 			_phoneTypeSettings = phoneTypeSettings ?? throw new ArgumentNullException(nameof(phoneTypeSettings));
@@ -137,6 +141,20 @@ namespace Vodovoz.ViewModels.ViewModels.Contacts
 			foreach(var phone in PhonesList.Where(p => GetPhoneViewModel(p).IsPendingArchiving))
 			{
 				ExternalCounterpartyHandler.DeleteExternalCounterpartiesForArchivedPhone(UoW, phone);
+				UnbindMessengerAccounts(phone);
+			}
+		}
+
+		private void UnbindMessengerAccounts(Phone phone)
+		{
+			var accounts = _messengerAccountRepository.GetByPhone(UoW, phone.DigitsNumber);
+			var now = DateTime.Now;
+
+			foreach(var account in accounts.Where(a => a.IsActive))
+			{
+				account.IsActive = false;
+				account.ConsentRevokedAt = now;
+				UoW.Save(account);
 			}
 		}
 

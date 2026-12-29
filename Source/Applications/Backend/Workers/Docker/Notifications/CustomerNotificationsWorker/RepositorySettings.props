@@ -1,6 +1,6 @@
-﻿<Project>
+<Project>
   <PropertyGroup>
     <ContainerRepository>customer_notifications_worker</ContainerRepository>
+    <ContainerBaseImage>docker.vod.qsolution.ru:5100/aspnet-5-new-ssl-russianca:latest</ContainerBaseImage>
   </PropertyGroup>
 </Project>
-

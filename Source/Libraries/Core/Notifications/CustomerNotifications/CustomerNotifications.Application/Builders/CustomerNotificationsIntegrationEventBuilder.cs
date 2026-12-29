@@ -101,7 +101,18 @@ namespace CustomerNotifications.Application.Builders
 			}
 			else if(domainEvent.CustomerNotificationEventType == CustomerNotificationEventType.OrderRescheduled)
 			{
-				notificationText = await ApplyOrderRescheduledAsync(unitOfWork, domainEvent, notificationText, cancellationToken);
+				var rescheduledText = await ApplyOrderRescheduledAsync(
+					unitOfWork,
+					domainEvent,
+					notificationText,
+					cancellationToken);
+
+				if(rescheduledText is null)
+				{
+					return null;
+				}
+
+				notificationText = rescheduledText;
 			}
 
 			var integrationEvent = new CustomerNotificationIntegrationEvent
@@ -187,13 +198,30 @@ namespace CustomerNotifications.Application.Builders
 				throw new ArgumentNullException($"Для события {domainEvent.CustomerNotificationEventType} должен быть заполнен идентификатор перенесенного заказа: {nameof(domainEvent.RescheduledNewOrderId)}.");
 			}
 
-			var rescheduledOrder =
-				   (await _orderRepository.GetAsync(
-					   unitOfWork,
-					   x => x.Id == domainEvent.RescheduledNewOrderId,
-					   cancellationToken: cancellationToken))
-				   .Value
-				   .Single();
+			if(domainEvent.RescheduledNewOrderId.Value <= 0)
+			{
+				return null;
+			}
+
+			// Новый заказ может быть ещё не сброшен в БД (например, при создании недовоза
+			// из маршрутного листа), поэтому сначала ищем его в сессии UoW.
+			var rescheduledOrder = unitOfWork.GetById<Order>(domainEvent.RescheduledNewOrderId.Value);
+
+			if(rescheduledOrder is null)
+			{
+				rescheduledOrder =
+					(await _orderRepository.GetAsync(
+						unitOfWork,
+						x => x.Id == domainEvent.RescheduledNewOrderId,
+						cancellationToken: cancellationToken))
+					.Value
+					.FirstOrDefault();
+			}
+
+			if(rescheduledOrder is null)
+			{
+				return null;
+			}
 
 			return text
 				.Replace(NotificationTemplates.RescheduleDate, rescheduledOrder.DeliveryDate?.ToString("D") ?? "")

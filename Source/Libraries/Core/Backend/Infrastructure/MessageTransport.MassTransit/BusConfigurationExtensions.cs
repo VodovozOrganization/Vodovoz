@@ -1,4 +1,4 @@
-﻿using MassTransit;
+using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -19,7 +19,8 @@ namespace MessageTransport.MassTransit
 			this IBusRegistrationConfigurator busConf,
 			IServiceCollection services,
 			IConfiguration configuration,
-			string sectionName)
+			string sectionName,
+			Action<IRabbitMqBusFactoryConfigurator, IBusRegistrationContext> configureTopology = null)
 		{
 			services.AddOptions<ConfigTransportSettings>(sectionName)
 				.Configure<IConfiguration>((settings, config) => config.Bind(sectionName, settings));
@@ -29,6 +30,7 @@ namespace MessageTransport.MassTransit
 				var settings = context.GetRequiredService<IOptionsMonitor<ConfigTransportSettings>>().Get(sectionName);
 
 				ConfigureHost(configurator, settings);
+				configureTopology?.Invoke(configurator, context);
 				configurator.ConfigureEndpoints(context);
 			});
 

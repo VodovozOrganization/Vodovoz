@@ -1,4 +1,4 @@
-﻿using Autofac.Extensions.DependencyInjection;
+using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -33,9 +33,7 @@ namespace Vodovoz.SmsInformerWorker
 				.ConfigureServices((hostContext, services) =>
 				{
 					services
-						.AddHostedService<UndeliveryNotApprovedSmsInformerWorker>()
-						.AddHostedService<NewClientSmsInformerWorker>()
-						.AddHostedService<CourierOnTheWaySmsInformerWorker>()
+						.AddHostedService<NotificationCascadeWorker>()
 						.AddMappingAssemblies(
 							typeof(QS.Project.HibernateMapping.UserBaseMap).Assembly,
 							typeof(Vodovoz.Data.NHibernate.AssemblyFinder).Assembly,

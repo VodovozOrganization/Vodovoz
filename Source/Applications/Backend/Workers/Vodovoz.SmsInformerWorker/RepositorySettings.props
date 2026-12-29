@@ -1,7 +1,6 @@
-﻿<Project>
+<Project>
   <PropertyGroup>
     <ContainerRepository>sms.informer.worker</ContainerRepository>
-    <ContainerBaseImage>docker.vod.qsolution.ru:5100/dotnet-5-new-ssl</ContainerBaseImage>
+    <ContainerBaseImage>docker.vod.qsolution.ru:5100/aspnet-5-new-ssl-russianca:latest</ContainerBaseImage>
   </PropertyGroup>
 </Project>
-
