@@ -602,12 +602,13 @@ namespace Vodovoz.Infrastructure.Persistance.Sale
 
 			var totalSumProjection = Projections.SqlFunction(
 				new SQLFunctionTemplate(NHibernateUtil.Decimal,
-					"TRUNCATE(COALESCE(?1, ?2) * ?3 - COALESCE(?4, 0), 2)"),
+					"GREATEST(0, TRUNCATE(COALESCE(?1, ?2) * ?3 - COALESCE(?4, 0) - COALESCE(?5, 0) * SIGN(COALESCE(?1, ?2)), 2))"),
 				NHibernateUtil.Decimal,
 				Projections.Property(() => orderItemAlias.ActualCount),
 				Projections.Property(() => orderItemAlias.Count),
 				Projections.Property(() => orderItemAlias.Price),
-				Projections.Property(() => orderItemAlias.DiscountMoney));
+				Projections.Property(() => orderItemAlias.DiscountMoney),
+				Projections.Property(() => orderItemAlias.BonusesWrittenOff));
 
 			var counterpartyClassificationProjection = Projections.SqlFunction(
 				new SQLFunctionTemplate(NHibernateUtil.String, "CONCAT(?1, ?2)"),

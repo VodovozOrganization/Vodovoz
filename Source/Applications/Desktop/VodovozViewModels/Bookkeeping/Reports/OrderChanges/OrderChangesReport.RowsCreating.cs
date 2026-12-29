@@ -177,7 +177,7 @@ namespace Vodovoz.ViewModels.Bookkeeping.Reports.OrderChanges
 				let orderSum =
 				(decimal?)(from oi in uow.Session.Query<OrderItem>()
 						   where oi.Order.Id == order.Id
-						   select ((oi.ActualCount == null ? oi.Count : oi.ActualCount.Value) * oi.Price - oi.DiscountMoney - oi.BonusesWrittenOff))
+						   select oi.ActualSum)
 						   .Sum()
 
 				let lastTimeDeliveredChange =
@@ -337,7 +337,7 @@ namespace Vodovoz.ViewModels.Bookkeeping.Reports.OrderChanges
 				let orderSum =
 				(decimal?)(from oi in uow.Session.Query<OrderItem>()
 						   where oi.Order.Id == order.Id
-						   select ((oi.ActualCount == null ? oi.Count : oi.ActualCount.Value) * oi.Price - oi.DiscountMoney - oi.BonusesWrittenOff))
+						   select oi.ActualSum)
 						   .Sum()
 
 				where
@@ -494,7 +494,7 @@ namespace Vodovoz.ViewModels.Bookkeeping.Reports.OrderChanges
 				let orderSum =
 				(decimal?)(from oi in uow.Session.Query<OrderItem>()
 						   where oi.Order.Id == order.Id
-						   select ((oi.ActualCount == null ? oi.Count : oi.ActualCount.Value) * oi.Price - oi.DiscountMoney - oi.BonusesWrittenOff))
+						   select oi.ActualSum)
 						   .Sum()
 
 				where
@@ -638,7 +638,7 @@ namespace Vodovoz.ViewModels.Bookkeeping.Reports.OrderChanges
 				let orderSum =
 				(decimal?)(from oi in uow.Session.Query<OrderItem>()
 						   where oi.Order.Id == order.Id
-						   select ((oi.ActualCount == null ? oi.Count : oi.ActualCount.Value) * oi.Price - oi.DiscountMoney - oi.BonusesWrittenOff))
+						   select oi.ActualSum)
 						   .Sum()
 
 				where

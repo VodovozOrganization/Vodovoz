@@ -2602,16 +2602,7 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 				.Where(Restrictions.In(
 					Projections.Property(() => orderAlias.OrderStatus),
 					debtOrderStatuses.ToArray()))
-				.Select(Projections.Sum(
-					Projections.SqlFunction(
-						new SQLFunctionTemplate(NHibernateUtil.Decimal, "(?1 * IFNULL(?2, ?3) - ?4)"),
-						NHibernateUtil.Decimal,
-						Projections.Property(() => orderItemAlias.Price),
-						Projections.Property(() => orderItemAlias.ActualCount),
-						Projections.Property(() => orderItemAlias.Count),
-						Projections.Property(() => orderItemAlias.DiscountMoney)
-					)
-				));
+				.Select(Projections.Sum(OrderProjections.GetOrderItemSumProjection()));
 
 			var orderPaymentsSumSubquery = QueryOver.Of(() => paymentItemAlias)
 				.JoinAlias(() => paymentItemAlias.CashlessMovementOperation, () => cashlessMovementOperationAlias)

@@ -4654,12 +4654,10 @@ namespace Vodovoz.Domain.Orders
 			UpdateDocuments();
 		}
 
-		/// <summary>
-		/// Обновляет привязанные к заказу суммы после изменения списанных на строку бонусов
-		/// </summary>
-		public virtual void NotifyOrderItemBonusesChanged()
+		/// <inheritdoc />
+		public override void NotifyOrderItemBonusesChanged()
 		{
-			OnPropertyChanged(nameof(OrderSum));
+			base.NotifyOrderItemBonusesChanged();
 			OnPropertyChanged(nameof(OrderCashSum));
 		}
 

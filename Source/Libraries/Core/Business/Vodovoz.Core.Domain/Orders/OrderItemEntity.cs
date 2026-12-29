@@ -15,7 +15,7 @@ namespace Vodovoz.Core.Domain.Orders
 		NominativePlural = "строки заказа",
 		Nominative = "строка заказа")]
 	[HistoryTrace]
-	public class OrderItemEntity : PropertyChangedBase, IDomainObject, IPrice, IRecalculateTax
+	public class OrderItemEntity : PropertyChangedBase, IDomainObject, IPrice, IRecalculateTax, IOrderItemWithBonuses
 	{
 		private int _id;
 		private decimal _price;
@@ -26,6 +26,7 @@ namespace Vodovoz.Core.Domain.Orders
 		private decimal _discount;
 		private decimal? _originalDiscount;
 		private decimal _discountMoney;
+		private int _bonusesWrittenOff;
 		private decimal? _originalDiscountMoney;
 		private decimal _discountByStock;
 		private decimal? _valueAddedTax;
@@ -209,6 +210,24 @@ namespace Vodovoz.Core.Domain.Orders
 			set => SetField(ref _copiedFromUndelivery, value);
 		}
 
+		/// <summary>
+		/// Бонусы Mindbox, списанные на строку заказа
+		/// </summary>
+		[Display(Name = "Списано бонусов")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _bonusesWrittenOff;
+			set
+			{
+				if(SetField(ref _bonusesWrittenOff, value))
+				{
+					OnPropertyChanged(nameof(ActualSum));
+					RecalculateVAT();
+					Order?.NotifyOrderItemBonusesChanged();
+				}
+			}
+		}
+
 		[Display(Name = "Номенклатура")]
 		public virtual NomenclatureEntity Nomenclature
 		{
@@ -262,7 +281,21 @@ namespace Vodovoz.Core.Domain.Orders
 
 		public virtual decimal Sum => Math.Round(Price * Count - DiscountMoney, 2);
 
-		public virtual decimal ActualSum => Math.Round(Price * CurrentCount - DiscountMoney, 2);
+		/// <summary>
+		/// Сумма позиции с учетом списанных бонусов
+		/// </summary>
+		public virtual decimal ActualSum
+		{
+			get
+			{
+				var sum = Math.Round(Price * CurrentCount - DiscountMoney, 2);
+				var actualSum = CurrentCount > 0
+					? Math.Round(sum - BonusesWrittenOff, 2)
+					: sum;
+
+				return Math.Max(0, actualSum);
+			}
+		}
 
 		public virtual decimal OriginalSum => Math.Round(Price * Count - (OriginalDiscountMoney ?? 0), 2);
 
@@ -316,7 +349,7 @@ namespace Vodovoz.Core.Domain.Orders
 			return canUseVAT;
 		}
 		
-		private void RecalculateVAT()
+		protected virtual void RecalculateVAT()
 		{
 			if(Order == null)
 			{

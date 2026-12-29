@@ -450,7 +450,7 @@ namespace Edo.Withdrawal
 				var productsCount = (int)orderItems.Sum(oi => oi.ActualCount ?? oi.Count);
 
 				var productsTotalCost = nomenclatureOrderItems.Value
-					.Sum(oi => oi.Price * (oi.ActualCount ?? oi.Count) - oi.DiscountMoney);
+					.Sum(oi => oi.ActualSum);
 
 				var productsCostPerItem = productsTotalCost / productsCount;
 

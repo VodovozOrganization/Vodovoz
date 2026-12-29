@@ -33,7 +33,6 @@ namespace Vodovoz.Domain.Orders
 		IOrderItemWageCalculationSource,
 		IProduct,
 		IOrderSaleItem,
-		IOrderItemWithBonuses,
 		IRecalculateRentCount,
 		IPreserveDiscount
 	{
@@ -46,7 +45,6 @@ namespace Vodovoz.Domain.Orders
 		private Nomenclature _nomenclature;
 		private PromotionalSet _promoSet;
 		private PersonalDiscount _personalDiscount;
-		private int _bonusesWrittenOff;
 		private string _mindboxLineId;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
 		private IObservableList<DiscountReasonBase> _originalDiscountReasons = new ObservableList<DiscountReasonBase>();
@@ -129,24 +127,6 @@ namespace Vodovoz.Domain.Orders
 		}
 
 		/// <summary>
-		/// Бонусы Mindbox, списанные на строку заказа
-		/// </summary>
-		[Display(Name = "Списано бонусов")]
-		public virtual int BonusesWrittenOff
-		{
-			get => _bonusesWrittenOff;
-			set
-			{
-				if(SetField(ref _bonusesWrittenOff, value))
-				{
-					OnPropertyChanged(nameof(ActualSum));
-					RecalculateVAT();
-					Order?.NotifyOrderItemBonusesChanged();
-				}
-			}
-		}
-
-		/// <summary>
 		/// Идентификатор строки заказа в Mindbox
 		/// </summary>
 		[Display(Name = "ID строки в Mindbox")]
@@ -204,22 +184,6 @@ namespace Vodovoz.Domain.Orders
 			&& Nomenclature.GetCategoriesForShipment().Contains(Nomenclature.Category);
 
 		public virtual decimal GetDiscount => IsDiscountInMoney ? DiscountMoney : Discount;
-
-		/// <summary>
-		/// Сумма позиции с учетом списанных бонусов
-		/// </summary>
-		public override decimal ActualSum
-		{
-			get
-			{
-				var sum = Math.Round(Price * CurrentCount - DiscountMoney, 2);
-				var actualSum = CurrentCount > 0
-					? Math.Round(sum - BonusesWrittenOff, 2)
-					: sum;
-
-				return Math.Max(0, actualSum);
-			}
-		}
 
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 
@@ -362,73 +326,6 @@ namespace Vodovoz.Domain.Orders
 		#endregion
 
 		#region Внутрение
-
-		public override void CalculateVATType()
-		{
-			if(!NHibernateUtil.IsInitialized(Nomenclature))
-			{
-				NHibernateUtil.Initialize(Nomenclature);
-			}
-
-			if(!NHibernateUtil.IsInitialized(Order))
-			{
-				NHibernateUtil.Initialize(Order);
-			}
-
-			if(Order == null || Nomenclature == null)
-			{
-				return;
-			}
-
-			var organization = Order.Contract?.Organization;
-
-			var vatRateVersion = Nomenclature.GetEffectiveVatRateVersion(organization, Order.DeliveryDate);
-			
-			if(vatRateVersion == null)
-			{
-				throw new InvalidOperationException($"У товара #{Nomenclature.Id} отсутствует версия НДС на дату доставки #{Order.DeliveryDate}");
-			}
-			
-			ValueAddedTax =  CanUseVAT() ? vatRateVersion.VatRate.VatNumericValue : 0;
-			
-			RecalculateVAT();
-		}
-
-		private void RecalculateVAT()
-		{
-			if(Order == null)
-			{
-				return;
-			}
-
-			if(!CanUseVAT())
-			{
-				IncludeNDS = null;
-				return;
-			}
-
-			if(CanUseVAT() && ValueAddedTax.HasValue)
-			{
-				IncludeNDS = Math.Round(ActualSum * ValueAddedTax.Value / (1 + ValueAddedTax.Value), 2);
-			}
-		}
-
-		private bool CanUseVAT()
-		{
-			if(!NHibernateUtil.IsInitialized(Order))
-			{
-				NHibernateUtil.Initialize(Order);
-			}
-
-			bool canUseVAT = true;
-
-			if(Order.Contract?.Organization != null)
-			{
-				canUseVAT = Nomenclature.GetEffectiveVatRateVersion(Order.Contract.Organization, Order.DeliveryDate)?.VatRate.VatNumericValue != 0;
-			}
-
-			return canUseVAT;
-		}
 
 		#endregion
 
