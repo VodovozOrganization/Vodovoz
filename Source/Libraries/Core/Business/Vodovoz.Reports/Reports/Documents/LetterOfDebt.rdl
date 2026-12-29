@@ -61,7 +61,7 @@
     CONCAT(
         FORMAT(
             (
-                select sum(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2))
+                select sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
                 from order_items oi
                 where oi.order_id = o.id
             ) - 
@@ -75,7 +75,7 @@
         ' руб. (',
         NUMBER_TO_STRING_DESCRIPTION(
             (
-                select sum(ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2))
+                select sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
                 from order_items oi
                 where oi.order_id = o.id
             ) - 

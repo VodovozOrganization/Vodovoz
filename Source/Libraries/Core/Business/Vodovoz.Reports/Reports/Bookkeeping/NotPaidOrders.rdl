@@ -1118,7 +1118,7 @@
     c.inn AS inn,
     c.name AS counterparty_name,
     (
-        SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money)
+        SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
         FROM order_items oi
         WHERE oi.order_id = o.id
     ) AS order_sum,
@@ -1160,7 +1160,7 @@ WHERE
       o.order_payment_status != 'Paid'
   AND o.payment_type = 'Cashless'
   AND c.person_type = 'legal'
-  AND (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money) FROM order_items oi WHERE oi.order_id = o.id) &gt; 0
+  AND (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))) FROM order_items oi WHERE oi.order_id = o.id) &gt; 0
   
   AND (@start_date = '' OR o.delivery_date &gt;= @start_date)
       AND (@end_date = '' OR o.delivery_date &lt;= @end_date)

@@ -1006,7 +1006,7 @@ FROM
              ) AS ord_details,
          nomenclature.official_name AS nomenclature_name,
          IFNULL(order_items.actual_count, order_items.count) AS total_count,
-         truncate(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money, 2) AS total_sum,
+         GREATEST(0, truncate(IFNULL(order_items.actual_count, order_items.count) * order_items.price - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)), 2)) AS total_sum,
          CASE WHEN nomenclature.category = 'rent' THEN "Аренда кулеров"
          	  WHEN nomenclature.category = 'water' THEN IF(nomenclature.is_disposable_tare, "Вода в одноразовой таре", "Вода в многооборотной таре")
          	  WHEN nomenclature.category = 'deposit' THEN "Залог"

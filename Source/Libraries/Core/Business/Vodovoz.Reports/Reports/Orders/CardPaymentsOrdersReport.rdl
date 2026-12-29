@@ -684,11 +684,11 @@
 	'Самовывоз',
 	dp.compiled_address) AS address,
 	o.online_order,
-	IF(SUM(ROUND(IFNULL(actual_count, 0) * price - discount_money, 2))&gt;0,
-	SUM(ROUND(IFNULL(actual_count, 0) * price - discount_money, 2)),
+	IF(SUM(GREATEST(0, ROUND(IFNULL(actual_count, 0) * price - discount_money - IFNULL(bonuses_written_off, 0) * SIGN(IFNULL(actual_count, 0)), 2)))&gt;0,
+	SUM(GREATEST(0, ROUND(IFNULL(actual_count, 0) * price - discount_money - IFNULL(bonuses_written_off, 0) * SIGN(IFNULL(actual_count, 0)), 2))),
 	0) AS actual_sum,
-	IF(SUM(ROUND(count * price - discount_money, 2))&gt;0,
-	SUM(ROUND(count * price - discount_money, 2)),
+	IF(SUM(GREATEST(0, ROUND(count * price - discount_money - IFNULL(bonuses_written_off, 0) * SIGN(count), 2)))&gt;0,
+	SUM(GREATEST(0, ROUND(count * price - discount_money - IFNULL(bonuses_written_off, 0) * SIGN(count), 2))),
 	0) AS sum,
 	CASE
 		WHEN o.order_status = 'NewOrder' THEN 'Новый'
