@@ -1,4 +1,4 @@
-﻿using FluentNHibernate.Mapping;
+using FluentNHibernate.Mapping;
 using Vodovoz.Domain.Orders;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
@@ -31,6 +31,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			References(x => x.OnlineOrder).Column("online_order_id");
 			References(x => x.Nomenclature).Column("nomenclature_id");
 			References(x => x.PromoSet).Column("promo_set_id");
+			References(x => x.PersonalDiscount).Column("personal_discount_id");
 
 			HasManyToMany(x => x.DiscountReasons)
 				.Table("discount_reasons_online_order_items")

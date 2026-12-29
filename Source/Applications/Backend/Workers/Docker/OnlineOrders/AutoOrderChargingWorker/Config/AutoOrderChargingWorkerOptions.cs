@@ -7,7 +7,7 @@
 		/// <summary>
 		/// Период опроса в секундах.
 		/// </summary>
-		public int PollingIntervalSeconds { get; set; } = 60;
+		public int DelayIntervalSeconds { get; set; } = 60;
 
 		/// <summary>
 		/// Максимальное количество заказов-кандидатов за тик.

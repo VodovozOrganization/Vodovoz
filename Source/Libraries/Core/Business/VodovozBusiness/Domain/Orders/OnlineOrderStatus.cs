@@ -41,6 +41,12 @@ namespace Vodovoz.Domain.Orders
 		/// Отменен
 		/// </summary>
 		[Display(Name = "Отменен")]
-		Canceled
+		Canceled,
+		
+		/// <summary>
+		/// Новый автозаказ(из шаблона)
+		/// </summary>
+		[Display(Name = "Новый автозаказ")]
+		NewFromTemplate
 	}
 }

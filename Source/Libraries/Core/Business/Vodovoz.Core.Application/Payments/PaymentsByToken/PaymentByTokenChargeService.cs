@@ -25,19 +25,22 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		private readonly ITokenProtector _tokenProtector;
 		private readonly IGenericRepository<OnlinePaymentByToken> _paymentByTokenRepository;
 		private readonly IOptionsSnapshot<CloudPaymentsOptions> _options;
+		private readonly IPaymentByTokenOrganizationResolver _organizationResolver;
 
 		public PaymentByTokenChargeService(
 			ILogger<PaymentByTokenChargeService> logger,
 			ICloudPaymentsApiClient cloudPaymentsApiClient,
 			ITokenProtector tokenProtector,
 			IGenericRepository<OnlinePaymentByToken> paymentByTokenRepository,
-			IOptionsSnapshot<CloudPaymentsOptions> options)
+			IOptionsSnapshot<CloudPaymentsOptions> options,
+			IPaymentByTokenOrganizationResolver organizationResolver)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_cloudPaymentsApiClient = cloudPaymentsApiClient ?? throw new ArgumentNullException(nameof(cloudPaymentsApiClient));
 			_tokenProtector = tokenProtector ?? throw new ArgumentNullException(nameof(tokenProtector));
 			_paymentByTokenRepository = paymentByTokenRepository ?? throw new ArgumentNullException(nameof(paymentByTokenRepository));
 			_options = options ?? throw new ArgumentNullException(nameof(options));
+			_organizationResolver = organizationResolver ?? throw new ArgumentNullException(nameof(organizationResolver));
 		}
 
 		/// <inheritdoc />
@@ -132,24 +135,53 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 						$"Сумма заказа {onlineOrder.Id} не может быть меньше либо равной нуля: {amount}");
 				}
 
-				// TODO-6115 уточнить, что класть в InvoiceId (открытый вопрос №12)
+				var organization = _organizationResolver.GetOrganizationForOnlineOrder(uow, onlineOrder);
+
+				if(organization is null)
+				{
+					return PaymentByTokenChargeResult.TechnicalError(
+						$"Не удалось определить организацию для онлайн заказа {onlineOrder.Id}");
+				}
+
+				// организацию могли изменить - перед каждым списанием фиксируем актуальную в токене
+				if(paymentByToken.OrganizationId != organization.Id)
+				{
+					paymentByToken.OrganizationId = organization.Id;
+					await uow.SaveAsync(paymentByToken, cancellationToken: cancellationToken);
+
+					_logger.LogInformation(
+						"Организация в токене шаблона {TemplateId} обновлена на {OrganizationId} перед списанием заказа {OnlineOrderId}",
+						template.Id,
+						organization.Id,
+						onlineOrder.Id);
+				}
+
+				var publicId = organization.CloudPaymentsPublicId;
+
+				if(string.IsNullOrWhiteSpace(publicId))
+				{
+					// без PublicId организации списать не получится
+					return PaymentByTokenChargeResult.TechnicalError(
+						$"У организации {organization.Id} \"{organization.Name}\" не задан PublicId CloudPayments");
+				}
+
 				var request = new CloudPaymentsTokenChargeRequest(
 					amount,
 					paymentByTokenOptions.Currency,
 					paymentByToken.AccountId,
 					token,
 					onlineOrder.Id,
-					paymentByTokenOptions.DefaultDescription);
+					$"Оплата по автозаказу {onlineOrder.Id}");
 
-				var response = await _cloudPaymentsApiClient.ChargeByTokenAsync(request, requestId, cancellationToken);
+				var response = await _cloudPaymentsApiClient.ChargeByTokenAsync(request, requestId, publicId, cancellationToken);
 
 				if(!response.Success || response.Model is null)
 				{
 					// защита от двойного списания: проверяем, не прошёл ли платёж фактически
-					await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, cancellationToken);
+					await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, publicId, cancellationToken);
 
 					return PaymentByTokenChargeResult.TechnicalError(
-						$"CloudPayments вернул ошибку: {response.Message} ({response.ErrorCode})");
+						$"CloudPayments вернул ошибку: {response.Message} ({response.ErrorCode})", organization.Id);
 				}
 
 				var model = response.Model;
@@ -162,13 +194,14 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 						model.TransactionId,
 						model.Amount);
 
-					return PaymentByTokenChargeResult.Charged(model.TransactionId, model.Amount, model.CreatedDateIso);
+					return PaymentByTokenChargeResult.Charged(model.TransactionId, organization.Id, model.Amount, model.CreatedDateIso);
 				}
 
 				if(model.Status == CloudPaymentsTransactionStatus.Declined
 					|| model.Status == CloudPaymentsTransactionStatus.Cancelled)
 				{
 					return PaymentByTokenChargeResult.Declined(
+						organization.Id,
 						model.ReasonCode,
 						$"Списание отклонено: статус {model.Status}, код {model.StatusCode}");
 				}
@@ -176,11 +209,11 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				if(model.Status == CloudPaymentsTransactionStatus.AwaitingAuthentication
 					|| !string.IsNullOrWhiteSpace(model.AcsUrl))
 				{
-					return PaymentByTokenChargeResult.ThreeDsRequired(model.AcsUrl);
+					return PaymentByTokenChargeResult.ThreeDsRequired(organization.Id, model.AcsUrl);
 				}
 
 				// Created/Pending/Authorized - статус не определён, проверяем фактическое состояние платежа
-				await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, cancellationToken);
+				await CheckPossibleDoubleChargeAsync(onlineOrder.Id, paymentByToken.AccountId, requestId, publicId, cancellationToken);
 
 				return PaymentByTokenChargeResult.TechnicalError(
 					$"Неопределённый статус списания: {model.Status} ({model.StatusCode})");
@@ -213,6 +246,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 			int onlineOrderId,
 			string accountId,
 			string requestId,
+			string publicId,
 			CancellationToken cancellationToken)
 		{
 			try
@@ -223,7 +257,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 					AccountId = accountId
 				};
 
-				var findResponse = await _cloudPaymentsApiClient.FindPaymentAsync(findRequest, requestId, cancellationToken);
+				var findResponse = await _cloudPaymentsApiClient.FindPaymentAsync(findRequest, requestId, publicId, cancellationToken);
 
 				if(findResponse.Success && findResponse.Model != null)
 				{

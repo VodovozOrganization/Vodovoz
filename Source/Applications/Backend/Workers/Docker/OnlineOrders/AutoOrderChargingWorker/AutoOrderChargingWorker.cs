@@ -10,9 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
-using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Repositories;
-using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Orders;
 using Vodovoz.Settings.Sale;
@@ -52,7 +50,7 @@ namespace AutoOrderChargingWorker
 			while(!stoppingToken.IsCancellationRequested)
 			{
 				await Task.Delay(
-					TimeSpan.FromSeconds(_optionsMonitor.CurrentValue.PollingIntervalSeconds),
+					TimeSpan.FromSeconds(_optionsMonitor.CurrentValue.DelayIntervalSeconds),
 					stoppingToken);
 
 				try

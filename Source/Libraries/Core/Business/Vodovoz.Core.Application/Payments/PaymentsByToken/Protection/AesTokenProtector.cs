@@ -17,7 +17,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 		private const int _keySizeInBytes = 32;
 
 		private readonly ILogger<AesTokenProtector> _logger;
-		private readonly bool _enabled;
 		private readonly byte[] _encryptionKey;
 		private readonly byte[] _hmacKey;
 
@@ -30,23 +29,13 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 				throw new ArgumentNullException(nameof(options));
 			}
 
-			_enabled = options.Enabled;
-
-			if(_enabled)
-			{
-				_encryptionKey = ParseKey(options.EncryptionKey, nameof(options.EncryptionKey));
-				_hmacKey = ParseKey(options.HmacKey, nameof(options.HmacKey));
-			}
+			_encryptionKey = ParseKey(options.EncryptionKey, nameof(options.EncryptionKey));
+			_hmacKey = ParseKey(options.HmacKey, nameof(options.HmacKey));
 		}
 
 		public string Protect(string token)
 		{
 			if(string.IsNullOrWhiteSpace(token))
-			{
-				return token;
-			}
-
-			if(!_enabled)
 			{
 				return token;
 			}
@@ -80,12 +69,6 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.Protection
 			// legacy plaintext - возвращаем как есть
 			if(!protectedToken.StartsWith(_versionPrefix, StringComparison.Ordinal))
 			{
-				return protectedToken;
-			}
-
-			if(!_enabled)
-			{
-				_logger.LogWarning("Защита токенов отключена, но в базе лежит зашифрованный токен");
 				return protectedToken;
 			}
 

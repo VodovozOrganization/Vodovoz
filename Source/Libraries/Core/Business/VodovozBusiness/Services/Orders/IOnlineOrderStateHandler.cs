@@ -70,6 +70,14 @@ namespace VodovozBusiness.Services.Orders
 		);
 
 		/// <summary>
+		/// Перевод в состояние списаний по автозаказу
+		/// </summary>
+		/// <param name="onlineOrder">Онлайн заказ</param>
+		void ToAutoOrderDeductionFunds(
+			OnlineOrder onlineOrder
+		);
+
+		/// <summary>
 		/// Отмена онайн заказа
 		/// </summary>
 		/// <param name="uow">unit of work</param>

@@ -547,8 +547,9 @@ namespace Vodovoz.Core.Domain.Sale
 		public static OnlinePaymentByToken CreatePaymentByToken(
 			Source source,
 			int templateId,
+			int organizationId,
 			Guid? externalCounterpartyId,
 			TemplatePaymentByTokenData paymentByTokenData)
-			=> OnlinePaymentByToken.Create(source, templateId, externalCounterpartyId, paymentByTokenData);
+			=> OnlinePaymentByToken.Create(source, templateId, organizationId, externalCounterpartyId, paymentByTokenData);
 	}
 }

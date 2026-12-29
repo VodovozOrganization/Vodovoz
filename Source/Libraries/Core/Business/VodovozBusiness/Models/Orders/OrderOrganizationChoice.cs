@@ -37,13 +37,34 @@ namespace VodovozBusiness.Models.Orders
 		/// </summary>
 		public bool IsOrderPaid { get; private set; }
 
+		/// <summary>
+		/// Обновление данных оплаты.
+		/// Для правильного подбора организации для списания по токену
+		/// Выставляем, как будто заказ оплачен онлайн через CloudPayments
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="orderSettings">Настройки для заказа</param>
+		/// <param name="paymentType">Форма оплаты онлайн заказа</param>
+		/// <param name="paymentSource">Источник оплаты онлайн заказа</param>
+		/// <param name="paymentStatus">Статус оплаты</param>
+		/// <param name="paymentNumber">Номер оплаты</param>
+		public void UpdatePaymentData(
+			IUnitOfWork uow,
+			IOrderSettings orderSettings,
+			OnlineOrderPaymentType paymentType,
+			OnlinePaymentSource paymentSource,
+			OnlineOrderPaymentStatus paymentStatus,
+			int paymentNumber)
+		{
+			PaymentType = paymentType.ToOrderPaymentType();
+			PaymentFrom = GetPaymentFrom(uow, orderSettings, paymentSource);
+			OnlinePaymentNumber = paymentNumber;
+			IsOrderPaid = paymentStatus == OnlineOrderPaymentStatus.Paid;
+		}
+
 		public static OrderOrganizationChoice Create(IUnitOfWork uow, IOrderSettings orderSettings, OnlineOrder onlineOrder)
 		{
-			var paymentFrom = onlineOrder.OnlinePaymentSource.HasValue
-				? uow.GetById<PaymentFrom>(
-					onlineOrder.OnlinePaymentSource.ConvertToPaymentFromId(orderSettings))
-				: null;
-
+			var paymentFrom = GetPaymentFrom(uow, orderSettings, onlineOrder.OnlinePaymentSource);
 			var onlineProducts = new List<IProduct>();
 			var onlineOrderV2 = onlineOrder.As<OnlineOrderV2>();
 
@@ -123,6 +144,19 @@ namespace VodovozBusiness.Models.Orders
 				IsSplitedOrder = !string.IsNullOrWhiteSpace(order.OrderPartsIds),
 				IsOrderPaid = order.PaymentType == PaymentType.PaidOnline && order.OnlinePaymentNumber.HasValue
 			};
+		}
+
+		private static PaymentFrom GetPaymentFrom(
+			IUnitOfWork uow,
+			IOrderSettings orderSettings,
+			OnlinePaymentSource? paymentSource)
+		{
+			var paymentFrom = paymentSource.HasValue
+				? uow.GetById<PaymentFrom>(
+					paymentSource.ConvertToPaymentFromId(orderSettings))
+				: null;
+			
+			return paymentFrom;
 		}
 	}
 }

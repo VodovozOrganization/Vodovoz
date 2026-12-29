@@ -8,62 +8,6 @@ using VodovozBusiness.Services.Sale;
 
 namespace Vodovoz.Core.Application.Sale
 {
-	public interface IOnlineOrderTemplateDiscrepancyHandler
-	{
-		/// <summary>
-		/// Проверка расхождений в шаблоне автозаказа
-		/// </summary>
-		/// <param name="uow">unit of work</param>
-		/// <param name="source">Источник шаблона</param>
-		/// <param name="saleItems">Все позиции на продажу</param>
-		/// <param name="promoSets">Промонаборы</param>
-		/// <param name="rentPackages">Пакеты аренды</param>
-		/// <param name="deliveryPoint">Точка доставки</param>
-		/// <param name="counterparty">Клиент</param>
-		/// <param name="hasPermissionsForAlternativePrice">Права на альтернативную цену</param>
-		void Analyze(
-			IUnitOfWork uow,
-			Source source,
-			IEnumerable<OnlineOrderTemplateSaleItem> saleItems,
-			IEnumerable<OnlineOrderTemplatePromoSet> promoSets,
-			IEnumerable<OnlineOrderTemplateFreeRentPackage> rentPackages,
-			DeliveryPoint deliveryPoint,
-			Counterparty counterparty,
-			bool hasPermissionsForAlternativePrice = false
-		);
-
-		/// <summary>
-		/// Проверка расхождений в позиции на продажу шаблона автозаказа
-		/// </summary>
-		/// <param name="uow">unit of work</param>
-		/// <param name="source">Источник шаблона</param>
-		/// <param name="allSaleItems">Все позиции на продажу</param>
-		/// <param name="saleItem">Проверяемая позиция</param>
-		/// <param name="deliveryPoint">Точка доставки</param>
-		/// <param name="counterparty">Клиент</param>
-		/// <param name="hasPermissionsForAlternativePrice">Права на альтернативную цену</param>
-		void AnalyzeSaleItem(
-			IUnitOfWork uow,
-			Source source,
-			IEnumerable<OnlineOrderTemplateSaleItem> allSaleItems,
-			OnlineOrderTemplateSaleItem saleItem,
-			DeliveryPoint deliveryPoint,
-			Counterparty counterparty,
-			bool hasPermissionsForAlternativePrice);
-
-		void AnalyzePromoSet(
-			IUnitOfWork uow,
-			Source source,
-			OnlineOrderTemplatePromoSet promoSet
-		);
-
-		void AnalyzeFreeRentPackage(
-			IUnitOfWork uow,
-			Source source,
-			OnlineOrderTemplateFreeRentPackage rentPackage
-		);
-	}
-
 	public class OnlineOrderTemplateDiscrepancyHandler : IOnlineOrderTemplateDiscrepancyHandler
 	{
 		private readonly IOnlineOrderTemplateSaleItemsDiscrepancyHandler _saleItemsDiscrepancyHandler;

@@ -1,4 +1,4 @@
-﻿using QS.DomainModel.Entity;
+using QS.DomainModel.Entity;
 using QS.Extensions.Observable.Collections.List;
 using QS.HistoryLog;
 using System;
@@ -42,6 +42,7 @@ namespace Vodovoz.Domain.Orders
 		private decimal _discountPercentFromDiscountReasons;
 		private decimal _discountMoneyFromDiscountReasons;
 		private bool _isDiscountInMoneyFromDiscountReasons;
+		private PersonalDiscount _personalDiscount;
 
 		protected OnlineOrderItem() { }
 
@@ -123,6 +124,16 @@ namespace Vodovoz.Domain.Orders
 			get => _count;
 			protected set => SetField(ref _count, value);
 		}
+		
+		/// <summary>
+		/// Персональная скидка
+		/// </summary>
+		[Display(Name = "Персональная скидка")]
+		public virtual PersonalDiscount PersonalDiscount
+		{
+			get => _personalDiscount;
+			set => SetField(ref _personalDiscount, value);
+		}
 
 		/// <summary>
 		/// Основания скидок на товар
@@ -189,12 +200,6 @@ namespace Vodovoz.Domain.Orders
 		#region IApplyDiscountReasonItem implementation
 
 		public virtual IDiscountValue DiscountData => DiscountValue.Create(IsDiscountInMoney, PercentDiscount, MoneyDiscount);
-		
-		public virtual PersonalDiscount PersonalDiscount
-		{
-			get => null;
-			set => throw new NotImplementedException("Нельзя устанавливать персональную скидку в онлайн заказе");
-		}
 
 		IList<DiscountReasonBase> IApplyDiscountReasonItem.DiscountReasons => DiscountReasons;
 		
@@ -348,7 +353,8 @@ namespace Vodovoz.Domain.Orders
 			IEnumerable<DiscountReasonBase> discountReasons,
 			Nomenclature nomenclature,
 			OnlineOrder onlineOrder,
-			bool giftItem = false
+			bool giftItem = false,
+			PersonalDiscount personalDiscount = null
 		)
 		{
 			var onlineOrderItem = new OnlineOrderItem
@@ -359,7 +365,8 @@ namespace Vodovoz.Domain.Orders
 				Price = price,
 				Nomenclature = nomenclature,
 				OnlineOrder = onlineOrder,
-				GiftItem = giftItem
+				GiftItem = giftItem,
+				PersonalDiscount = personalDiscount
 			};
 			
 			if(discountReasons != null)
@@ -375,7 +382,10 @@ namespace Vodovoz.Domain.Orders
 
 			var currentPrice = onlineOrderItem.CurrentRawPrice;
 			var discountMoney = currentPrice - currentSum;
-			onlineOrderItem.IsDiscountInMoney = onlineOrderItem.DiscountReasons.Any(x => x.ValueType == DiscountUnits.money);
+			// тип скидки: если хоть одно основание или персональная скидка в деньгах - скидка в деньгах, иначе в процентах
+			onlineOrderItem.IsDiscountInMoney =
+				onlineOrderItem.DiscountReasons.Any(x => x.ValueType == DiscountUnits.money)
+				|| (onlineOrderItem.PersonalDiscount?.DiscountValue?.IsDiscountMoney ?? false);
 
 			var discount = currentPrice == 0
 				? 0m

@@ -52,7 +52,10 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Payments
 
 			Map(x => x.EmployeeInitiatorId)
 				.Column("employee_initiator_id");
-			
+
+			Map(x => x.OrganizationId)
+				.Column("organization_id");
+
 			References(x => x.Decline)
 				.Column("decline_id");
 		}

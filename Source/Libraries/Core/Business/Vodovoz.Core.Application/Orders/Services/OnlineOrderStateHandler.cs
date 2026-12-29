@@ -74,9 +74,21 @@ namespace Vodovoz.Core.Application.Orders.Services
 				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
 			}
 
-			onlineOrder.OnlineOrderStatus = template.NeedAdvancePayment()
-				? OnlineOrderStatus.AutoOrderDeductionFunds
-				: OnlineOrderStatus.New;
+			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.NewFromTemplate;
+		}
+
+		public void ToAutoOrderDeductionFunds(
+			OnlineOrder onlineOrder
+		)
+		{
+			var template = onlineOrder.Template;
+			
+			if(template is null)
+			{
+				throw new InvalidOperationException("Нельзя использовать этот метод для обработки онлайн заказа без шаблона!");
+			}
+
+			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.AutoOrderDeductionFunds;
 		}
 		
 		public Result ToSetupTemplate(

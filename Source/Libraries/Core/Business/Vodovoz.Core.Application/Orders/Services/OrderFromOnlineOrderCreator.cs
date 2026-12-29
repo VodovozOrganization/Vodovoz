@@ -1,12 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using QS.DomainModel.UoW;
 using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Domain.Employees;
 using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Organizations;
 using Vodovoz.Domain.Service;
 using Vodovoz.EntityRepositories;
 using Vodovoz.EntityRepositories.Goods;
@@ -77,6 +79,27 @@ namespace Vodovoz.Core.Application.Orders.Services
 				? uow.GetById<PaymentFrom>(
 					onlineOrder.OnlinePaymentSource.ConvertToPaymentFromId(_orderSettings))
 				: null;
+
+			// организация автосписания фиксируется в заказе,
+			// чтобы подбор контракта её не менял
+			if(order.OurOrganization is null
+				&& onlineOrder.Template?.PaymentByToken is { OrganizationId: > 0 } paymentByToken)
+			{
+				var organization = uow.GetById<Organization>(paymentByToken.OrganizationId);
+
+				if(organization is null)
+				{
+					_logger.LogWarning(
+						"Организация {OrganizationId} из токена онлайн заказа {OnlineOrderId} не найдена, " +
+						"организация заказа будет выбрана обычным подбором",
+						paymentByToken.OrganizationId,
+						onlineOrder.Id);
+				}
+				else
+				{
+					order.OurOrganization = organization;
+				}
+			}
 
 			if(author != null)
 			{

@@ -107,12 +107,14 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 				this,
 				EntityViewModelContext.Create(typeof(OnlineOrderTemplate), UnitOfWorkFactory, Entity.Template.Id),
 				OpenPageOptions.AsSlave,
-				conf => conf.EntitySaved += OnTemplateSaved
+				conf => conf.EntitySaved += OnTemplateSavedFromArchiving
 				);
 		}
 
-		private void OnTemplateSaved(object sender, EntitySavedEventArgs e)
+		private void OnTemplateSavedFromArchiving(object sender, EntitySavedEventArgs e)
 		{
+			(sender as OnlineOrderTemplateViewModel).EntitySaved -= OnTemplateSavedFromOpening;
+			
 			var template = UoW.GetById<OnlineOrderTemplate>(Entity.Template.Id);
 
 			if(template.Status == OnlineOrderTemplateStatus.Archived)
@@ -136,7 +138,21 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			NavigationManager.OpenViewModel<OnlineOrderTemplateViewModel, IEntityViewModelContext>(
 				this,
 				EntityViewModelContext.Create(typeof(OnlineOrderTemplate), UnitOfWorkFactory, Entity.Template.Id),
-				OpenPageOptions.AsSlave);
+				OpenPageOptions.AsSlave,
+				conf => conf.EntitySaved += OnTemplateSavedFromOpening
+				);
+		}
+
+		private void OnTemplateSavedFromOpening(object sender, EntitySavedEventArgs e)
+		{
+			(sender as OnlineOrderTemplateViewModel).EntitySaved -= OnTemplateSavedFromOpening;
+			
+			var template = UoW.GetById<OnlineOrderTemplate>(Entity.Template.Id);
+
+			if(template.Status != OnlineOrderTemplateStatus.RequiresAttention)
+			{
+				Save();
+			}
 		}
 
 		private void CreateToSetupTemplateCommand()

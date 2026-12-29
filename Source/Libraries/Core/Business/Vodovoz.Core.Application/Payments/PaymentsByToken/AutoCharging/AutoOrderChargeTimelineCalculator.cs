@@ -39,7 +39,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 		/// </summary>
 		/// <param name="slots">Слоты таймлайна заказа.</param>
 		/// <param name="attemptedAttemptNumbers">Номера попыток, уже присутствующие в журнале (любой исход).</param>
-		/// <param name="nowUtc">Текущий момент времени (в той же временной зоне, что и SlotTime).</param>
+		/// <param name="now">Текущий момент времени (в той же временной зоне, что и SlotTime).</param>
 		/// <returns>Номер попытки для выполнения или null, если executing-слотов нет.</returns>
 		public static int? GetDueAttemptNumber(
 			IReadOnlyList<AutoOrderChargeSlot> slots,

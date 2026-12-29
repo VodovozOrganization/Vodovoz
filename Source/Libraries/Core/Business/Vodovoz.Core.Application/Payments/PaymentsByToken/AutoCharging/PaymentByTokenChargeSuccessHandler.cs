@@ -38,13 +38,15 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 				throw new ArgumentNullException(nameof(onlineOrder));
 			}
 
+			// списание по токену выполняется из мобильного приложения (CloudPayments):
+			// источник оплаты - FromMobileApp, номер оплаты - Id самого онлайн заказа
 			onlineOrder.UpdateOnlineOrderPaymentData(
 				uow,
 				OnlineOrderPaymentType.PaidOnline,
-				onlineOrder.OnlinePaymentSource,
+				OnlinePaymentSource.FromMobileApp,
 				OnlineOrderPaymentStatus.Paid,
 				null,
-				onlineOrder.OnlinePayment);
+				onlineOrder.Id);
 
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 

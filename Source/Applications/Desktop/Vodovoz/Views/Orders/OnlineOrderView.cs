@@ -12,6 +12,7 @@ using Gtk;
 using QS.Navigation;
 using QS.Views;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
+using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Infrastructure;
@@ -688,6 +689,18 @@ namespace Vodovoz.Views.Orders
 						return;
 					}
 				}
+			}
+
+			var template = ViewModel.Entity.Template;
+
+			if(template != null
+				&& template.Status == OnlineOrderTemplateStatus.RequiresAttention)
+			{
+				ViewModel.ShowMessage(
+					"Шаблон данного автозаказа, находится в состоянии требующем внимания. " +
+					"Перед созданием заказа, нужно внести изменения в шаблон");
+				
+				return;
 			}
 
 			ViewModel.OrderCreatingState = true;

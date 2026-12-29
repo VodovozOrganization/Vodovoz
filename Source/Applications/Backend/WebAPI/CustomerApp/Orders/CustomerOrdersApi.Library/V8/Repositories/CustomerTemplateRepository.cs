@@ -160,8 +160,7 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 					paymentByToken != null && !string.IsNullOrWhiteSpace(paymentByToken.Token)
 						? UserCardInfo.Create(
 							paymentByToken.CardLastFour,
-							paymentByToken.CardType,
-							paymentByToken.State == TokenState.Problem)
+							paymentByToken.CardType)
 						: null
 
 				let firstOnlineOrder =

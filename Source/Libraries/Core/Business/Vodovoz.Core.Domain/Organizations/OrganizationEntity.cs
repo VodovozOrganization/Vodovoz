@@ -50,6 +50,7 @@ namespace Vodovoz.Core.Domain.Organizations
 		private bool _isNeedCashlessMovementControl;
 		private OrganizationEdoType _organizationEdoType;
 		private Guid? _cashBoxTokenFromTrueMark;
+		private string _cloudPaymentsPublicId;
 
 		private OrganizationVersionEntity _activeOrganizationVersion;
 		private StoredResource _stamp;
@@ -293,6 +294,17 @@ namespace Vodovoz.Core.Domain.Organizations
 		{
 			get => _avangardShopId;
 			set => SetField(ref _avangardShopId, value);
+		}
+
+		/// <summary>
+		/// Id организации в CloudPayments
+		/// </summary>
+		[IgnoreHistoryTrace]
+		[Display(Name = "Id организации в CloudPayments")]
+		public virtual string CloudPaymentsPublicId
+		{
+			get => _cloudPaymentsPublicId;
+			set => SetField(ref _cloudPaymentsPublicId, value);
 		}
 
 		/// <summary>

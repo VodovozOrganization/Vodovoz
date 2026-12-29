@@ -236,6 +236,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 					attemptNumber,
 					PaymentByTokenChargeAttemptInitiator.Manager,
 					employeeId,
+					chargeResult.OrganizationId,
 					onlineOrder.OnlineOrderSum,
 					chargeResult.Outcome,
 					AutoOrderChargingTime.MoscowNow);

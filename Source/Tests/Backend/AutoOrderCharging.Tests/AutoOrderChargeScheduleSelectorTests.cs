@@ -11,7 +11,7 @@ namespace AutoOrderCharging.Tests
 {
 	public class AutoOrderChargeScheduleSelectorTests
 	{
-		private const string Timeline = "D-2 11:00,D-2 18:00,D-1 09:00";
+		private const string _timeline = "D-2 11:00,D-2 18:00,D-1 09:00";
 
 		private class TestSettings : IAutoOrderChargingSettings
 		{
@@ -41,7 +41,7 @@ namespace AutoOrderCharging.Tests
 			var order = CreateOrder(new DateTime(2026, 12, 1));
 			var now = new DateTime(2026, 11, 30, 11, 30, 0);
 
-			var due = CreateSelector(Timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
+			var due = CreateSelector(_timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
 
 			Assert.Equal(1, due);
 		}
@@ -53,7 +53,7 @@ namespace AutoOrderCharging.Tests
 			var order = CreateOrder(new DateTime(2026, 12, 1));
 			var now = new DateTime(2026, 11, 30, 19, 0, 0);
 
-			var due = CreateSelector(Timeline).GetDueAttemptNumber(order, new[] { 1 }, now);
+			var due = CreateSelector(_timeline).GetDueAttemptNumber(order, new[] { 1 }, now);
 
 			Assert.Equal(2, due);
 		}
@@ -65,7 +65,7 @@ namespace AutoOrderCharging.Tests
 			var order = CreateOrder(new DateTime(2026, 12, 1));
 			var now = new DateTime(2026, 11, 29, 10, 0, 0);
 
-			var due = CreateSelector(Timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
+			var due = CreateSelector(_timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
 
 			Assert.Null(due);
 		}
@@ -76,7 +76,7 @@ namespace AutoOrderCharging.Tests
 			var order = CreateOrder(new DateTime(2026, 12, 1));
 			var now = new DateTime(2026, 12, 1, 0, 0, 0);
 
-			var due = CreateSelector(Timeline).GetDueAttemptNumber(order, new[] { 1, 2, 3 }, now);
+			var due = CreateSelector(_timeline).GetDueAttemptNumber(order, new[] { 1, 2, 3 }, now);
 
 			Assert.Null(due);
 		}
@@ -87,7 +87,7 @@ namespace AutoOrderCharging.Tests
 			var order = CreateOrder(default);
 			var now = new DateTime(2026, 11, 30, 11, 30, 0);
 
-			var due = CreateSelector(Timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
+			var due = CreateSelector(_timeline).GetDueAttemptNumber(order, Enumerable.Empty<int>(), now);
 
 			Assert.Null(due);
 		}
@@ -95,7 +95,7 @@ namespace AutoOrderCharging.Tests
 		[Fact]
 		public void GetTimelineAttemptsCount_ValidTimeline_ReturnsCount()
 		{
-			Assert.Equal(3, CreateSelector(Timeline).GetTimelineAttemptsCount());
+			Assert.Equal(3, CreateSelector(_timeline).GetTimelineAttemptsCount());
 		}
 
 		[Fact]

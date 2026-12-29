@@ -81,6 +81,9 @@ namespace Vodovoz.Core.Data.NHibernate.Mapping.Organizations
 			Map(x => x.AvangardShopId)
 				.Column("avangard_shop_id");
 
+			Map(x => x.CloudPaymentsPublicId)
+				.Column("cloud_payments_public_id");
+
 			Map(x => x.OrganizationEdoType)
 				.Column("edo_type");
 

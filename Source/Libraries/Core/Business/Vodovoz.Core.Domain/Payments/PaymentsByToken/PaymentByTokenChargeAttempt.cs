@@ -30,6 +30,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 		private DateTime _createdOn;
 		private DateTime? _paidDate;
 		private int? _employeeInitiatorId;
+		private int? _organizationId;
 
 		/// <summary>
 		/// Идентификатор
@@ -160,6 +161,16 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			get => _employeeInitiatorId;
 			set => SetField(ref _employeeInitiatorId, value);
 		}
+		
+		/// <summary>
+		/// Идентификатор организации, на которую была попытка списания
+		/// </summary>
+		[Display(Name = "Идентификатор организации")]
+		public virtual int? OrganizationId
+		{
+			get => _organizationId;
+			set => SetField(ref _organizationId, value);
+		}
 
 		public static PaymentByTokenChargeAttempt Create(
 			int templateId,
@@ -167,6 +178,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 			int attemptNumber,
 			PaymentByTokenChargeAttemptInitiator initiator,
 			int? employeeId,
+			int? organizationId,
 			decimal amount,
 			PaymentByTokenChargeOutcome result,
 			DateTime createdOn,
@@ -179,6 +191,7 @@ namespace Vodovoz.Core.Domain.Payments.PaymentsByToken
 				AttemptNumber = attemptNumber,
 				Initiator = initiator,
 				EmployeeInitiatorId = employeeId,
+				OrganizationId = organizationId,
 				Amount = amount,
 				Result = result,
 				CreatedOn = createdOn,

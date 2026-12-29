@@ -195,6 +195,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Factories
 				onlineOrderItemDto.Price,
 				onlineOrder,
 				promoSet,
+				null,
 				discounts
 				);
 			

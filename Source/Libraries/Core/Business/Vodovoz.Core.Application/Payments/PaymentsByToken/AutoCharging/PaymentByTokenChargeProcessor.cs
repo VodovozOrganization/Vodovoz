@@ -11,10 +11,12 @@ using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Core.Domain.Orders.OrderEnums;
 using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
-using Vodovoz.Core.Domain.Sale;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Sale;
+using VodovozBusiness.Factories;
+using VodovozBusiness.Services.Orders;
 using VodovozBusiness.Services.Payments.PaymentsByToken;
+using VodovozBusiness.Services.Sale;
 
 namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 {
@@ -30,6 +32,10 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 		private readonly IGenericRepository<PaymentByTokenChargeAttempt> _attemptRepository;
 		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _notificationPublisher;
 		private readonly IResourceLockerFactory _resourceLockerFactory;
+		private readonly IOnlineOrderTemplatePriceUpdater _templatePriceUpdater;
+		private readonly IOnlineOrderChargePreparer _chargePreparer;
+		private readonly IOnlineOrderValidatorCreator _onlineOrderValidatorCreator;
+		private readonly IOnlineOrderStateHandler _onlineOrderStateHandler;
 
 		public PaymentByTokenChargeProcessor(
 			ILogger<PaymentByTokenChargeProcessor> logger,
@@ -40,7 +46,11 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			IPaymentByTokenChargeSuccessHandler successHandler,
 			IGenericRepository<PaymentByTokenChargeAttempt> attemptRepository,
 			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> notificationPublisher,
-			IResourceLockerFactory resourceLockerFactory)
+			IResourceLockerFactory resourceLockerFactory,
+			IOnlineOrderTemplatePriceUpdater templatePriceUpdater,
+			IOnlineOrderChargePreparer chargePreparer,
+			IOnlineOrderValidatorCreator onlineOrderValidatorCreator,
+			IOnlineOrderStateHandler onlineOrderStateHandler)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -52,6 +62,10 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 			_notificationPublisher = notificationPublisher
 				?? throw new ArgumentNullException(nameof(notificationPublisher));
 			_resourceLockerFactory = resourceLockerFactory ?? throw new ArgumentNullException(nameof(resourceLockerFactory));
+			_templatePriceUpdater = templatePriceUpdater ?? throw new ArgumentNullException(nameof(templatePriceUpdater));
+			_chargePreparer = chargePreparer ?? throw new ArgumentNullException(nameof(chargePreparer));
+			_onlineOrderValidatorCreator = onlineOrderValidatorCreator ?? throw new ArgumentNullException(nameof(onlineOrderValidatorCreator));
+			_onlineOrderStateHandler = onlineOrderStateHandler ?? throw new ArgumentNullException(nameof(onlineOrderStateHandler));
 		}
 
 		/// <inheritdoc/>
@@ -101,6 +115,31 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 
 				if(dueAttemptNumber is null)
 				{
+					return AutoOrderChargeProcessingResult.Done;
+				}
+
+				// перед списанием обновляем цены шаблона, готовим заказ и проверяем его
+				if(onlineOrder.Template is not null)
+				{
+					await _templatePriceUpdater.UpdateTemplatePricesAsync(uow, onlineOrder.Template, cancellationToken);
+				}
+
+				await _chargePreparer.PrepareForChargeAsync(uow, onlineOrder, cancellationToken);
+
+				var validationResult = _onlineOrderValidatorCreator
+					.Create(onlineOrder)
+					.Validate(uow, checkPerformedOrders: true);
+
+				if(validationResult.IsFailure)
+				{
+					_logger.LogWarning(
+						"Автозаказ {OnlineOrderId} не прошёл проверку перед списанием, отправляем на ручную обработку: {Errors}",
+						onlineOrder.Id,
+						validationResult.GetErrorsString());
+
+					_onlineOrderStateHandler.AutoOrderToRequiresAttention(uow, onlineOrder);
+					await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+
 					return AutoOrderChargeProcessingResult.Done;
 				}
 
@@ -275,6 +314,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging
 					attemptNumber,
 					PaymentByTokenChargeAttemptInitiator.Service,
 					null,
+					chargeResult.OrganizationId,
 					onlineOrder.OnlineOrderSum,
 					chargeResult.Outcome,
 					now);

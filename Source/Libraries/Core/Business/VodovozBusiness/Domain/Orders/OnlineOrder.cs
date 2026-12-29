@@ -650,6 +650,16 @@ namespace Vodovoz.Domain.Orders
 			TemplatePayTimestamp = null;
 		}
 
+		/// <summary>
+		/// Новые статусы онлайн заказа
+		/// </summary>
+		/// <returns></returns>
+		public virtual OnlineOrderStatus[] NewStatuses() => new[]
+		{
+			OnlineOrderStatus.New,
+			OnlineOrderStatus.NewFromTemplate,
+		};
+
 		private void UpdateDeliverySchedule(DeliverySchedule deliverySchedule, int? deliveryScheduleId)
 		{
 			DeliveryScheduleId = deliveryScheduleId;

@@ -97,7 +97,6 @@ namespace Vodovoz.Core.Application.Sale
 					templateFreeRentPackage.CurrentRawPrice, discountReason, templateFreeRentPackage.PersonalDiscount);
 			}
 
-			//TODO-5698 проверить раскладку скидок, чтобы скидки самого промика сюда не попадали
 			if(totalMoneyDiscount != templateFreeRentPackage.MoneyDiscount)
 			{
 				return (true, false);

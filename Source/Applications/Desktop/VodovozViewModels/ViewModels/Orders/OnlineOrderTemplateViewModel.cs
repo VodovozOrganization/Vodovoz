@@ -438,7 +438,7 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			}
 		}
 
-		public Domain.Client.DeliveryPoint DeliveryPoint
+		public DeliveryPoint DeliveryPoint
 		{
 			get => _deliveryPoint;
 			set
@@ -590,7 +590,13 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			}
 
 			UpdateEntity();
-			
+
+			//TODO проверка перво даты доставки по общему правилу за два дня
+			if(Entity.Id == 0)
+			{
+				Entity.Status = OnlineOrderTemplateStatus.Active;
+			}
+
 			if(UoW.HasChanges)
 			{
 				// Удаление сохранённого токена
@@ -840,14 +846,17 @@ namespace Vodovoz.ViewModels.ViewModels.Orders
 			PauseCommand = new DelegateCommand(Pause);
 			ResumeCommand = new DelegateCommand(Resume);
 			ArchiveCommand = new DelegateCommand(Archive);
-			AddForSaleCommand = new DelegateCommand(AddForSale);
-			AddMasterItemCommand = new DelegateCommand(AddMasterItem);
-			RemoveSaleItemCommand = new DelegateCommand<IEnumerable<ISaleItem>>(RemoveSaleItem);
+			AddForSaleCommand = new DelegateCommand(AddForSale, () => CanEditOnlyFromNew);
+			AddMasterItemCommand = new DelegateCommand(AddMasterItem, () => CanEditOnlyFromNew);
+			RemoveSaleItemCommand = new DelegateCommand<IEnumerable<ISaleItem>>(
+				RemoveSaleItem, saleItems => CanEditOnlyFromNew);
 			SelectPaymentTypeCommand = new DelegateCommand(SelectPaymentType);
-			AddPromoSetCommand = new DelegateCommand(AddPromoSet);
-			RemovePromoSetCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplatePromoSet>>(RemovePromoSet);
-			AddFreeRentPackageCommand = new DelegateCommand(AddFreeRentPackage);
-			RemoveFreeRentPackageCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplateFreeRentPackage>>(RemoveFreeRentPackage);
+			AddPromoSetCommand = new DelegateCommand(AddPromoSet, () => CanEditOnlyFromNew);
+			RemovePromoSetCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplatePromoSet>>(
+				RemovePromoSet, promoSets => CanEditOnlyFromNew);
+			AddFreeRentPackageCommand = new DelegateCommand(AddFreeRentPackage, () => CanEditOnlyFromNew);
+			RemoveFreeRentPackageCommand = new DelegateCommand<IEnumerable<OnlineOrderTemplateFreeRentPackage>>(
+				RemoveFreeRentPackage, rentPackages => CanEditOnlyFromNew);
 		}
 
 		private void Archive()

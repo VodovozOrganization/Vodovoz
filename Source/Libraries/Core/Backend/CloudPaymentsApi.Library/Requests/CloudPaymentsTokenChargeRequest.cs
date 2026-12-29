@@ -12,7 +12,7 @@
 		/// <param name="currency">Код валюты (ISO 4217)</param>
 		/// <param name="accountId">Идентификатор аккаунта плательщика в системе мерчанта</param>
 		/// <param name="token">Идентификатор сохранённого токена карты (RecurrentPaymentId)</param>
-		/// <param name="invoiceId">Идентификатор счёта (заказа) в системе мерчанта</param>
+		/// <param name="invoiceId">Идентификатор заказа в системе мерчанта</param>
 		/// <param name="description">Описание транзакции</param>
 		public CloudPaymentsTokenChargeRequest(
 			decimal amount,

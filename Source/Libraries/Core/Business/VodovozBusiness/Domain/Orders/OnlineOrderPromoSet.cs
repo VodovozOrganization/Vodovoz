@@ -22,6 +22,7 @@ namespace VodovozBusiness.Domain.Orders
 		private decimal _price;
 		private OnlineOrder _onlineOrder;
 		private PromotionalSet _promoSet;
+		private PersonalDiscount _personalDiscount;
 		private IList<DiscountReasonBase> _discountReasons = new List<DiscountReasonBase>();
 
 		protected OnlineOrderPromoSet() { }
@@ -79,6 +80,16 @@ namespace VodovozBusiness.Domain.Orders
 		}
 		
 		/// <summary>
+		/// Персональная скидка
+		/// </summary>
+		[Display(Name = "Персональная скидка")]
+		public virtual PersonalDiscount PersonalDiscount
+		{
+			get => _personalDiscount;
+			set => SetField(ref _personalDiscount, value);
+		}
+		
+		/// <summary>
 		/// Основания скидок на товар
 		/// </summary>
 		[Display(Name = "Основания скидок на товар")]
@@ -105,15 +116,13 @@ namespace VodovozBusiness.Domain.Orders
 		/// <inheritdoc/>
 		IEnumerable<DiscountReasonBase> IDiscountReasons.DiscountReasons => DiscountReasons;
 
-		/// <inheritdoc/>
-		public virtual PersonalDiscount PersonalDiscount => null;
-
 		public static OnlineOrderPromoSet Create(
 			int promoSetId,
 			decimal count,
 			decimal price,
 			OnlineOrder onlineOrder,
 			PromotionalSet promoSet,
+			PersonalDiscount personalDiscount,
 			IList<DiscountReasonBase> discountReasons = null
 		)
 		{
@@ -123,7 +132,8 @@ namespace VodovozBusiness.Domain.Orders
 				Count = count,
 				Price = price,
 				OnlineOrder = onlineOrder,
-				PromoSet = promoSet
+				PromoSet = promoSet,
+				PersonalDiscount = personalDiscount
 			};
 
 			if(discountReasons != null && discountReasons.Any())

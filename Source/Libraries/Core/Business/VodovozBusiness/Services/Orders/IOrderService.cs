@@ -48,6 +48,15 @@ namespace VodovozBusiness.Services.Orders
 		Task<Result<(int OrderId, int AuthorId, OrderStatus OrderStatus)>> CreateIncompleteOrderAsync(CreateOrderRequest createOrderRequest);
 		
 		void UpdatePaymentStatus(IUnitOfWork uow, Order order);
+		
+		/// <summary>
+		/// Оформление заказа с подтверждением из онлайн заказа
+		/// </summary>
+		/// <param name="uow">unit of work</param>
+		/// <param name="onlineOrder">Онлайн заказ</param>
+		/// <param name="routeListService">Сервис обработки МЛ</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns></returns>
 		Task<int> TryCreateOrderFromOnlineOrderAndAcceptAsync(
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,

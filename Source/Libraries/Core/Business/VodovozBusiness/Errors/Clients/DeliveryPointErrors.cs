@@ -14,6 +14,15 @@ namespace Vodovoz.Errors.Clients
 				"Точка доставки не найдена");
 		
 		/// <summary>
+		/// Точка доставки не активна
+		/// </summary>
+		public static Error NotActive =>
+			new Error(
+				typeof(DeliveryPointErrors),
+				nameof(NotActive),
+				"Точка доставки не активна");
+		
+		/// <summary>
 		/// Точка доставки или район не найден
 		/// </summary>
 		public static Error CouldNotCalculateDeliveryBecauseDistrictNotFound(int? deliveryPointId)

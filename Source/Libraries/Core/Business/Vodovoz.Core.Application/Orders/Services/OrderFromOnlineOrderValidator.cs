@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Infrastructure;
@@ -123,6 +123,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 				}
 				else
 				{
+					if(!OnlineOrder.DeliveryPoint.IsActive)
+					{
+						ValidationResults.Add(DeliveryPointErrors.NotActive);
+					}
+					
 					if(OnlineOrder.DeliveryPoint.District is null)
 					{
 						ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.IsEmptyDistrictFromDeliveryPoint);
@@ -136,11 +141,12 @@ namespace Vodovoz.Core.Application.Orders.Services
 			}
 			
 			var now = DateTime.Now;
-			if(OnlineOrder.DeliveryDate < now.Date && OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
+			if(OnlineOrder.DeliveryDate < now.Date
+				&& OnlineOrder.NewStatuses().Contains(OnlineOrder.OnlineOrderStatus))
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.IncorrectDeliveryDate);
 			}
-			else if(OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New
+			else if(OnlineOrder.NewStatuses().Contains(OnlineOrder.OnlineOrderStatus)
 				&& !OnlineOrder.IsSelfDelivery
 				&& !OnlineOrder.IsFastDelivery
 				&& OnlineOrder.DeliverySchedule != null
@@ -188,20 +194,20 @@ namespace Vodovoz.Core.Application.Orders.Services
 			if(OnlineOrder.Template is null
 				&& OnlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
 				&& OnlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
-				&& OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
+				&& OnlineOrder.NewStatuses().Contains(OnlineOrder.OnlineOrderStatus))
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.ClientDontPayOrderInAllottedTime());
 			}
 
 			if(OnlineOrder.IsAutoOrderEnabled
 				&& OnlineOrder.Template is null
-				&& OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
+				&& OnlineOrder.NewStatuses().Contains(OnlineOrder.OnlineOrderStatus))
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.ClientDontSetAutoOrderInAllottedTime());
 			}
 			
 			if(OnlineOrder.Template != null
-				&& OnlineOrder.OnlineOrderStatus == OnlineOrderStatus.New)
+				&& OnlineOrder.NewStatuses().Contains(OnlineOrder.OnlineOrderStatus))
 			{
 				var template = OnlineOrder.Template;
 				
@@ -488,27 +494,35 @@ namespace Vodovoz.Core.Application.Orders.Services
 
 		protected void ValidateApplicableDiscountFromNotPromoSet(OnlineOrderItem onlineOrderItem, CheckOnlineOrderSum checkOnlineOrderSum)
 		{
-			checkOnlineOrderSum.DiscountMoney =
-				onlineOrderItem.IsDiscountInMoneyFromDiscountReasons
-					? onlineOrderItem.DiscountMoneyFromDiscountReasons
-					: checkOnlineOrderSum.CalculateDiscountMoney(onlineOrderItem.DiscountPercentFromDiscountReasons);
+			// итоговая скидка: основания + персональная - тем же расчётом, что и в шаблоне
+			var totalDiscountMoney = DiscountController
+				.CalculateTotalDiscountDetails(onlineOrderItem)
+				.TotalDiscount;
+
+			checkOnlineOrderSum.DiscountMoney = totalDiscountMoney;
 			
-			if(onlineOrderItem.GetDiscount != onlineOrderItem.GetDiscountFromDiscountReasons)
+			// скидка позиции должна соответствовать рассчитанному итогу
+			if(onlineOrderItem.MoneyDiscount != totalDiscountMoney)
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.IncorrectDiscountNomenclatureInOnlineOrder(
 					onlineOrderItem.Nomenclature.ToString(),
-					onlineOrderItem.GetDiscountFromDiscountReasons,
-					onlineOrderItem.GetDiscount));
+					totalDiscountMoney,
+					onlineOrderItem.MoneyDiscount));
 				onlineOrderItem.OnlineOrderErrorState = OnlineOrderErrorState.WrongDiscountParametersOrIsNotApplicable;
 			}
 
-			if(onlineOrderItem.IsDiscountInMoneyFromDiscountReasons && !onlineOrderItem.IsDiscountInMoney)
+			// эталонный тип скидки: если хоть одно основание или персональная скидка в деньгах - в деньгах, иначе в процентах
+			var isDiscountInMoneyExpected =
+				onlineOrderItem.DiscountReasons.Any(x => x.ValueType == DiscountUnits.money)
+				|| (onlineOrderItem.PersonalDiscount?.DiscountValue?.IsDiscountMoney ?? false);
+
+			if(isDiscountInMoneyExpected && !onlineOrderItem.IsDiscountInMoney)
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.IncorrectDiscountTypeInOnlineOrder(
 					onlineOrderItem.Nomenclature.ToString(), true, onlineOrderItem.IsDiscountInMoney));
 				onlineOrderItem.OnlineOrderErrorState = OnlineOrderErrorState.WrongDiscountParametersOrIsNotApplicable;
 			}
-			else if(!onlineOrderItem.IsDiscountInMoneyFromDiscountReasons && onlineOrderItem.IsDiscountInMoney)
+			else if(!isDiscountInMoneyExpected && onlineOrderItem.IsDiscountInMoney)
 			{
 				ValidationResults.Add(Vodovoz.Errors.Orders.OnlineOrderErrors.IncorrectDiscountTypeInOnlineOrder(
 					onlineOrderItem.Nomenclature.ToString(), false, onlineOrderItem.IsDiscountInMoney));

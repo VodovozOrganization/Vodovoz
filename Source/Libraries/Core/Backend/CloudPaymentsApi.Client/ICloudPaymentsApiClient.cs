@@ -37,6 +37,7 @@ namespace CloudPaymentsApi.Client
 		/// </summary>
 		/// <param name="request">Параметры запроса на списание по токену <see cref="CloudPaymentsTokenChargeRequest"/></param>
 		/// <param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)</param>
+		/// <param name="publicId">Идентификатор организации в CP</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>
 		/// Объект ответа <see cref="CloudPaymentsResponse{T}"/> с результатом списания <see cref="CloudPaymentsTokenChargeResult"/>
@@ -44,6 +45,7 @@ namespace CloudPaymentsApi.Client
 		Task<CloudPaymentsResponse<CloudPaymentsTokenChargeResult>> ChargeByTokenAsync(
 			CloudPaymentsTokenChargeRequest request,
 			string requestId,
+			string publicId,
 			CancellationToken cancellationToken);
 
 		/// <summary>
@@ -51,6 +53,7 @@ namespace CloudPaymentsApi.Client
 		/// </summary>
 		/// <param name="request">Параметры поиска платежа <see cref="CloudPaymentsFindPaymentRequest"/></param>
 		/// <param name="requestId">Идентификатор запроса для идемпотентности (X-Request-ID)</param>
+		/// <param name="publicId">Идентификатор организации в CP</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>
 		/// Объект ответа <see cref="CloudPaymentsResponse{T}"/> с найденной транзакцией <see cref="CloudPaymentsTransaction"/>
@@ -58,6 +61,7 @@ namespace CloudPaymentsApi.Client
 		Task<CloudPaymentsResponse<CloudPaymentsTransaction>> FindPaymentAsync(
 			CloudPaymentsFindPaymentRequest request,
 			string requestId,
+			string publicId,
 			CancellationToken cancellationToken);
 	}
 }

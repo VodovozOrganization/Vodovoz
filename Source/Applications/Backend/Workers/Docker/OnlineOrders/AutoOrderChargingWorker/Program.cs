@@ -45,10 +45,7 @@ namespace AutoOrderChargingWorker
 						.AddTrackedUoW()
 						.AddBusiness(hostContext.Configuration)
 						.AddInfrastructure()
-						.AddConfig(hostContext.Configuration)
-						.AddDependenciesGroup()
-						.AddCoreApplicationOrderServices()
-						.AddCoreDataRepositories()
+						.AddDependenciesGroup(hostContext.Configuration)
 
 						.AddStaticScopeForEntity()
 						.AddStaticHistoryTracker()

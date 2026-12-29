@@ -21,19 +21,22 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 		private readonly IPaymentByTokenDataValidator _validator;
 		private readonly IGenericRepository<OnlinePaymentByToken> _paymentByTokenRepository;
 		private readonly IGenericRepository<PaymentByTokenBindingFailure> _bindingFailureRepository;
+		private readonly IPaymentByTokenOrganizationResolver _organizationResolver;
 
 		public PaymentByTokenBindingService(
 			ILogger<PaymentByTokenBindingService> logger,
 			ITokenProtector tokenProtector,
 			IPaymentByTokenDataValidator validator,
 			IGenericRepository<OnlinePaymentByToken> paymentByTokenRepository,
-			IGenericRepository<PaymentByTokenBindingFailure> bindingFailureRepository)
+			IGenericRepository<PaymentByTokenBindingFailure> bindingFailureRepository,
+			IPaymentByTokenOrganizationResolver organizationResolver)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_tokenProtector = tokenProtector ?? throw new ArgumentNullException(nameof(tokenProtector));
 			_validator = validator ?? throw new ArgumentNullException(nameof(validator));
 			_paymentByTokenRepository = paymentByTokenRepository ?? throw new ArgumentNullException(nameof(paymentByTokenRepository));
 			_bindingFailureRepository = bindingFailureRepository ?? throw new ArgumentNullException(nameof(bindingFailureRepository));
+			_organizationResolver = organizationResolver ?? throw new ArgumentNullException(nameof(organizationResolver));
 		}
 
 		/// <inheritdoc />
@@ -57,6 +60,18 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				return Result.Success();
 			}
 
+			var organization = _organizationResolver.GetOrganizationForOnlineOrder(uow, onlineOrder);
+
+			if(organization is null)
+			{
+				// привязка не отменяет обработку заказа; без организации токен не привязываем
+				_logger.LogWarning(
+					"Пропущена привязка платежа по токену: не удалось определить организацию для онлайн заказа {OnlineOrderId}",
+					onlineOrder.Id);
+
+				return Result.Success();
+			}
+
 			var protectedToken = _tokenProtector.Protect(paymentByTokenData.Token);
 
 			var existingToken = await GetExistingAsync(uow, template.Id, cancellationToken);
@@ -72,6 +87,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				var createdToken = OnlineOrderTemplate.CreatePaymentByToken(
 					onlineOrder.Source,
 					template.Id,
+					organization.Id,
 					template.ExternalCounterpartyId,
 					paymentByTokenData);
 
@@ -90,6 +106,7 @@ namespace Vodovoz.Core.Application.Payments.PaymentsByToken
 				existingToken.AccountId = paymentByTokenData.AccountId;
 				existingToken.CardLastFour = paymentByTokenData.CardLastFour;
 				existingToken.CardType = paymentByTokenData.CardType;
+				existingToken.OrganizationId = organization.Id;
 				
 				// повторная привязка рабочей карты / СБП снимает проблему с токеном
 				existingToken.State = TokenState.Attached;

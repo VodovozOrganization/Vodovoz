@@ -1,4 +1,4 @@
-﻿using DriverApi.Notifications.Client;
+using DriverApi.Notifications.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QS.Permissions;
@@ -251,6 +251,9 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IRepeatEveryWeeksConverter, RepeatEveryWeeksConverter>()
 				.AddScoped<IDayOfMonthConverter, DayOfMonthConverter>()
 				.AddScoped<OnlineOrderTemplateStateKey>()
+				.AddScoped<IOnlineOrderTemplatePriceUpdater, OnlineOrderTemplatePriceUpdater>()
+				.AddScoped<IOnlineOrderChargePreparer, OnlineOrderChargePreparer>()
+				.AddScoped<IPaymentByTokenOrganizationResolver, PaymentByTokenOrganizationResolver>()
 				.AddTemplateDiscrepancyServices()
 				;
 			

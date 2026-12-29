@@ -10,12 +10,12 @@ namespace Vodovoz.Settings.Database.Sale
 	/// </summary>
 	public class AutoOrderChargingSettings : IAutoOrderChargingSettings
 	{
-		private const string EnabledSettingName = "AutoOrderCharging.Enabled";
-		private const string AttemptsTimelineSettingName = "AutoOrderCharging.AttemptsTimeline";
-		private const string ResourceLockTimeoutSecondsSettingName = "AutoOrderCharging.ResourceLockTimeoutSeconds";
+		private const string _enabledSettingName = "AutoOrderCharging.Enabled";
+		private const string _attemptsTimelineSettingName = "AutoOrderCharging.AttemptsTimeline";
+		private const string _resourceLockTimeoutSecondsSettingName = "AutoOrderCharging.ResourceLockTimeoutSeconds";
 
-		private const string DefaultAttemptsTimeline = "D-2 11:00,D-2 18:00,D-1 09:00";
-		private const int DefaultResourceLockTimeoutSeconds = 30;
+		private const string _defaultAttemptsTimeline = "D-2 11:00,D-2 18:00,D-1 09:00";
+		private const int _defaultResourceLockTimeoutSeconds = 30;
 
 		private readonly ISettingsController _settingsController;
 
@@ -26,22 +26,22 @@ namespace Vodovoz.Settings.Database.Sale
 
 		/// <inheritdoc/>
 		public bool IsEnabled =>
-			_settingsController.ContainsSetting(EnabledSettingName)
-			&& _settingsController.GetBoolValue(EnabledSettingName);
+			_settingsController.ContainsSetting(_enabledSettingName)
+			&& _settingsController.GetBoolValue(_enabledSettingName);
 
 		/// <inheritdoc/>
 		public string AttemptsTimeline
 		{
 			get
 			{
-				if(!_settingsController.ContainsSetting(AttemptsTimelineSettingName))
+				if(!_settingsController.ContainsSetting(_attemptsTimelineSettingName))
 				{
-					return DefaultAttemptsTimeline;
+					return _defaultAttemptsTimeline;
 				}
 
-				var value = _settingsController.GetStringValue(AttemptsTimelineSettingName);
+				var value = _settingsController.GetStringValue(_attemptsTimelineSettingName);
 
-				return string.IsNullOrWhiteSpace(value) ? DefaultAttemptsTimeline : value;
+				return string.IsNullOrWhiteSpace(value) ? _defaultAttemptsTimeline : value;
 			}
 		}
 
@@ -50,14 +50,14 @@ namespace Vodovoz.Settings.Database.Sale
 		{
 			get
 			{
-				if(!_settingsController.ContainsSetting(ResourceLockTimeoutSecondsSettingName))
+				if(!_settingsController.ContainsSetting(_resourceLockTimeoutSecondsSettingName))
 				{
-					return DefaultResourceLockTimeoutSeconds;
+					return _defaultResourceLockTimeoutSeconds;
 				}
 
-				var value = _settingsController.GetIntValue(ResourceLockTimeoutSecondsSettingName);
+				var value = _settingsController.GetIntValue(_resourceLockTimeoutSecondsSettingName);
 
-				return value > 0 ? value : DefaultResourceLockTimeoutSeconds;
+				return value > 0 ? value : _defaultResourceLockTimeoutSeconds;
 			}
 		}
 	}

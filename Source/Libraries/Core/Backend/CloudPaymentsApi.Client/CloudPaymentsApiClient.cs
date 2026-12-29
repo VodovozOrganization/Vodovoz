@@ -4,10 +4,14 @@ using CloudPaymentsApi.Library.Responses;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CloudPaymentsApi.Library.Configs;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace CloudPaymentsApi.Client
 {
@@ -18,15 +22,18 @@ namespace CloudPaymentsApi.Client
 	{
 		private readonly HttpClient _httpClient;
 		private readonly ILogger<CloudPaymentsApiClient> _logger;
+		private readonly IOptionsSnapshot<CloudPaymentsOptions> _cloudPaymentsOptions;
 		private readonly JsonSerializerOptions _jsonOptions;
 
 		public CloudPaymentsApiClient(
 			HttpClient httpClient,
 			ILogger<CloudPaymentsApiClient> logger,
+			IOptionsSnapshot<CloudPaymentsOptions> cloudPaymentsOptions,
 			JsonSerializerOptions jsonOptions)
 		{
 			_httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+			_cloudPaymentsOptions = cloudPaymentsOptions ?? throw new ArgumentNullException(nameof(cloudPaymentsOptions));
 			_jsonOptions = jsonOptions ?? throw new ArgumentNullException(nameof(jsonOptions));
 		}
 
@@ -97,6 +104,7 @@ namespace CloudPaymentsApi.Client
 		public async Task<CloudPaymentsResponse<CloudPaymentsTokenChargeResult>> ChargeByTokenAsync(
 			CloudPaymentsTokenChargeRequest request,
 			string requestId,
+			string publicId,
 			CancellationToken cancellationToken)
 		{
 			_logger.LogInformation(
@@ -110,7 +118,7 @@ namespace CloudPaymentsApi.Client
 				requestId);
 
 			var response = await PostAsync<CloudPaymentsTokenChargeResult>(
-				"payments/tokens/charge", request, cancellationToken, requestId);
+				"payments/tokens/charge", request, cancellationToken, requestId, publicId);
 
 			if(response?.Success is true)
 			{
@@ -135,6 +143,7 @@ namespace CloudPaymentsApi.Client
 		public async Task<CloudPaymentsResponse<CloudPaymentsTransaction>> FindPaymentAsync(
 			CloudPaymentsFindPaymentRequest request,
 			string requestId,
+			string publicId,
 			CancellationToken cancellationToken)
 		{
 			_logger.LogInformation(
@@ -146,7 +155,7 @@ namespace CloudPaymentsApi.Client
 				requestId);
 
 			var response = await PostAsync<CloudPaymentsTransaction>(
-				"v2/payments/find", request, cancellationToken, requestId);
+				"v2/payments/find", request, cancellationToken, requestId, publicId);
 
 			if(response?.Success is true)
 			{
@@ -189,10 +198,13 @@ namespace CloudPaymentsApi.Client
 			string endpoint,
 			object data,
 			CancellationToken cancellationToken,
-			string idempotenceKey = null)
+			string idempotenceKey = null,
+			string publicId = null)
 		{
 			try
 			{
+				Prepare(publicId);
+				
 				var json = JsonSerializer.Serialize(data, _jsonOptions);
 				_logger.LogDebug("Отправка запроса на {Endpoint}", endpoint);
 
@@ -246,6 +258,19 @@ namespace CloudPaymentsApi.Client
 				_logger.LogError(ex, "Неожиданная ошибка при запросе к {Endpoint}", endpoint);
 				throw new Exception($"Неожиданная ошибка при обращении к CloudPayments: {ex.Message}", ex);
 			}
+		}
+
+		private void Prepare(string publicId = null)
+		{
+			var options = _cloudPaymentsOptions.Value;
+			publicId ??= options.PublicId;
+			
+			_httpClient.BaseAddress = new Uri(options.ApiUrl);
+
+			var authToken = Convert.ToBase64String(
+				Encoding.ASCII.GetBytes($"{publicId}:{options.ApiSecret}"));
+
+			_httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", authToken);
 		}
 	}
 }

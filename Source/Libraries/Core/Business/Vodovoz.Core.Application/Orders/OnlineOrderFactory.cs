@@ -52,10 +52,10 @@ namespace Vodovoz.Factories
 				Trifle = null,
 				DontArriveBeforeInterval = template.DontArriveBeforeInterval
 			};
-			
+
 			CreateAndAddItems(uow, onlineOrder, saleItemsWithSum, promoSets, freeRentPackages);
 			InitializeOnlineOrderReferences(uow, onlineOrder);
-			
+
 			onlineOrder.Created = DateTime.Now;
 
 			return onlineOrder;
@@ -99,6 +99,14 @@ namespace Vodovoz.Factories
 				onlineOrder.HasService = true;
 			}
 			
+			// персональная скидка копируется, чтобы заказ был независим от будущих изменений шаблона
+			PersonalDiscount personalDiscount = null;
+			if(saleItem.PersonalDiscount is not null)
+			{
+				personalDiscount = PersonalDiscount.Copy(saleItem.PersonalDiscount);
+				uow.Save(personalDiscount);
+			}
+
 			var onlineOrderItem = OnlineOrderItem.Create(
 				saleItem.Nomenclature.Id,
 				saleItem.Count,
@@ -108,7 +116,8 @@ namespace Vodovoz.Factories
 				saleItem.DiscountReasons,
 				saleItem.Nomenclature,
 				onlineOrder,
-				false
+				false,
+				personalDiscount
 			);
 
 			onlineOrder.OnlineOrderItems.Add(onlineOrderItem);
@@ -122,13 +131,13 @@ namespace Vodovoz.Factories
 		{
 			var promoSet = templatePromoSet.PromoSet;
 			
-			//TODO-5696 стоит добавлять персональную скидку? Теперь будут создавать из ДВ и возможно будет персональная скидка у промика
 			var onlinePromoSet = OnlineOrderPromoSet.Create(
 				promoSet.Id,
 				templatePromoSet.Count,
 				templatePromoSet.Price,
 				onlineOrder,
 				promoSet,
+				templatePromoSet.PersonalDiscount,
 				templatePromoSet.DiscountReasons
 			);
 			
