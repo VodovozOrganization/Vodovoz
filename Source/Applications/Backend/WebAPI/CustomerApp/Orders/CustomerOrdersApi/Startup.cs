@@ -6,6 +6,7 @@ using CustomerOrdersApi.Services;
 using DriverApi.Notifications.Client;
 using MassTransit;
 using MessageTransport;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
@@ -138,7 +139,10 @@ namespace CustomerOrdersApi
 			services.AddAuthentication("Basic")
 				.AddScheme<SignatureOptions, CustomAuthenticationHandler>(
 				"Basic",
-				conf => Configuration.GetSection(SignatureOptions.Path).Bind(conf));
+				conf => Configuration.GetSection(SignatureOptions.Path).Bind(conf))
+				.AddScheme<AuthenticationSchemeOptions, InternalApiAuthenticationHandler>(
+					InternalApiAuthenticationHandler.SchemeName,
+					_ => { });
 
 			services.ConfigureHealthCheckService<CustomerOrdersApiHealthCheck, ServiceInfoProvider>();
 		}

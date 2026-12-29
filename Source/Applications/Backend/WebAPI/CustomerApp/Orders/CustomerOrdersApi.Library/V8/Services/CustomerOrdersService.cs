@@ -242,6 +242,48 @@ namespace CustomerOrdersApi.Library.V8.Services
 			});
 		}
 
+		/// <inheritdoc />
+		public async Task<ProfileBonusesDto> GetMindboxBalance(
+			GetMindboxBalanceDto getMindboxBalanceDto,
+			CancellationToken cancellationToken)
+		{
+			if(getMindboxBalanceDto is null || getMindboxBalanceDto.ErpCounterpartyId <= 0)
+			{
+				return ProfileBonusesDto.Unavailable();
+			}
+
+			using var uow = _unitOfWorkFactory.CreateWithoutRoot("Получение баланса Mindbox");
+			var counterparty = uow.GetById<Counterparty>(getMindboxBalanceDto.ErpCounterpartyId);
+
+			if(counterparty is null)
+			{
+				return ProfileBonusesDto.Unavailable();
+			}
+
+			var balance = await _mindboxBalanceService
+				.GetAsync(getMindboxBalanceDto.ErpCounterpartyId, cancellationToken)
+				.ConfigureAwait(false);
+
+			if(!balance.IsAvailable)
+			{
+				return ProfileBonusesDto.Unavailable();
+			}
+
+			return new ProfileBonusesDto
+			{
+				IsAvailable = true,
+				Balance = balance.Balance,
+				Pending = balance.Pending,
+				Expiring = balance.ExpiringAmount.HasValue && balance.ExpiringDate.HasValue
+					? new ProfileBonusesExpiringDto
+					{
+						Amount = balance.ExpiringAmount.Value,
+						Date = balance.ExpiringDate.Value
+					}
+					: null
+			};
+		}
+
 		public bool ValidateOnlineOrderPaymentStatusUpdatedSignature(
 			OnlineOrderPaymentStatusUpdatedDto paymentStatusUpdatedDto, out string generatedSignature)
 		{

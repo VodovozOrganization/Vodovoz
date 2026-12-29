@@ -1259,6 +1259,7 @@
     <Compile Include="Dialogs\Phones\PhonesView.cs" />
     <Compile Include="gtk-gui\Vodovoz.Dialogs.Phones.PhonesView.cs" />
     <Compile Include="Additions\ManualEmailSender.cs" />
+    <Compile Include="Additions\Mindbox\MindboxBalanceApiClient.cs" />
     <Compile Include="ServiceDialogs\ResendEmailsDialog.cs" />
     <Compile Include="gtk-gui\Vodovoz.ServiceDialogs.ResendEmailsDialog.cs" />
     <Compile Include="Views\Complaints\ComplaintView.cs" />
@@ -2304,6 +2305,7 @@
     <PackageReference Include="NHibernate" Version="5.4.1" />
     <PackageReference Include="NHibernate.Spatial" Version="6.0.0" />
     <PackageReference Include="NHibernate.Spatial.MySQL" Version="6.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="NLog" Version="5.1.2" />
     <PackageReference Include="NLog.Extensions.Logging">
       <Version>5.2.2</Version>
@@ -2962,9 +2964,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="icons\buttons\wiki.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\Libraries\Core\Backend\Mindbox.Library\Mindbox.Library.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="icons\toolbar\order_ratings.png" />

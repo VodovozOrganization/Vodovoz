@@ -1,6 +1,4 @@
 using Autofac;
-using Mindbox.Library;
-using Mindbox.Library.Services;
 using Core.Infrastructure;
 using Edo.Common.Services;
 using Edo.Transport;
@@ -91,6 +89,7 @@ using Vodovoz.Settings.Roboats;
 using Vodovoz.SidePanel;
 using Vodovoz.SidePanel.InfoProviders;
 using Vodovoz.TempAdapters;
+using Vodovoz.Additions.Mindbox;
 using Vodovoz.Tools;
 using Vodovoz.ViewModel;
 using Vodovoz.ViewModels.Client;
@@ -930,12 +929,14 @@ namespace Vodovoz
 		{
 			try
 			{
-				var balanceService = _lifetimeScope.Resolve<IMindboxBalanceService>();
+				var balanceService = _lifetimeScope.Resolve<IMindboxBalanceApiClient>();
 				var balance = await balanceService
 					.GetAsync(Entity.Id, _cancellationTokenSource.Token)
 					.ConfigureAwait(false);
 
-				var balanceText = balance.IsAvailable ? balance.Balance.ToString("0.##") : "—";
+				var balanceText = balance.IsAvailable
+					? (balance.Balance ?? 0).ToString("0.##")
+					: "—";
 
 				Gtk.Application.Invoke((sender, args) =>
 				{

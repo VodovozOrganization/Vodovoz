@@ -62,6 +62,16 @@ namespace CustomerOrdersApi.Library.V8.Services
 			CancellationToken cancellationToken);
 
 		/// <summary>
+		/// Получение баланса бонусов Mindbox для внутреннего использования
+		/// </summary>
+		/// <param name="getMindboxBalanceDto">Запрос баланса</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		/// <returns>Баланс бонусов или признак недоступности</returns>
+		Task<ProfileBonusesDto> GetMindboxBalance(
+			GetMindboxBalanceDto getMindboxBalanceDto,
+			CancellationToken cancellationToken);
+
+		/// <summary>
 		/// Проверка контрольной суммы запроса заявки на звонок
 		/// </summary>
 		/// <param name="creatingInfoDto">Информация для создания заявки на звонок</param>

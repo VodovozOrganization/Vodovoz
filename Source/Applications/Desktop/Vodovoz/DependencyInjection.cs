@@ -59,6 +59,7 @@ using TransactionalOutbox.MassTransit;
 using TrueMark.Codes.Pool;
 using TrueMarkApi.Client;
 using Vodovoz.Additions;
+using Vodovoz.Additions.Mindbox;
 using Vodovoz.Application;
 using Vodovoz.Application.Pacs;
 using Vodovoz.Commons;
@@ -122,7 +123,6 @@ using Vodovoz.ViewModels.ViewModels.Reports.Payments;
 using VodovozInfrastructure;
 using VodovozInfrastructure.Services;
 using DocumentPrinter = Vodovoz.Core.DocumentPrinter;
-using Mindbox.Library;
 
 namespace Vodovoz
 {
@@ -240,7 +240,6 @@ namespace Vodovoz
 				.AddSingleton<ViewModelWidgetsRegistrar>()
 				.AddApplication()
 				.AddBusiness(configuration)
-				.AddMindbox(configuration)
 				.AddDriverApiNotificationsSenders()
 				.AddInfrastructure()
 				.AddCoreDataRepositories()
@@ -288,6 +287,7 @@ namespace Vodovoz
 			;
 
 			services.AddScoped<Comparer.IDiffFormatter, ThemmedDiffFormater>();
+			services.AddHttpClient<IMindboxBalanceApiClient, MindboxBalanceApiClient>();
 
 			//Outbox MassTransit: публикуемые сообщения сохраняются в транзакцию UoW и отправляются службой отправки после коммита
 			services
