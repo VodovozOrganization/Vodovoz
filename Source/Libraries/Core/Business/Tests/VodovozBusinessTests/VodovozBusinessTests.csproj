@@ -142,6 +142,8 @@
     <Compile Include="Domain\Orders\OrderTests.cs" />
     <Compile Include="Domain\Orders\OrderItemTests.cs" />
     <Compile Include="Domain\Orders\OrderItemVatTests.cs" />
+    <Compile Include="Domain\Orders\OrderActualGoodsTotalSumTests.cs" />
+    <Compile Include="Domain\Orders\OrderItemDiscountDistributionTests.cs" />
     <Compile Include="Domain\Orders\FreeLoaderCheckerTests.cs" />
     <Compile Include="AssertsAccumulator.cs" />
     <Compile Include="Domain\Logistic\RouteListItemTests.cs" />

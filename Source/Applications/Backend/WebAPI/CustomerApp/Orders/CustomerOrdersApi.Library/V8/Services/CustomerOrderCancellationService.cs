@@ -408,20 +408,42 @@ namespace CustomerOrdersApi.Library.V8.Services
 
 			order.ChangeStatus(_saleHandler, OrderStatus.Canceled);
 			await uow.SaveAsync(order, cancellationToken: cancellationToken);
-			await CancelOnlineOrder(uow, onlineOrder, cancellationToken);
+			await CancelOnlineOrder(uow, onlineOrder, cancellationToken, order);
 
 			_logger.LogInformation("Заказ {OrderId} успешно отменен", order.Id);
 
 			return Result.Success("Заказ отменен успешно");
 		}
 
-		private static async Task CancelOnlineOrder(IUnitOfWork uow, OnlineOrder onlineOrder, CancellationToken cancellationToken)
+		private static async Task CancelOnlineOrder(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			CancellationToken cancellationToken,
+			Order canceledOrder = null)
 		{
-			if(onlineOrder is not null)
+			if(onlineOrder is null)
 			{
-				onlineOrder.OnlineOrderStatus = OnlineOrderStatus.Canceled;
-				await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+				return;
 			}
+
+			if(canceledOrder != null && !AreAllLinkedOrdersInUndeliveryStatus(onlineOrder, canceledOrder))
+			{
+				return;
+			}
+
+			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.Canceled;
+			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+		}
+
+		private static bool AreAllLinkedOrdersInUndeliveryStatus(OnlineOrder onlineOrder, Order canceledOrder)
+		{
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+
+			return undeliveryStatuses.Contains(canceledOrder.OrderStatus)
+				&& (onlineOrder.Orders is null
+					|| onlineOrder.Orders
+						.Where(order => order != null)
+						.All(order => order.Id == canceledOrder.Id || undeliveryStatuses.Contains(order.OrderStatus)));
 		}
 
 		/// <summary>
@@ -459,7 +481,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			order.ChangeStatus(_saleHandler, OrderStatus.Canceled);
 			await uow.SaveAsync(order, cancellationToken: cancellationToken);
 			await uow.SaveAsync(routeList, cancellationToken: cancellationToken);
-			await CancelOnlineOrder(uow, onlineOrder, cancellationToken);
+			await CancelOnlineOrder(uow, onlineOrder, cancellationToken, order);
 
 			_logger.LogInformation(
 				"Заказ {OrderId} успешно отменен из маршрутного листа",
@@ -510,7 +532,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 				return Result.Failure<string>(refundResult.Errors);
 			}
 
-			await CancelOnlineOrder(uow, onlineOrder, cancellationToken);
+			await CancelOnlineOrder(uow, onlineOrder, cancellationToken, order);
 			await uow.SaveAsync(order, cancellationToken: cancellationToken);
 			await uow.SaveAsync(undelivery, cancellationToken: cancellationToken);
 
@@ -564,6 +586,12 @@ namespace CustomerOrdersApi.Library.V8.Services
 				order.Id,
 				transactionId);
 
+			var hasOtherLinkedOrders = onlineOrder.Orders?.Any(candidate => candidate != null && candidate.Id != order.Id) == true;
+			var refundAmount = hasOtherLinkedOrders
+				? order.OrderSum
+				: onlineOrder.OnlineOrderSum;
+			var isFullRefund = !hasOtherLinkedOrders || IsLastActivePart(onlineOrder, order);
+
 			var refundService = _paymentRefundServiceFactory.GetRefundService(onlineOrder);
 			RefundRequestDto refundRequest;
 
@@ -589,7 +617,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 				{
 					OnlineOrder = onlineOrder,
 					TransactionId = fastPayment.Ticket,
-					Amount = onlineOrder.OnlineOrderSum,
+					Amount = refundAmount,
 					ExternalOrderId = onlineOrder?.ExternalOrderId.ToString()
 				};
 			}
@@ -599,7 +627,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 				{
 					OnlineOrder = onlineOrder,
 					TransactionId = transactionId,
-					Amount = onlineOrder.OnlineOrderSum,
+					Amount = refundAmount,
 					ExternalOrderId = onlineOrder?.ExternalOrderId.ToString()
 				};
 			}
@@ -616,12 +644,26 @@ namespace CustomerOrdersApi.Library.V8.Services
 				return Result.Failure(OrderErrors.CannotCancelOrderWithError(refundResult.ErrorMessage));
 			}
 
-			onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.Refund;
+			if(isFullRefund)
+			{
+				onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.Refund;
+			}
+
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 
 			_logger.LogInformation("Возврат для заказа {OrderId} выполнен успешно", order.Id);
 
 			return Result.Success();
+		}
+
+		private static bool IsLastActivePart(OnlineOrder onlineOrder, Order currentOrder)
+		{
+			var undeliveryStatuses = OrderEntity.GetUndeliveryStatuses();
+
+			return onlineOrder.Orders is null
+				|| onlineOrder.Orders
+					.Where(order => order != null && order.Id != currentOrder.Id)
+					.All(order => undeliveryStatuses.Contains(order.OrderStatus));
 		}
 
 		/// <summary>

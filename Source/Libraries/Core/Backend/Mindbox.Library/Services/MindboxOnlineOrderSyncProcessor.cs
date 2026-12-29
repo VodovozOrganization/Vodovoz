@@ -397,6 +397,8 @@ namespace Mindbox.Library.Services
 				return;
 			}
 
+			var bonusesWereConfirmed = onlineOrder.AreBonusesWrittenOffConfirmed;
+
 			onlineOrder.MindboxOrderId = result.MindboxOrderId ?? onlineOrder.MindboxOrderId;
 			onlineOrder.BonusesWrittenOff = result.BonusesWrittenOff;
 			onlineOrder.BonusesToEarn = result.BonusesToEarn ?? state.BonusesToEarn;
@@ -411,6 +413,12 @@ namespace Mindbox.Library.Services
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
 			ApplyAttempt(onlineOrder, now, result.HttpStatusCode, result.Status, null, result.ErrorId);
 			onlineOrder.MindboxAttempts = 0;
+
+			if(!bonusesWereConfirmed && onlineOrder.AreBonusesWrittenOffConfirmed)
+			{
+				MindboxOnlineOrderRegistrationPolicy.ApplyConfirmedBonusesToLinkedOrders(onlineOrder);
+			}
+
 			Save(unitOfWork, onlineOrder);
 			await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 

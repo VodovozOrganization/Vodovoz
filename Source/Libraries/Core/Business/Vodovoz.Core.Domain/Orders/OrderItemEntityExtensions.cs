@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Vodovoz.Core.Domain.Orders
 {
@@ -29,6 +30,49 @@ namespace Vodovoz.Core.Domain.Orders
 			}
 
 			return Math.Min(Math.Max(discountMoney, 0), maxDiscount);
+		}
+
+		/// <summary>
+		/// Распределяет скидку с учётом списанных бонусов по единицам товара в целых копейках
+		/// </summary>
+		/// <param name="orderItem">Строка заказа</param>
+		/// <returns>Скидка на каждую единицу товара</returns>
+		public static IReadOnlyList<decimal> GetDiscountMoneyWithBonusesBySingleItems(this OrderItemEntity orderItem)
+		{
+			if(orderItem is null)
+			{
+				throw new ArgumentNullException(nameof(orderItem));
+			}
+
+			var itemsCount = (int)orderItem.Count;
+
+			if(itemsCount <= 0)
+			{
+				return Array.Empty<decimal>();
+			}
+
+			var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
+			var pricePerItem = Math.Max(0m, Math.Round(orderItem.Price, 2));
+			var totalDiscountKopecks = (int)Math.Round(totalDiscount * 100m, MidpointRounding.AwayFromZero);
+			var maxDiscountKopecksPerItem = (int)Math.Floor(pricePerItem * 100m);
+			var maxTotalDiscountKopecks = maxDiscountKopecksPerItem * itemsCount;
+
+			if(totalDiscountKopecks > maxTotalDiscountKopecks)
+			{
+				totalDiscountKopecks = maxTotalDiscountKopecks;
+			}
+
+			var baseDiscountKopecks = totalDiscountKopecks / itemsCount;
+			var remainderKopecks = totalDiscountKopecks % itemsCount;
+			var discounts = new decimal[itemsCount];
+
+			for(var i = 0; i < itemsCount; i++)
+			{
+				var discountKopecks = baseDiscountKopecks + (i < remainderKopecks ? 1 : 0);
+				discounts[i] = discountKopecks / 100m;
+			}
+
+			return discounts;
 		}
 	}
 }

@@ -569,6 +569,14 @@ namespace Vodovoz.Domain.Orders
 		}
 
 		/// <summary>
+		/// Списание бонусов подтверждено Mindbox либо не зависит от Mindbox
+		/// </summary>
+		public virtual bool AreBonusesWrittenOffConfirmed =>
+			BonusesWrittenOff <= 0
+			|| !MindboxTransactionId.HasValue
+			|| MindboxStatus == MindboxCounterpartyOutboxStatus.Sent;
+
+		/// <summary>
 		/// Статус отправки онлайн-заказа в Mindbox
 		/// </summary>
 		[Display(Name = "Статус отправки в Mindbox")]

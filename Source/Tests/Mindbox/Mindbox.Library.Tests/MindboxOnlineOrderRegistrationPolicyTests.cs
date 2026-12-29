@@ -28,6 +28,14 @@ namespace Mindbox.Library.Tests
 			}
 		}
 
+		private sealed class TestErpOrderItem : OrderItem
+		{
+			public TestErpOrderItem(Order order)
+			{
+				Order = order;
+			}
+		}
+
 		[Fact]
 		public void ResetBonuses_ZeroesBonuses_AndRestoresSumsWithoutBonusDiscount()
 		{
@@ -92,6 +100,66 @@ namespace Mindbox.Library.Tests
 			onlineOrder.BonusesWrittenOff = 200;
 			onlineOrder.Orders.Add(new Order());
 			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(onlineOrder, 200));
+
+			onlineOrder.MindboxTransactionId = Guid.NewGuid();
+			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
+			Assert.True(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(onlineOrder, 200));
+		}
+
+		[Fact]
+		public void ApplyConfirmedBonusesToLinkedOrders_SetsAllocatedBonusesOnActiveErpOrderItem()
+		{
+			var onlineOrder = new OnlineOrderV2
+			{
+				BonusesWrittenOff = 200,
+				MindboxTransactionId = Guid.NewGuid(),
+				MindboxStatus = MindboxCounterpartyOutboxStatus.Sent
+			};
+			var erpOrder = new Order();
+			var erpOrderItem = new TestErpOrderItem(erpOrder);
+			var onlineOrderItem = new TestOnlineOrderItem(200, 1000m);
+			erpOrderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+			{
+				OnlineOrderItem = onlineOrderItem,
+				OrderItem = erpOrderItem,
+				MindboxLineId = "1",
+				Quantity = 1m,
+				BonusesWrittenOff = 200
+			});
+			erpOrder.OrderItems.Add(erpOrderItem);
+			onlineOrder.Orders = new List<Order> { erpOrder };
+
+			var changed = MindboxOnlineOrderRegistrationPolicy.ApplyConfirmedBonusesToLinkedOrders(onlineOrder);
+
+			Assert.True(changed);
+			Assert.Equal(200, erpOrderItem.BonusesWrittenOff);
+		}
+
+		[Fact]
+		public void ApplyConfirmedBonusesToLinkedOrders_DoesNothingBeforeConfirmation()
+		{
+			var onlineOrder = new OnlineOrderV2
+			{
+				BonusesWrittenOff = 200,
+				MindboxTransactionId = Guid.NewGuid(),
+				MindboxStatus = MindboxCounterpartyOutboxStatus.Error
+			};
+			var erpOrder = new Order();
+			var erpOrderItem = new TestErpOrderItem(erpOrder);
+			erpOrderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+			{
+				OnlineOrderItem = new TestOnlineOrderItem(200, 1000m),
+				OrderItem = erpOrderItem,
+				MindboxLineId = "1",
+				Quantity = 1m,
+				BonusesWrittenOff = 200
+			});
+			erpOrder.OrderItems.Add(erpOrderItem);
+			onlineOrder.Orders = new List<Order> { erpOrder };
+
+			Assert.False(onlineOrder.AreBonusesWrittenOffConfirmed);
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.ApplyConfirmedBonusesToLinkedOrders(onlineOrder));
+			Assert.Equal(0, erpOrderItem.BonusesWrittenOff);
 		}
 
 		[Fact]

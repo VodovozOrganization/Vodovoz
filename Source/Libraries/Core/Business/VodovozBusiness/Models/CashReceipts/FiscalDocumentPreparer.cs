@@ -105,46 +105,17 @@ namespace Vodovoz.Models.CashReceipts
 					continue;
 				}
 
-				var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
-				decimal wholeDiscount = 0;
+				var discounts = orderItem.GetDiscountMoneyWithBonusesBySingleItems();
 
-				//i == 1 чтобы пропуcтить последний элемент, у него расчет происходит из остатков
-				for(int i = 1; i <= orderItem.Count - 1; i++)
+				for(var i = 0; i < discounts.Count; i++)
 				{
 					var inventPosition = CreateInventPosition(orderItem);
-
-					if(wholeDiscount < totalDiscount)
-					{
-						var partDiscount = Math.Round(totalDiscount / orderItem.Count, 1);
-						wholeDiscount += partDiscount;
-						inventPosition.DiscSum = partDiscount;
-					}
-					else
-					{
-						inventPosition.DiscSum = 0;
-					}
-
 					inventPosition.Quantity = 1;
-					var code = orderItemsCodes[i - 1].ResultCode;
+					inventPosition.DiscSum = discounts[i];
+					var code = orderItemsCodes[i].ResultCode;
 					inventPosition.ProductMark = code.CashReceiptCode;
 					fiscalDocument.InventPositions.Add(inventPosition);
 				}
-
-				//добавление последнего элемента с остатками от целой скидки
-				var orderItemCode = orderItemsCodes[(int)orderItem.Count - 1];
-
-				var residueDiscount = totalDiscount - wholeDiscount;
-				if(residueDiscount < 0)
-				{
-					residueDiscount = 0;
-				}
-
-				var lastInventPosition = CreateInventPosition(orderItem);
-				lastInventPosition.Quantity = 1;
-				lastInventPosition.DiscSum = residueDiscount;
-				var lastCode = orderItemCode.ResultCode;
-				lastInventPosition.ProductMark = lastCode.CashReceiptCode;
-				fiscalDocument.InventPositions.Add(lastInventPosition);
 			}
 		}
 
@@ -209,12 +180,9 @@ namespace Vodovoz.Models.CashReceipts
 					continue;
 				}
 
-				var orderItemsCountWithoutLast = orderItem.Count - 1;
-				var totalDiscount = orderItem.GetDiscountMoneyWithBonuses(orderItem.Count);
-				var partDiscount = Math.Round(totalDiscount / orderItem.Count, 1);
-				var lastPartDiscount = Math.Round(totalDiscount - (orderItemsCountWithoutLast * partDiscount), 2);
+				var discounts = orderItem.GetDiscountMoneyWithBonusesBySingleItems();
 
-				for(var i = 0; i < orderItem.Count; i++)
+				for(var i = 0; i < discounts.Count; i++)
 				{
 					if(unprocessedCodesCount > maxCodesCount)
 					{
@@ -226,15 +194,13 @@ namespace Vodovoz.Models.CashReceipts
 						break;
 					}
 
-					var discount = i == orderItemsCountWithoutLast ? lastPartDiscount : partDiscount;
-
 					var inventPosition = CreateInventPosition(orderItem);
 					inventPosition.Quantity = 1;
-					inventPosition.DiscSum = discount;
+					inventPosition.DiscSum = discounts[i];
 					var code = TryGetCodeFromScannedCodes(orderItemsCodes, orderItem);
 					inventPosition.ProductMark = code.CashReceiptCode;
 					fiscalDocument.InventPositions.Add(inventPosition);
-					cashReceiptSum += inventPosition.PriceWithoutDiscount - discount;
+					cashReceiptSum += inventPosition.PriceWithoutDiscount - discounts[i];
 					unprocessedCodesCount -= 1;
 				}
 			}

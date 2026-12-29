@@ -99,5 +99,48 @@ namespace Mindbox.Library.Tests
 			Assert.Equal(MindboxOrderLineStatus.OrderCompleted, line.Status);
 			Assert.Equal(MindboxOrderLineStatus.OrderCompleted, state.Status);
 		}
+
+		[Fact]
+		public void BuildState_WhenOnePartCanceledAndOtherDelivered_UsesOnlyDeliveredOrder()
+		{
+			var builder = CreateBuilder();
+
+			var canceledOrder = new Order
+			{
+				Id = 1,
+				OrderStatus = OrderStatus.Canceled
+			};
+			canceledOrder.OrderItems.Add(new TestOrderItem(
+				canceledOrder,
+				new Nomenclature { Id = 1, Category = NomenclatureCategory.water },
+				1m,
+				100m,
+				"line-canceled"));
+
+			var deliveredOrder = new Order
+			{
+				Id = 2,
+				OrderStatus = OrderStatus.Closed
+			};
+			deliveredOrder.OrderItems.Add(new TestOrderItem(
+				deliveredOrder,
+				new Nomenclature { Id = 1, Category = NomenclatureCategory.water },
+				1m,
+				100m,
+				"line-delivered"));
+
+			var onlineOrder = new OnlineOrderV2
+			{
+				Id = 100,
+				Orders = new List<Order> { canceledOrder, deliveredOrder }
+			};
+
+			var state = builder.BuildState(onlineOrder);
+
+			var line = Assert.Single(state.Lines);
+			Assert.Equal("line-delivered", line.LineId);
+			Assert.Equal(MindboxOrderLineStatus.OrderCompleted, line.Status);
+			Assert.Equal(MindboxOrderLineStatus.OrderCompleted, state.Status);
+		}
 	}
 }
