@@ -90,9 +90,10 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 
 			if(existingOnlineOrder != null)
 			{
-				if(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(
-					existingOnlineOrder,
-					requestedBonuses))
+				if(_mindboxSettings.IsEnabled
+					&& MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(
+						existingOnlineOrder,
+						requestedBonuses))
 				{
 					Logger.LogInformation(
 						"Повтор регистрации онлайн-заказа {ExternalOrderId}: возобновляем обработку заказа {OnlineOrderId}",

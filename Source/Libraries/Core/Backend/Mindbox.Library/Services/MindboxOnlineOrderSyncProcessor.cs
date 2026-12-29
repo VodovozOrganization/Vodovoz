@@ -49,6 +49,15 @@ namespace Mindbox.Library.Services
 		/// <inheritdoc />
 		public async Task SyncAsync(int onlineOrderId, Guid transactionId, int retryAttempt, CancellationToken cancellationToken)
 		{
+			if(!_settings.IsEnabled)
+			{
+				_logger.LogWarning(
+					"Интеграция Mindbox отключена, синхронизация онлайн-заказа {OnlineOrderId} пропущена",
+					onlineOrderId);
+
+				return;
+			}
+
 			// Сохранение результата после HTTP-запроса может столкнуться с параллельным
 			// изменением онлайн-заказа (registrar, ERP-статус и т.п.).
 			// Повторяем весь цикл с тем же transactionId: запрос в Mindbox идемпотентен.

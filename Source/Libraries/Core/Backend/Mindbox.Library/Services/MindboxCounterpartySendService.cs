@@ -50,6 +50,28 @@ namespace Mindbox.Library.Services
 			int retryAttempt,
 			CancellationToken cancellationToken)
 		{
+			if(!_settings.IsEnabled)
+			{
+				using(var unitOfWork = _unitOfWorkFactory.CreateWithoutRoot("Пропуск отправки контрагента в Mindbox: интеграция отключена"))
+				{
+					var state = unitOfWork.GetById<MindboxCounterpartyState>(counterpartyId);
+
+					if(state != null && state.Status == MindboxCounterpartyOutboxStatus.Queued)
+					{
+						state.Status = MindboxCounterpartyOutboxStatus.Unknown;
+						state.UpdatedAt = DateTime.UtcNow;
+						unitOfWork.Save(state);
+						await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
+					}
+				}
+
+				_logger.LogWarning(
+					"Интеграция Mindbox отключена, отправка контрагента {CounterpartyId} пропущена",
+					counterpartyId);
+
+				return;
+			}
+
 			var now = DateTime.UtcNow;
 
 			var unavailableAlertMinutes = Math.Max(1, _settings.UnavailableAlertMinutes);

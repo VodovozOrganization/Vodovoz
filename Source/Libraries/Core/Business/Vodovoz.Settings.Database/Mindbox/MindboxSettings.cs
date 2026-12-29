@@ -212,7 +212,7 @@ namespace Vodovoz.Settings.Database.Mindbox
 
 		/// <inheritdoc />
 		public bool BonusCalculationEnabled =>
-			GetOptionalBool(BonusCalculationEnabledSetting, false);
+			IsEnabled && GetOptionalBool(BonusCalculationEnabledSetting, false);
 
 		/// <inheritdoc />
 		public string CalculateProductListOperation =>
@@ -296,11 +296,11 @@ namespace Vodovoz.Settings.Database.Mindbox
 
 		/// <inheritdoc />
 		public string BonusProgramMode =>
-			GetOptionalString(BonusProgramModeSetting, "Disabled");
+			IsEnabled ? GetOptionalString(BonusProgramModeSetting, "Disabled") : "Disabled";
 
 		/// <inheritdoc />
 		public bool BonusProgramEnabled =>
-			GetOptionalBool(BonusProgramEnabledSetting, false);
+			IsEnabled && GetOptionalBool(BonusProgramEnabledSetting, false);
 
 		/// <inheritdoc />
 		public string BonusProgramClientIds =>

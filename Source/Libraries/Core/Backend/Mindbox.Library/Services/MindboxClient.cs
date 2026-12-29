@@ -428,6 +428,21 @@ namespace Mindbox.Library.Services
 			Stopwatch stopwatch,
 			CancellationToken cancellationToken)
 		{
+			if(!_settings.IsEnabled)
+			{
+				var result = MindboxOperationResult.Failure(
+					MindboxSendOutcome.ConfigurationError,
+					0,
+					"Disabled",
+					"Интеграция Mindbox отключена",
+					null,
+					stopwatch.ElapsedMilliseconds,
+					null);
+
+				LogResult(externalId, transactionId, result, operation);
+				return result;
+			}
+
 			using(var content = new StringContent(json, Encoding.UTF8, "application/json"))
 			using(var httpRequest = CreateRequest(url, content))
 			using(var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))

@@ -31,6 +31,15 @@ namespace Mindbox.Library.Services
 		/// <inheritdoc />
 		public async Task<MindboxBalanceInfo> GetAsync(int erpCounterpartyId, CancellationToken cancellationToken)
 		{
+			if(!_settings.IsEnabled)
+			{
+				_logger.LogInformation(
+					"Интеграция Mindbox отключена, баланс бонусов не запрашивается: erpCounterpartyId={ErpCounterpartyId}",
+					erpCounterpartyId);
+
+				return MindboxBalanceInfo.Unavailable();
+			}
+
 			var request = new MindboxGetBalanceHistoryRequest
 			{
 				Page = new MindboxGetBalanceHistoryPage
