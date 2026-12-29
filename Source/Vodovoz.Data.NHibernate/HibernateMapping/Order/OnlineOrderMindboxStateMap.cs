@@ -32,6 +32,7 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			Map(x => x.MindboxLastChangeAt).Column("mindbox_last_change_at");
 			Map(x => x.MindboxSyncRequestedAt).Column("mindbox_sync_requested_at");
 			Map(x => x.BonusesAvailable).Column("bonuses_available").Not.Nullable();
+			Map(x => x.AwaitingClientSince).Column("awaiting_client_since");
 		}
 	}
 }

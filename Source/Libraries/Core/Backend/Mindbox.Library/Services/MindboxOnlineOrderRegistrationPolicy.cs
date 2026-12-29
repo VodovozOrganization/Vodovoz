@@ -42,6 +42,7 @@ namespace Mindbox.Library.Services
 			onlineOrder.MindboxLastHttpStatusCode = null;
 			onlineOrder.MindboxLastStatus = null;
 			onlineOrder.MindboxLastErrorId = null;
+			onlineOrder.AwaitingClientSince = null;
 
 			foreach(var item in onlineOrder.OnlineOrderItems)
 			{
@@ -79,6 +80,22 @@ namespace Mindbox.Library.Services
 
 			return onlineOrder.OnlineOrderStatus == OnlineOrderStatus.New
 				&& (onlineOrder.Orders is null || !onlineOrder.Orders.Any());
+		}
+
+		/// <summary>
+		/// Проверяет, можно ли снять неподтверждённые бонусы и продолжить оформление без них
+		/// </summary>
+		public static bool CanResumeWithoutBonuses(OnlineOrder onlineOrder, int requestedBonuses)
+		{
+			if(onlineOrder is null
+				|| requestedBonuses != 0
+				|| onlineOrder.BonusesWrittenOff <= 0
+				|| onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled)
+			{
+				return false;
+			}
+
+			return !onlineOrder.AreBonusesWrittenOffConfirmed;
 		}
 
 		/// <summary>

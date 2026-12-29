@@ -42,6 +42,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 		private readonly ICounterpartyRepository _counterpartyRepository;
 		private readonly IOnlinePaymentRepository _onlinePaymentRepository;
 		private readonly IFastPaymentRepository _fastPaymentRepository;
+		private readonly IRefundOperationRepository _refundOperationRepository;
 		private readonly IRouteListService _routeListService;
 		private readonly INomenclatureSettings _nomenclatureSettings;
 		private readonly ICallTaskWorker _callTaskWorker;
@@ -59,6 +60,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			ICounterpartyRepository counterpartyRepository,
 			IOnlinePaymentRepository onlinePaymentRepository,
 			IFastPaymentRepository fastPaymentRepository,
+			IRefundOperationRepository refundOperationRepository,
 			IRouteListService routeListService,
 			INomenclatureSettings nomenclatureSettings,
 			ICallTaskWorker callTaskWorker,
@@ -76,6 +78,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			_counterpartyRepository = counterpartyRepository ?? throw new ArgumentNullException(nameof(counterpartyRepository));
 			_onlinePaymentRepository = onlinePaymentRepository ?? throw new ArgumentNullException(nameof(onlinePaymentRepository));
 			_fastPaymentRepository = fastPaymentRepository ?? throw new ArgumentNullException(nameof(fastPaymentRepository));
+			_refundOperationRepository = refundOperationRepository ?? throw new ArgumentNullException(nameof(refundOperationRepository));
 			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
 			_nomenclatureSettings = nomenclatureSettings ?? throw new ArgumentNullException(nameof(nomenclatureSettings));
 			_callTaskWorker = callTaskWorker ?? throw new ArgumentNullException(nameof(callTaskWorker));
@@ -586,14 +589,8 @@ namespace CustomerOrdersApi.Library.V8.Services
 				order.Id,
 				transactionId);
 
-			var hasOtherLinkedOrders = onlineOrder.Orders?.Any(candidate => candidate != null && candidate.Id != order.Id) == true;
-			var refundAmount = hasOtherLinkedOrders
-				? order.OrderSum
-				: onlineOrder.OnlineOrderSum;
-			var isFullRefund = !hasOtherLinkedOrders || IsLastActivePart(onlineOrder, order);
-
 			var refundService = _paymentRefundServiceFactory.GetRefundService(onlineOrder);
-			RefundRequestDto refundRequest;
+			var paymentTransactionId = transactionId;
 
 			if(onlineOrder.OnlinePaymentSource.HasValue
 				&& FastPaymentCanHandle(onlineOrder.OnlinePaymentSource.Value))
@@ -613,24 +610,34 @@ namespace CustomerOrdersApi.Library.V8.Services
 					return Result.Failure(OrderErrors.CannotCancelOrderWithError("Не найден FastPayment для возврата"));
 				}
 
-				refundRequest = new RefundRequestDto
-				{
-					OnlineOrder = onlineOrder,
-					TransactionId = fastPayment.Ticket,
-					Amount = refundAmount,
-					ExternalOrderId = onlineOrder?.ExternalOrderId.ToString()
-				};
+				paymentTransactionId = fastPayment.Ticket;
 			}
-			else
+
+			var hasOtherActiveParts = !IsLastActivePart(onlineOrder, order);
+			var hasSuccessfulRefund = _refundOperationRepository.GetSuccessfulByTransactionId(
+				uow,
+				paymentTransactionId,
+				onlineOrder.OnlinePaymentSource) != null;
+
+			if(hasOtherActiveParts || hasSuccessfulRefund)
 			{
-				refundRequest = new RefundRequestDto
-				{
-					OnlineOrder = onlineOrder,
-					TransactionId = transactionId,
-					Amount = refundAmount,
-					ExternalOrderId = onlineOrder?.ExternalOrderId.ToString()
-				};
+				_logger.LogWarning(
+					"Отмена заказа {OrderId} требует частичного возврата: есть другие активные части — {HasOtherActiveParts}, уже есть успешный возврат — {HasSuccessfulRefund}",
+					order.Id,
+					hasOtherActiveParts,
+					hasSuccessfulRefund);
+
+				return Result.Failure(OrderErrors.CannotCancelOrderWithError(
+					"Отмена части разделённого онлайн-заказа с онлайн-оплатой требует ручного возврата. Автоматический частичный возврат не поддерживается"));
 			}
+
+			var refundRequest = new RefundRequestDto
+			{
+				OnlineOrder = onlineOrder,
+				TransactionId = paymentTransactionId,
+				Amount = onlineOrder.OnlineOrderSum,
+				ExternalOrderId = onlineOrder?.ExternalOrderId.ToString()
+			};
 
 			var refundResult = await refundService.ProcessRefundAsync(uow, refundRequest, cancellationToken);
 
@@ -644,10 +651,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 				return Result.Failure(OrderErrors.CannotCancelOrderWithError(refundResult.ErrorMessage));
 			}
 
-			if(isFullRefund)
-			{
-				onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.Refund;
-			}
+			onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.Refund;
 
 			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
 

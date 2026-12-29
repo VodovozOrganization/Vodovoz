@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Mindbox.Library;
 using Mindbox.Library.Services;
 using NHibernate;
 using NHibernate.Linq;
@@ -45,6 +46,7 @@ namespace Mindbox.CounterpartySender
 				ON b.online_order_id = o.id
 			WHERE o.id > :lastId
 				AND s.mindbox_status IN ('Sent', 'DataError', 'Error', 'Queued')
+				AND s.awaiting_client_since IS NULL
 				AND
 				(
 					(
@@ -195,6 +197,7 @@ namespace Mindbox.CounterpartySender
 			var unitOfWorkFactory = services.GetRequiredService<IUnitOfWorkFactory>();
 			var enqueuer = services.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
 			var stateBuilder = services.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
+			var loyaltyOrderService = services.GetRequiredService<IMindboxAuthorizedLoyaltyOrderService>();
 			var staleQueuedCutoff = CalculateStaleQueuedCutoff(settings);
 			var nowUtc = DateTime.UtcNow;
 			var maxErrorAttempts = Math.Max(1, settings.OnlineOrderErrorRetryMaxAttempts);
@@ -203,6 +206,12 @@ namespace Mindbox.CounterpartySender
 				retryIntervalMinutes,
 				settings.RetryMaxHours * 60);
 			var lastId = 0;
+
+			await CancelTimedOutAwaitingOrdersAsync(
+				unitOfWorkFactory,
+				loyaltyOrderService,
+				settings,
+				cancellationToken).ConfigureAwait(false);
 
 			while(true)
 			{
@@ -232,6 +241,119 @@ namespace Mindbox.CounterpartySender
 					{
 						await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 					}
+
+					if(orders.Count < BatchSize)
+					{
+						break;
+					}
+
+					lastId = orders[orders.Count - 1].Id;
+				}
+			}
+		}
+
+		private async Task CancelTimedOutAwaitingOrdersAsync(
+			IUnitOfWorkFactory unitOfWorkFactory,
+			IMindboxAuthorizedLoyaltyOrderService loyaltyOrderService,
+			IMindboxSettings settings,
+			CancellationToken cancellationToken)
+		{
+			var timeoutMinutes = Math.Max(1, settings.OnlineOrderAwaitingClientTimeoutMinutes);
+			var cutoff = DateTime.UtcNow.AddMinutes(-timeoutMinutes);
+			var lastId = 0;
+
+			while(true)
+			{
+				using(var unitOfWork = unitOfWorkFactory.CreateWithoutRoot("Отмена онлайн-заказов, ожидающих клиента"))
+				{
+					var orders = unitOfWork.Session.Query<OnlineOrder>()
+						.Where(order => order.Id > lastId
+							&& order.MindboxState != null
+							&& order.MindboxState.AwaitingClientSince != null
+							&& order.MindboxState.AwaitingClientSince <= cutoff)
+						.OrderBy(order => order.Id)
+						.Take(BatchSize)
+						.ToList();
+
+					if(orders.Count == 0)
+					{
+						break;
+					}
+
+					foreach(var order in orders)
+					{
+						MindboxOperationResult cancelResult = null;
+
+						try
+						{
+							cancelResult = await loyaltyOrderService.CancelAsync(
+								order.Id,
+								Guid.NewGuid(),
+								cancellationToken).ConfigureAwait(false);
+						}
+						catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
+						{
+							throw;
+						}
+						catch(Exception ex)
+						{
+							_logger.LogError(
+								ex,
+								"Не удалось отменить в Mindbox онлайн-заказ {OnlineOrderId} после тайм-аута ожидания клиента",
+								order.Id);
+						}
+
+						var isCancellationConfirmed =
+							MindboxOnlineOrderRegistrationPolicy.IsCancellationConfirmed(cancelResult);
+						var shouldRetryCancellation = cancelResult is null || cancelResult.IsRetryable;
+
+						order.OnlineOrderStatus = OnlineOrderStatus.Canceled;
+						order.MindboxSyncRequestedAt = null;
+
+						if(isCancellationConfirmed || !shouldRetryCancellation)
+						{
+							order.AwaitingClientSince = null;
+							order.MindboxStatus = MindboxCounterpartyOutboxStatus.Unknown;
+						}
+						else
+						{
+							order.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
+						}
+
+						if(cancelResult != null)
+						{
+							order.MindboxLastAttemptAt = DateTime.UtcNow;
+							order.MindboxLastHttpStatusCode = cancelResult.HttpStatusCode;
+							order.MindboxLastStatus = cancelResult.Status;
+							order.MindboxLastErrorId = cancelResult.ErrorId;
+							order.MindboxLastError = cancelResult.ErrorMessage;
+						}
+
+						unitOfWork.Save(order);
+
+						if(isCancellationConfirmed)
+						{
+							_logger.LogInformation(
+								"Онлайн-заказ {OnlineOrderId} отменён после тайм-аута ожидания клиента",
+								order.Id);
+						}
+						else if(shouldRetryCancellation)
+						{
+							_logger.LogWarning(
+								"Онлайн-заказ {OnlineOrderId} отменён локально после тайм-аута ожидания клиента; отмена в Mindbox будет повторена: {Error}",
+								order.Id,
+								cancelResult?.ErrorMessage);
+						}
+						else
+						{
+							_logger.LogWarning(
+								"Онлайн-заказ {OnlineOrderId} отменён локально после тайм-аута ожидания клиента; Mindbox не подтвердил отмену: {Error}",
+								order.Id,
+								cancelResult?.ErrorMessage);
+						}
+					}
+
+					await unitOfWork.CommitAsync(cancellationToken).ConfigureAwait(false);
 
 					if(orders.Count < BatchSize)
 					{

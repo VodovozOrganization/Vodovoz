@@ -25,6 +25,7 @@ namespace Vodovoz.Domain.Orders
 		private DateTime? _mindboxLastChangeAt;
 		private DateTime? _mindboxSyncRequestedAt;
 		private bool _bonusesAvailable;
+		private DateTime? _awaitingClientSince;
 
 		/// <summary>
 		/// Идентификатор онлайн-заказа (он же первичный ключ)
@@ -171,6 +172,15 @@ namespace Vodovoz.Domain.Orders
 		{
 			get => _mindboxSyncRequestedAt;
 			set => SetField(ref _mindboxSyncRequestedAt, value);
+		}
+
+		/// <summary>
+		/// Дата, с которой заказ ожидает повторного обращения клиента после ошибки списания бонусов
+		/// </summary>
+		public virtual DateTime? AwaitingClientSince
+		{
+			get => _awaitingClientSince;
+			set => SetField(ref _awaitingClientSince, value);
 		}
 
 		/// <summary>

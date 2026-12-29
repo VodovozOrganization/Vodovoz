@@ -117,6 +117,11 @@ namespace Vodovoz.Settings.Database.Mindbox
 		int OnlineOrderErrorRetryMaxAttempts { get; }
 
 		/// <summary>
+		/// Таймаут ожидания повторного обращения клиента к онлайн-заказу после ошибки списания бонусов, минуты
+		/// </summary>
+		int OnlineOrderAwaitingClientTimeoutMinutes { get; }
+
+		/// <summary>
 		/// Длительность паузы в минутах
 		/// </summary>
 		int PauseMinutes { get; }

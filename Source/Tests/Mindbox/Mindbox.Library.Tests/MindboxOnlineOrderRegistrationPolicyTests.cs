@@ -48,12 +48,15 @@ namespace Mindbox.Library.Tests
 				MindboxOrderId = 555,
 				MindboxStatus = MindboxCounterpartyOutboxStatus.Sent,
 				MindboxAttempts = 4,
-				MindboxLastError = "error"
+				MindboxLastError = "error",
+				AwaitingClientSince = DateTime.UtcNow
 			};
 			onlineOrder.OnlineOrderItems.Add(new TestOnlineOrderItem(120, 480m));
 			onlineOrder.OnlineOrderItems.Add(new TestOnlineOrderItem(80, 320m));
 			onlineOrder.OnlineOrderItems.Add(new TestOnlineOrderItem(0, 300m));
 			onlineOrder.PromoSets.Add(new TestOnlineOrderPromoSet(50));
+
+			Assert.True(onlineOrder.IsAwaitingClient);
 
 			MindboxOnlineOrderRegistrationPolicy.ResetBonuses(onlineOrder);
 
@@ -65,6 +68,8 @@ namespace Mindbox.Library.Tests
 			Assert.Equal(MindboxCounterpartyOutboxStatus.Unknown, onlineOrder.MindboxStatus);
 			Assert.Equal(0, onlineOrder.MindboxAttempts);
 			Assert.Null(onlineOrder.MindboxLastError);
+			Assert.False(onlineOrder.IsAwaitingClient);
+			Assert.Null(onlineOrder.AwaitingClientSince);
 			Assert.Equal(600m, onlineOrder.OnlineOrderItems[0].CurrentSum);
 			Assert.Equal(400m, onlineOrder.OnlineOrderItems[1].CurrentSum);
 			Assert.Equal(300m, onlineOrder.OnlineOrderItems[2].CurrentSum);
@@ -104,6 +109,32 @@ namespace Mindbox.Library.Tests
 			onlineOrder.MindboxTransactionId = Guid.NewGuid();
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
 			Assert.True(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(onlineOrder, 200));
+		}
+
+		[Fact]
+		public void CanResumeWithoutBonuses_RequiresZeroRequestAndUnconfirmedActiveBonuses()
+		{
+			var onlineOrder = new OnlineOrderV2
+			{
+				OnlineOrderStatus = OnlineOrderStatus.New,
+				BonusesWrittenOff = 200,
+				MindboxTransactionId = Guid.NewGuid(),
+				MindboxStatus = MindboxCounterpartyOutboxStatus.Error
+			};
+
+			Assert.True(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 0));
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 200));
+
+			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Sent;
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 0));
+
+			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
+			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.Canceled;
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 0));
+
+			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
+			onlineOrder.BonusesWrittenOff = 0;
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 0));
 		}
 
 		[Fact]

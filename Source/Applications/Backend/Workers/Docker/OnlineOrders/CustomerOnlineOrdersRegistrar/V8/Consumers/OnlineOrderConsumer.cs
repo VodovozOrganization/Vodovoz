@@ -86,12 +86,13 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			using var uow = _unitOfWorkFactory.CreateWithoutRoot($"Создание онлайн заказа из ИПЗ {message.Source.GetEnumTitle()}");
 
 			var existingOnlineOrder = _onlineOrderRepository.GetOnlineOrderByExternalId(uow, message.ExternalOrderId);
+			var requestedBonuses = message.BonusesToWriteOff ?? 0;
 
 			if(existingOnlineOrder != null)
 			{
 				if(MindboxOnlineOrderRegistrationPolicy.CanResumeBonusRegistration(
 					existingOnlineOrder,
-					message.BonusesToWriteOff ?? 0))
+					requestedBonuses))
 				{
 					Logger.LogInformation(
 						"Повтор регистрации онлайн-заказа {ExternalOrderId}: возобновляем обработку заказа {OnlineOrderId}",
@@ -99,6 +100,18 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 						existingOnlineOrder.Id);
 
 					return await ResumeBonusRegistrationAsync(uow, existingOnlineOrder, message, cancellationToken);
+				}
+
+				if(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(
+					existingOnlineOrder,
+					requestedBonuses))
+				{
+					Logger.LogInformation(
+						"Повтор регистрации онлайн-заказа {ExternalOrderId} без бонусов: снимаем неподтверждённые бонусы и продолжаем обработку заказа {OnlineOrderId}",
+						message.ExternalOrderId,
+						existingOnlineOrder.Id);
+
+					return await ResumeWithoutBonusesAsync(uow, existingOnlineOrder, message, cancellationToken);
 				}
 
 				Logger.LogInformation(
@@ -115,7 +128,6 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				_deliveryRulesSettings.FastDeliveryScheduleId
 			);
 
-			var requestedBonuses = message.BonusesToWriteOff ?? 0;
 			var itemsBonuses = message.OnlineOrderItems?.Sum(item => item.BonusesWrittenOff ?? 0) ?? 0;
 
 			if(requestedBonuses < 0
@@ -208,6 +220,35 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 
 				Logger.LogInformation(
 					"Онлайн-заказ {OnlineOrderId} без списания бонусов поставлен в очередь Mindbox",
+					onlineOrder.Id);
+			}
+
+			return await CompleteRegistrationAsync(uow, onlineOrder, message, cancellationToken);
+		}
+
+		private async Task<(int OnlineOrderId, int Code)> ResumeWithoutBonusesAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			ICreatingOnlineOrder message,
+			CancellationToken cancellationToken)
+		{
+			MindboxOnlineOrderRegistrationPolicy.ResetBonuses(onlineOrder);
+
+			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+			await uow.CommitAsync(cancellationToken);
+
+			if(CanApplyBonuses(uow, message))
+			{
+				await _mindboxOnlineOrderEnqueuer.EnqueueAsync(
+					uow,
+					onlineOrder,
+					DateTime.UtcNow,
+					cancellationToken);
+
+				await uow.CommitAsync(cancellationToken);
+
+				Logger.LogInformation(
+					"Онлайн-заказ {OnlineOrderId} после снятия бонусов поставлен в очередь Mindbox",
 					onlineOrder.Id);
 			}
 
@@ -403,7 +444,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 				return (0, 409);
 			}
 
-			await MarkMindboxErrorAsync(uow, onlineOrder, mindboxResult, cancellationToken);
+			await MarkMindboxErrorAsync(uow, onlineOrder, mindboxResult, cancellationToken, awaitingClient: true);
 
 			LastErrorCode = "BonusServiceUnavailable";
 			LastBonusesWrittenOff = 0;
@@ -416,10 +457,14 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			IUnitOfWork uow,
 			OnlineOrder onlineOrder,
 			MindboxLoyaltyOrderResult mindboxResult,
-			CancellationToken cancellationToken)
+			CancellationToken cancellationToken,
+			bool awaitingClient = false)
 		{
 			onlineOrder.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
 			onlineOrder.MindboxSyncRequestedAt = null;
+			onlineOrder.AwaitingClientSince = awaitingClient
+				? onlineOrder.AwaitingClientSince ?? DateTime.UtcNow
+				: null;
 			onlineOrder.MindboxLastAttemptAt = DateTime.UtcNow;
 			onlineOrder.MindboxAttempts += 1;
 			onlineOrder.MindboxLastHttpStatusCode = mindboxResult.HttpStatusCode;
@@ -459,6 +504,7 @@ namespace CustomerOnlineOrdersRegistrar.V8.Consumers
 			onlineOrder.MindboxLastStatus = mindboxResult.Status;
 			onlineOrder.MindboxLastErrorId = mindboxResult.ErrorId;
 			onlineOrder.MindboxLastError = null;
+			onlineOrder.AwaitingClientSince = null;
 			onlineOrder.MindboxAttempts = 0;
 		}
 

@@ -577,6 +577,22 @@ namespace Vodovoz.Domain.Orders
 			|| MindboxStatus == MindboxCounterpartyOutboxStatus.Sent;
 
 		/// <summary>
+		/// Заказ ожидает повторного обращения клиента после ошибки списания бонусов
+		/// </summary>
+		public virtual bool IsAwaitingClient =>
+			MindboxState?.AwaitingClientSince != null;
+
+		/// <summary>
+		/// Дата, с которой заказ ожидает повторного обращения клиента
+		/// </summary>
+		[Display(Name = "Ожидает клиента с")]
+		public virtual DateTime? AwaitingClientSince
+		{
+			get => _mindboxState?.AwaitingClientSince;
+			set => GetOrCreateMindboxState().AwaitingClientSince = value;
+		}
+
+		/// <summary>
 		/// Статус отправки онлайн-заказа в Mindbox
 		/// </summary>
 		[Display(Name = "Статус отправки в Mindbox")]
