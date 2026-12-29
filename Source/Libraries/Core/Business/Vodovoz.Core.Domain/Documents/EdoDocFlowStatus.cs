@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Vodovoz.Core.Domain.Documents
 {
@@ -66,6 +66,16 @@ namespace Vodovoz.Core.Domain.Documents
 		/// Подготовка к отправке
 		/// </summary>
 		[Display(Name = "Подготовка к отправке")]
-		PreparingToSend
+		PreparingToSend,
+		/// <summary>
+		/// Запрошено уточнение
+		/// </summary>
+		[Display(Name = "Запрошено уточнение")]
+		AmendmentRequested,
+		/// <summary>
+		/// Ожидает подписания
+		/// </summary>
+		[Display(Name = "Ожидает подписания")]
+		WaitingForSignature
 	}
 }

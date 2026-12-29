@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using TaxcomEdo.Contracts.Documents;
+using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Data.Repositories;
 using Vodovoz.Core.Domain.Edo;
 using Vodovoz.Core.Domain.Orders;
@@ -90,14 +91,33 @@ namespace Edo.Docflow
 
 			var updInfo = await _transferOrderUpdInfoFactory.CreateUniversalTransferDocumentInfo(transferTask, cancellationToken);
 
-			var message = new TaxcomDocflowSendEvent
+			await ResolveEdoTypeAsync(
+				document,
+				updInfo.Customer?.Organization?.Inn,
+				updInfo.Customer?.Organization?.EdoAccountId,
+				cancellationToken);
+
+			if(document.EdoType == EdoType.Diadoc)
 			{
-				EdoAccount = transferTask.Upd.Seller.EdoAccountId,
-				EdoOutgoingDocumentId = document.Id,
-				UpdInfo = updInfo,
-				EdoTaskId = transferTask.Id
-			};
-			await _publishEndpoint.Publish(message);
+				await _publishEndpoint.Publish(new DiadocDocflowSendEvent
+				{
+					EdoAccount = transferTask.Upd.Seller.EdoAccountId,
+					EdoOutgoingDocumentId = document.Id,
+					ToBoxId = updInfo.Customer?.Organization?.EdoAccountId,
+					UpdInfo = updInfo,
+					EdoTaskId = transferTask.Id
+				});
+			}
+			else
+			{
+				await _publishEndpoint.Publish(new TaxcomDocflowSendEvent
+				{
+					EdoAccount = transferTask.Upd.Seller.EdoAccountId,
+					EdoOutgoingDocumentId = document.Id,
+					UpdInfo = updInfo,
+					EdoTaskId = transferTask.Id
+				});
+			}
 			// Данные не менялись, Commit сохраняет сообщение в outbox
 			await _uow.CommitAsync(cancellationToken);
 		}
@@ -149,14 +169,33 @@ namespace Edo.Docflow
 					throw new InvalidOperationException($"Неизвестный тип заявки {documentTask.FormalEdoRequest.Type}");
 			}
 
-			var message = new TaxcomDocflowSendEvent
+			await ResolveEdoTypeAsync(
+				document,
+				updInfo.Customer?.Organization?.Inn,
+				updInfo.Customer?.Organization?.EdoAccountId,
+				cancellationToken);
+
+			if(document.EdoType == EdoType.Diadoc)
 			{
-				EdoAccount = sender.TaxcomEdoSettings.EdoAccount,
-				EdoOutgoingDocumentId = document.Id,
-				UpdInfo = updInfo,
-				EdoTaskId = documentTask.Id
-			};
-			await _publishEndpoint.Publish(message);
+				await _publishEndpoint.Publish(new DiadocDocflowSendEvent
+				{
+					EdoAccount = sender.TaxcomEdoSettings?.EdoAccount,
+					EdoOutgoingDocumentId = document.Id,
+					ToBoxId = updInfo.Customer?.Organization?.EdoAccountId,
+					UpdInfo = updInfo,
+					EdoTaskId = documentTask.Id
+				});
+			}
+			else
+			{
+				await _publishEndpoint.Publish(new TaxcomDocflowSendEvent
+				{
+					EdoAccount = sender.TaxcomEdoSettings.EdoAccount,
+					EdoOutgoingDocumentId = document.Id,
+					UpdInfo = updInfo,
+					EdoTaskId = documentTask.Id
+				});
+			}
 			// Данные не менялись, Commit сохраняет сообщение в outbox
 			await _uow.CommitAsync(cancellationToken);
 		}
@@ -233,15 +272,39 @@ namespace Edo.Docflow
 					throw new InvalidOperationException($"У заявки счета №{informalEdoRequest.Id} отсутствует PDF снимка");
 				}
 
-				await _publishEndpoint.Publish(
-					new TaxcomDocflowInformalDocumentSendEvent
-					{
-						EdoAccount = snapshot.OrganizationInfoForEdo.TaxcomEdoAccountId,
-						EdoOutgoingDocumentId = document.Id,
-						DocumentInfo = snapshot,
-						EdoTaskId = edoTask.Id
-					},
+				await ResolveEdoTypeAsync(
+					document,
+					snapshot.CounterpartyInfoForEdo?.Inn,
+					snapshot.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
 					cancellationToken);
+
+				if(document.EdoType == EdoType.Diadoc)
+				{
+					await _publishEndpoint.Publish(
+						new DiadocDocflowInformalDocumentSendEvent
+						{
+							ToBoxId = snapshot.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
+							CounterpartyInn = snapshot.CounterpartyInfoForEdo?.Inn,
+							EdoOutgoingDocumentId = document.Id,
+							EdoTaskId = edoTask.Id,
+							FileName = snapshot.FileData.FileName,
+							Content = snapshot.FileData.Image,
+							IsBill = true
+						},
+						cancellationToken);
+				}
+				else
+				{
+					await _publishEndpoint.Publish(
+						new TaxcomDocflowInformalDocumentSendEvent
+						{
+							EdoAccount = snapshot.OrganizationInfoForEdo.TaxcomEdoAccountId,
+							EdoOutgoingDocumentId = document.Id,
+							DocumentInfo = snapshot,
+							EdoTaskId = edoTask.Id
+						},
+						cancellationToken);
+				}
 				// Данные не менялись, Commit сохраняет сообщение в outbox
 				await _uow.CommitAsync(cancellationToken);
 				
@@ -256,7 +319,19 @@ namespace Edo.Docflow
 			}
 
 			var sender = order.Contract.Organization;
-			if(sender.TaxcomEdoSettings is null)
+			var counterpartyEdoAccount = await _uow.Session.Query<CounterpartyEdoAccountEntity>()
+				.Where(x => x.Counterparty.INN == order.Client.INN
+					&& x.OrganizationId == order.Contract.Organization.Id
+					&& x.IsDefault)
+				.FirstOrDefaultAsync(cancellationToken);
+
+			await ResolveEdoTypeAsync(
+				document,
+				order.Client.INN,
+				counterpartyEdoAccount?.PersonalAccountIdInEdo,
+				cancellationToken);
+
+			if(sender.TaxcomEdoSettings is null && document.EdoType != EdoType.Diadoc)
 			{
 				_logger.LogWarning("Настройки ЭДО Такском не найдены для организации отправителя {SenderId}", sender.Id);
 				return;
@@ -280,15 +355,39 @@ namespace Edo.Docflow
 				var handler = _documentHandlerFactory.GetHandler(informalDocument.Type);
 				var documentInfo = await handler.ProcessDocument(order, orderDocumentFileData, informalDocument.Id, cancellationToken);
 
-				var message = new TaxcomDocflowInformalDocumentSendEvent
-				{
-					EdoAccount = sender.TaxcomEdoSettings.EdoAccount,
-					EdoOutgoingDocumentId = document.Id,
-					DocumentInfo = documentInfo,
-					EdoTaskId = informalEdoRequest.Task.Id
-				};
+				await ResolveEdoTypeAsync(
+					document,
+					documentInfo.CounterpartyInfoForEdo?.Inn ?? order.Client.INN,
+					documentInfo.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
+					cancellationToken);
 
-				await _publishEndpoint.Publish(message, cancellationToken);
+				if(document.EdoType == EdoType.Diadoc)
+				{
+					await _publishEndpoint.Publish(
+						new DiadocDocflowInformalDocumentSendEvent
+						{
+							ToBoxId = documentInfo.CounterpartyInfoForEdo?.TaxcomEdoAccountId,
+							CounterpartyInn = documentInfo.CounterpartyInfoForEdo?.Inn,
+							EdoOutgoingDocumentId = document.Id,
+							EdoTaskId = informalEdoRequest.Task.Id,
+							FileName = documentInfo.FileData?.FileName,
+							Content = documentInfo.FileData?.Image,
+							IsBill = documentInfo.IsBill
+						},
+						cancellationToken);
+				}
+				else
+				{
+					var message = new TaxcomDocflowInformalDocumentSendEvent
+					{
+						EdoAccount = sender.TaxcomEdoSettings.EdoAccount,
+						EdoOutgoingDocumentId = document.Id,
+						DocumentInfo = documentInfo,
+						EdoTaskId = informalEdoRequest.Task.Id
+					};
+
+					await _publishEndpoint.Publish(message, cancellationToken);
+				}
 				// Данные не менялись, Commit сохраняет сообщение в outbox
 				await _uow.CommitAsync(cancellationToken);
 
@@ -306,6 +405,44 @@ namespace Edo.Docflow
 					orderDocumentId);
 
 				throw;
+			}
+		}
+
+		private async Task ResolveEdoTypeAsync(
+			OutgoingEdoDocument document,
+			string customerInn,
+			string customerEdoAccountId,
+			CancellationToken cancellationToken)
+		{
+			if(document is null || string.IsNullOrWhiteSpace(customerInn) || string.IsNullOrWhiteSpace(customerEdoAccountId))
+			{
+				return;
+			}
+
+			var counterpartyEdoAccount = await _uow.Session.Query<CounterpartyEdoAccountEntity>()
+				.Where(x => x.Counterparty.INN == customerInn
+					&& x.PersonalAccountIdInEdo == customerEdoAccountId)
+				.FirstOrDefaultAsync(cancellationToken);
+
+			if(counterpartyEdoAccount is null)
+			{
+				return;
+			}
+
+			// TODO: костыль для тестового стенда. Определять провайдера по коду оператора "2BM" нельзя,
+			// нужно добавить enum типа/провайдера кабинета клиента (например, EdoType) в CounterpartyEdoAccountEntity
+			// и использовать его вместо сравнения с кодом оператора. Пока оставлено для теста.
+			var edoType = string.Equals(
+				counterpartyEdoAccount.EdoOperator?.Code,
+				"2BM",
+				StringComparison.OrdinalIgnoreCase)
+				? EdoType.Diadoc
+				: EdoType.Taxcom;
+
+			if(document.EdoType != edoType)
+			{
+				document.EdoType = edoType;
+				await _uow.SaveAsync(document, cancellationToken: cancellationToken);
 			}
 		}
 

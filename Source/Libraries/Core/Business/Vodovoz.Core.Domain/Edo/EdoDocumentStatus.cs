@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Vodovoz.Core.Domain.Edo
 {
@@ -38,6 +38,12 @@ namespace Vodovoz.Core.Domain.Edo
 		Cancelled,
 
 		[Display(Name = "Ожидает аннулирования")]
-		WaitingForCancellation
+		WaitingForCancellation,
+
+		[Display(Name = "Запрошено уточнение")]
+		AmendmentRequested,
+
+		[Display(Name = "Ожидает подписания")]
+		WaitingForSignature
 	}
 }
