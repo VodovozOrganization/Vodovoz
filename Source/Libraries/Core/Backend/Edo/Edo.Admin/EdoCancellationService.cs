@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure;
+using Core.Infrastructure;
 using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
@@ -100,9 +100,28 @@ namespace Edo.Admin
 				}
 			}
 
+			await SolveActiveProblemsAsync(unitOfWork, edoTask, cancellationToken);
+
 			if(needCommit)
 			{
 				await unitOfWork.CommitAsync(cancellationToken);
+			}
+		}
+
+		private static async Task SolveActiveProblemsAsync(
+			IUnitOfWork unitOfWork,
+			EdoTask edoTask,
+			CancellationToken cancellationToken)
+		{
+			if(edoTask.Problems == null)
+			{
+				return;
+			}
+
+			foreach(var problem in edoTask.Problems.Where(x => x.State == TaskProblemState.Active).ToList())
+			{
+				problem.State = TaskProblemState.Solved;
+				await unitOfWork.SaveAsync(problem, cancellationToken: cancellationToken);
 			}
 		}
 

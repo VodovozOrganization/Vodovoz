@@ -50,6 +50,7 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 		public Action<string> OpenCounterpartyJournal;
 		private bool _userHavePermissionToResendEdoDocuments;
 		private bool _canSetOrganization = true;
+		private ILifetimeScope _lifetimeScope;
 
 		public bool IsDocumentSent => Entity.IsBillWithoutShipmentSent;
 
@@ -70,16 +71,12 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 			ViewModelEEVMBuilder<Organization> organizationViewModelEEVMBuilder,
 			IOrganizationSettings organizationSettings) : base(uowBuilder, uowFactory, commonServices)
 		{
-			if(lifetimeScope == null)
-			{
-				throw new ArgumentNullException(nameof(lifetimeScope));
-			}
-
 			if(employeeService == null)
 			{
 				throw new ArgumentNullException(nameof(employeeService));
 			}
 
+			_lifetimeScope = lifetimeScope ?? throw new ArgumentNullException(nameof(lifetimeScope));
 			_commonMessages = commonMessages ?? throw new ArgumentNullException(nameof(commonMessages));
 			_rdlPreviewOpener = rdlPreviewOpener ?? throw new ArgumentNullException(nameof(rdlPreviewOpener));
 			_edoContainerRepository = edoContainerRepository ?? throw new ArgumentNullException(nameof(edoContainerRepository));
@@ -90,7 +87,7 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 			_emailRepository = emailRepository ?? throw new ArgumentNullException(nameof(emailRepository));
 			CounterpartyAutocompleteSelectorFactory =
 				(counterpartyJournalFactory ?? throw new ArgumentNullException(nameof(counterpartyJournalFactory)))
-				.CreateCounterpartyAutocompleteSelectorFactory(lifetimeScope);
+				.CreateCounterpartyAutocompleteSelectorFactory(_lifetimeScope);
 
 			var currentEmployee = employeeService.GetEmployeeForUser(UoW, UserService.CurrentUserId);
 			
@@ -302,6 +299,12 @@ namespace Vodovoz.ViewModels.Orders.OrdersWithoutShipment
 		public override void Dispose()
 		{
 			OrganizationViewModel.PropertyChanged -= OnOrganizationViewModelPropertyChanged;
+
+			if(_lifetimeScope != null)
+			{
+				_lifetimeScope.Dispose();
+				_lifetimeScope = null;
+			}
 			
 			base.Dispose();
 		}

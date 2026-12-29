@@ -414,6 +414,7 @@
     <EmbeddedResource Include="icons\toolbar\true_mark.png" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Factories\ScopeFromRootFactory.cs" />
     <Compile Include="Views\Edo\EdoUpdDocumentView.cs" />
     <Compile Include="Filters\GtkViews\EdoUpdFilterView.cs" />
     <Compile Include="JournalColumnsConfigs\EdoUpdJournalRegistrar.cs" />

@@ -1,24 +1,25 @@
-﻿using System;
-using DeliveryRulesService.Cache;
+﻿using DeliveryRulesService.Cache;
+using DeliveryRulesService.Factories;
 using DeliveryRulesService.HealthChecks;
+using DeliveryRulesService.Middleware;
+using DeliveryRulesService.Options;
+using DeliveryRulesService.V2.Services;
 using DeliveryRulesService.Workers;
 using Fias.Client;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Osrm;
 using QS.Project.Core;
 using QS.Services;
+using System;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using DeliveryRulesService.Factories;
-using DeliveryRulesService.Options;
-using DeliveryRulesService.V2.Services;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Vodovoz.Core.Application.Orders.Delivery;
 using Vodovoz.Core.Data.NHibernate;
 using Vodovoz.Core.Data.NHibernate.Mappings;
@@ -88,8 +89,11 @@ namespace DeliveryRulesService
 			services.Replace(ServiceDescriptor.Scoped(typeof(IOsrmSettings), typeof(DeliveryRulesOsrmSettings)));
 
 			Vodovoz.Data.NHibernate.DependencyInjection.AddStaticScopeForEntity(services);
+			
 
 			services
+				.Configure<ResponseLoggingOptions>(configuration.GetSection("ResponseLogging"))
+				.Configure<DeliveryRulesOptions>(configuration.GetSection(DeliveryRulesOptions.Path))
 				.AddSingleton<DistrictCacheService>()
 				.AddScoped<IErrorReporter, ErrorReporter>(_ => ErrorReporter.Instance)
 				.AddScoped<IUserService, UserService>()

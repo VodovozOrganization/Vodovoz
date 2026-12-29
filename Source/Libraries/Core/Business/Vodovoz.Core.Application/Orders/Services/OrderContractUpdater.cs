@@ -9,6 +9,9 @@ using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Domain.Organizations;
 using Vodovoz.EntityRepositories.Counterparties;
+using Vodovoz.EntityRepositories.Organizations;
+using Vodovoz.EntityRepositories.Payments;
+using Vodovoz.Settings.Organizations;
 using Vodovoz.Tools;
 using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Models.Orders;
@@ -19,21 +22,32 @@ namespace Vodovoz.Core.Application.Orders.Services
 {
 	public class OrderContractUpdater : IOrderContractUpdater
 	{
+		private static readonly DateTime _organizationReplacementStartDate = new DateTime(2027, 1, 1);
+
 		private readonly ILogger<OrderContractUpdater> _logger;
 		private readonly IOrderOrganizationManager _orderOrganizationManager;
 		private readonly IOrderReceiptHandler _orderReceiptHandler;
 		private readonly ICounterpartyContractRepository _contractRepository;
+		private readonly IOrganizationRepository _organizationRepository;
+		private readonly IPaymentItemsRepository _paymentItemsRepository;
+		private readonly IOrganizationSettings _organizationSettings;
 
 		public OrderContractUpdater(
 			ILogger<OrderContractUpdater> logger,
 			IOrderOrganizationManager orderOrganizationManager,
 			IOrderReceiptHandler orderReceiptHandler,
-			ICounterpartyContractRepository contractRepository)
+			ICounterpartyContractRepository contractRepository,
+			IOrganizationRepository organizationRepository,
+			IPaymentItemsRepository paymentItemsRepository,
+			IOrganizationSettings organizationSettings)
 		{
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_orderOrganizationManager = orderOrganizationManager ?? throw new ArgumentNullException(nameof(orderOrganizationManager));
 			_orderReceiptHandler = orderReceiptHandler ?? throw new ArgumentNullException(nameof(orderReceiptHandler));
 			_contractRepository = contractRepository ?? throw new ArgumentNullException(nameof(contractRepository));
+			_organizationRepository = organizationRepository ?? throw new ArgumentNullException(nameof(organizationRepository));
+			_paymentItemsRepository = paymentItemsRepository ?? throw new ArgumentNullException(nameof(paymentItemsRepository));
+			_organizationSettings = organizationSettings ?? throw new ArgumentNullException(nameof(organizationSettings));
 		}
 		
 		public void UpdateContract(
@@ -161,6 +175,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 				organization = GetOrganization(uow, order);
 			}
 
+			organization = ReplaceOrganizationIfNeeded(uow, order, organization);
+
 			var counterpartyContract = organization != null 
 				? GetCounterpartyContractByOrganization(uow, order, organization)
 				: GetCounterpartyContract(uow, order, ErrorReporter.Instance);
@@ -186,6 +202,43 @@ namespace Vodovoz.Core.Application.Orders.Services
 			
 			order.UpdateContractDocument();
 			order.UpdateDocuments();
+		}
+
+		/// <summary>
+		/// Временная замена прежней безналичной организации на "Аква Лайн" в заказах с доставкой с 2027 года,
+		/// чтобы заказы нового года не оформлялись на прежнюю организацию
+		/// </summary>
+		/// <remarks>
+		/// После наступления 2027 года этот функционал нужно удалить
+		/// </remarks>
+		private Organization ReplaceOrganizationIfNeeded(IUnitOfWork uow, Order order, Organization organization)
+		{
+			if(organization is null
+				|| organization.Id != _organizationSettings.VodovozOrganizationId
+				|| order.DeliveryDate is null
+				|| order.DeliveryDate.Value < _organizationReplacementStartDate
+				|| HasAllocatedPaymentToOrganization(uow, order.Id, organization.Id))
+			{
+				return organization;
+			}
+
+			var replacementOrganizationId = _organizationSettings.AquaLineOrganizationId;
+
+			return _organizationRepository.GetOrganizationById(uow, replacementOrganizationId)
+				?? throw new InvalidOperationException(
+					$"Не найдена организация {replacementOrganizationId} для заказа с датой доставки {order.DeliveryDate:dd.MM.yyyy}");
+		}
+
+		private bool HasAllocatedPaymentToOrganization(IUnitOfWork uow, int orderId, int organizationId)
+		{
+			if(orderId == 0)
+			{
+				return false;
+			}
+
+			return _paymentItemsRepository
+				.GetAllocatedPaymentItemsForOrder(uow, orderId)
+				.Any(x => x.Sum != 0 && x.Payment?.Organization?.Id == organizationId);
 		}
 
 		private Organization GetOrganization(IUnitOfWork uow, Order order)

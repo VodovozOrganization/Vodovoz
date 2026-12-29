@@ -444,8 +444,18 @@ namespace CustomTaskDebugExecutor
 				return;
 			}
 
-			var service = _serviceProvider.GetRequiredService<ReceiptEdoTaskHandler>();
-			await service.HandleTransfered(id, cancellationToken);
+			try
+			{
+				var service = _serviceProvider.GetRequiredService<ReceiptEdoTaskHandler>();
+				await service.HandleTransfered(id, cancellationToken);
+				Console.WriteLine("Завершение трансфера для чеков выполнено успешно");
+				Console.ReadLine();
+			}
+			catch(Exception e)
+			{
+				Console.WriteLine($"Ошибка при завершении трансфера для чеков: {e.Message}");
+				Console.ReadLine();
+			}
 		}
 
 		private async Task ReceiveReceiptReadyToSendEvent(CancellationToken cancellationToken)

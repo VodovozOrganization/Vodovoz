@@ -6,6 +6,7 @@ using Edo.Common.Services;
 using Edo.Contracts.Messages.Events;
 using Edo.Problems;
 using Edo.Problems.Custom.Sources;
+using Edo.Problems.Exception.Sources;
 using Edo.Problems.Validation;
 using MassTransit;
 using Microsoft.Extensions.Logging;
@@ -45,6 +46,7 @@ namespace Edo.Receipt.Dispatcher
 		private readonly ITrueMarkCodesPoolCodeProvider _trueMarkCodesPoolCodeProvider;
 		private readonly ITrueMarkCodeRepository _trueMarkCodeRepository;
 		private readonly IGenericRepository<TrueMarkProductCode> _productCodeRepository;
+		private readonly IGenericRepository<GtinEntity> _gtinRepository;
 		private readonly IEdoOrderContactProvider _edoOrderContactProvider;
 		private readonly ISaveCodesService _saveCodesService;
 		private readonly IOrganizationSettings _organizationSettings;
@@ -70,6 +72,7 @@ namespace Edo.Receipt.Dispatcher
 			ITrueMarkCodesPoolCodeProvider trueMarkCodesPoolCodeProvider,
 			ITrueMarkCodeRepository trueMarkCodeRepository,
 			IGenericRepository<TrueMarkProductCode> productCodeRepository,
+			IGenericRepository<GtinEntity> gtinRepository,
 			IEdoOrderContactProvider edoOrderContactProvider,
 			ISaveCodesService saveCodesService,
 			IOrganizationSettings organizationSettings,
@@ -89,6 +92,7 @@ namespace Edo.Receipt.Dispatcher
 			_trueMarkCodesPool = trueMarkCodesPool ?? throw new ArgumentNullException(nameof(trueMarkCodesPool));
 			_trueMarkCodesPoolCodeProvider = trueMarkCodesPoolCodeProvider ?? throw new ArgumentNullException(nameof(trueMarkCodesPoolCodeProvider));
 			_productCodeRepository = productCodeRepository ?? throw new ArgumentNullException(nameof(productCodeRepository));
+			_gtinRepository = gtinRepository ?? throw new ArgumentNullException(nameof(gtinRepository));
 			_edoOrderContactProvider = edoOrderContactProvider ?? throw new ArgumentNullException(nameof(edoOrderContactProvider));
 			_saveCodesService = saveCodesService ?? throw new ArgumentNullException(nameof(saveCodesService));
 			_organizationSettings = organizationSettings ?? throw new ArgumentNullException(nameof(organizationSettings));
@@ -325,6 +329,7 @@ namespace Edo.Receipt.Dispatcher
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			await _uow.SaveAsync(receiptEdoTask, cancellationToken: cancellationToken);
 
 			var sendReceiptMessage = new ReceiptReadyToSendEvent { ReceiptEdoTaskId = receiptEdoTask.Id };
@@ -399,6 +404,8 @@ namespace Edo.Receipt.Dispatcher
 				isValid = taskValidationResult.IsAllValid;
 				if(!isValid)
 				{
+					var wholeGroupCodeIds = new HashSet<int>(receiptEdoTask.GetFiscalDocumentsGroupCodes().Select(x => x.Id));
+
 					// очистка result кодов не валидных позиций
 					foreach(var codeResult in taskValidationResult.CodeResults)
 					{
@@ -412,8 +419,9 @@ namespace Edo.Receipt.Dispatcher
 							continue;
 						}
 
-						// определить что TaskItem принадлежит групповому коду
-						if(codeResult.EdoTaskItem.ProductCode.ResultCode.ParentGroupCodeId != null)
+						// определить что TaskItem принадлежит групповому коду, указанному в чеке целиком
+						var parentGroupCodeId = codeResult.EdoTaskItem.ProductCode.ResultCode.ParentGroupCodeId;
+						if(parentGroupCodeId != null && wholeGroupCodeIds.Contains(parentGroupCodeId.Value))
 						{
 							// так же надо зачистить все части этого группового кода
 							var groupCode = await _trueMarkCodeRepository.GetGroupCode(
@@ -424,24 +432,27 @@ namespace Edo.Receipt.Dispatcher
 							{
 								var foundInvalidGroupIdentificationCode = receiptEdoTask.Items
 									.FirstOrDefault(x => x.ProductCode.SourceCode == individualCode.TrueMarkIdentificationCode);
+
+								if(foundInvalidGroupIdentificationCode == null)
+								{
+									continue;
+								}
+
 								foundInvalidGroupIdentificationCode.ProductCode.SourceCode = null;
 								foundInvalidGroupIdentificationCode.ProductCode.ResultCode = null;
 							}
 						}
 						else
 						{
-							var gtin = (
-									from gtinEntity in _uow.Session.Query<GtinEntity>()
-									where gtinEntity.GtinNumber == codeResult.EdoTaskItem.ProductCode.ResultCode.Gtin
-									select gtinEntity
-								)
-								.FirstOrDefault();
+							var gtinNumber = codeResult.EdoTaskItem.ProductCode.ResultCode.Gtin;
+							var gtin = _gtinRepository.GetFirstOrDefault(_uow, x => x.GtinNumber == gtinNumber);
 
 							var newCode = await LoadCodeFromPool(
 								gtin,
 								GetOrderOrganizationInn(receiptEdoTask),
 								cancellationToken);
 							codeResult.EdoTaskItem.ProductCode.ResultCode = newCode;
+							codeResult.EdoTaskItem.ProductCode.SourceCodeStatus = SourceProductCodeStatus.Changed;
 
 							await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, newCode, cancellationToken);
 						}
@@ -452,6 +463,9 @@ namespace Edo.Receipt.Dispatcher
 
 				if(!taskValidationResult.ReadyToSell)
 				{
+					// Связи снимаются по итоговому составу чека до трансфера: трансфер берёт упаковку и паллету по связям в нашей базе
+					await UnlinkReceiptCodesParentsAsync(receiptEdoTask, cancellationToken);
+
 					// создание заявок на трансфер
 					var iteration = await _transferRequestCreator.CreateTransferRequests(
 						_uow, 
@@ -461,6 +475,7 @@ namespace Edo.Receipt.Dispatcher
 					);
 
 					receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Transfering;
+					SolveMissingCodeInPoolProblem(receiptEdoTask);
 					
 					TryRecalculateOrderVat(receiptEdoTask);
 
@@ -496,11 +511,15 @@ namespace Edo.Receipt.Dispatcher
 				throw new InvalidOperationException("Проблема с подготовкой фискальных документов. Не удалось создать ни один документ.");
 			}
 
+			// Связи снимаются по итоговому составу чека: проданные коды в ЧЗ расформировывают своих родителей
+			await UnlinkReceiptCodesParentsAsync(receiptEdoTask, cancellationToken);
+
 			// перевод в отправку
 			receiptEdoTask.Status = EdoTaskStatus.InProgress;
 			receiptEdoTask.ReceiptStatus = EdoReceiptStatus.Sending;
 			receiptEdoTask.StartTime = DateTime.Now;
 			receiptEdoTask.CashboxId = receiptEdoTask.FormalEdoRequest.Order.Contract.Organization.CashBoxId;
+			SolveMissingCodeInPoolProblem(receiptEdoTask);
 			
 			TryRecalculateOrderVat(receiptEdoTask);
 			
@@ -510,6 +529,32 @@ namespace Edo.Receipt.Dispatcher
 			await _publishEndpoint.Publish(sendReceiptMessage);
 			await _uow.CommitAsync(cancellationToken);
 		}
+
+		/// <summary>
+		/// Закрывает проблему нехватки кодов в пуле, когда все коды чека подобраны. <br/>
+		/// Сохраняется вместе с задачей: при откате обработки проблема остаётся активной
+		/// </summary>
+		private void SolveMissingCodeInPoolProblem(ReceiptEdoTask receiptEdoTask)
+		{
+			_edoProblemRegistrar.SolveExceptionProblem<MissingCodeInPool>(receiptEdoTask);
+
+			if(receiptEdoTask.Status == EdoTaskStatus.Problem
+				&& receiptEdoTask.Problems.All(x => x.State == TaskProblemState.Solved))
+			{
+				receiptEdoTask.Status = EdoTaskStatus.InProgress;
+			}
+		}
+
+		/// <summary>
+		/// Расформировывает в нашей базе родителей итоговых кодов чека
+		/// </summary>
+		private Task UnlinkReceiptCodesParentsAsync(ReceiptEdoTask receiptEdoTask, CancellationToken cancellationToken) =>
+			_trueMarkCodeService.UnlinkParentAggregateCodesAsync(
+				_uow,
+				receiptEdoTask.Id,
+				receiptEdoTask.GetFiscalDocumentsGroupCodes(),
+				receiptEdoTask.GetFiscalDocumentsIndividualCodes(),
+				cancellationToken);
 
 		/// <summary>
 		/// Сверяет с ЧЗ упаковки отсканированных кодов задачи и приводит к ней нашу базу
@@ -709,7 +754,7 @@ namespace Edo.Receipt.Dispatcher
 			// отобрали от списка необработанных кодов все групповые коды
 			// их обработаем в первую очередь
 			var groupCodesWithTaskItems = await TakeGroupCodesWithTaskItems(unprocessedCodes, cancellationToken);
-			var groupCodesInActiveDocuments = await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
+			await groupCodesWithTaskItems.MoveGroupCodesInActiveDocumentsToIndividualSelectionAsync(
 				receiptEdoTask,
 				unprocessedCodes,
 				_trueMarkCodeRepository,
@@ -722,10 +767,14 @@ namespace Edo.Receipt.Dispatcher
 				cancellationToken);
 			groupCodesWithTaskItems.MoveGroupCodesToIndividualSelection(notWholeGroupCodeIds, unprocessedCodes);
 
+			// Бутылки упаковки без кода проверки доступны своими кодами, поэтому в недоступные не попадают
+			MoveGroupCodesWithoutCheckCodeToIndividualSelection(receiptEdoTask, groupCodesWithTaskItems, unprocessedCodes);
+
 			// Множество собирается до подбора: при подборе связи кодов меняются
+			var groupCodeIdsInActiveDocuments = await GetSourceCodesGroupCodeIdsInActiveDocumentsAsync(receiptEdoTask, cancellationToken);
 			var sourceCodeIdsWithUnavailableOwnCodes = GetSourceCodeIdsWithUnavailableOwnCodes(
 				receiptEdoTask,
-				groupCodesInActiveDocuments,
+				groupCodeIdsInActiveDocuments,
 				notWholeGroupCodeIds,
 				groupCodesWithBottlesInOtherOrders);
 
@@ -837,11 +886,13 @@ namespace Edo.Receipt.Dispatcher
 
 				if(orderItemsForInventoryPosition.Count < individualCodesInGroupCount)
 				{
-					_logger.LogWarning("Для группового кода Id {groupCodeId} GTIN {groupCodeGTIN} не хватает товаров в заказе. Дезагрегируем",
+					_logger.LogWarning(
+						"Для группового кода Id {groupCodeId} GTIN {groupCodeGTIN} не хватает товаров в заказе. Коды упаковки подбираются поштучно",
 						groupCode.Id, groupCode.GTIN);
 
-					await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, remainGroupCodeItem.Key, cancellationToken);
-
+					// Входящие штучные коды возвращаются в необработанные: лишние удалятся из задачи как неиспользованные
+					unprocessedCodes.AddRange(remainGroupCodeItem.Value);
+					groupCodesWithTaskItems.Remove(groupCode);
 					continue;
 				}
 
@@ -853,17 +904,16 @@ namespace Edo.Receipt.Dispatcher
 
 				// проверяем, что чистую стоимость за единицу товара для группового кода можно
 				// получить без остатка (до копеек). Если нет, то не объединяем строки заказа под
-				// групповой код: дезагрегируем его, входящие штучные коды возвращаем в пул, а строки
+				// групповой код: входящие штучные коды подбираются поштучно, а строки
 				// заказа уйдут в индивидуальную обработку с подбором недостающих кодов из пула
 				var groupCodeNetSum =
 					orderItemsForInventoryPositionPricesSum - orderItemsForInventoryPositionDiscountsSum;
 
 				if(!CanSplitGroupEvenly(groupCodeNetSum, individualCodesInGroupCount))
 				{
-					// групповой код нельзя использовать в чеке: дезагрегируем его, а входящие штучные
-					// коды возвращаем в общий список необработанных (эти коды были удалены из unprocessedCodes в методе TakeGroupCodesWithTaskItems)
+					// групповой код нельзя использовать в чеке: входящие штучные коды возвращаем
+					// в общий список необработанных (эти коды были удалены из unprocessedCodes в методе TakeGroupCodesWithTaskItems)
 					// Строки заказа при этом уйдут в индивидуальную обработку с подбором недостающих кодов из пула
-					await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, groupCode, cancellationToken);
 					unprocessedCodes.AddRange(remainGroupCodeItem.Value);
 					groupCodesWithTaskItems.Remove(groupCode);
 					continue;
@@ -976,13 +1026,121 @@ namespace Edo.Receipt.Dispatcher
 			// Связи в нашей базе снимаются после распределения кодов по позициям: решения о составе принимаются до изменений иерархии
 			await UnlinkGroupCodesWithBottlesInOtherOrdersAsync(receiptEdoTask, groupCodesWithBottlesInOtherOrders, cancellationToken);
 
-			// Очистка неиспользованных элементов без исходного скана
-			foreach(var unprocessedCode in unprocessedCodes.Where(x => x.ProductCode.SourceCode == null))
+			// Очистка неиспользованных элементов: коды, не попавшие ни в одну позицию чека, в чек не идут.
+			// Для собственных нужд лишние коды удаляются из задачи, иначе они не дают перевести чек в отправку,
+			// а трансфер их не переносит, так как это исходные коды
+			foreach(var unprocessedCode in unprocessedCodes)
 			{
+				if(unprocessedCode.ProductCode.SourceCode != null)
+				{
+					_logger.LogInformation(
+						"Код {IdentificationCode} задачи {EdoTaskId} заказа {OrderId} не подошел ни к одной позиции чека и удаляется из задачи",
+						unprocessedCode.ProductCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id,
+						order.Id);
+				}
+
 				receiptEdoTask.Items.Remove(unprocessedCode);
 				await _uow.DeleteAsync(unprocessedCode, cancellationToken);
 			}
 
+			await ReturnUnusedCodesToPoolAsync(
+				receiptEdoTask,
+				unprocessedCodes,
+				sourceCodeIdsWithUnavailableOwnCodes,
+				cancellationToken);
+		}
+
+		/// <summary>
+		/// Возвращает в пул отсканированные коды, удалённые из задачи. <br/>
+		/// Не возвращаются коды недействительные, с проблемой, заменённые, уже сохранённые в пул
+		/// и занятые: в этом чеке, в другой строке кодов товара или в упаковке, которую нельзя указать поштучно. <br/>
+		/// Также не возвращаются коды бесплатных товаров заказа: в чек они не идут, но товар передан клиенту
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека, из которой неиспользованные элементы уже удалены</param>
+		/// <param name="unusedItems">Элементы, удалённые из задачи</param>
+		/// <param name="sourceCodeIdsWithUnavailableOwnCodes">Id исходных кодов, которые нельзя указать своими кодами</param>
+		/// <param name="cancellationToken">Токен отмены</param>
+		private async Task ReturnUnusedCodesToPoolAsync(
+			ReceiptEdoTask receiptEdoTask,
+			IEnumerable<EdoTaskItem> unusedItems,
+			ISet<int> sourceCodeIdsWithUnavailableOwnCodes,
+			CancellationToken cancellationToken)
+		{
+			var taskCodeIds = new HashSet<int>(receiptEdoTask.Items
+				.SelectMany(x => new[] { x.ProductCode.SourceCode, x.ProductCode.ResultCode })
+				.Where(x => x != null)
+				.Select(x => x.Id));
+
+			var productCodes = unusedItems
+				.Select(x => x.ProductCode)
+				.Where(x => x.SourceCode != null
+					&& !x.SourceCode.IsInvalid
+					&& x.Problem == ProductCodeProblem.None
+					&& x.SourceCodeStatus.IsIn(SourceProductCodeStatus.New, SourceProductCodeStatus.Accepted)
+					&& !taskCodeIds.Contains(x.SourceCode.Id)
+					&& !sourceCodeIdsWithUnavailableOwnCodes.Contains(x.SourceCode.Id))
+				.ToList();
+
+			ExcludeFreeOrderItemsCodes(receiptEdoTask, productCodes);
+
+			if(!productCodes.Any())
+			{
+				return;
+			}
+
+			var usages = await _trueMarkCodeRepository.GetResultCodeUsagesAsync(
+				productCodes.Select(x => x.SourceCode.Id),
+				cancellationToken);
+
+			foreach(var productCode in productCodes)
+			{
+				if(usages.Any(x => x.Code.Id == productCode.SourceCode.Id && x.ProductCodeId != productCode.Id))
+				{
+					continue;
+				}
+
+				await _saveCodesService.SaveCodeToPool(productCode, cancellationToken);
+
+				_logger.LogInformation(
+					"Код {IdentificationCode}, удаленный из задачи {EdoTaskId}, возвращен в пул",
+					productCode.SourceCode.IdentificationCode,
+					receiptEdoTask.Id);
+			}
+		}
+
+		/// <summary>
+		/// Исключает из списка коды бесплатных маркированных товаров заказа, не больше количества этих товаров
+		/// </summary>
+		/// <param name="receiptEdoTask">Задача чека</param>
+		/// <param name="productCodes">Коды, не попавшие в чек</param>
+		private void ExcludeFreeOrderItemsCodes(ReceiptEdoTask receiptEdoTask, List<TrueMarkProductCode> productCodes)
+		{
+			var freeOrderItems = receiptEdoTask.FormalEdoRequest.Order.OrderItems
+				.Where(x => x.Nomenclature.IsAccountableInTrueMark)
+				.Where(x => x.Price == 0m || x.Sum <= 0m);
+
+			foreach(var freeOrderItem in freeOrderItems)
+			{
+				var gtins = new HashSet<string>(freeOrderItem.Nomenclature.Gtins.Select(x => x.GtinNumber));
+
+				for(var i = 0; i < freeOrderItem.CurrentCount; i++)
+				{
+					var freeItemCode = productCodes.FirstOrDefault(x => gtins.Contains(x.SourceCode.Gtin));
+
+					if(freeItemCode == null)
+					{
+						break;
+					}
+
+					productCodes.Remove(freeItemCode);
+
+					_logger.LogInformation(
+						"Код {IdentificationCode} бесплатного товара удален из задачи {EdoTaskId} без возврата в пул",
+						freeItemCode.SourceCode.IdentificationCode,
+						receiptEdoTask.Id);
+				}
+			}
 		}
 
 		/// <summary>
@@ -1105,18 +1263,22 @@ namespace Edo.Receipt.Dispatcher
 		}
 
 		/// <summary>
-		/// Снимает в нашей базе связи упаковок, бутылка которых использована в другом заказе, от корня их дерева.
-		/// В ЧЗ не обращается
+		/// Расформировывает в нашей базе упаковки, бутылка которых использована в другом заказе, и их паллеты
 		/// </summary>
 		private async Task UnlinkGroupCodesWithBottlesInOtherOrdersAsync(
 			ReceiptEdoTask receiptEdoTask,
-			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodesWithBottlesInOtherOrders,
+			IReadOnlyCollection<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodesWithBottlesInOtherOrders,
 			CancellationToken cancellationToken)
 		{
+			await _trueMarkCodeService.UnlinkParentAggregateCodesAsync(
+				_uow,
+				receiptEdoTask.Id,
+				Array.Empty<TrueMarkGroupCode>(),
+				groupCodesWithBottlesInOtherOrders.Select(x => x.Usage.Code),
+				cancellationToken);
+
 			foreach(var groupCode in groupCodesWithBottlesInOtherOrders)
 			{
-				await _trueMarkCodeService.DisaggregateRelatedCodesAsync(_uow, groupCode.Code, cancellationToken);
-
 				_logger.LogInformation(
 					"Связи агрегата {AggregateCode} ({AggregateKind}) сняты при подготовке документа задачи {EdoTaskId} заказа {OrderId}: {Reason}",
 					groupCode.DisplayCode,
@@ -1124,6 +1286,24 @@ namespace Edo.Receipt.Dispatcher
 					receiptEdoTask.Id,
 					receiptEdoTask.FormalEdoRequest.Order.Id,
 					groupCode.Usage.ToReason());
+			}
+		}
+
+		/// <summary>
+		/// Переносит в поштучный подбор упаковки без кода проверки: в чеке код проверки обязателен
+		/// </summary>
+		private void MoveGroupCodesWithoutCheckCodeToIndividualSelection(
+			ReceiptEdoTask receiptEdoTask,
+			IDictionary<TrueMarkGroupCode, IEnumerable<EdoTaskItem>> groupCodesWithTaskItems,
+			List<EdoTaskItem> unprocessedCodes)
+		{
+			foreach(var groupCode in groupCodesWithTaskItems.MoveGroupCodesWithoutCheckCodeToIndividualSelection(unprocessedCodes))
+			{
+				_logger.LogInformation(
+					"Упаковка {AggregateCode} не идёт целиком в документ задачи {EdoTaskId} заказа {OrderId}: нет кода проверки",
+					groupCode.IdentificationCode,
+					receiptEdoTask.Id,
+					receiptEdoTask.FormalEdoRequest.Order.Id);
 			}
 		}
 
@@ -1156,7 +1336,10 @@ namespace Edo.Receipt.Dispatcher
 					.Select(x => x.TrueMarkIdentificationCode.Id));
 				var groupItems = codesThatContainedInGroup
 					.Where(x => groupCodeIds.Contains(x.ProductCode.SourceCode.Id)).ToList();
-				if(!groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
+				// Упаковку, код которой заменён, указать целиком нельзя
+				var hasReplacedCode = groupItems.Any(x => x.ProductCode.ResultCode != null
+					&& x.ProductCode.ResultCode.Id != x.ProductCode.SourceCode.Id);
+				if(hasReplacedCode || !groupCodeIds.SetEquals(groupItems.Select(x => x.ProductCode.SourceCode.Id)))
 				{
 					unprocessedTaskItems.AddRange(groupItems);
 					continue;
@@ -1288,10 +1471,13 @@ namespace Edo.Receipt.Dispatcher
 
 			// Пытаемся найти совпадающий по Gtin код:
 
-			// сначала у кого заполнен Result код
+			// сначала у кого заполнен Result код: принятый без проблем или ранее назначенный из пула.
+			// Назначенный из пула код не меняется при повторном подборе, иначе после трансфера
+			// берется новый код, который снова требует трансфера
 			var resultCodes = unprocessedCodes
-				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None)
 				.Where(x => x.ProductCode.ResultCode != null)
+				.Where(x => x.ProductCode.Problem == ProductCodeProblem.None
+					|| x.ProductCode.SourceCodeStatus == SourceProductCodeStatus.Changed)
 				.Where(x => !string.IsNullOrEmpty(x.ProductCode.ResultCode.CheckCodeValue))
 				.Where(x => !IsOwnCodeUnavailable(x.ProductCode, sourceCodeIdsWithUnavailableOwnCodes));
 
@@ -1461,21 +1647,49 @@ namespace Edo.Receipt.Dispatcher
 		}
 
 		/// <summary>
+		/// Id упаковок исходных кодов задачи, указанных в действующих документах других задач
+		/// </summary>
+		private async Task<IReadOnlyCollection<int>> GetSourceCodesGroupCodeIdsInActiveDocumentsAsync(
+			ReceiptEdoTask receiptEdoTask,
+			CancellationToken cancellationToken)
+		{
+			// Упаковка могла быть отсканирована не целиком, поэтому проверяются упаковки всех отсканированных кодов
+			var groupCodeIds = receiptEdoTask.Items
+				.Select(x => x.ProductCode.SourceCode?.ParentGroupCodeId)
+				.Where(x => x != null)
+				.Select(x => x.Value)
+				.Distinct()
+				.ToArray();
+
+			if(!groupCodeIds.Any())
+			{
+				return Array.Empty<int>();
+			}
+
+			var groupCodesInActiveDocuments = await _trueMarkCodeRepository.GetGroupCodesInActiveEdoDocumentsAsync(
+				groupCodeIds,
+				receiptEdoTask.Id,
+				cancellationToken);
+
+			return groupCodesInActiveDocuments.Select(x => x.GroupCodeId).Distinct().ToList();
+		}
+
+		/// <summary>
 		/// Id исходных кодов задачи, которые нельзя указать своими кодами из-за упаковки, в которой они лежат
 		/// </summary>
 		/// <param name="receiptEdoTask">Задача чека</param>
-		/// <param name="groupCodesInActiveDocuments">Упаковки, указанные в действующих документах других задач</param>
+		/// <param name="groupCodeIdsInActiveDocuments">Id упаковок, указанных в действующих документах других задач</param>
 		/// <param name="notWholeGroupCodeIds">Id упаковок, которые нельзя указать в чеке целиком</param>
 		/// <param name="groupCodesWithBottlesInOtherOrders">Упаковки, бутылка которых использована в другом заказе</param>
 		private static ISet<int> GetSourceCodeIdsWithUnavailableOwnCodes(
 			ReceiptEdoTask receiptEdoTask,
-			IEnumerable<TrueMarkGroupCode> groupCodesInActiveDocuments,
+			IEnumerable<int> groupCodeIdsInActiveDocuments,
 			IEnumerable<int> notWholeGroupCodeIds,
 			IEnumerable<TrueMarkAggregateCodeWithBottleInOtherOrder> groupCodesWithBottlesInOtherOrders)
 		{
 			var groupCodeIds = new HashSet<int>(notWholeGroupCodeIds);
 			groupCodeIds.ExceptWith(groupCodesWithBottlesInOtherOrders.Select(x => x.Code.TrueMarkGroupCode.Id));
-			groupCodeIds.UnionWith(groupCodesInActiveDocuments.Select(x => x.Id));
+			groupCodeIds.UnionWith(groupCodeIdsInActiveDocuments);
 
 			return new HashSet<int>(receiptEdoTask.Items
 				.Select(x => x.ProductCode.SourceCode)

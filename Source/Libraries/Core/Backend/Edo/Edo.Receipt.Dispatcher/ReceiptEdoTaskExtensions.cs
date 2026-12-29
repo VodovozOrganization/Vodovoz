@@ -16,5 +16,17 @@ namespace Edo.Receipt.Dispatcher
 				.Where(x => x.GroupCode != null)
 				.Select(x => x.GroupCode)
 				.ToList();
+
+		/// <summary>
+		/// Экземплярные коды, указанные в фискальных документах задачи поштучно
+		/// </summary>
+		public static IReadOnlyList<TrueMarkIdentificationCode> GetFiscalDocumentsIndividualCodes(this ReceiptEdoTask receiptEdoTask) =>
+			receiptEdoTask.FiscalDocuments
+				.SelectMany(x => x.InventPositions)
+				.Where(x => x.EdoTaskItem != null)
+				.Select(x => x.EdoTaskItem.ProductCode?.ResultCode)
+				.Where(x => x != null)
+				.Distinct()
+				.ToList();
 	}
 }

@@ -86,10 +86,15 @@ namespace Edo.Problem.Routine.Services.ReceiptContactProblem
 			try
 			{
 				var contact = _edoOrderContactProvider.GetContact(order);
-				var contactText = contact?.StringValue?.Trim();
+				var contactText = contact?.StringValue;
 
-				return string.IsNullOrWhiteSpace(contactText)
-					? _contactNotFoundText
+				if(string.IsNullOrWhiteSpace(contactText))
+				{
+					return _contactNotFoundText;
+				}
+
+				return contactText != contactText.Trim()
+					? $"\"{contactText}\""
 					: contactText;
 			}
 			catch(OrderContactMissingException)

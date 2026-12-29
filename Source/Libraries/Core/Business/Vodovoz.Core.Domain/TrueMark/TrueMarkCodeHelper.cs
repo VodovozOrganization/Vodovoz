@@ -45,6 +45,15 @@ namespace Vodovoz.Core.Domain.TrueMark
 		}
 
 		/// <summary>
+		/// Заполнены ключ и значение кода проверки
+		/// </summary>
+		/// <param name="checkCodeKey">Ключ кода проверки</param>
+		/// <param name="checkCodeValue">Значение кода проверки</param>
+		/// <returns>true, если заполнены и ключ, и значение</returns>
+		public static bool HasCheckCode(string checkCodeKey, string checkCodeValue) =>
+			!string.IsNullOrEmpty(checkCodeKey) && !string.IsNullOrEmpty(checkCodeValue);
+
+		/// <summary>
 		/// Формирует код маркировки для фискального чека (CashReceiptCode, тег 1162 / 1260 ФФД 1.2).
 		/// Код проверки собирается из идентификатора применения и значения, а при наличии —
 		/// и криптографической части (AI 92). Товарная группа на формат не влияет.
@@ -56,7 +65,7 @@ namespace Vodovoz.Core.Domain.TrueMark
 			string cryptoTailKey,
 			string cryptoTailValue)
 		{
-			if(string.IsNullOrEmpty(checkCodeKey) || string.IsNullOrEmpty(checkCodeValue))
+			if(!HasCheckCode(checkCodeKey, checkCodeValue))
 			{
 				return identificationCode;
 			}
