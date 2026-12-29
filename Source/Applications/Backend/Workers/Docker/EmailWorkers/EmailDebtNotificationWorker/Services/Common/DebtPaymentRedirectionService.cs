@@ -23,8 +23,6 @@ namespace EmailDebtNotificationWorker.Services.Common
 	/// </summary>
 	public class DebtPaymentRedirectionService
 	{
-		private const int _documentsPerLine = 20;
-
 		private static readonly CultureInfo _culture = CultureInfo.GetCultureInfo("ru-RU");
 
 		private readonly IOrganizationSettings _organizationSettings;
@@ -114,14 +112,14 @@ namespace EmailDebtNotificationWorker.Services.Common
 				client.Id,
 				payeeAccount.Id,
 				DateTime.UtcNow.ToMoscowDateTime(),
-				GetDebtLines(client, orders, documentNumbers, debtSum, useSpecialContract));
+				GetDebtText(client, orders, documentNumbers, debtSum, useSpecialContract));
 		}
 
 		private Organization GetOrganization(IUnitOfWork uow, int organizationId) =>
 			_organizationRepository.GetOrganizationById(uow, organizationId)
 				?? throw new InvalidOperationException($"Организация {organizationId} не найдена");
 
-		private static IEnumerable<string> GetDebtLines(
+		private static string GetDebtText(
 			Counterparty client,
 			IEnumerable<Order> orders,
 			IReadOnlyDictionary<int, string> documentNumbers,
@@ -158,11 +156,7 @@ namespace EmailDebtNotificationWorker.Services.Common
 			documents[0] = $"в размере: {debtSum.ToString("N2", _culture)} рублей {documents[0]}";
 			documents[^1] = $"{documents[^1].TrimEnd(';')}.";
 
-			// Форма переносит на новую страницу только целые строки
-			return documents
-				.Select((document, index) => (document, index))
-				.GroupBy(x => x.index / _documentsPerLine, x => x.document)
-				.Select(x => string.Join(" ", x));
+			return string.Join(" ", documents);
 		}
 
 		private static string GetContractTitle(string number, DateTime? date) =>

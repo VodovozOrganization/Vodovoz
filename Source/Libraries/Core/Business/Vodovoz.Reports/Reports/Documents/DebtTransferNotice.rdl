@@ -15,17 +15,10 @@
     <PrintOnLastPage>false</PrintOnLastPage>
   </PageHeader>
   <Body>
-    <Height>369pt</Height>
+    <Height>543pt</Height>
     <Columns>1</Columns>
     <ReportItems>
       <Table Name="OrgHeaderTable">
-        <Style>
-          <BorderStyle>
-            <Default>None</Default>
-          </BorderStyle>
-          <BorderColor />
-          <BorderWidth />
-        </Style>
         <TableColumns>
           <TableColumn>
             <Width>510pt</Width>
@@ -46,16 +39,6 @@
                         <FontSize>18pt</FontSize>
                         <FontWeight>Bold</FontWeight>
                         <TextAlign>Center</TextAlign>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>7pt</PaddingBottom>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -63,7 +46,7 @@
               </TableCells>
             </TableRow>
             <TableRow>
-              <Height>17pt</Height>
+              <Height>55pt</Height>
               <TableCells>
                 <TableCell>
                   <ReportItems>
@@ -72,23 +55,15 @@
                       <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>12pt</FontSize>
+                        <FontSize>14pt</FontSize>
                         <FontStyle>Italic</FontStyle>
                         <TextAlign>Center</TextAlign>
-                        <VerticalAlign>Top</VerticalAlign>
                         <BorderStyle>
-                          <Default>None</Default>
                           <Bottom>Solid</Bottom>
                         </BorderStyle>
-                        <BorderColor>
-                          <Bottom>Black</Bottom>
-                        </BorderColor>
                         <BorderWidth>
                           <Bottom>1pt</Bottom>
                         </BorderWidth>
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
                         <PaddingBottom>5pt</PaddingBottom>
                       </Style>
                     </Textbox>
@@ -103,13 +78,6 @@
         <DataSetName>Organization</DataSetName>
       </Table>
       <Table Name="HeaderInfoTable">
-        <Style>
-          <BorderStyle>
-            <Default>None</Default>
-          </BorderStyle>
-          <BorderColor />
-          <BorderWidth />
-        </Style>
         <TableColumns>
           <TableColumn>
             <Width>190pt</Width>
@@ -121,7 +89,7 @@
         <Header>
           <TableRows>
             <TableRow>
-              <Height>27pt</Height>
+              <Height>30pt</Height>
               <TableCells>
                 <TableCell>
                   <ReportItems>
@@ -130,18 +98,8 @@
 От " + {?notice_date_string}</Value>
                       <CanGrow>true</CanGrow>
                       <Style>
-                        <FontFamily>Calibri</FontFamily>
+                        <FontFamily>Times New Roman</FontFamily>
                         <FontSize>12pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>3pt</PaddingBottom>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -156,16 +114,6 @@
                         <FontSize>12pt</FontSize>
                         <FontWeight>Bold</FontWeight>
                         <TextAlign>Right</TextAlign>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>3pt</PaddingBottom>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -175,40 +123,23 @@
           </TableRows>
         </Header>
         <Left>0pt</Left>
-        <Top>65pt</Top>
+        <Top>104pt</Top>
         <DataSetName>Client</DataSetName>
       </Table>
       <Textbox Name="DocTitle">
-        <Height>19pt</Height>
+        <Height>17pt</Height>
         <Width>510pt</Width>
         <Left>0pt</Left>
-        <Top>117pt</Top>
+        <Top>158pt</Top>
         <Value>Уведомление</Value>
         <Style>
           <FontFamily>Times New Roman</FontFamily>
-          <FontSize>16pt</FontSize>
+          <FontSize>14pt</FontSize>
           <FontWeight>Bold</FontWeight>
           <TextAlign>Center</TextAlign>
-          <VerticalAlign>Middle</VerticalAlign>
-          <BorderStyle>
-            <Default>None</Default>
-          </BorderStyle>
-          <BorderColor />
-          <BorderWidth />
-          <PaddingLeft>0pt</PaddingLeft>
-          <PaddingRight>0pt</PaddingRight>
-          <PaddingTop>0pt</PaddingTop>
-          <PaddingBottom>0pt</PaddingBottom>
         </Style>
       </Textbox>
       <Table Name="NoticeTable">
-        <Style>
-          <BorderStyle>
-            <Default>None</Default>
-          </BorderStyle>
-          <BorderColor />
-          <BorderWidth />
-        </Style>
         <TableColumns>
           <TableColumn>
             <Width>510pt</Width>
@@ -221,29 +152,12 @@
               <TableCells>
                 <TableCell>
                   <ReportItems>
-                    <Textbox Name="NoticeText">
-                      <Value>=Choose({paragraph_number},
-Iif({line_number} = 1,
-"&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;Настоящим сообщаем Вам, о наличии задолженности &lt;b&gt;" + First({full_name_html}, 'Client') + " перед ООО «Веселый Водовоз»&lt;/b&gt; ",
-"") + {line_html},
-"&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;Согласно, положениям ст. 309, 310, 314 Гражданского кодекса Российской Федерации обязательства сторон договорных правоотношений должны исполняться надлежащим образом в соответствии с требованиями законодательства и условиями договора.",
-"&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;Настоящим письмом извещаем Вас о том, что вышеуказанную задолженность необходимо погасить путем перечисления денежных средств на расчетный счет третьего лица: ООО «Аква Лайн».",
-"&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;ООО «Веселый Водовоз» гарантирует, что исполнение обязательства путем перечисления денежных средств на р/с ООО «Аква Лайн» является надлежащим в соответствии со ст. 312 Гражданского кодекса РФ, а также что вышеуказанная задолженность будет таким образом погашена.")</Value>
+                    <Textbox Name="DebtText">
+                      <Value>="   Настоящим сообщаем Вам, о наличии задолженности " + {full_name} + " перед ООО «Веселый Водовоз» " + {?debt_text}</Value>
                       <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <Format>html</Format>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -252,31 +166,84 @@ Iif({line_number} = 1,
             </TableRow>
           </TableRows>
         </Details>
-        <!-- Реквизиты с подписью и печатью переносятся на новую страницу целиком -->
         <Footer>
           <TableRows>
             <TableRow>
-              <Height>16pt</Height>
+              <Height>44pt</Height>
+              <TableCells>
+                <TableCell>
+                  <ReportItems>
+                    <Textbox Name="LawText">
+                      <Value>   Согласно, положениям ст. 309, 310, 314 Гражданского кодекса Российской Федерации обязательства сторон договорных правоотношений должны исполняться надлежащим образом в соответствии с требованиями законодательства и условиями договора.</Value>
+                      <CanGrow>true</CanGrow>
+                      <Style>
+                        <FontFamily>Times New Roman</FontFamily>
+                        <FontSize>12pt</FontSize>
+                      </Style>
+                    </Textbox>
+                  </ReportItems>
+                </TableCell>
+              </TableCells>
+            </TableRow>
+            <TableRow>
+              <Height>44pt</Height>
+              <TableCells>
+                <TableCell>
+                  <ReportItems>
+                    <Textbox Name="TransferText">
+                      <Value>   Настоящим письмом извещаем Вас о том, что вышеуказанную задолженность необходимо погасить путем перечисления денежных средств на расчетный счет третьего лица: ООО «Аква Лайн».</Value>
+                      <CanGrow>true</CanGrow>
+                      <Style>
+                        <FontFamily>Times New Roman</FontFamily>
+                        <FontSize>12pt</FontSize>
+                      </Style>
+                    </Textbox>
+                  </ReportItems>
+                </TableCell>
+              </TableCells>
+            </TableRow>
+            <TableRow>
+              <Height>44pt</Height>
+              <TableCells>
+                <TableCell>
+                  <ReportItems>
+                    <Textbox Name="GuaranteeText">
+                      <Value>   ООО «Веселый Водовоз» гарантирует, что исполнение обязательства путем перечисления денежных средств на р/с ООО «Аква Лайн» является надлежащим в соответствии со ст. 312 Гражданского кодекса РФ, а также что вышеуказанная задолженность будет таким образом погашена.</Value>
+                      <CanGrow>true</CanGrow>
+                      <Style>
+                        <FontFamily>Times New Roman</FontFamily>
+                        <FontSize>12pt</FontSize>
+                      </Style>
+                    </Textbox>
+                  </ReportItems>
+                </TableCell>
+              </TableCells>
+            </TableRow>
+          </TableRows>
+        </Footer>
+        <Left>0pt</Left>
+        <Top>193pt</Top>
+        <DataSetName>Client</DataSetName>
+      </Table>
+      <Table Name="PayeeAccountTable">
+        <TableColumns>
+          <TableColumn>
+            <Width>510pt</Width>
+          </TableColumn>
+        </TableColumns>
+        <Header>
+          <TableRows>
+            <TableRow>
+              <Height>30pt</Height>
               <TableCells>
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="PayeeAccountTitle">
-                      <Value>&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;Банковские реквизиты ООО «Аква Лайн» для перечисления денежных средств в соответствии с Настоящим Уведомлением:</Value>
+                      <Value>   Банковские реквизиты ООО «Аква Лайн» для перечисления денежных средств в соответствии с Настоящим Уведомлением:</Value>
                       <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <Format>html</Format>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -289,20 +256,11 @@ Iif({line_number} = 1,
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="PayeeAccountNumber">
-                      <Value>="Расчётный счёт: " + First({account_number}, 'PayeeAccount')</Value>
+                      <Value>="Расчётный счёт: " + {account_number}</Value>
+                      <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -315,21 +273,11 @@ Iif({line_number} = 1,
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="PayeeBankName">
-                      <Value>="Банк: " + First({bank_name}, 'PayeeAccount')</Value>
+                      <Value>="Банк: " + {bank_name}</Value>
                       <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -342,20 +290,11 @@ Iif({line_number} = 1,
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="PayeeBankBik">
-                      <Value>="БИК: " + First({bank_bik}, 'PayeeAccount')</Value>
+                      <Value>="БИК: " + {bank_bik}</Value>
+                      <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -368,20 +307,11 @@ Iif({line_number} = 1,
                 <TableCell>
                   <ReportItems>
                     <Textbox Name="PayeeCorAccountNumber">
-                      <Value>="Корр. счёт: " + First({cor_account_number}, 'PayeeAccount')</Value>
+                      <Value>="Корр. счёт: " + {cor_account_number}</Value>
+                      <CanGrow>true</CanGrow>
                       <Style>
                         <FontFamily>Times New Roman</FontFamily>
-                        <FontSize>14pt</FontSize>
-                        <VerticalAlign>Top</VerticalAlign>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                        <PaddingLeft>0pt</PaddingLeft>
-                        <PaddingRight>0pt</PaddingRight>
-                        <PaddingTop>0pt</PaddingTop>
-                        <PaddingBottom>0pt</PaddingBottom>
+                        <FontSize>12pt</FontSize>
                       </Style>
                     </Textbox>
                   </ReportItems>
@@ -396,81 +326,33 @@ Iif({line_number} = 1,
                     <Rectangle Name="SignatureBlock">
                       <ReportItems>
                         <Textbox Name="LeaderPost">
-                          <Height>16pt</Height>
+                          <Height>14pt</Height>
                           <Width>150pt</Width>
                           <Left>0pt</Left>
                           <Top>48pt</Top>
                           <Value>Генеральный директор</Value>
                           <Style>
                             <FontFamily>Times New Roman</FontFamily>
-                            <FontSize>14pt</FontSize>
-                            <VerticalAlign>Middle</VerticalAlign>
-                            <BorderStyle>
-                              <Default>None</Default>
-                            </BorderStyle>
-                            <BorderColor />
-                            <BorderWidth />
-                            <PaddingLeft>0pt</PaddingLeft>
-                            <PaddingRight>0pt</PaddingRight>
-                            <PaddingTop>0pt</PaddingTop>
-                            <PaddingBottom>0pt</PaddingBottom>
+                            <FontSize>12pt</FontSize>
                           </Style>
                         </Textbox>
                         <Textbox Name="SignatureLine">
-                          <Height>16pt</Height>
-                          <Width>136pt</Width>
-                          <Left>270pt</Left>
+                          <Height>14pt</Height>
+                          <Width>270pt</Width>
+                          <Left>240pt</Left>
                           <Top>48pt</Top>
-                          <Value>__________________</Value>
+                          <Value>="__________________   " + First({leader_short_name}, 'Organization')</Value>
                           <Style>
                             <FontFamily>Times New Roman</FontFamily>
-                            <FontSize>14pt</FontSize>
+                            <FontSize>12pt</FontSize>
                             <TextAlign>Right</TextAlign>
-                            <VerticalAlign>Middle</VerticalAlign>
-                            <BorderStyle>
-                              <Default>None</Default>
-                            </BorderStyle>
-                            <BorderColor />
-                            <BorderWidth />
-                            <PaddingLeft>0pt</PaddingLeft>
-                            <PaddingRight>0pt</PaddingRight>
-                            <PaddingTop>0pt</PaddingTop>
-                            <PaddingBottom>0pt</PaddingBottom>
-                          </Style>
-                        </Textbox>
-                        <Textbox Name="LeaderName">
-                          <Height>16pt</Height>
-                          <Width>104pt</Width>
-                          <Left>406pt</Left>
-                          <Top>48pt</Top>
-                          <Value>=First({leader_short_name}, 'Organization')</Value>
-                          <CanGrow>true</CanGrow>
-                          <Style>
-                            <FontFamily>Times New Roman</FontFamily>
-                            <FontSize>14pt</FontSize>
-                            <TextAlign>Right</TextAlign>
-                            <VerticalAlign>Top</VerticalAlign>
-                            <BorderStyle>
-                              <Default>None</Default>
-                            </BorderStyle>
-                            <BorderColor />
-                            <BorderWidth />
-                            <PaddingLeft>0pt</PaddingLeft>
-                            <PaddingRight>0pt</PaddingRight>
-                            <PaddingTop>0pt</PaddingTop>
-                            <PaddingBottom>0pt</PaddingBottom>
                           </Style>
                         </Textbox>
                         <Image Name="LeaderSignature">
                           <Height>60.2pt</Height>
                           <Width>80.5pt</Width>
-                          <Left>303pt</Left>
-                          <Top>8pt</Top>
-                          <Style>
-                            <BorderStyle />
-                            <BorderColor />
-                            <BorderWidth />
-                          </Style>
+                          <Left>313pt</Left>
+                          <Top>6pt</Top>
                           <Source>Database</Source>
                           <Value>=First({leader}, "Signatures")</Value>
                           <Sizing>Fit</Sizing>
@@ -480,13 +362,8 @@ Iif({line_number} = 1,
                         <Image Name="OrganizationStamp">
                           <Height>102.4pt</Height>
                           <Width>113pt</Width>
-                          <Left>152pt</Left>
+                          <Left>130pt</Left>
                           <Top>5pt</Top>
-                          <Style>
-                            <BorderStyle />
-                            <BorderColor />
-                            <BorderWidth />
-                          </Style>
                           <Source>Database</Source>
                           <Value>=First({image}, "Stamp")</Value>
                           <Sizing>Fit</Sizing>
@@ -494,23 +371,16 @@ Iif({line_number} = 1,
                           <ZIndex>1</ZIndex>
                         </Image>
                       </ReportItems>
-                      <Style>
-                        <BorderStyle>
-                          <Default>None</Default>
-                        </BorderStyle>
-                        <BorderColor />
-                        <BorderWidth />
-                      </Style>
                     </Rectangle>
                   </ReportItems>
                 </TableCell>
               </TableCells>
             </TableRow>
           </TableRows>
-        </Footer>
+        </Header>
         <Left>0pt</Left>
-        <Top>161pt</Top>
-        <DataSetName>DebtLines</DataSetName>
+        <Top>341pt</Top>
+        <DataSetName>PayeeAccount</DataSetName>
       </Table>
     </ReportItems>
   </Body>
@@ -622,7 +492,7 @@ WHERE o.id = @organization_id;</CommandText>
 		'В ', c.full_name,
 		IF(TRIM(IFNULL(c.jur_address, '')) = '', '', CONCAT('\nАдрес: ', c.jur_address))
 	) AS addressee,
-	REPLACE(REPLACE(REPLACE(c.full_name, '&amp;', '&amp;amp;'), '&lt;', '&amp;lt;'), '&gt;', '&amp;gt;') AS full_name_html
+	c.full_name AS full_name
 FROM counterparty c
 WHERE c.id = @client_id;</CommandText>
         <QueryParameters>
@@ -636,8 +506,8 @@ WHERE c.id = @client_id;</CommandText>
           <DataField>addressee</DataField>
           <TypeName>System.String</TypeName>
         </Field>
-        <Field Name="full_name_html">
-          <DataField>full_name_html</DataField>
+        <Field Name="full_name">
+          <DataField>full_name</DataField>
           <TypeName>System.String</TypeName>
         </Field>
       </Fields>
@@ -679,58 +549,6 @@ WHERE a.id = @payee_account_id;</CommandText>
         </Field>
       </Fields>
     </DataSet>
-    <DataSet Name="DebtLines">
-      <Query>
-        <DataSourceName>DS1</DataSourceName>
-        <CommandText>-- Абзац 1 - строки параметра debt_lines, абзацы 2-4 - постоянный текст из формы
-WITH RECURSIVE source AS (
-	SELECT @debt_lines AS debt_lines
-),
-numbers AS (
-	SELECT 1 AS line_number
-	UNION ALL
-	SELECT n.line_number + 1
-	FROM numbers n, source s
-	WHERE n.line_number &lt;= LENGTH(s.debt_lines) - LENGTH(REPLACE(s.debt_lines, '|', ''))
-),
-encoded_lines AS (
-	SELECT n.line_number, SUBSTRING_INDEX(SUBSTRING_INDEX(s.debt_lines, '|', n.line_number), '|', -1) AS line
-	FROM numbers n, source s
-),
-decoded_lines AS (
-	SELECT line_number, REPLACE(REPLACE(REPLACE(REPLACE(line, '%7C', '|'), '%26', '&amp;'), '%5C', '\\'), '%25', '%') AS line
-	FROM encoded_lines
-)
-SELECT
-	1 AS paragraph_number,
-	line_number,
-	REPLACE(REPLACE(REPLACE(REPLACE(line, '&amp;', '&amp;amp;'), '&lt;', '&amp;lt;'), '&gt;', '&amp;gt;'), '№ ', '№&amp;nbsp;') AS line_html
-FROM decoded_lines
-UNION ALL SELECT 2, 1, ''
-UNION ALL SELECT 3, 1, ''
-UNION ALL SELECT 4, 1, ''
-ORDER BY paragraph_number, line_number;</CommandText>
-        <QueryParameters>
-          <QueryParameter Name="debt_lines">
-            <Value>={?debt_lines}</Value>
-          </QueryParameter>
-        </QueryParameters>
-      </Query>
-      <Fields>
-        <Field Name="paragraph_number">
-          <DataField>paragraph_number</DataField>
-          <TypeName>System.Int32</TypeName>
-        </Field>
-        <Field Name="line_number">
-          <DataField>line_number</DataField>
-          <TypeName>System.Int32</TypeName>
-        </Field>
-        <Field Name="line_html">
-          <DataField>line_html</DataField>
-          <TypeName>System.String</TypeName>
-        </Field>
-      </Fields>
-    </DataSet>
   </DataSets>
   <DataSources>
     <DataSource Name="DS1">
@@ -742,8 +560,6 @@ ORDER BY paragraph_number, line_number;</CommandText>
     </DataSource>
   </DataSources>
   <ReportParameters>
-    <!-- Дата уведомления вида «12» января 2027 года -->
-    <!-- debt_lines: продолжение фразы о задолженности, начиная с суммы. Разделитель строк |, символы % & | \ передаются как %25 %26 %7C %5C -->
     <ReportParameter Name="organization_id">
       <DataType>Integer</DataType>
       <Nullable>false</Nullable>
@@ -779,7 +595,7 @@ ORDER BY paragraph_number, line_number;</CommandText>
       <MultiValue>false</MultiValue>
       <Prompt></Prompt>
     </ReportParameter>
-    <ReportParameter Name="debt_lines">
+    <ReportParameter Name="debt_text">
       <DataType>String</DataType>
       <Nullable>false</Nullable>
       <AllowBlank>false</AllowBlank>

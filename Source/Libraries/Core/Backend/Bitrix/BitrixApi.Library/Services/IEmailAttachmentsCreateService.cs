@@ -64,7 +64,7 @@ namespace BitrixApi.Library.Services
 		/// <param name="clientId">Id клиента</param>
 		/// <param name="payeeAccountId">Id расчётного счёта для оплаты</param>
 		/// <param name="noticeDate">Дата уведомления</param>
-		/// <param name="debtLines">Строки с суммой задолженности и перечнем документов</param>
+		/// <param name="debtText">Текст с суммой задолженности и перечнем документов</param>
 		/// <returns>Вложения с файлами</returns>
 		IEnumerable<EmailAttachment> CreateDebtTransferNoticeAttachments(
 			int organizationId,
@@ -72,7 +72,7 @@ namespace BitrixApi.Library.Services
 			int clientId,
 			int payeeAccountId,
 			DateTime noticeDate,
-			IEnumerable<string> debtLines);
+			string debtText);
 
 		/// <summary>
 		/// Создаёт вложение для письма со счётом без отгрузки на долг

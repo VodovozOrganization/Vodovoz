@@ -7,7 +7,6 @@ using RdlEngine;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
 using Vodovoz.Reports.Editing;
 
@@ -114,9 +113,9 @@ namespace BitrixApi.Library.Services
 			int clientId,
 			int payeeAccountId,
 			DateTime noticeDate,
-			IEnumerable<string> debtLines)
+			string debtText)
 		{
-			var reportInfo = GetDebtTransferNoticeReportInfo(organizationId, organizationVersionId, clientId, payeeAccountId, noticeDate, debtLines)
+			var reportInfo = GetDebtTransferNoticeReportInfo(organizationId, organizationVersionId, clientId, payeeAccountId, noticeDate, debtText)
 				?? throw new InvalidOperationException("Не удалось получить информацию по уведомлению о перечислении денежных средств");
 			var pdfBytes = CreatePdfReportBytes(reportInfo);
 
@@ -257,15 +256,8 @@ namespace BitrixApi.Library.Services
 			int clientId,
 			int payeeAccountId,
 			DateTime noticeDate,
-			IEnumerable<string> debtLines)
+			string debtText)
 		{
-			// Символы, которые имеют значение в строке параметров и в запросе отчёта, форма раскодирует обратно
-			var encodedDebtLines = debtLines.Select(x => x
-				.Replace("%", "%25")
-				.Replace("&", "%26")
-				.Replace("|", "%7C")
-				.Replace("\\", "%5C"));
-
 			var reportInfo = _reportInfoFactory.Create();
 			reportInfo.Title = _debtTransferNoticeFileName;
 			reportInfo.Identifier = _debtTransferNoticeIdentifier;
@@ -276,7 +268,7 @@ namespace BitrixApi.Library.Services
 				{ "client_id", clientId },
 				{ "payee_account_id", payeeAccountId },
 				{ "notice_date_string", $"«{noticeDate:dd}» {noticeDate.GetRuMonthGenetive()} {noticeDate:yyyy} года" },
-				{ "debt_lines", string.Join("|", encodedDebtLines) }
+				{ "debt_text", debtText }
 			};
 			return reportInfo;
 		}
