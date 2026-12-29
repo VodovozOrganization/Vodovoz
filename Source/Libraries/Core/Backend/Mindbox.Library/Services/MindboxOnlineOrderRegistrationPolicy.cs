@@ -99,6 +99,20 @@ namespace Mindbox.Library.Services
 		}
 
 		/// <summary>
+		/// Проверяет, можно ли автоматически отменить заказ, не дождавшийся клиента
+		/// </summary>
+		public static bool CanAutoCancelAwaitingClientOrder(OnlineOrder onlineOrder)
+		{
+			if(onlineOrder is null)
+			{
+				return false;
+			}
+
+			return onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid
+				&& (onlineOrder.Orders is null || !onlineOrder.Orders.Any());
+		}
+
+		/// <summary>
 		/// Переносит подтверждённые бонусы на уже существующие активные ERP-заказы
 		/// </summary>
 		/// <returns>Признак изменения хотя бы одной строки ERP-заказа</returns>

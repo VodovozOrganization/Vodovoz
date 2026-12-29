@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Mindbox.Library;
 using Mindbox.Library.Services;
 using Vodovoz.Core.Domain.Clients.Mindbox;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using VodovozBusiness.Domain.Orders;
 using Xunit;
@@ -135,6 +136,27 @@ namespace Mindbox.Library.Tests
 			onlineOrder.OnlineOrderStatus = OnlineOrderStatus.New;
 			onlineOrder.BonusesWrittenOff = 0;
 			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanResumeWithoutBonuses(onlineOrder, 0));
+		}
+
+		[Fact]
+		public void CanAutoCancelAwaitingClientOrder_OnlyForUnpaidOrderWithoutErpOrders()
+		{
+			var onlineOrder = new OnlineOrderV2
+			{
+				OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.UnPaid,
+				Orders = new List<Order>()
+			};
+
+			Assert.True(MindboxOnlineOrderRegistrationPolicy.CanAutoCancelAwaitingClientOrder(onlineOrder));
+
+			onlineOrder.Orders.Add(new Order());
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanAutoCancelAwaitingClientOrder(onlineOrder));
+
+			onlineOrder.Orders.Clear();
+			onlineOrder.OnlineOrderPaymentStatus = OnlineOrderPaymentStatus.Paid;
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanAutoCancelAwaitingClientOrder(onlineOrder));
+
+			Assert.False(MindboxOnlineOrderRegistrationPolicy.CanAutoCancelAwaitingClientOrder(null));
 		}
 
 		[Fact]

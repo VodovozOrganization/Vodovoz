@@ -15,6 +15,7 @@ using Vodovoz.Core.Domain.Clients.Mindbox;
 using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 using Vodovoz.Settings.Database.Mindbox;
+using Vodovoz.Settings.OnlineOrders;
 
 namespace Mindbox.CounterpartySender
 {
@@ -198,6 +199,7 @@ namespace Mindbox.CounterpartySender
 			var enqueuer = services.GetRequiredService<IMindboxOnlineOrderEnqueuer>();
 			var stateBuilder = services.GetRequiredService<IMindboxOnlineOrderStateBuilder>();
 			var loyaltyOrderService = services.GetRequiredService<IMindboxAuthorizedLoyaltyOrderService>();
+			var cancellationReasonSettings = services.GetRequiredService<IOnlineOrderCancellationReasonSettings>();
 			var staleQueuedCutoff = CalculateStaleQueuedCutoff(settings);
 			var nowUtc = DateTime.UtcNow;
 			var maxErrorAttempts = Math.Max(1, settings.OnlineOrderErrorRetryMaxAttempts);
@@ -210,6 +212,7 @@ namespace Mindbox.CounterpartySender
 			await CancelTimedOutAwaitingOrdersAsync(
 				unitOfWorkFactory,
 				loyaltyOrderService,
+				cancellationReasonSettings,
 				settings,
 				cancellationToken).ConfigureAwait(false);
 
@@ -255,6 +258,7 @@ namespace Mindbox.CounterpartySender
 		private async Task CancelTimedOutAwaitingOrdersAsync(
 			IUnitOfWorkFactory unitOfWorkFactory,
 			IMindboxAuthorizedLoyaltyOrderService loyaltyOrderService,
+			IOnlineOrderCancellationReasonSettings cancellationReasonSettings,
 			IMindboxSettings settings,
 			CancellationToken cancellationToken)
 		{
@@ -280,8 +284,44 @@ namespace Mindbox.CounterpartySender
 						break;
 					}
 
+					var cancellationReason = await unitOfWork.Session
+						.GetAsync<OnlineOrderCancellationReason>(
+							cancellationReasonSettings.GetAwaitingClientCancellationReasonId,
+							cancellationToken);
+
+					if(cancellationReason is null)
+					{
+						_logger.LogError(
+							"Не найдена причина отмены онлайн-заказа для заказов, ожидающих клиента. Автоматическая отмена ожидающих заказов отключена");
+					}
+
 					foreach(var order in orders)
 					{
+						var isPaid = order.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.Paid;
+						var hasLinkedOrders = order.Orders?.Any() == true;
+						var canAutoCancel = MindboxOnlineOrderRegistrationPolicy.CanAutoCancelAwaitingClientOrder(order);
+
+						if(!canAutoCancel)
+						{
+							order.AwaitingClientSince = null;
+							order.MindboxSyncRequestedAt = null;
+							order.MindboxStatus = MindboxCounterpartyOutboxStatus.Error;
+							unitOfWork.Save(order);
+
+							_logger.LogWarning(
+								"Онлайн-заказ {OnlineOrderId} после тайм-аута ожидания клиента снят с ожидания, синхронизация Mindbox будет продолжена: оплачен={IsPaid}, есть ERP-заказы={HasLinkedOrders}",
+								order.Id,
+								isPaid,
+								hasLinkedOrders);
+
+							continue;
+						}
+
+						if(cancellationReason is null)
+						{
+							continue;
+						}
+
 						MindboxOperationResult cancelResult = null;
 
 						try
@@ -308,6 +348,7 @@ namespace Mindbox.CounterpartySender
 						var shouldRetryCancellation = cancelResult is null || cancelResult.IsRetryable;
 
 						order.OnlineOrderStatus = OnlineOrderStatus.Canceled;
+						order.OnlineOrderCancellationReason = cancellationReason;
 						order.MindboxSyncRequestedAt = null;
 
 						if(isCancellationConfirmed || !shouldRetryCancellation)

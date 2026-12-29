@@ -19,6 +19,7 @@ using Vodovoz.EntityRepositories.Employees;
 using Vodovoz.EntityRepositories.FastPayments;
 using Vodovoz.EntityRepositories.Logistic;
 using Vodovoz.EntityRepositories.Orders;
+using Vodovoz.EntityRepositories.Payments;
 using Vodovoz.EntityRepositories.Subdivisions;
 using Vodovoz.Errors.Clients;
 using Vodovoz.Errors.Orders;
@@ -43,6 +44,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 		private readonly IOnlinePaymentRepository _onlinePaymentRepository;
 		private readonly IFastPaymentRepository _fastPaymentRepository;
 		private readonly IRefundOperationRepository _refundOperationRepository;
+		private readonly IPaymentsRepository _paymentsRepository;
 		private readonly IRouteListService _routeListService;
 		private readonly INomenclatureSettings _nomenclatureSettings;
 		private readonly ICallTaskWorker _callTaskWorker;
@@ -61,6 +63,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			IOnlinePaymentRepository onlinePaymentRepository,
 			IFastPaymentRepository fastPaymentRepository,
 			IRefundOperationRepository refundOperationRepository,
+			IPaymentsRepository paymentsRepository,
 			IRouteListService routeListService,
 			INomenclatureSettings nomenclatureSettings,
 			ICallTaskWorker callTaskWorker,
@@ -79,6 +82,7 @@ namespace CustomerOrdersApi.Library.V8.Services
 			_onlinePaymentRepository = onlinePaymentRepository ?? throw new ArgumentNullException(nameof(onlinePaymentRepository));
 			_fastPaymentRepository = fastPaymentRepository ?? throw new ArgumentNullException(nameof(fastPaymentRepository));
 			_refundOperationRepository = refundOperationRepository ?? throw new ArgumentNullException(nameof(refundOperationRepository));
+			_paymentsRepository = paymentsRepository ?? throw new ArgumentNullException(nameof(paymentsRepository));
 			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
 			_nomenclatureSettings = nomenclatureSettings ?? throw new ArgumentNullException(nameof(nomenclatureSettings));
 			_callTaskWorker = callTaskWorker ?? throw new ArgumentNullException(nameof(callTaskWorker));
@@ -618,17 +622,23 @@ namespace CustomerOrdersApi.Library.V8.Services
 				uow,
 				paymentTransactionId,
 				onlineOrder.OnlinePaymentSource) != null;
+			var hasManualRefund = onlineOrder.Orders?
+				.Where(orderCandidate => orderCandidate != null)
+				.Any(orderCandidate => _paymentsRepository
+					.GetNotCancelledRefundedPayments(uow, orderCandidate.Id)
+					.Any()) == true;
 
-			if(hasOtherActiveParts || hasSuccessfulRefund)
+			if(hasOtherActiveParts || hasSuccessfulRefund || hasManualRefund)
 			{
 				_logger.LogWarning(
-					"Отмена заказа {OrderId} требует частичного возврата: есть другие активные части — {HasOtherActiveParts}, уже есть успешный возврат — {HasSuccessfulRefund}",
+					"Отмена заказа {OrderId} требует ручного возврата: есть другие активные части — {HasOtherActiveParts}, уже есть успешный возврат — {HasSuccessfulRefund}, есть ручной возврат по связанному заказу — {HasManualRefund}",
 					order.Id,
 					hasOtherActiveParts,
-					hasSuccessfulRefund);
+					hasSuccessfulRefund,
+					hasManualRefund);
 
 				return Result.Failure(OrderErrors.CannotCancelOrderWithError(
-					"Отмена части разделённого онлайн-заказа с онлайн-оплатой требует ручного возврата. Автоматический частичный возврат не поддерживается"));
+					"По онлайн-заказу уже есть возврат или остаются другие активные части. Требуется ручной возврат: автоматический частичный возврат не поддерживается"));
 			}
 
 			var refundRequest = new RefundRequestDto

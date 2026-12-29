@@ -193,6 +193,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 						data.PaymentStatus,
 						data.UnPaidReason,
 						data.OnlinePayment);
+					onlineOrder.AwaitingClientSince = null;
 					
 					await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 					return Result.Success();
@@ -206,6 +207,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 			
 			_logger.LogInformation("Полностью обновляем онлайн заказ {OnlineOrderId}", onlineOrder.Id);
 			onlineOrder.UpdateOnlineOrder(deliverySchedule, data);
+			onlineOrder.AwaitingClientSince = null;
 
 			if(onlineOrder.OnlineOrderStatus is OnlineOrderStatus.New
 				&& onlineOrder.EmployeeWorkWith is null
@@ -300,6 +302,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 				data.PaymentStatus,
 				data.UnPaidReason,
 				data.OnlinePayment);
+			onlineOrder.AwaitingClientSince = null;
 
 			if(data.OnlinePayment.HasValue
 				&& data.PaymentStatus is OnlineOrderPaymentStatus.Paid
@@ -341,6 +344,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					data.DeliveryScheduleId,
 					data.DeliveryDate,
 					data.IsFastDelivery);
+				onlineOrder.AwaitingClientSince = null;
 
 				await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 
@@ -363,6 +367,7 @@ namespace Vodovoz.Core.Application.Orders.Services
 					data.DeliveryScheduleId,
 					data.DeliveryDate,
 					data.IsFastDelivery);
+				onlineOrder.AwaitingClientSince = null;
 
 				await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
 			}
@@ -411,6 +416,11 @@ namespace Vodovoz.Core.Application.Orders.Services
 				deliverySchedule,
 				data.Source,
 				cancellationToken);
+
+			if(transferResult.IsSuccess)
+			{
+				onlineOrder.AwaitingClientSince = null;
+			}
 
 			await uow.CommitAsync(cancellationToken);
 

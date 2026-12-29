@@ -3,5 +3,7 @@
 	public interface IOnlineOrderCancellationReasonSettings
 	{
 		int GetDuplicateOnlineOrderCancellationReasonId { get; }
+
+		int GetAwaitingClientCancellationReasonId { get; }
 	}
 }

@@ -136,7 +136,9 @@ namespace CustomerOrdersApi.Library.V8.Repositories
 			// MindboxState — HasOne без lazy-загрузки: подтягиваем его вместе с OnlineOrder,
 			// иначе NHibernate делает отдельный SELECT на каждый онлайн-заказ.
 			var onlineOrders = uow.Session.Query<OnlineOrder>()
-				.Where(onlineOrder => onlineOrder.Counterparty.Id == counterpartyId && !onlineOrder.Orders.Any())
+				.Where(onlineOrder => onlineOrder.Counterparty.Id == counterpartyId
+					&& !onlineOrder.Orders.Any()
+					&& (onlineOrder.MindboxState == null || onlineOrder.MindboxState.AwaitingClientSince == null))
 				.Fetch(onlineOrder => onlineOrder.MindboxState)
 				.Fetch(onlineOrder => onlineOrder.DeliveryPoint)
 				.Fetch(onlineOrder => onlineOrder.DeliverySchedule)
