@@ -155,13 +155,13 @@ namespace Vodovoz.Infrastructure.Persistance.Orders
 					from price in uow.Session.Query<NomenclaturePrice>()
 					where price.Nomenclature.Id == nomenclature.Id
 						&& price.MinCount == 1
-					select price.Price
+					select (decimal?)price.Price
 				
 				let dependNomenclaturePrice =
 					from dependPrice in uow.Session.Query<NomenclaturePrice>()
 					where dependPrice.Nomenclature.Id == dependNomenclature.Id
 						&& dependPrice.MinCount == 1
-					select dependPrice.Price
+					select (decimal?)dependPrice.Price
 
 				select new OnlineOrderPromoSetItemNode
 				{
