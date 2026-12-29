@@ -8,6 +8,7 @@
     <PackageReference Include="FluentNHibernate" Version="3.1.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="6.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="5.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="6.0.0" />
     <PackageReference Include="NHibernate" Version="5.4.1" />
 	<PackageReference Include="Microsoft.Win32.Primitives" Version="4.3.0" />
 	<PackageReference Include="System.Diagnostics.Tracing" Version="4.3.0" />

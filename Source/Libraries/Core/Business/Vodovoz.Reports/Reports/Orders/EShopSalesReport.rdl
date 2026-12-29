@@ -703,7 +703,7 @@
     COALESCE(oi.price, 0) AS nomenclature_price,
     COALESCE(oi.count, 0) AS planned_amount,
     COALESCE(oi.actual_count, 0) AS actual_amount,
-    IF(d.price IS NULL, 0, (d.price - d.discount_money)) AS delivery_price,
+    IF(d.price IS NULL, 0, (d.price - d.discount_money - IFNULL(d.bonuses_written_off, 0) * SIGN(IFNULL(d.actual_count, d.count)))) AS delivery_price,
     ROW_NUMBER() OVER(PARTITION BY o.e_shop_order) AS eshop_order_row_number,
     o.id as order_id,
     oi.id as order_item_id,
@@ -716,9 +716,9 @@
     	AND n2.online_store_external_id IS NOT NULL
     	ORDER BY oi2.id LIMIT 1),
     1, 0)) AS is_first_item_in_order,
-    oi.discount_money AS discount,
-    COALESCE(oi.price, 0) * COALESCE(oi.count, 0) - IF(oi.count &gt; 0 AND oi.price &gt; 0, oi.discount_money, 0) AS planned_sum,
-    COALESCE(oi.price, 0) * COALESCE(oi.actual_count, 0) - IF(oi.actual_count &gt; 0 AND oi.price &gt; 0 , oi.discount_money, 0) AS actual_sum,
+    oi.discount_money + IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)) AS discount,
+    GREATEST(0, COALESCE(oi.price, 0) * COALESCE(oi.count, 0) - IF(oi.count &gt; 0 AND oi.price &gt; 0, oi.discount_money + IFNULL(oi.bonuses_written_off, 0), 0)) AS planned_sum,
+    GREATEST(0, COALESCE(oi.price, 0) * COALESCE(oi.actual_count, 0) - IF(oi.actual_count &gt; 0 AND oi.price &gt; 0 , oi.discount_money + IFNULL(oi.bonuses_written_off, 0), 0)) AS actual_sum,
     CASE
         WHEN o.order_status = 'NewOrder' THEN 'Новый'
         WHEN o.order_status = 'WaitForPayment' THEN 'Ожидание оплаты'

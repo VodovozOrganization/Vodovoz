@@ -1128,7 +1128,7 @@ FROM
     (
         SELECT
             o_sub.id AS order_id,
-            SUM(ROUND(price * IFNULL(actual_count, count) - discount_money, 2)) AS total
+            SUM(GREATEST(0, ROUND(price * IFNULL(actual_count, count) - discount_money - IFNULL(bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2))) AS total
         FROM
             orders o_sub
         JOIN

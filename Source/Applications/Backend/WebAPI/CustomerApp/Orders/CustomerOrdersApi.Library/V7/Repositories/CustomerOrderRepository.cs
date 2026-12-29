@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -23,100 +23,63 @@ namespace CustomerOrdersApi.Library.V7.Repositories
 			IEnumerable<ExternalOrderStatus> orderStatuses = null)
 		{
 			var statusesList = orderStatuses?.ToArray();
-			var orders =
-				from onlineOrder in uow.Session.Query<OnlineOrder>()
-				from timer in uow.Session.Query<OnlineOrderTimers>()
-				join order in uow.Session.Query<Order>()
-					on onlineOrder.Id equals order.OnlineOrder.Id
-				join deliverySchedule in uow.Session.Query<DeliverySchedule>()
-					on order.DeliverySchedule.Id equals deliverySchedule.Id into schedules
-				join orderRating in uow.Session.Query<OrderRating>()
-					on onlineOrder.Id equals orderRating.OnlineOrder.Id into orderRatings
-				from orderRating in orderRatings.DefaultIfEmpty()
-				from deliverySchedule in schedules.DefaultIfEmpty()
+			var timer = uow.Session.Query<OnlineOrderTimers>().FirstOrDefault();
+			// MindboxState — HasOne без lazy-загрузки: подтягиваем его вместе с OnlineOrder,
+			// иначе NHibernate делает отдельный SELECT на каждый онлайн-заказ.
+			var orders = uow.Session.Query<Order>()
+				.Where(order => order.Client.Id == counterpartyId && order.OnlineOrder != null)
+				.Fetch(order => order.OnlineOrder)
+				.ThenFetch(onlineOrder => onlineOrder.MindboxState)
+				.Fetch(order => order.DeliveryPoint)
+				.Fetch(order => order.DeliverySchedule)
+				.ToList();
 
-				let address = order.DeliveryPoint != null ? order.DeliveryPoint.ShortAddress : null
-				let deliveryPointId = order.DeliveryPoint != null ? order.DeliveryPoint.Id : (int?)null
-				let orderStatus =
-					order.OrderStatus == OrderStatus.Canceled
-					|| order.OrderStatus == OrderStatus.DeliveryCanceled
-					|| order.OrderStatus == OrderStatus.NotDelivered
-						? ExternalOrderStatus.Canceled
-						: order.OrderStatus == OrderStatus.Accepted || order.OrderStatus == OrderStatus.InTravelList
-							? ExternalOrderStatus.OrderPerformed
-							: order.OrderStatus == OrderStatus.Shipped
-							|| order.OrderStatus == OrderStatus.Closed
-							|| order.OrderStatus == OrderStatus.UnloadingOnStock
-								? ExternalOrderStatus.OrderCompleted
-								: order.OrderStatus == OrderStatus.WaitForPayment
-									? ExternalOrderStatus.WaitingForPayment
-									: order.OrderStatus == OrderStatus.OnTheWay
-										? ExternalOrderStatus.OrderDelivering
-										: order.OrderStatus == OrderStatus.OnLoading
-											? ExternalOrderStatus.OrderCollecting
-											: ExternalOrderStatus.OrderProcessing
-
-				let ratingAvailable =
-					order.CreateDate.HasValue
-					&& order.CreateDate >= ratingAvailableFrom
-					&& orderRating == null
-					&& (orderStatus == ExternalOrderStatus.OrderCompleted
-						|| orderStatus == ExternalOrderStatus.Canceled
-						|| orderStatus == ExternalOrderStatus.OrderDelivering)
-
-				let orderPaymentStatus = order.OnlinePaymentNumber.HasValue
-					? OnlineOrderPaymentStatus.Paid
-					: OnlineOrderPaymentStatus.UnPaid
-
-				let deliveryScheduleString = order.IsFastDelivery
-					? DeliverySchedule.FastDelivery
-					: deliverySchedule != null
-						? deliverySchedule.DeliveryTime
-						: null
-
-				let isNeedPay =
-					onlineOrder.OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment
-					&& onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
-					&& onlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
-					&& (order.IsFastDelivery
-						? (DateTime.Now - onlineOrder.Created).TotalSeconds < timer.PayTimeWithFastDelivery.TotalSeconds
-						: (DateTime.Now - onlineOrder.Created).TotalSeconds < timer.PayTimeWithoutFastDelivery.TotalSeconds)
-
-				let orderSum =
-					(uow.Session.Query<OrderItem>()
-						.Where(oi => oi.Order.Id == order.Id)
-						.Sum(oi => (decimal?)oi.ActualSum) ?? 0m)
-					- (uow.Session.Query<OrderDepositItem>()
-						.Where(od => od.Order.Id == order.Id)
-						.Sum(od => (decimal?)od.ActualSum) ?? 0m)
-
-				where order.Client.Id == counterpartyId
-
-				select new OrderDto
-				{
-					OrderId = order.Id,
-					OnlineOrderId = onlineOrder.Id,
-					OrderStatus = orderStatus,
-					DeliveryDate = order.DeliveryDate.Value,
-					CreatedDateTimeUtc = DateTimeOffset.Parse(order.CreateDate.Value.ToString()),
-					OrderSum = orderSum,
-					DeliveryAddress = address,
-					DeliverySchedule = deliveryScheduleString,
-					RatingValue = orderRating.Rating,
-					IsRatingAvailable = ratingAvailable,
-					IsNeedPay = isNeedPay,
-					DeliveryPointId = deliveryPointId
-				};
-
-			if(statusesList != null && statusesList.Length > 0)
+			if(orders.Count == 0)
 			{
-				orders = orders.Where(x => statusesList.Contains(x.OrderStatus));
+				return new List<OrderDto>();
 			}
 
-			return orders;
+			var orderIds = orders.Select(order => order.Id).ToArray();
+			var onlineOrderIds = orders
+				.Where(order => order.OnlineOrder != null)
+				.Select(order => order.OnlineOrder.Id)
+				.Distinct()
+				.ToArray();
+			var orderSums = GetOrderSums(uow, orderIds);
+			var orderRatings = GetOrderRatingsByOnlineOrderIds(uow, onlineOrderIds);
+			var result = new List<OrderDto>(orders.Count);
+
+			foreach(var order in orders)
+			{
+				var onlineOrder = order.OnlineOrder;
+
+				if(onlineOrder is null)
+				{
+					continue;
+				}
+
+				orderSums.TryGetValue(order.Id, out var orderSum);
+				orderRatings.TryGetValue(onlineOrder.Id, out var orderRating);
+
+				var dto = MapOrderWithOnlineOrder(
+					order,
+					onlineOrder,
+					timer,
+					ratingAvailableFrom,
+					orderRating,
+					orderSum);
+
+				if(statusesList != null && statusesList.Length > 0 && !statusesList.Contains(dto.OrderStatus))
+				{
+					continue;
+				}
+
+				result.Add(dto);
+			}
+
+			return result;
 		}
 
-		/// <inheritdoc/>
 		public IEnumerable<OrderDto> GetCounterpartyOrdersWithoutOnlineOrders(
 			IUnitOfWork uow,
 			int counterpartyId,
@@ -124,90 +87,44 @@ namespace CustomerOrdersApi.Library.V7.Repositories
 			IEnumerable<ExternalOrderStatus> orderStatuses = null)
 		{
 			var statusesList = orderStatuses?.ToArray();
-			var orders = from order in uow.Session.Query<Order>()
-						 join deliverySchedule in uow.Session.Query<DeliverySchedule>()
-							 on order.DeliverySchedule.Id equals deliverySchedule.Id into schedules
-						 join orderRating in uow.Session.Query<OrderRating>()
-							 on order.Id equals orderRating.Order.Id into orderRatings
-						 from orderRating in orderRatings.DefaultIfEmpty()
-						 from deliverySchedule in schedules.DefaultIfEmpty()
+			var orders = uow.Session.Query<Order>()
+				.Where(order => order.Client.Id == counterpartyId && order.OnlineOrder == null)
+				.Fetch(order => order.DeliveryPoint)
+				.Fetch(order => order.DeliverySchedule)
+				.ToList();
 
-						 let address = order.DeliveryPoint != null ? order.DeliveryPoint.ShortAddress : null
-						 let deliveryPointId = order.DeliveryPoint != null ? order.DeliveryPoint.Id : (int?)null
-						 let orderStatus =
-							 order.OrderStatus == OrderStatus.Canceled
-							 || order.OrderStatus == OrderStatus.DeliveryCanceled
-							 || order.OrderStatus == OrderStatus.NotDelivered
-								 ? ExternalOrderStatus.Canceled
-								 : order.OrderStatus == OrderStatus.Accepted || order.OrderStatus == OrderStatus.InTravelList
-									 ? ExternalOrderStatus.OrderPerformed
-									 : order.OrderStatus == OrderStatus.Shipped
-									 || order.OrderStatus == OrderStatus.Closed
-									 || order.OrderStatus == OrderStatus.UnloadingOnStock
-										 ? ExternalOrderStatus.OrderCompleted
-										 : order.OrderStatus == OrderStatus.WaitForPayment
-											 ? ExternalOrderStatus.WaitingForPayment
-											 : order.OrderStatus == OrderStatus.OnTheWay
-												 ? ExternalOrderStatus.OrderDelivering
-												 : order.OrderStatus == OrderStatus.OnLoading
-													 ? ExternalOrderStatus.OrderCollecting
-													 : ExternalOrderStatus.OrderProcessing
-
-						 let ratingAvailable =
-							 order.CreateDate.HasValue
-							 && order.CreateDate >= ratingAvailableFrom
-							 && orderRating == null
-							 && (orderStatus == ExternalOrderStatus.OrderCompleted
-								 || orderStatus == ExternalOrderStatus.Canceled
-								 || orderStatus == ExternalOrderStatus.OrderDelivering)
-
-						 let orderPaymentStatus = order.OnlinePaymentNumber.HasValue
-							 ? OnlineOrderPaymentStatus.Paid
-							 : OnlineOrderPaymentStatus.UnPaid
-
-						 let deliveryScheduleString = order.IsFastDelivery
-							 ? DeliverySchedule.FastDelivery
-							 : deliverySchedule != null
-								 ? deliverySchedule.DeliveryTime
-								 : null
-
-						 let orderSum =
-								(uow.Session.Query<OrderItem>()
-									.Where(oi => oi.Order.Id == order.Id)
-									.Sum(oi => (decimal?)oi.ActualSum) ?? 0m)
-								- (uow.Session.Query<OrderDepositItem>()
-									.Where(od => od.Order.Id == order.Id)
-									.Sum(od => (decimal?)od.ActualSum) ?? 0m)
-
-						 where
-							 order.Client.Id == counterpartyId
-							 && order.OnlineOrder == null
-
-						 select new OrderDto
-						 {
-							 OrderId = order.Id,
-							 OnlineOrderId = null,
-							 OrderStatus = orderStatus,
-							 DeliveryDate = order.DeliveryDate != null ? order.DeliveryDate.Value : default,
-							 CreatedDateTimeUtc = DateTimeOffset.Parse(order.CreateDate.Value.ToString()),
-							 OrderSum = orderSum,
-							 DeliveryAddress = address,
-							 DeliverySchedule = deliveryScheduleString,
-							 RatingValue = orderRating.Rating,
-							 IsRatingAvailable = ratingAvailable,
-							 IsNeedPay = false,
-							 DeliveryPointId = deliveryPointId
-						 };
-
-			if(statusesList != null && statusesList.Length > 0)
+			if(orders.Count == 0)
 			{
-				orders = orders.Where(x => statusesList.Contains(x.OrderStatus));
+				return new List<OrderDto>();
 			}
 
-			return orders;
+			var orderIds = orders.Select(order => order.Id).ToArray();
+			var orderSums = GetOrderSums(uow, orderIds);
+			var orderRatings = GetOrderRatingsByOrderIds(uow, orderIds);
+			var result = new List<OrderDto>(orders.Count);
+
+			foreach(var order in orders)
+			{
+				orderSums.TryGetValue(order.Id, out var orderSum);
+				orderRatings.TryGetValue(order.Id, out var orderRating);
+
+				var dto = MapOrderWithoutOnlineOrder(
+					order,
+					ratingAvailableFrom,
+					orderRating,
+					orderSum);
+
+				if(statusesList != null && statusesList.Length > 0 && !statusesList.Contains(dto.OrderStatus))
+				{
+					continue;
+				}
+
+				result.Add(dto);
+			}
+
+			return result;
 		}
-		
-		/// <inheritdoc/>
+
 		public IEnumerable<OrderDto> GetCounterpartyOnlineOrdersWithoutOrder(
 			IUnitOfWork uow,
 			int counterpartyId,
@@ -215,72 +132,380 @@ namespace CustomerOrdersApi.Library.V7.Repositories
 			IEnumerable<ExternalOrderStatus> orderStatuses = null)
 		{
 			var statusesList = orderStatuses?.ToArray();
-			var onlineOrders = from onlineOrder in uow.Session.Query<OnlineOrder>()
-							   from timer in uow.Session.Query<OnlineOrderTimers>()
-							   join orderRating in uow.Session.Query<OrderRating>()
-								   on onlineOrder.Id equals orderRating.OnlineOrder.Id into orderRatings
-							   from onlineOrderRating in orderRatings.DefaultIfEmpty()
+			var timer = uow.Session.Query<OnlineOrderTimers>().FirstOrDefault();
+			// MindboxState — HasOne без lazy-загрузки: подтягиваем его вместе с OnlineOrder,
+			// иначе NHibernate делает отдельный SELECT на каждый онлайн-заказ.
+			var onlineOrders = uow.Session.Query<OnlineOrder>()
+				.Where(onlineOrder => onlineOrder.Counterparty.Id == counterpartyId && !onlineOrder.Orders.Any())
+				.Fetch(onlineOrder => onlineOrder.MindboxState)
+				.Fetch(onlineOrder => onlineOrder.DeliveryPoint)
+				.Fetch(onlineOrder => onlineOrder.DeliverySchedule)
+				.ToList();
 
-							   let address = onlineOrder.DeliveryPoint != null ? onlineOrder.DeliveryPoint.ShortAddress : null
-
-							   let deliverySchedule =
-								   onlineOrder.DeliverySchedule != null && onlineOrder.IsFastDelivery
-									   ? DeliverySchedule.FastDelivery
-									   : onlineOrder.DeliverySchedule != null
-										   ? onlineOrder.DeliverySchedule.DeliveryTime
-										   : null
-
-							   let orderStatus =
-								   onlineOrder.OnlineOrderStatus == OnlineOrderStatus.OrderPerformed
-									   ? ExternalOrderStatus.OrderPerformed
-									   : onlineOrder.OnlineOrderStatus == OnlineOrderStatus.Canceled
-										   ? ExternalOrderStatus.Canceled
-										   : ExternalOrderStatus.OrderProcessing
-
-							   let ratingAvailable =
-								   onlineOrder.Created >= ratingAvailableFrom
-								   && onlineOrderRating == null
-								   && (orderStatus == ExternalOrderStatus.OrderCompleted
-									   || orderStatus == ExternalOrderStatus.Canceled
-									   || orderStatus == ExternalOrderStatus.OrderDelivering)
-
-							   let payTime = onlineOrder.IsFastDelivery
-								   ? (int)timer.PayTimeWithFastDelivery.TotalSeconds
-								   : (int)timer.PayTimeWithoutFastDelivery.TotalSeconds
-
-							   let isNeedPay =
-								   onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
-								   && onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid
-								   && (DateTime.Now - onlineOrder.Created).TotalSeconds < payTime
-							   
-							   where
-									onlineOrder.Counterparty.Id == counterpartyId
-									&& !onlineOrder.Orders.Any()
-
-							   select new OrderDto
-							   {
-								   OnlineOrderId = onlineOrder.Id,
-								   DeliveryDate = onlineOrder.DeliveryDate,
-								   CreatedDateTimeUtc = onlineOrder.Created.ToUniversalTime(),
-								   OrderStatus = orderStatus,
-								   DeliveryAddress = address,
-								   OrderSum = onlineOrder.OnlineOrderSum,
-								   DeliverySchedule = deliverySchedule,
-								   RatingValue = onlineOrderRating.Rating,
-								   IsRatingAvailable = ratingAvailable,
-								   IsNeedPay = isNeedPay,
-								   DeliveryPointId = onlineOrder.DeliveryPointId
-							   };
-
-			if(statusesList != null && statusesList.Length > 0)
+			if(onlineOrders.Count == 0)
 			{
-				onlineOrders = onlineOrders.Where(x => statusesList.Contains(x.OrderStatus));
+				return new List<OrderDto>();
 			}
 
-			return onlineOrders;
+			var onlineOrderIds = onlineOrders.Select(onlineOrder => onlineOrder.Id).ToArray();
+			var orderRatings = GetOrderRatingsByOnlineOrderIds(uow, onlineOrderIds);
+			var result = new List<OrderDto>(onlineOrders.Count);
+
+			foreach(var onlineOrder in onlineOrders)
+			{
+				orderRatings.TryGetValue(onlineOrder.Id, out var orderRating);
+
+				var dto = MapOnlineOrderWithoutOrder(
+					onlineOrder,
+					timer,
+					ratingAvailableFrom,
+					orderRating);
+
+				if(statusesList != null && statusesList.Length > 0 && !statusesList.Contains(dto.OrderStatus))
+				{
+					continue;
+				}
+
+				result.Add(dto);
+			}
+
+			return result;
 		}
-		
-		/// <inheritdoc/>
+
+		private static OrderDto MapOrderWithOnlineOrder(
+			Order order,
+			OnlineOrder onlineOrder,
+			OnlineOrderTimers timer,
+			DateTime ratingAvailableFrom,
+			OrderRating orderRating,
+			decimal orderSum)
+		{
+			var orderStatus = MapOrderStatus(order.OrderStatus);
+
+			return new OrderDto
+			{
+				OrderId = order.Id,
+				OnlineOrderId = onlineOrder.Id,
+				OrderStatus = orderStatus,
+				DeliveryDate = order.DeliveryDate ?? default,
+				CreatedDateTimeUtc = GetCreatedDateTimeUtc(order.CreateDate),
+				OrderSum = orderSum,
+				DeliveryAddress = order.DeliveryPoint?.ShortAddress,
+				DeliverySchedule = GetDeliverySchedule(order),
+				RatingValue = orderRating?.Rating,
+				IsRatingAvailable = IsRatingAvailable(order.CreateDate, ratingAvailableFrom, orderRating, orderStatus),
+				IsNeedPay = CalculateNeedPay(onlineOrder, order, timer),
+				DeliveryPointId = order.DeliveryPoint?.Id
+			};
+		}
+
+		private static OrderDto MapOrderWithoutOnlineOrder(
+			Order order,
+			DateTime ratingAvailableFrom,
+			OrderRating orderRating,
+			decimal orderSum)
+		{
+			var orderStatus = MapOrderStatus(order.OrderStatus);
+
+			return new OrderDto
+			{
+				OrderId = order.Id,
+				OrderStatus = orderStatus,
+				DeliveryDate = order.DeliveryDate ?? default,
+				CreatedDateTimeUtc = GetCreatedDateTimeUtc(order.CreateDate),
+				OrderSum = orderSum,
+				DeliveryAddress = order.DeliveryPoint?.ShortAddress,
+				DeliverySchedule = GetDeliverySchedule(order),
+				RatingValue = orderRating?.Rating,
+				IsRatingAvailable = IsRatingAvailable(order.CreateDate, ratingAvailableFrom, orderRating, orderStatus),
+				IsNeedPay = false,
+				DeliveryPointId = order.DeliveryPoint?.Id
+			};
+		}
+
+		private static OrderDto MapOnlineOrderWithoutOrder(
+			OnlineOrder onlineOrder,
+			OnlineOrderTimers timer,
+			DateTime ratingAvailableFrom,
+			OrderRating orderRating)
+		{
+			var orderStatus = MapOnlineOrderStatus(onlineOrder.OnlineOrderStatus);
+			var ratingAvailable = onlineOrder.Created >= ratingAvailableFrom
+				&& orderRating == null
+				&& IsRatingAvailableStatus(orderStatus);
+
+			return new OrderDto
+			{
+				OnlineOrderId = onlineOrder.Id,
+				DeliveryDate = onlineOrder.DeliveryDate,
+				CreatedDateTimeUtc = onlineOrder.Created.ToUniversalTime(),
+				OrderStatus = orderStatus,
+				DeliveryAddress = onlineOrder.DeliveryPoint?.ShortAddress,
+				OrderSum = onlineOrder.OnlineOrderSum,
+				DeliverySchedule = GetDeliverySchedule(onlineOrder),
+				RatingValue = orderRating?.Rating,
+				IsRatingAvailable = ratingAvailable,
+				IsNeedPay = CalculateOnlineOrderNeedPay(onlineOrder, timer),
+				DeliveryPointId = onlineOrder.DeliveryPointId
+			};
+		}
+
+		private static Dictionary<int, OrderRating> GetOrderRatingsByOnlineOrderIds(
+			IUnitOfWork uow,
+			int[] onlineOrderIds)
+		{
+			if(onlineOrderIds is null || onlineOrderIds.Length == 0)
+			{
+				return new Dictionary<int, OrderRating>();
+			}
+
+			return uow.Session.Query<OrderRating>()
+				.Fetch(rating => rating.OnlineOrder)
+				.Where(rating => onlineOrderIds.Contains(rating.OnlineOrder.Id))
+				.ToList()
+				.GroupBy(rating => rating.OnlineOrder.Id)
+				.ToDictionary(group => group.Key, group => group.OrderBy(rating => rating.Id).First());
+		}
+
+		private static Dictionary<int, OrderRating> GetOrderRatingsByOrderIds(
+			IUnitOfWork uow,
+			int[] orderIds)
+		{
+			if(orderIds is null || orderIds.Length == 0)
+			{
+				return new Dictionary<int, OrderRating>();
+			}
+
+			return uow.Session.Query<OrderRating>()
+				.Fetch(rating => rating.Order)
+				.Where(rating => orderIds.Contains(rating.Order.Id))
+				.ToList()
+				.GroupBy(rating => rating.Order.Id)
+				.ToDictionary(group => group.Key, group => group.OrderBy(rating => rating.Id).First());
+		}
+
+		private static Dictionary<int, decimal> GetOrderSums(
+			IUnitOfWork uow,
+			int[] orderIds)
+		{
+			if(orderIds is null || orderIds.Length == 0)
+			{
+				return new Dictionary<int, decimal>();
+			}
+
+			// ActualSum у позиций заказа вычисляемое, поэтому выбираем исходные поля
+			// и повторяем расчёт суммы в памяти.
+			var orderItemsSums = uow.Session.Query<OrderItem>()
+				.Where(item => orderIds.Contains(item.Order.Id))
+				.Select(item => new
+				{
+					OrderId = item.Order.Id,
+					item.Price,
+					item.Count,
+					item.ActualCount,
+					item.DiscountMoney,
+					item.BonusesWrittenOff
+				})
+				.ToList()
+				.Select(item => new
+				{
+					item.OrderId,
+					Sum = GetOrderItemActualSum(
+						item.Price,
+						item.Count,
+						item.ActualCount,
+						item.DiscountMoney,
+						item.BonusesWrittenOff)
+				})
+				.GroupBy(item => item.OrderId)
+				.ToDictionary(group => group.Key, group => group.Sum(item => item.Sum));
+
+			var orderDepositItemsSums = uow.Session.Query<OrderDepositItem>()
+				.Where(item => orderIds.Contains(item.Order.Id))
+				.Select(item => new
+				{
+					OrderId = item.Order.Id,
+					item.Deposit,
+					item.Count,
+					item.ActualCount
+				})
+				.ToList()
+				.Select(item => new
+				{
+					item.OrderId,
+					Sum = GetOrderDepositItemActualSum(item.Deposit, item.Count, item.ActualCount)
+				})
+				.GroupBy(item => item.OrderId)
+				.ToDictionary(group => group.Key, group => group.Sum(item => item.Sum));
+
+			return orderIds.ToDictionary(
+				orderId => orderId,
+				orderId => (orderItemsSums.TryGetValue(orderId, out var orderItemsSum) ? orderItemsSum : 0m)
+					- (orderDepositItemsSums.TryGetValue(orderId, out var orderDepositItemsSum) ? orderDepositItemsSum : 0m));
+		}
+
+		private static decimal GetOrderItemActualSum(
+			decimal price,
+			decimal count,
+			decimal? actualCount,
+			decimal discountMoney,
+			int bonusesWrittenOff)
+		{
+			var currentCount = actualCount ?? count;
+			var sum = Math.Round(price * currentCount - discountMoney, 2);
+			var actualSum = currentCount > 0
+				? Math.Round(sum - bonusesWrittenOff, 2)
+				: sum;
+
+			return Math.Max(0, actualSum);
+		}
+
+		private static decimal GetOrderDepositItemActualSum(
+			decimal deposit,
+			int count,
+			int? actualCount)
+		{
+			return Math.Round(deposit * (actualCount ?? count), 2);
+		}
+
+		private static ExternalOrderStatus MapOrderStatus(OrderStatus orderStatus)
+		{
+			if(orderStatus == OrderStatus.Canceled
+				|| orderStatus == OrderStatus.DeliveryCanceled
+				|| orderStatus == OrderStatus.NotDelivered)
+			{
+				return ExternalOrderStatus.Canceled;
+			}
+
+			if(orderStatus == OrderStatus.Accepted || orderStatus == OrderStatus.InTravelList)
+			{
+				return ExternalOrderStatus.OrderPerformed;
+			}
+
+			if(orderStatus == OrderStatus.Shipped
+				|| orderStatus == OrderStatus.Closed
+				|| orderStatus == OrderStatus.UnloadingOnStock)
+			{
+				return ExternalOrderStatus.OrderCompleted;
+			}
+
+			if(orderStatus == OrderStatus.WaitForPayment)
+			{
+				return ExternalOrderStatus.WaitingForPayment;
+			}
+
+			if(orderStatus == OrderStatus.OnTheWay)
+			{
+				return ExternalOrderStatus.OrderDelivering;
+			}
+
+			if(orderStatus == OrderStatus.OnLoading)
+			{
+				return ExternalOrderStatus.OrderCollecting;
+			}
+
+			return ExternalOrderStatus.OrderProcessing;
+		}
+
+		private static ExternalOrderStatus MapOnlineOrderStatus(OnlineOrderStatus onlineOrderStatus)
+		{
+			if(onlineOrderStatus == OnlineOrderStatus.OrderPerformed)
+			{
+				return ExternalOrderStatus.OrderPerformed;
+			}
+
+			if(onlineOrderStatus == OnlineOrderStatus.Canceled)
+			{
+				return ExternalOrderStatus.Canceled;
+			}
+
+			return ExternalOrderStatus.OrderProcessing;
+		}
+
+		private static bool IsRatingAvailableStatus(ExternalOrderStatus orderStatus)
+		{
+			return orderStatus == ExternalOrderStatus.OrderCompleted
+				|| orderStatus == ExternalOrderStatus.Canceled
+				|| orderStatus == ExternalOrderStatus.OrderDelivering;
+		}
+
+		private static bool IsRatingAvailable(
+			DateTime? createDate,
+			DateTime ratingAvailableFrom,
+			OrderRating orderRating,
+			ExternalOrderStatus orderStatus)
+		{
+			return createDate.HasValue
+				&& createDate >= ratingAvailableFrom
+				&& orderRating == null
+				&& IsRatingAvailableStatus(orderStatus);
+		}
+
+		private static DateTimeOffset GetCreatedDateTimeUtc(DateTime? created)
+		{
+			return created.HasValue
+				? DateTimeOffset.Parse(created.Value.ToString())
+				: default(DateTimeOffset);
+		}
+
+		private static string GetDeliverySchedule(Order order)
+		{
+			if(order.IsFastDelivery)
+			{
+				return DeliverySchedule.FastDelivery;
+			}
+
+			return order.DeliverySchedule?.DeliveryTime;
+		}
+
+		private static string GetDeliverySchedule(OnlineOrder onlineOrder)
+		{
+			if(onlineOrder.DeliverySchedule != null && onlineOrder.IsFastDelivery)
+			{
+				return DeliverySchedule.FastDelivery;
+			}
+
+			return onlineOrder.DeliverySchedule?.DeliveryTime;
+		}
+
+		private static bool CalculateNeedPay(
+			OnlineOrder onlineOrder,
+			Order order,
+			OnlineOrderTimers timer)
+		{
+			if(timer is null)
+			{
+				return false;
+			}
+
+			var isWithinPayTime = order.IsFastDelivery
+				? (DateTime.Now - onlineOrder.Created).TotalSeconds < timer.PayTimeWithFastDelivery.TotalSeconds
+				: (DateTime.Now - onlineOrder.Created).TotalSeconds < timer.PayTimeWithoutFastDelivery.TotalSeconds;
+
+			return onlineOrder.OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment
+				&& onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
+				&& onlineOrder.OnlineOrderPaymentStatus == OnlineOrderPaymentStatus.UnPaid
+				&& isWithinPayTime;
+		}
+
+		private static bool CalculateOnlineOrderNeedPay(
+			OnlineOrder onlineOrder,
+			OnlineOrderTimers timer)
+		{
+			if(timer is null)
+			{
+				return false;
+			}
+
+			var payTime = onlineOrder.IsFastDelivery
+				? timer.PayTimeWithFastDelivery
+				: timer.PayTimeWithoutFastDelivery;
+
+			return onlineOrder.OnlineOrderPaymentType == OnlineOrderPaymentType.PaidOnline
+				&& onlineOrder.OnlineOrderPaymentStatus != OnlineOrderPaymentStatus.Paid
+				&& (DateTime.Now - onlineOrder.Created).TotalSeconds < payTime.TotalSeconds;
+		}
+
 		public async Task<bool> IsClientHasNotCancelledOnlineOrdersFromSource(
 			IUnitOfWork uow,
 			Guid? externalCounterpartyId,

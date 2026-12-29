@@ -1047,7 +1047,7 @@ SELECT
     0 AS income,
     (
         (
-           SELECT round(sum(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money), 2)
+           SELECT round(sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))), 2)
             FROM order_items oi
             WHERE oi.order_id = o.id
         )
@@ -1114,7 +1114,7 @@ UNION ALL
 SELECT
     0 AS income,
     (
-        SELECT round(sum(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money), 2)
+        SELECT round(sum(GREATEST(0, ROUND(IFNULL(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))), 2)
         FROM order_items oi
         WHERE oi.order_id = o.id) AS expense,
     0 AS payment_number,

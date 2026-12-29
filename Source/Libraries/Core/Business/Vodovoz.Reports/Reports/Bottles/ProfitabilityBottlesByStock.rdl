@@ -26,11 +26,7 @@ FROM(
 		bmo.delivered AS full_btls,
 		o.bottles_by_stock_actual_count AS empty_btls,
 		SUM(
-			ROUND(IF(
-				oi.discount_by_stock &gt; 0,
-				IFNULL(oi.actual_count, count) * oi.price,
-				IFNULL(oi.actual_count, count) * oi.price - oi.discount_money
-			), 2)
+			GREATEST(0, ROUND(IF(oi.discount_by_stock &gt; 0, IFNULL(oi.actual_count, count) * oi.price, IFNULL(oi.actual_count, count) * oi.price - oi.discount_money) - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, count)), 2))
 		) AS sum_wo_stock,
 		MAX(discount_by_stock) AS discount_by_stock
 	FROM orders o

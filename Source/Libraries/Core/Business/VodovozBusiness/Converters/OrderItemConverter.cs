@@ -1,5 +1,6 @@
 ﻿using System;
 using TaxcomEdo.Contracts.Orders;
+using Vodovoz.Core.Domain.Orders;
 using Vodovoz.Domain.Orders;
 
 namespace Vodovoz.Converters
@@ -23,7 +24,7 @@ namespace Vodovoz.Converters
 				OrderId = orderItem.Order.Id,
 				Count = orderItem.Count,
 				Price = orderItem.Price,
-				DiscountMoney = orderItem.DiscountMoney,
+				DiscountMoney = orderItem.GetDiscountMoneyWithBonuses(orderItem.CurrentCount),
 				ActualCount = orderItem.ActualCount,
 				IncludeNDS = orderItem.IncludeNDS,
 				ValueAddedTax = orderItem.ValueAddedTax,

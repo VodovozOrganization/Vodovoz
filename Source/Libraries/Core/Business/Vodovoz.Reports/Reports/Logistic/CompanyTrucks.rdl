@@ -45,8 +45,7 @@
                     employees.patronymic)) AS driver_name,
 
                     (SELECT
-                    SUM(IF(ods.order_status NOT IN ('NotDelivered','DeliveryCanceled'), items.price
-                    * IFNULL(items.actual_count, items.count) - items.discount_money, 0))
+                    SUM(IF(ods.order_status NOT IN ('NotDelivered','DeliveryCanceled'), GREATEST(0, ROUND(items.price * IFNULL(items.actual_count, items.count) - items.discount_money - IFNULL(items.bonuses_written_off, 0) * SIGN(IFNULL(items.actual_count, items.count)), 2)), 0))
                     FROM
                     order_items as items
                     LEFT JOIN

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Core.Infrastructure;
@@ -46,6 +46,7 @@ namespace Vodovoz.ViewModels.Journals.JournalNodes.Orders
 		public string ManagerWorkWith { get; set; }
 		public Core.Domain.Clients.Source Source { get; set; }
 		public decimal? OnlineOrderSum { get; set; }
+		public int? BonusesWrittenOff { get; set; }
 		public OnlineOrderPaymentStatus? OnlineOrderPaymentStatus { get; set; }
 		public int? OnlinePayment { get; set; }
 		public OnlineOrderPaymentType OnlineOrderPaymentType { get; set; }

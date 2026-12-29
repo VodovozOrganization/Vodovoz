@@ -17,6 +17,9 @@ namespace Vodovoz.Core.Data.NHibernate.NhibernateExtensions
 			RegisterFunction("ROUND", new SQLFunctionTemplate
 				(NHibernateUtil.Decimal, "ROUND(?1, ?2)"));
 
+			RegisterFunction("GREATEST", new SQLFunctionTemplate
+				(NHibernateUtil.Decimal, "GREATEST(?1, ?2)"));
+
 			RegisterFunction("GROUP_CONCAT", new SQLFunctionTemplate(NHibernateUtil.String, "GROUP_CONCAT(?1 SEPARATOR ?2)"));
 			RegisterFunction("GROUP_CONCAT_DISTINCT", new SQLFunctionTemplate(NHibernateUtil.String, "GROUP_CONCAT(DISTINCT ?1 SEPARATOR ?2)"));
 			RegisterFunction("GROUP_CONCAT_ORDER_BY_ASC", new SQLFunctionTemplate(NHibernateUtil.String, "GROUP_CONCAT(?1 ORDER BY ?2 ASC SEPARATOR ?3)"));

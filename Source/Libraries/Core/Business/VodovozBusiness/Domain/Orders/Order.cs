@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Data.Bindings.Collections.Generic;
@@ -1341,7 +1341,7 @@ namespace Vodovoz.Domain.Orders
 
 
 		public virtual decimal? ActualGoodsTotalSum =>
-			OrderItems.Sum(item => Decimal.Round(item.Price * item.ActualCount - item.DiscountMoney ?? 0, 2));
+			OrderItems.Sum(item => item.ActualCount.HasValue ? item.ActualSum : 0m);
 
 		public virtual bool CanBeMovedFromClosedToAcepted =>
 			_routeListItemRepository.WasOrderInAnyRouteList(UoW, this)
@@ -4648,6 +4648,13 @@ namespace Vodovoz.Domain.Orders
 			OnPropertyChanged(nameof(OrderSum));
 			OnPropertyChanged(nameof(OrderCashSum));
 			UpdateDocuments();
+		}
+
+		/// <inheritdoc />
+		public override void NotifyOrderItemBonusesChanged()
+		{
+			base.NotifyOrderItemBonusesChanged();
+			OnPropertyChanged(nameof(OrderCashSum));
 		}
 
 		public virtual void UpdateCommentManagerInfo(Employee editor)

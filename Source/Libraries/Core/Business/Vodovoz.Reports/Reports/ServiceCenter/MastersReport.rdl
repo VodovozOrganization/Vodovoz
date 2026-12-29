@@ -1374,21 +1374,21 @@ FROM
             delivery_points.compiled_address_short AS entry_address,
             IF(order_items.actual_count = 0 OR order_items.actual_count IS NULL,
                0,
-               ROUND((order_items.price * order_items.actual_count - order_items.discount_money) / order_items.actual_count, 2)
+               ROUND(GREATEST(0, order_items.price * order_items.actual_count - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0)) / order_items.actual_count, 2)
             ) as entry_price,
             IFNULL(FORMAT(order_items.actual_count, mu.digits), 0) AS entry_count,
             orders.payment_type AS entry_payment_type,
             IF(order_items.actual_count = 0 OR order_items.actual_count IS NULL,
                0,
-               ROUND(order_items.price * order_items.actual_count - order_items.discount_money, 2)
+               ROUND(GREATEST(0, order_items.price * order_items.actual_count - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0)), 2)
             ) as entry_sum,
             IF(order_items.actual_count = 0 OR order_items.actual_count IS NULL,
                0,
-               ROUND((order_items.price * order_items.actual_count - order_items.discount_money) * nomenclature.percent_for_master * 0.01, 2)
+               ROUND(GREATEST(0, order_items.price * order_items.actual_count - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0)) * nomenclature.percent_for_master * 0.01, 2)
             ) as entry_wage,
             IF(order_items.actual_count = 0 OR order_items.actual_count IS NULL,
                0,
-               ROUND((order_items.price * order_items.actual_count - order_items.discount_money), 2) * (1 - nomenclature.percent_for_master * 0.01)
+               ROUND(GREATEST(0, order_items.price * order_items.actual_count - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0)), 2) * (1 - nomenclature.percent_for_master * 0.01)
             ) as entry_profit,
             IFNULL(nomenclature.short_name, nomenclature.name) AS entry_nomenclatures
         FROM

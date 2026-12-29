@@ -1,4 +1,4 @@
-﻿using Comparer;
+using Comparer;
 using Core.Infrastructure;
 using CustomerNotifications.Application.Builders;
 using CustomerNotifications.Contracts;
@@ -59,6 +59,7 @@ using TransactionalOutbox.MassTransit;
 using TrueMark.Codes.Pool;
 using TrueMarkApi.Client;
 using Vodovoz.Additions;
+using Vodovoz.Additions.Mindbox;
 using Vodovoz.Application;
 using Vodovoz.Application.Pacs;
 using Vodovoz.Commons;
@@ -286,6 +287,7 @@ namespace Vodovoz
 			;
 
 			services.AddScoped<Comparer.IDiffFormatter, ThemmedDiffFormater>();
+			services.AddHttpClient<IMindboxBalanceApiClient, MindboxBalanceApiClient>();
 
 			//Outbox MassTransit: публикуемые сообщения сохраняются в транзакцию UoW и отправляются службой отправки после коммита
 			services

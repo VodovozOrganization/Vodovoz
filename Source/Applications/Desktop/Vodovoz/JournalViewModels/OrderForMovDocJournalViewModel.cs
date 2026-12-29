@@ -67,12 +67,13 @@ namespace Vodovoz.JournalViewModels
 											.Select(
 												Projections.Sum(
 													Projections.SqlFunction(
-														new SQLFunctionTemplate(NHibernateUtil.Decimal, "?1 * ?2 - IF(?3 IS NULL OR ?3 = 0, IFNULL(?4, 0), ?3)"),
+														new SQLFunctionTemplate(NHibernateUtil.Decimal, "GREATEST(0, ROUND(?1 * ?2 - IF(?3 IS NULL OR ?3 = 0, IFNULL(?4, 0), ?3) - IFNULL(?5, 0) * SIGN(?1), 2))"),
 														NHibernateUtil.Decimal,
 														Projections.Property<OrderItem>(x => x.Count),
 														Projections.Property<OrderItem>(x => x.Price),
 														Projections.Property<OrderItem>(x => x.DiscountMoney),
-														Projections.Property<OrderItem>(x => x.OriginalDiscountMoney)
+														Projections.Property<OrderItem>(x => x.OriginalDiscountMoney),
+														Projections.Property<OrderItem>(x => x.BonusesWrittenOff)
 													   )
 												   )
 											   );

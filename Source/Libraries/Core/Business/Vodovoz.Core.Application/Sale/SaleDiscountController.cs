@@ -258,11 +258,18 @@ namespace Vodovoz.Core.Application.Sale
 				
 				totalDiscountMoney += applicableDiscountToItem;
 
+				var totalDiscountPercent = rawItemPrice == 0m
+					? 0m
+					: totalDiscountMoney * 100 / rawItemPrice;
+				var applicableDiscountPercent = rawItemPrice == 0m
+					? 0m
+					: applicableDiscountToItem * 100 / rawItemPrice;
+
 				promoSetItemsWithDiscounts.Add(
 					promoSetItem.Id,
 					PromoSetItemTotalDiscount.Create(
-						DiscountValue.Create(isDiscountInMoney, totalDiscountMoney * 100 / rawItemPrice, totalDiscountMoney),
-						DiscountValue.Create(isDiscountInMoney, applicableDiscountToItem * 100 / rawItemPrice, applicableDiscountToItem),
+						DiscountValue.Create(isDiscountInMoney, totalDiscountPercent, totalDiscountMoney),
+						DiscountValue.Create(isDiscountInMoney, applicableDiscountPercent, applicableDiscountToItem),
 						currentDiscountReasons));
 
 				if(wholeDiscount != 0)
@@ -338,11 +345,18 @@ namespace Vodovoz.Core.Application.Sale
 					
 					totalDiscountMoney += applicableDiscountToItem;
 					
+					var totalDiscountPercent = rawItemPrice == 0m
+						? 0m
+						: totalDiscountMoney * 100 / rawItemPrice;
+					var applicableDiscountPercent = rawItemPrice == 0m
+						? 0m
+						: applicableDiscountToItem * 100 / rawItemPrice;
+
 					onePromoSetItemsWithDiscounts.Add(
 						promoSetItem.Id,
 						PromoSetItemTotalDiscount.Create(
-							DiscountValue.Create(isDiscountInMoney, totalDiscountMoney * 100 / rawItemPrice, totalDiscountMoney),
-							DiscountValue.Create(isDiscountInMoney, applicableDiscountToItem * 100 / rawItemPrice, applicableDiscountToItem),
+							DiscountValue.Create(isDiscountInMoney, totalDiscountPercent, totalDiscountMoney),
+							DiscountValue.Create(isDiscountInMoney, applicableDiscountPercent, applicableDiscountToItem),
 							currentDiscountReasons));
 
 					if(wholeDiscount != 0)

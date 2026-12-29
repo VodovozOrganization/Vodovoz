@@ -1198,7 +1198,7 @@
         IFNULL(
             ROUND(
                    SUM(
-                       (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money)
+                       (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
                            FROM order_items oi
                            WHERE oi.order_id = o.id)),
                    2),
@@ -1218,7 +1218,7 @@
                 ROUND(
                     SUM(
                         CASE WHEN DATEDIFF(NOW(), o.delivery_date) &gt; c.delay_days_for_buyers THEN
-                            (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money)
+                            (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
                              FROM order_items oi
                              WHERE oi.order_id = o.id)
                         ELSE 0 END),
@@ -1242,7 +1242,7 @@
                 (IFNULL(
                     ROUND(
                            SUM(
-                               (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money)
+                               (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
                                    FROM order_items oi
                                    WHERE oi.order_id = o.id)),
                            2),
@@ -1275,7 +1275,7 @@
 	                ROUND(
 	                    SUM(
 	                        CASE WHEN DATEDIFF(NOW(), o.delivery_date) &gt; c.delay_days_for_buyers THEN
-	                            (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money)
+	                            (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2)))
 	                             FROM order_items oi
 	                             WHERE oi.order_id = o.id)
 	                        ELSE 0 END),
@@ -1376,7 +1376,7 @@
       	OR (@is_expired = TRUE AND DATEDIFF(NOW(), o.delivery_date) - CAST(c.delay_days_for_buyers AS INT) &gt; 0)
       )
       AND (@is_tender IS NULL OR (@is_tender = TRUE AND ccf.id = GET_PARAMETER('counterparty_from_tender_id')) OR (@is_tender = FALSE AND (ccf.id IS NULL OR ccf.id != GET_PARAMETER('counterparty_from_tender_id'))))
-      AND (SELECT SUM(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money) FROM order_items oi WHERE oi.order_id = o.id) &gt; 0
+      AND (SELECT SUM(GREATEST(0, ROUND(oi.price * IFNULL(oi.actual_count, oi.count) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(IFNULL(oi.actual_count, oi.count)), 2))) FROM order_items oi WHERE oi.order_id = o.id) &gt; 0
     GROUP BY org.id, c.id
     ) AS T
 ORDER BY (T.not_paid_orders_sum - T.unallocated_balance - T.partial_paid_orders_sum) DESC
