@@ -31,6 +31,7 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			int clientId,
 			int organizationId,
 			decimal debtSum,
+			bool isNewBillRequired,
 			CancellationToken cancellationToken)
 		{
 			var dateFrom = DateTime.Now.AddDays(-_daysToCheckExistingBills);
@@ -45,7 +46,7 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 
 			var existingBill = existingBills.FirstOrDefault();
 
-			if(existingBill != null)
+			if(existingBill != null && !isNewBillRequired)
 			{
 				return existingBill;
 			}

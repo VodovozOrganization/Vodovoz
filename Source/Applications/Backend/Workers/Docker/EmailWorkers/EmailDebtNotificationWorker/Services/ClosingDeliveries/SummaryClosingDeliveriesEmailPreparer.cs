@@ -37,7 +37,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 				throw new InvalidOperationException("Не настроены адреса для уведомлений о просрочке дебиторской задолженности клиентов");
 			}
 
-			var organization = notificationInfos.First(x => !string.IsNullOrWhiteSpace(x.OrderWithoutShipmentForDebt.Organization.ClosingDeliveriesNotificationEmailFrom)).OrderWithoutShipmentForDebt.Organization;
+			var organization = notificationInfos.First(x => !string.IsNullOrWhiteSpace(x.DebtOrganization.ClosingDeliveriesNotificationEmailFrom)).DebtOrganization;
 
 			if(organization is null)
 			{
@@ -118,7 +118,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 				sb.Append($@"
 					<tr>
 						<td>{index}</td>
-						<td>{order.Organization.Name}</td>
+						<td>{info.DebtOrganization.Name}</td>
 						<td>{order.Client.Id}</td>
 						<td>{order.Client.INN}</td>
 						<td>{order.Client.FullName}</td>

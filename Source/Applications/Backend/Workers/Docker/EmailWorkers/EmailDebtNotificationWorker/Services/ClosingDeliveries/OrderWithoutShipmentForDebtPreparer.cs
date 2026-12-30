@@ -1,4 +1,5 @@
 using EmailDebtNotificationWorker.DTO;
+using EmailDebtNotificationWorker.Services.Common;
 using QS.DomainModel.UoW;
 using System;
 using System.Collections.Generic;
@@ -18,16 +19,19 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 		private readonly IEmployeeRepository _employeeRepository;
 		private readonly IGenericRepository<OrderWithoutShipmentForDebt> _orderWithoutShipmentForDebtRepository;
 		private readonly IOrganizationSettings _organizationSettings;
+		private readonly DebtPaymentRedirectionService _debtPaymentRedirectionService;
 		private const int _daysToCheckExistingBills = 3;
 
 		public OrderWithoutShipmentForDebtPreparer(
 			IEmployeeRepository employeeRepository,
 			IGenericRepository<OrderWithoutShipmentForDebt> orderWithoutShipmentForDebtRepository,
-			IOrganizationSettings organizationSettings)
+			IOrganizationSettings organizationSettings,
+			DebtPaymentRedirectionService debtPaymentRedirectionService)
 		{
 			_employeeRepository = employeeRepository ?? throw new ArgumentNullException(nameof(employeeRepository));
 			_orderWithoutShipmentForDebtRepository = orderWithoutShipmentForDebtRepository ?? throw new ArgumentNullException(nameof(orderWithoutShipmentForDebtRepository));
 			_organizationSettings = organizationSettings ?? throw new ArgumentNullException(nameof(organizationSettings));
+			_debtPaymentRedirectionService = debtPaymentRedirectionService ?? throw new ArgumentNullException(nameof(debtPaymentRedirectionService));
 		}
 
 		public async Task<IReadOnlyList<OrderWithoutShipmentForDebtNotificationInfo>> PrepareInfo(
@@ -55,28 +59,44 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 
 			var author = _employeeRepository.GetEmployeeForCurrentUser(unitOfWork);
 
+			var isAquaLineActive = _debtPaymentRedirectionService.IsAquaLineActive();
+
+			var closingOrganizationsIds = isAquaLineActive
+				? new[] { _organizationSettings.VodovozOrganizationId, _organizationSettings.AquaLineOrganizationId }
+				: new[] { _organizationSettings.VodovozOrganizationId };
+
 			foreach(var node in overdueDebtAggregateNodes)
 			{
-				// Если по ВВ нет долга, то и по остальным не отправляем
-				if(node.Organization.Id != _organizationSettings.VodovozOrganizationId)
+				// Если нет долга по организациям, закрывающим поставки, то и по остальным не отправляем
+				if(!closingOrganizationsIds.Contains(node.Organization.Id))
 				{
-					var vodovozNode = overdueDebtAggregateNodes.FirstOrDefault(
-						x => x.Organization.Id == _organizationSettings.VodovozOrganizationId
+					var closingOrganizationNode = overdueDebtAggregateNodes.FirstOrDefault(
+						x => closingOrganizationsIds.Contains(x.Organization.Id)
 						&& x.Counterparty.Id == node.Counterparty.Id);
 					
-					if(vodovozNode is null)
+					if(closingOrganizationNode is null)
 					{
 						continue;
 					}
 				}
 
+				var billOrganization = _debtPaymentRedirectionService.IsPaymentRedirected(node.Organization.Id)
+					? _debtPaymentRedirectionService.GetAquaLine(unitOfWork)
+					: node.Organization;
+
+				// Готовый счёт на Аква Лайн может быть выписан на другую задолженность
+				var isNewBillRequired = isAquaLineActive && billOrganization.Id == _organizationSettings.AquaLineOrganizationId;
+
 				var notificationInfo = new OrderWithoutShipmentForDebtNotificationInfo
 				{
 					OverdueDebtDays = node.OverdueDebtDays,
 					OldestDebtOrderDate = node.OldestDebtOrderDate,
+					DebtOrganization = node.Organization,
+					OrderIds = node.OrderIds,
 					OrderWithoutShipmentForDebt = existingOrdersWithoutShipmentForDebt.LastOrDefault(x =>
-						x.Client.Id == node.Counterparty.Id
-						&& x.Organization.Id == node.Organization.Id)
+						!isNewBillRequired
+						&& x.Client.Id == node.Counterparty.Id
+						&& x.Organization.Id == billOrganization.Id)
 				};
 
 				if(notificationInfo.OrderWithoutShipmentForDebt == null)
@@ -84,7 +104,7 @@ namespace EmailDebtNotificationWorker.Services.ClosingDeliveries
 					var newOrderForDebt = new OrderWithoutShipmentForDebt
 					{
 						Client = node.Counterparty,
-						Organization = node.Organization,
+						Organization = billOrganization,
 						DebtSum = node.DebtSum,
 						Author = author
 					};
