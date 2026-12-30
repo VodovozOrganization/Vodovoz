@@ -14,6 +14,7 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 		/// <param name="clientId">Идентификатор клиента</param>
 		/// <param name="organizationId">Идентификатор организации</param>
 		/// <param name="debtSum">Сумма долга</param>
+		/// <param name="isNewBillRequired">Создать новый счет, даже если есть готовый</param>
 		/// <param name="cancellationToken">Токен отмены</param>
 		/// <returns>Счет без отгрузки на долг</returns>
 		Task<OrderWithoutShipmentForDebt> GetOrCreateOrderWithoutShipmentForDebtAsync(
@@ -21,6 +22,7 @@ namespace EmailDebtNotificationWorker.Services.ClaimLetters
 			int clientId,
 			int organizationId,
 			decimal debtSum,
+			bool isNewBillRequired,
 			CancellationToken cancellationToken);
 	}
 }

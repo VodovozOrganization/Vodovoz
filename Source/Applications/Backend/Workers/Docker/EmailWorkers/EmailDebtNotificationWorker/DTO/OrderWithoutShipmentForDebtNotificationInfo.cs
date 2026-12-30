@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
+using Vodovoz.Domain.Organizations;
 
 namespace EmailDebtNotificationWorker.DTO
 {
@@ -12,6 +14,16 @@ namespace EmailDebtNotificationWorker.DTO
 		/// Счёт без отгрузки на долг
 		/// </summary>
 		public OrderWithoutShipmentForDebt OrderWithoutShipmentForDebt { get; set; }
+
+		/// <summary>
+		/// Организация, перед которой задолженность
+		/// </summary>
+		public Organization DebtOrganization { get; set; }
+
+		/// <summary>
+		/// Id заказов с задолженностью
+		/// </summary>
+		public IEnumerable<int> OrderIds { get; set; }
 
 		/// <summary>
 		/// Дни просроченной задолженности

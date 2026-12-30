@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
+using Vodovoz.Reports.Editing;
 
 namespace BitrixApi.Library.Services
 {
@@ -23,8 +24,13 @@ namespace BitrixApi.Library.Services
 		/// <param name="counterpartyId">Id контрагента</param>
 		/// <param name="organizationId">Id организации</param>
 		/// <param name="orderIds">Список Id заказов</param>
+		/// <param name="reportModifier">Модификатор формы счета, null - форма без изменений</param>
 		/// <returns>Вложения с файлами</returns>
-		IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(int counterpartyId, int organizationId, IEnumerable<int> orderIds);
+		IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(
+			int counterpartyId,
+			int organizationId,
+			IEnumerable<int> orderIds,
+			IReportModifier reportModifier = null);
 		/// <summary>
 		/// Создает вложения для письма с общим счетом по заказам
 		/// </summary>
@@ -41,8 +47,32 @@ namespace BitrixApi.Library.Services
 		/// <param name="clientId">Id клиента</param>
 		/// <param name="debtSumFormatted">Сумма задолженности в формате строки</param>
 		/// <param name="hideSignature">Флаг скрытия подписи</param>
+		/// <param name="isPaymentRedirected">Флаг оплаты задолженности в пользу другой организации</param>
 		/// <returns>Вложения с файлами</returns>
-		IEnumerable<EmailAttachment> CreateLetterOfClaimAttachments(int organizationId, int clientId, string debtSumFormatted, bool hideSignature = false);
+		IEnumerable<EmailAttachment> CreateLetterOfClaimAttachments(
+			int organizationId,
+			int clientId,
+			string debtSumFormatted,
+			bool hideSignature = false,
+			bool isPaymentRedirected = false);
+
+		/// <summary>
+		/// Создаёт вложение для письма с уведомлением о перечислении денежных средств
+		/// </summary>
+		/// <param name="organizationId">Id организации, перед которой задолженность</param>
+		/// <param name="organizationVersionId">Id версии этой организации</param>
+		/// <param name="clientId">Id клиента</param>
+		/// <param name="payeeAccountId">Id расчётного счёта для оплаты</param>
+		/// <param name="noticeDate">Дата уведомления</param>
+		/// <param name="debtText">Текст с суммой задолженности и перечнем документов</param>
+		/// <returns>Вложения с файлами</returns>
+		IEnumerable<EmailAttachment> CreateDebtTransferNoticeAttachments(
+			int organizationId,
+			int organizationVersionId,
+			int clientId,
+			int payeeAccountId,
+			DateTime noticeDate,
+			string debtText);
 
 		/// <summary>
 		/// Создаёт вложение для письма со счётом без отгрузки на долг

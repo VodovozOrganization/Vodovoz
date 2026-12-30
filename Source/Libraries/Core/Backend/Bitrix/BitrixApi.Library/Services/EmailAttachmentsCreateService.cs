@@ -1,4 +1,5 @@
-﻿using fyiReporting.RDL;
+﻿using DateTimeHelpers;
+using fyiReporting.RDL;
 using iTextSharp.text.pdf;
 using Mailjet.Api.Abstractions;
 using QS.Report;
@@ -7,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Vodovoz.Domain.Orders.OrdersWithoutShipment;
+using Vodovoz.Reports.Editing;
 
 namespace BitrixApi.Library.Services
 {
@@ -18,12 +20,14 @@ namespace BitrixApi.Library.Services
 		private const string _generalBillReportIdentifier = "Documents.GeneralBill";
 		private const string _letterOfClaimIdentifier = "Documents.LetterOfClaim";
 		private const string _orderWithoutShipmentForDebtIdentifier = "Documents.BillWithoutShipmentForDebt";
+		private const string _debtTransferNoticeIdentifier = "Documents.DebtTransferNotice";
 
 		private const string _revisionFileName = "Акт_сверки";
 		private const string _notPaidOrdersBillFileName = "Неоплаченные_счета";
 		private const string _generalBillFileName = "Общий_счет";
 		private const string _letterOfClaimFileName = "Письмо_претензии";
 		private const string _orderWithoutShipmentForDebtFileName = "Счет_на_долг";
+		private const string _debtTransferNoticeFileName = "Уведомление";
 
 		private readonly IReportInfoFactory _reportInfoFactory;
 
@@ -49,7 +53,11 @@ namespace BitrixApi.Library.Services
 		}
 
 		/// <inheritdoc/>
-		public IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(int counterpartyId, int organizationId, IEnumerable<int> orderIds)
+		public IEnumerable<EmailAttachment> CreateOrdersBillsAttachments(
+			int counterpartyId,
+			int organizationId,
+			IEnumerable<int> orderIds,
+			IReportModifier reportModifier = null)
 		{
 			var pdfs = new List<byte[]>();
 
@@ -57,6 +65,12 @@ namespace BitrixApi.Library.Services
 			{
 				var reportInfo = GetOrderBillReportInfo(orderId, organizationId)
 					?? throw new InvalidOperationException("Не удалось получить информацию по счету по заказу");
+
+				if(reportModifier != null)
+				{
+					reportInfo.Source = GetModifiedReportSource(reportInfo.GetPath(), reportModifier);
+				}
+
 				var pdfBytes = CreatePdfReportBytes(reportInfo);
 
 				pdfs.Add(pdfBytes);
@@ -78,13 +92,34 @@ namespace BitrixApi.Library.Services
 		}
 
 		/// <inheritdoc/>
-		public IEnumerable<EmailAttachment> CreateLetterOfClaimAttachments(int organizationId, int clientId, string debtSumFormatted, bool hideSignature = false)
+		public IEnumerable<EmailAttachment> CreateLetterOfClaimAttachments(
+			int organizationId,
+			int clientId,
+			string debtSumFormatted,
+			bool hideSignature = false,
+			bool isPaymentRedirected = false)
 		{
-			var reportInfo = GetLetterOfClaimReportInfo(organizationId, clientId, debtSumFormatted, hideSignature)
+			var reportInfo = GetLetterOfClaimReportInfo(organizationId, clientId, debtSumFormatted, hideSignature, isPaymentRedirected)
 				?? throw new InvalidOperationException("Не удалось получить информацию по претензионному письму");
 			var pdfBytes = CreatePdfReportBytes(reportInfo);
 
 			return CreateEmailPdfAttachment(pdfBytes, _letterOfClaimFileName);
+		}
+
+		/// <inheritdoc/>
+		public IEnumerable<EmailAttachment> CreateDebtTransferNoticeAttachments(
+			int organizationId,
+			int organizationVersionId,
+			int clientId,
+			int payeeAccountId,
+			DateTime noticeDate,
+			string debtText)
+		{
+			var reportInfo = GetDebtTransferNoticeReportInfo(organizationId, organizationVersionId, clientId, payeeAccountId, noticeDate, debtText)
+				?? throw new InvalidOperationException("Не удалось получить информацию по уведомлению о перечислении денежных средств");
+			var pdfBytes = CreatePdfReportBytes(reportInfo);
+
+			return CreateEmailPdfAttachment(pdfBytes, _debtTransferNoticeFileName);
 		}
 
 		/// <inheritdoc/>
@@ -114,14 +149,38 @@ namespace BitrixApi.Library.Services
 			return attachments;
 		}
 
+		private string GetModifiedReportSource(string reportPath, IReportModifier reportModifier)
+		{
+			using(var reportController = new ReportController(reportPath))
+			using(var reportStream = new MemoryStream())
+			{
+				reportController.AddModifier(reportModifier);
+				reportController.Modify();
+				reportController.Save(reportStream);
+				reportStream.Position = 0;
+
+				using(var reader = new StreamReader(reportStream))
+				{
+					return reader.ReadToEnd();
+				}
+			}
+		}
+
 		private byte[] CreatePdfReportBytes(ReportInfo reportInfo)
 		{
-			using(var stream = ReportExporter.ExportToMemoryStream(
-				reportInfo.GetReportUri(),
-				reportInfo.GetParametersString(),
-				reportInfo.ConnectionString,
-				OutputPresentationType.PDF,
-				true))
+			using(var stream = string.IsNullOrEmpty(reportInfo.Source)
+				? ReportExporter.ExportToMemoryStream(
+					reportInfo.GetReportUri(),
+					reportInfo.GetParametersString(),
+					reportInfo.ConnectionString,
+					OutputPresentationType.PDF,
+					true)
+				: ReportExporter.ExportToMemoryStream(
+					reportInfo.Source,
+					reportInfo.GetParametersString(),
+					reportInfo.ConnectionString,
+					OutputPresentationType.PDF,
+					true))
 			{
 				return stream.GetBuffer();
 			}
@@ -170,7 +229,12 @@ namespace BitrixApi.Library.Services
 			return reportInfo;
 		}
 
-		private ReportInfo GetLetterOfClaimReportInfo(int organizationId, int clientId, string debtSumFormatted, bool hideSignature = false)
+		private ReportInfo GetLetterOfClaimReportInfo(
+			int organizationId,
+			int clientId,
+			string debtSumFormatted,
+			bool hideSignature = false,
+			bool isPaymentRedirected = false)
 		{
 			var reportInfo = _reportInfoFactory.Create();
 			reportInfo.Title = _letterOfClaimFileName;
@@ -181,6 +245,30 @@ namespace BitrixApi.Library.Services
 				{ "client_id", clientId },
 				{ "debt_sum_string", debtSumFormatted },
 				{ "hide_signature", hideSignature },
+				{ "is_payment_redirected", isPaymentRedirected },
+			};
+			return reportInfo;
+		}
+
+		private ReportInfo GetDebtTransferNoticeReportInfo(
+			int organizationId,
+			int organizationVersionId,
+			int clientId,
+			int payeeAccountId,
+			DateTime noticeDate,
+			string debtText)
+		{
+			var reportInfo = _reportInfoFactory.Create();
+			reportInfo.Title = _debtTransferNoticeFileName;
+			reportInfo.Identifier = _debtTransferNoticeIdentifier;
+			reportInfo.Parameters = new Dictionary<string, object>
+			{
+				{ "organization_id", organizationId },
+				{ "organization_version_id", organizationVersionId },
+				{ "client_id", clientId },
+				{ "payee_account_id", payeeAccountId },
+				{ "notice_date_string", $"«{noticeDate:dd}» {noticeDate.GetRuMonthGenetive()} {noticeDate:yyyy} года" },
+				{ "debt_text", debtText }
 			};
 			return reportInfo;
 		}
