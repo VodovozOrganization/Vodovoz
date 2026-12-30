@@ -38,7 +38,7 @@ namespace AutoOrderChargingWorker
 				.AddGarnetResourceLockerFactoryMock()
 				.AddCloudPaymentsApiClient(config)
 				
-				.AddCoreApplicationOrderServices()
+				.AddCoreApplicationOrderAndPaymentByTokenServices(config)
 				.AddCoreDataRepositories()
 				;
 

@@ -72,7 +72,7 @@ namespace CustomerOrdersApi
 				.AddOrderTrackerFor1c()
 				.AddBusiness(Configuration)
 				.AddDriverApiNotificationsSenders()
-				.AddCoreApplicationOrderServices()
+				.AddCoreApplicationOrderAndPaymentByTokenServices(Configuration)
 				.AddInfrastructure()
 				.AddCoreDataRepositories()
 				.AddConfig(Configuration)

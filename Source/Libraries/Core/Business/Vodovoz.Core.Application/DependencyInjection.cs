@@ -1,4 +1,5 @@
 using DriverApi.Notifications.Client;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QS.Permissions;
@@ -24,6 +25,7 @@ using Vodovoz.Core.Application.Payments.OnlinePayments;
 using Vodovoz.Core.Application.Payments.OnlinePayments.Builders;
 using Vodovoz.Core.Application.Payments.PaymentsByToken;
 using Vodovoz.Core.Application.Payments.PaymentsByToken.AutoCharging;
+using Vodovoz.Core.Application.Payments.PaymentsByToken.Protection;
 using Vodovoz.Core.Application.Receipts;
 using Vodovoz.Core.Application.Sale;
 using Vodovoz.Core.Application.Services.Subdivisions;
@@ -126,6 +128,16 @@ namespace Vodovoz.Core.Application
 			.AddScoped<IClosingDeliveriesService, ClosingDeliveriesService>()
 			;
 
+		public static IServiceCollection AddCoreApplicationOrderAndPaymentByTokenServices(
+			this IServiceCollection services,
+			IConfiguration configuration) => services
+			.AddScoped<IOrderService, OrderService>()
+			.AddScoped<IPaymentService, PaymentService>()
+			.AddScoped<IClosingDeliveriesService, ClosingDeliveriesService>()
+			.AddCoreOrderServicesDependencies()
+			.AddPaymentByTokenServices(configuration)
+		;
+
 		private static IServiceCollection AddCoreOrderServicesDependencies(this IServiceCollection services)
 		{
 			services
@@ -150,14 +162,6 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOrderConfirmationService, OrderConfirmationService>()
 				.AddScoped<IPartitioningOrderService, PartitioningOrderService>()
 				.AddScoped<IUnPaidOnlineOrderHandler, UnPaidOnlineOrderHandler>()
-				.AddScoped<IPaymentByTokenDataValidator, PaymentByTokenDataValidator>()
-				.AddScoped<IPaymentByTokenBindingService, PaymentByTokenBindingService>()
-				.AddScoped<IPaymentByTokenChargeService, PaymentByTokenChargeService>()
-				.AddScoped<IPaymentByTokenDeclineResolver, PaymentByTokenDeclineResolver>()
-				.AddScoped<IAutoOrderChargeScheduleSelector, AutoOrderChargeScheduleSelector>()
-				.AddScoped<IPaymentByTokenChargeSuccessHandler, PaymentByTokenChargeSuccessHandler>()
-				.AddScoped<IPaymentByTokenChargeProcessor, PaymentByTokenChargeProcessor>()
-				.AddScoped<IManualPaymentByTokenChargeService, ManualPaymentByTokenChargeService>()
 				.AddScoped<IPendingAutoOrderSettingsOnlineOrderHandler, PendingAutoOrderSettingsOnlineOrderHandler>()
 				.AddScoped<ICustomerOrderTransferService, CustomerOrderTransferService>()
 				.AddScoped<IOrderOnlinePaymentAcceptanceHandler, OrderOnlinePaymentAcceptanceHandler>()
@@ -255,6 +259,23 @@ namespace Vodovoz.Core.Application
 				.AddScoped<IOnlineOrderChargePreparer, OnlineOrderChargePreparer>()
 				.AddScoped<IPaymentByTokenOrganizationResolver, PaymentByTokenOrganizationResolver>()
 				.AddTemplateDiscrepancyServices()
+				;
+			
+			return services;
+		}
+		
+		private static IServiceCollection AddPaymentByTokenServices(this IServiceCollection services, IConfiguration configuration)
+		{
+			services
+				.AddScoped<IPaymentByTokenDataValidator, PaymentByTokenDataValidator>()
+				.AddScoped<IPaymentByTokenBindingService, PaymentByTokenBindingService>()
+				.AddScoped<IPaymentByTokenChargeService, PaymentByTokenChargeService>()
+				.AddScoped<IPaymentByTokenDeclineResolver, PaymentByTokenDeclineResolver>()
+				.AddScoped<IAutoOrderChargeScheduleSelector, AutoOrderChargeScheduleSelector>()
+				.AddScoped<IPaymentByTokenChargeSuccessHandler, PaymentByTokenChargeSuccessHandler>()
+				.AddScoped<IPaymentByTokenChargeProcessor, PaymentByTokenChargeProcessor>()
+				.AddScoped<IManualPaymentByTokenChargeService, ManualPaymentByTokenChargeService>()
+				.AddTokenProtection(configuration)
 				;
 			
 			return services;

@@ -3,23 +3,35 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CustomerNotifications.Contracts;
 using CustomerOrdersApi.Library.V4.Dto.Orders;
 using CustomerOrdersApi.Library.V4.Extensions;
 using CustomerOrdersApi.Library.V4.Factories;
 using CustomerOrdersApi.Library.V4.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Notifications.Infrastructure;
 using QS.DomainModel.UoW;
+using Vodovoz.Core.Application.Orders.Services;
 using Vodovoz.Core.Domain.Clients;
 using Vodovoz.Core.Domain.Orders;
+using Vodovoz.Core.Domain.Orders.OrderEnums;
+using Vodovoz.Core.Domain.Payments;
+using Vodovoz.Core.Domain.Payments.PaymentsByToken;
 using Vodovoz.Core.Domain.Repositories;
 using Vodovoz.Core.Domain.Results;
 using Vodovoz.Domain.Client;
 using Vodovoz.Domain.Goods;
+using Vodovoz.Domain.Logistic;
 using Vodovoz.Domain.Orders;
 using Vodovoz.EntityRepositories.Orders;
+using Vodovoz.Errors.Orders;
+using Vodovoz.Extensions;
+using Vodovoz.Services.Logistics;
 using Vodovoz.Settings.Orders;
+using VodovozBusiness.Domain.Orders;
 using VodovozBusiness.Domain.Sale.RequestsForCall;
+using VodovozBusiness.Factories;
 using VodovozBusiness.Services.Orders;
 using VodovozInfrastructure.Cryptography;
 
@@ -32,11 +44,17 @@ namespace CustomerOrdersApi.Library.V4.Services
 		private readonly ISignatureManager _signatureManager;
 		private readonly ICustomerOrderFactoryV4 _customerOrderFactory;
 		private readonly IOrderSettings _orderSettings;
+		private readonly IOrderService _orderService;
+		private readonly IRouteListService _routeListService;
 		private readonly IOrderRepository _orderRepository;
 		private readonly ICustomerOrderRepository _customerOrderRepository;
 		private readonly IOnlineOrderRepository _onlineOrderRepository;
 		private readonly IGenericRepository<OrderRating> _genericRatingRepository;
 		private readonly IUnPaidOnlineOrderHandler _unPaidOnlineOrderHandler;
+		private readonly IOrderOnlinePaymentAcceptanceHandler _onlinePaymentAcceptanceHandler;
+		private readonly ICustomerOrderTransferService _orderTransferLogicService;
+		private readonly IOnlineOrderValidatorCreator _onlineOrderValidatorCreator;
+		private readonly IOutboxNotificationPublisher<CustomerNotificationDomainEvent> _outboxNotificationPublisher;
 		private readonly IConfigurationSection _signaturesSection;
 
 		public CustomerOrdersServiceV4(
@@ -45,23 +63,36 @@ namespace CustomerOrdersApi.Library.V4.Services
 			ISignatureManager signatureManager,
 			ICustomerOrderFactoryV4 customerOrderFactory,
 			IOrderSettings orderSettings,
+			IOrderService orderService,
+			IRouteListService routeListService,
 			IOrderRepository orderRepository,
 			ICustomerOrderRepository customerOrderRepository,
 			IOnlineOrderRepository onlineOrderRepository,
 			IGenericRepository<OrderRating> genericRatingRepository,
 			IUnPaidOnlineOrderHandler unPaidOnlineOrderHandler,
-			IConfiguration configuration)
+			IConfiguration configuration,
+			IOrderOnlinePaymentAcceptanceHandler onlinePaymentAcceptanceHandler,
+			ICustomerOrderTransferService orderTransferLogicService,
+			IOnlineOrderValidatorCreator onlineOrderValidatorCreator,
+			IOutboxNotificationPublisher<CustomerNotificationDomainEvent> outboxNotificationPublisher)
 		{
 			_unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 			_signatureManager = signatureManager ?? throw new ArgumentNullException(nameof(signatureManager));
 			_customerOrderFactory = customerOrderFactory ?? throw new ArgumentNullException(nameof(customerOrderFactory));
 			_orderSettings = orderSettings ?? throw new ArgumentNullException(nameof(orderSettings));
+			_orderService = orderService ?? throw new ArgumentNullException(nameof(orderService));
+			_routeListService = routeListService ?? throw new ArgumentNullException(nameof(routeListService));
 			_orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
 			_customerOrderRepository = customerOrderRepository ?? throw new ArgumentNullException(nameof(customerOrderRepository));
 			_onlineOrderRepository = onlineOrderRepository ?? throw new ArgumentNullException(nameof(onlineOrderRepository));
 			_genericRatingRepository = genericRatingRepository ?? throw new ArgumentNullException(nameof(genericRatingRepository));
 			_unPaidOnlineOrderHandler = unPaidOnlineOrderHandler ?? throw new ArgumentNullException(nameof(unPaidOnlineOrderHandler));
+			_onlinePaymentAcceptanceHandler =
+				onlinePaymentAcceptanceHandler ?? throw new ArgumentNullException(nameof(onlinePaymentAcceptanceHandler));
+			_orderTransferLogicService = orderTransferLogicService ?? throw new ArgumentNullException(nameof(orderTransferLogicService));
+			_onlineOrderValidatorCreator = onlineOrderValidatorCreator ?? throw new ArgumentNullException(nameof(onlineOrderValidatorCreator));
+			_outboxNotificationPublisher = outboxNotificationPublisher ?? throw new ArgumentNullException(nameof(outboxNotificationPublisher));
 
 			_signaturesSection = configuration.GetSection("Signatures");
 		}
@@ -389,7 +420,7 @@ namespace CustomerOrdersApi.Library.V4.Services
 			var deliverySchedule = uow.GetAll<Vodovoz.Domain.Logistic.DeliverySchedule>()
 				.FirstOrDefault(x => x.Id == changingOrderDto.DeliveryScheduleId);
 
-			var result = await _unPaidOnlineOrderHandler.TryUpdateOrderAsync(
+			var result = await TryUpdateOrderAsync(
 				uow,
 				orders,
 				onlineOrder,
@@ -405,6 +436,327 @@ namespace CustomerOrdersApi.Library.V4.Services
 			var changedOrderDto = ChangedOrderDto.Create(changingOrderDto.OnlineOrderId);
 			
 			return Result.Success(changedOrderDto);
+		}
+		
+		private async Task<Result> TryUpdateOrderAsync(
+			IUnitOfWork uow,
+			IEnumerable<Order> orders,
+			OnlineOrder onlineOrder,
+			DeliverySchedule deliverySchedule,
+			UpdateOnlineOrderFromChangeRequest data,
+			CancellationToken cancellationToken)
+		{
+			if(onlineOrder is null)
+			{
+				return Result.Failure(OnlineOrderErrors.OnlineOrderNotFound());
+			}
+			
+			if(data.PaymentStatus is OnlineOrderPaymentStatus.Paid && !data.OnlinePayment.HasValue)
+			{
+				return Result.Failure(OnlineOrderErrors.OnlineOrderIsPaidButOnlinePaymentIsEmpty);
+			}
+			
+			if(data.DeliveryScheduleId.HasValue && deliverySchedule is null)
+			{
+				return Result.Failure(OnlineOrderErrors.IsUnknownDeliverySchedule);
+			}
+			
+			if(onlineOrder.OnlineOrderPaymentStatus is OnlineOrderPaymentStatus.Paid)
+			{
+				return await TryUpdatePaidOnlineOrder(uow, orders, onlineOrder, deliverySchedule, data, cancellationToken);
+			}
+			else
+			{
+				if(data.PaymentStatus is OnlineOrderPaymentStatus.Paid)
+				{
+					await TryNotifyCustomerAboutOrderPaidAsync(uow, data, cancellationToken);
+				}
+
+				if(orders.Any())
+				{
+					return await TryUpdateUnPaidOnlineOrderWithOrders(uow, orders, onlineOrder, data, deliverySchedule, cancellationToken);
+				}
+				
+				if(onlineOrder.OnlineOrderStatus is OnlineOrderStatus.Canceled
+					&& data.PaymentStatus is OnlineOrderPaymentStatus.Paid)
+				{
+					onlineOrder.UpdateOnlineOrderPaymentData(
+						uow,
+						data.OnlineOrderPaymentType,
+						data.OnlinePaymentSource,
+						data.PaymentStatus,
+						data.UnPaidReason,
+						data.OnlinePayment
+						);
+					
+					await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+					return Result.Success();
+				}
+				
+				if(onlineOrder.EmployeeWorkWith != null
+					&& onlineOrder.Template is null)
+				{
+					return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+				}
+			}
+			
+			_logger.LogInformation("Полностью обновляем онлайн заказ {OnlineOrderId}", onlineOrder.Id);
+			onlineOrder.UpdateOnlineOrder(uow, deliverySchedule, data);
+
+			if(onlineOrder.OnlineOrderStatus is OnlineOrderStatus.New
+				&& onlineOrder.EmployeeWorkWith is null
+				&& !orders.Any())
+			{
+				if(!string.IsNullOrEmpty(data.TransactionId))
+				{
+					var onlinePayment = new OnlinePayment
+					{
+						ExternalId = onlineOrder.OnlinePayment.Value,
+						TransactionId = data.TransactionId,
+						PaymentSource = onlineOrder.OnlinePaymentSource,
+						Date = DateTime.Now
+					};
+
+					await uow.SaveAsync(onlinePayment, cancellationToken: cancellationToken);
+				}
+
+				var validationResult = _onlineOrderValidatorCreator
+					.Create(onlineOrder)
+					.Validate(uow, true);
+
+				if(validationResult.IsFailure)
+				{
+					_logger.LogInformation(
+						"Не прошли валидацию онлайн заказа {OnlineOrderId} после его изменения перед оформлением заказа. На ручное...",
+						onlineOrder.Id);
+					
+					await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+					return Result.Success();
+				}
+				
+				_logger.LogInformation("Проводим заказ после изменения онлайн заказа {OnlineOrderId}", onlineOrder.Id);
+				await _orderService.TryCreateOrderFromOnlineOrderAndAcceptAsync(
+					uow,
+					onlineOrder,
+					_routeListService,
+					cancellationToken
+				);
+			}			
+
+			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+			return Result.Success();
+		}
+		
+		private async Task<Result> TryUpdatePaidOnlineOrder(
+			IUnitOfWork uow,
+			IEnumerable<Order> orders,
+			OnlineOrder onlineOrder,
+			DeliverySchedule deliverySchedule,
+			UpdateOnlineOrderFromChangeRequest data,
+			CancellationToken cancellationToken)
+		{
+			_logger.LogWarning("Пришел запрос на изменение оплаченного онлайна {OnlineOrderId}", onlineOrder.Id);
+
+			if(!orders.Any())
+			{
+				_logger.LogInformation("Оплаченный онлайн {OnlineOrderId} без выставленных заказов", onlineOrder.Id);
+
+				if(onlineOrder.EmployeeWorkWith != null)
+				{
+					return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+				}
+
+				onlineOrder.UpdateOnlineOrderDeliveryData(
+					deliverySchedule,
+					data.DeliveryScheduleId,
+					data.DeliveryDate,
+					data.IsFastDelivery);
+
+				await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+
+				return Result.Success();
+			}
+
+			var transferResult = await TryApplyDeliveryTransferAsync(uow, onlineOrder, deliverySchedule, data, cancellationToken);
+			if(transferResult.IsFailure || transferResult.Value)
+			{
+				return transferResult;
+			}
+			else
+			{
+				_logger.LogInformation(
+					"Параметры доставки не изменились для оплаченного онлайна {OnlineOrderId}, обновляем метаданные",
+					onlineOrder.Id);
+
+				onlineOrder.UpdateOnlineOrderDeliveryData(
+					deliverySchedule,
+					data.DeliveryScheduleId,
+					data.DeliveryDate,
+					data.IsFastDelivery);
+
+				await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+			}
+			await uow.CommitAsync(cancellationToken);
+			return Result.Success();
+		}
+		
+		private async Task<bool> TryNotifyCustomerAboutOrderPaidAsync(
+			IUnitOfWork uow,
+			UpdateOnlineOrderFromChangeRequest data,
+			CancellationToken cancellationToken
+		)
+		{
+			var needCustomerOrderPaidNotification =
+				data.PaymentStatus == OnlineOrderPaymentStatus.Paid
+				&& data.OnlinePayment != null
+				&& data.OnlineOrderPaymentType != null
+				&& data.OnlineOrderId != null;
+
+			if(needCustomerOrderPaidNotification)
+			{
+				var customerOrderPaidEvent = new CustomerNotificationDomainEvent(
+					CustomerNotificationEventType.OrderPaid,
+					data.Source,
+					data.OnlineOrderId.Value
+				);
+				
+				return await _outboxNotificationPublisher.TryPublishAsync(uow, customerOrderPaidEvent, cancellationToken);
+			}
+
+			return false;
+		}
+		
+		private async Task<Result> TryUpdateUnPaidOnlineOrderWithOrders(
+			IUnitOfWork uow,
+			IEnumerable<Order> orders,
+			OnlineOrder onlineOrder,
+			UpdateOnlineOrderFromChangeRequest data,
+			DeliverySchedule deliverySchedule,
+			CancellationToken cancellationToken)
+		{
+			var transferResult = await TryApplyDeliveryTransferAsync(uow, onlineOrder, deliverySchedule, data, cancellationToken);
+			if(transferResult.IsFailure || transferResult.Value)
+			{
+				return transferResult;
+			}
+
+			var needUpdate = true;
+
+			foreach(var order in orders)
+			{
+				if(OrderEntity.GetOnClosingOrderStatuses.Contains(order.OrderStatus)
+					&& (order.PaymentType is PaymentType.Cash
+						|| order.PaymentType is PaymentType.DriverApplicationQR
+						|| order.PaymentType is PaymentType.SmsQR
+						|| order.PaymentType is PaymentType.PaidOnline
+						|| order.PaymentType is PaymentType.Terminal)
+					&& !order.OnlinePaymentNumber.HasValue)
+				{
+					needUpdate &= true;
+				}
+				else
+				{
+					needUpdate = false;
+				}
+			}
+
+			if(!needUpdate)
+			{
+				_logger.LogWarning(
+					"Пришел запрос на изменение неоплаченного онлайна {OnlineOrderId} с уже выставленным заказом(ми), бракуем",
+					onlineOrder.Id);
+
+				return Result.Failure(OnlineOrderErrors.IsOrderAlreadyProcessingAndCannotChanged);
+			}
+
+			onlineOrder.UpdateOnlineOrderPaymentData(
+				uow,
+				data.OnlineOrderPaymentType,
+				data.OnlinePaymentSource,
+				data.PaymentStatus,
+				data.UnPaidReason,
+				data.OnlinePayment
+				);
+
+			if(data.OnlinePayment.HasValue
+				&& data.PaymentStatus is OnlineOrderPaymentStatus.Paid
+				&& data.OnlineOrderPaymentType.HasValue)
+			{
+				_onlinePaymentAcceptanceHandler.AcceptOnlinePayment(
+					uow,
+					orders,
+					data.OnlinePayment.Value,
+					data.OnlineOrderPaymentType.Value.ToOrderPaymentType(),
+					uow.GetById<PaymentFrom>(data.OnlinePaymentSource.ConvertToPaymentFromId(_orderSettings)));
+			}
+
+			await SaveOnlineOrder(uow, onlineOrder, cancellationToken);
+			return Result.Success();
+		}
+		
+		private async Task<Result<bool>> TryApplyDeliveryTransferAsync(
+			IUnitOfWork uow,
+			OnlineOrder onlineOrder,
+			DeliverySchedule deliverySchedule,
+			UpdateOnlineOrderFromChangeRequest data,
+			CancellationToken cancellationToken)
+		{
+			var activeOrder = GetActiveOrder(onlineOrder);
+			if(activeOrder is null)
+			{
+				return Result.Failure<bool>(OnlineOrderErrors.IsOnlineOrderDoesNotHaveALinkedOrder);
+			}
+
+			var deliveryParametersChanged = _orderTransferLogicService.IsDeliveryParametersChanged(
+				activeOrder,
+				data.DeliveryDate,
+				data.DeliveryScheduleId);
+
+			if(!deliveryParametersChanged)
+			{
+				return Result.Success(false);
+			}
+
+			_logger.LogInformation(
+				"Параметры доставки оплаченного онлайна {OnlineOrderId} изменились, применяем перенос",
+				onlineOrder.Id);
+
+			var transferResult = await _orderTransferLogicService.ApplyTransferAsync(
+				uow,
+				activeOrder,
+				onlineOrder,
+				data.DeliveryDate,
+				deliverySchedule,
+				data.Source,
+				cancellationToken);
+
+			await uow.CommitAsync(cancellationToken);
+
+			if(transferResult.IsFailure)
+			{
+				var errorMessage = transferResult.Errors.FirstOrDefault()?.Message ?? "Неизвестная ошибка";
+				_logger.LogError(
+					"Ошибка при переносе заказа {OrderId} оплаченного онлайна {OnlineOrderId}: {ErrorMessage}",
+					activeOrder.Id,
+					onlineOrder.Id,
+					errorMessage);
+
+				return Result.Failure<bool>(OnlineOrderErrors.CantUpdateOrder(errorMessage));
+			}
+
+			return Result.Success(true);
+		}
+		
+		private Order GetActiveOrder(OnlineOrder onlineOrder)
+		{
+			var undeliveryStatuses = _orderRepository.GetUndeliveryStatuses();
+			return onlineOrder.Orders.FirstOrDefault(x => !undeliveryStatuses.Contains(x.OrderStatus));
+		}
+		
+		private async Task SaveOnlineOrder(IUnitOfWork uow, OnlineOrder onlineOrder, CancellationToken cancellationToken)
+		{
+			await uow.SaveAsync(onlineOrder, cancellationToken: cancellationToken);
+			await uow.CommitAsync(cancellationToken);
 		}
 
 		private string GetSourceSign(Source source)
