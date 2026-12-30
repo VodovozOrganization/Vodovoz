@@ -1,4 +1,4 @@
-﻿using Vodovoz.Domain.Orders;
+using Vodovoz.Domain.Orders;
 
 namespace VodovozBusiness.Nodes
 {
@@ -61,6 +61,11 @@ namespace VodovozBusiness.Nodes
 		/// Сумма в ДВ
 		/// </summary>
 		decimal OurSum { get; }
+
+		/// <summary>
+		/// Списано бонусов Mindbox
+		/// </summary>
+		int BonusesWrittenOff { get; }
 
 		/// <summary>
 		/// Названия оснований скидок

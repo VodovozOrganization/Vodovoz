@@ -11921,7 +11921,7 @@
         select NUMBER_TO_STRING_DESCRIPTION(
             ifnull(
                 sum(
-                    Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2)
+                    GREATEST(0, Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(ifnull(oi.actual_count, oi.count)), 2))
                 ),
             0)
        )
@@ -12027,9 +12027,9 @@ GROUP BY orders.id
 	nomenclature.official_name,
 	order_items.count AS count,
 	#цена с учетом скидки
-	ROUND((order_items.price * IFNULL(actual_count, count) - order_items.discount_money) / IFNULL(actual_count, COUNT), 2)  AS item_price,
+	ROUND(GREATEST(0, order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count))) / IFNULL(actual_count, COUNT), 2)  AS item_price,
 	#стоимость с учетом скидки
-	order_items.price * IFNULL(actual_count, count) - order_items.discount_money AS item_sum
+	GREATEST(0, ROUND(order_items.price * IFNULL(actual_count, count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(actual_count, count)), 2)) AS item_sum
 FROM
 	orders
 	LEFT JOIN order_items ON order_items.order_id = orders.id

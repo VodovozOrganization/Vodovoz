@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Vodovoz.Core.Domain.Clients;
+using Vodovoz.Core.Domain.Clients.Mindbox;
 using QS.DomainModel.Entity;
 using QS.DomainModel.Entity.EntityPermissions;
 using QS.HistoryLog;
@@ -26,8 +27,17 @@ namespace Vodovoz.Domain.Orders
 	[EntityPermission]
 	public abstract class OnlineOrder : PropertyChangedBase, IDomainObject, IValidatableObject, IFreeDeliveryPrice
 	{
+		/// <summary>
+		/// Наименование сущности онлайн-заказа
+		/// </summary>
 		public const string OnlineOrderName = "Онлайн заказ";
+		/// <summary>
+		/// Имя колонки версии онлайн-заказа
+		/// </summary>
 		public const string OrderVersionColumn = "order_version";
+		/// <summary>
+		/// Максимальная длина комментария к онлайн-заказу
+		/// </summary>
 		public const int CommentMaxLength = 750;
 		
 		private DateTime _version;
@@ -70,9 +80,16 @@ namespace Vodovoz.Domain.Orders
 		private IList<OnlineOrderOperatorComments> _operatorComments = new List<OnlineOrderOperatorComments>();
 		private DateTime? _nextCallDateChanged;
 		private bool _hasService;
+		private OnlineOrderMindboxState _mindboxState;
 
+		/// <summary>
+		/// Идентификатор онлайн-заказа
+		/// </summary>
 		public virtual int Id { get; set; }
 		
+		/// <summary>
+		/// Версия онлайн-заказа
+		/// </summary>
 		[Display(Name = "Версия")]
 		public virtual DateTime Version
 		{
@@ -80,6 +97,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _version, value);
 		}
 		
+		/// <summary>
+		/// Дата создания онлайн-заказа
+		/// </summary>
 		[Display(Name = "Дата создания")]
 		public virtual DateTime Created
 		{
@@ -87,6 +107,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _created, value);
 		}
 
+		/// <summary>
+		/// Источник онлайн-заказа
+		/// </summary>
 		[Display(Name = "Источник онлайн заказа")]
 		public virtual Source Source
 		{
@@ -94,6 +117,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _source, value);
 		}
 
+		/// <summary>
+		/// Номер заказа из ИПЗ
+		/// </summary>
 		[Display(Name = "Номер заказа из ИПЗ")]
 		public virtual Guid ExternalOrderId
 		{
@@ -101,6 +127,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _externalOrderId, value);
 		}
 
+		/// <summary>
+		/// Идентификатор клиента, переданный из ИПЗ
+		/// </summary>
 		[Display(Name = "Переданный идентификатор клиента")]
 		public virtual int? CounterpartyId
 		{
@@ -108,6 +137,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _counterpartyId, value);
 		}
 		
+		/// <summary>
+		/// Клиент
+		/// </summary>
 		[Display(Name = "Клиент")]
 		public virtual Counterparty Counterparty
 		{
@@ -115,6 +147,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _counterparty, value);
 		}
 
+		/// <summary>
+		/// Внешний идентификатор пользователя
+		/// </summary>
 		[Display(Name = "Внешний Id пользователя")]
 		public virtual Guid? ExternalCounterpartyId
 		{
@@ -122,6 +157,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _externalCounterpartyId, value);
 		}
 		
+		/// <summary>
+		/// Идентификатор точки доставки, переданный из ИПЗ
+		/// </summary>
 		[Display(Name = "Переданный идентификатор ТД")]
 		public virtual int? DeliveryPointId
 		{
@@ -129,6 +167,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _deliveryPointId, value);
 		}
 		
+		/// <summary>
+		/// Точка доставки
+		/// </summary>
 		[Display(Name = "Точка доставки")]
 		public virtual DeliveryPoint DeliveryPoint
 		{
@@ -136,6 +177,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _deliveryPoint, value);
 		}
 
+		/// <summary>
+		/// Признак самовывоза
+		/// </summary>
 		[Display(Name = "Самовывоз")]
 		public virtual bool IsSelfDelivery
 		{
@@ -143,6 +187,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isSelfDelivery, value);
 		}
 
+		/// <summary>
+		/// Идентификатор гео-группы для самовывоза
+		/// </summary>
 		[Display(Name = "Id гео группы для самовывоза")]
 		public virtual int? SelfDeliveryGeoGroupId
 		{
@@ -150,6 +197,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _selfDeliveryGeoGroupId, value);
 		}
 		
+		/// <summary>
+		/// Гео-группа для самовывоза
+		/// </summary>
 		[Display(Name = "Гео группа для самовывоза")]
 		public virtual GeoGroup SelfDeliveryGeoGroup
 		{
@@ -157,6 +207,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _selfDeliveryGeoGroup, value);
 		}
 
+		/// <summary>
+		/// Форма оплаты онлайн-заказа
+		/// </summary>
 		[Display(Name = "Форма оплаты")]
 		public virtual OnlineOrderPaymentType OnlineOrderPaymentType
 		{
@@ -164,6 +217,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderPaymentType, value);
 		}
 		
+		/// <summary>
+		/// Статус оплаты онлайн-заказа
+		/// </summary>
 		[Display(Name = "Статус оплаты")]
 		public virtual OnlineOrderPaymentStatus OnlineOrderPaymentStatus
 		{
@@ -171,6 +227,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderPaymentStatus, value);
 		}
 		
+		/// <summary>
+		/// Статус онлайн-заказа
+		/// </summary>
 		[Display(Name = "Статус онлайн заказа")]
 		public virtual OnlineOrderStatus OnlineOrderStatus
 		{
@@ -178,6 +237,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderStatus, value);
 		}
 
+		/// <summary>
+		/// Номер оплаты
+		/// </summary>
 		[Display(Name = "Номер оплаты")]
 		public virtual int? OnlinePayment
 		{
@@ -185,6 +247,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlinePayment, value);
 		}
 		
+		/// <summary>
+		/// Источник оплаты
+		/// </summary>
 		[Display(Name = "Источник оплаты")]
 		public virtual OnlinePaymentSource? OnlinePaymentSource
 		{
@@ -192,6 +257,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlinePaymentSource, value);
 		}
 		
+		/// <summary>
+		/// Признак необходимости подтверждения заказа по телефону
+		/// </summary>
 		[Display(Name = "Нужно подтверждение по телефону?")]
 		public virtual bool IsNeedConfirmationByCall
 		{
@@ -199,6 +267,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isNeedConfirmationByCall, value);
 		}
 		
+		/// <summary>
+		/// Дата доставки
+		/// </summary>
 		[Display(Name = "Дата доставки")]
 		public virtual DateTime DeliveryDate
 		{
@@ -206,6 +277,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _deliveryDate, value);
 		}
 		
+		/// <summary>
+		/// Идентификатор времени доставки
+		/// </summary>
 		[Display(Name = "Id времени доставки")]
 		public virtual int? DeliveryScheduleId
 		{
@@ -213,6 +287,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _deliveryScheduleId, value);
 		}
 		
+		/// <summary>
+		/// За сколько минут позвонить клиенту перед приездом
+		/// </summary>
 		[Display(Name = "Отзвон за")]
 		public virtual int? CallBeforeArrivalMinutes
 		{
@@ -220,6 +297,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _callBeforeArrivalMinutes, value);
 		}
 		
+		/// <summary>
+		/// Время доставки
+		/// </summary>
 		[Display(Name = "Время доставки")]
 		public virtual DeliverySchedule DeliverySchedule
 		{
@@ -227,6 +307,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _deliverySchedule, value);
 		}
 		
+		/// <summary>
+		/// Признак доставки за час
+		/// </summary>
 		[Display(Name = "Доставка за час")]
 		public virtual bool IsFastDelivery
 		{
@@ -234,6 +317,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _isFastDelivery, value);
 		}
 		
+		/// <summary>
+		/// Номер телефона для связи
+		/// </summary>
 		[Display(Name = "Номер для связи")]
 		public virtual string ContactPhone
 		{
@@ -241,6 +327,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _contactPhone, value);
 		}
 		
+		/// <summary>
+		/// Причина неоплаты онлайн-заказа
+		/// </summary>
 		[Display(Name = "Причина неоплаты(если заказ не был оплачен онлайн)")]
 		public virtual string UnPaidReason
 		{
@@ -248,6 +337,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _unPaidReason, value);
 		}
 		
+		/// <summary>
+		/// Комментарий к онлайн-заказу
+		/// </summary>
 		[Display(Name = "Комментарий к заказу")]
 		public virtual string OnlineOrderComment
 		{
@@ -255,6 +347,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderComment, value);
 		}
 		
+		/// <summary>
+		/// Сдача с
+		/// </summary>
 		[Display(Name = "Сдача с")]
 		public virtual int? Trifle
 		{
@@ -262,6 +357,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _trifle, value);
 		}
 		
+		/// <summary>
+		/// Количество бутылей на возврат
+		/// </summary>
 		[Display(Name = "Бутылей на возврат")]
 		public virtual int? BottlesReturn
 		{
@@ -269,6 +367,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _bottlesReturn, value);
 		}
 		
+		/// <summary>
+		/// Сумма онлайн-заказа
+		/// </summary>
 		[Display(Name = "Сумма онлайн заказа")]
 		public virtual decimal OnlineOrderSum
 		{
@@ -276,6 +377,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderSum, value);
 		}
 		
+		/// <summary>
+		/// Признак запрета приезжать раньше интервала
+		/// </summary>
 		[Display(Name = "Не приезжать раньше интервала")]
 		public virtual bool DontArriveBeforeInterval
 		{
@@ -283,6 +387,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _dontArriveBeforeInterval, value);
 		}
 		
+		/// <summary>
+		/// Выставленные ERP-заказы
+		/// </summary>
 		[Display(Name = "Выставленные заказы")]
 		public virtual IList<Order> Orders
 		{
@@ -290,6 +397,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _orders, value);
 		}
 		
+		/// <summary>
+		/// Сотрудник, у которого в работе заявка
+		/// </summary>
 		[Display(Name = "У кого в работе заявка")]
 		public virtual Employee EmployeeWorkWith
 		{
@@ -297,6 +407,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _employeeWorkWith, value);
 		}
 		
+		/// <summary>
+		/// Причина отмены онлайн-заказа
+		/// </summary>
 		[Display(Name = "Причина отмены онлайн заказа")]
 		public virtual OnlineOrderCancellationReason OnlineOrderCancellationReason
 		{
@@ -304,6 +417,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderCancellationReason, value);
 		}
 		
+		/// <summary>
+		/// Строки онлайн-заказа
+		/// </summary>
 		[Display(Name = "Строки онлайн заказа")]
 		public virtual IList<OnlineOrderItem> OnlineOrderItems
 		{
@@ -311,6 +427,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineOrderItems, value);
 		}
 		
+		/// <summary>
+		/// Пакеты аренды
+		/// </summary>
 		[Display(Name = "Пакеты аренды")]
 		public virtual IList<OnlineFreeRentPackage> OnlineRentPackages
 		{
@@ -318,12 +437,18 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _onlineRentPackages, value);
 		}
 
+		/// <summary>
+		/// Признак того, что точка доставки не принадлежит контрагенту
+		/// </summary>
 		public virtual bool? IsDeliveryPointNotBelongCounterparty
 		{
 			get => _isDeliveryPointNotBelongCounterparty;
 			protected set => SetField(ref _isDeliveryPointNotBelongCounterparty, value);
 		}
 
+		/// <summary>
+		/// Дата следующего звонка
+		/// </summary>
 		[Display(Name = "Дата следующего звонка")]
 		public virtual DateTime? NextCallDate
 		{
@@ -339,6 +464,9 @@ namespace Vodovoz.Domain.Orders
 			}
 		}
 
+		/// <summary>
+		/// Дата изменения следующего звонка
+		/// </summary>
 		[Display(Name = "Дата изменения следующего звонка")]
 		public virtual DateTime? NextCallDateChanged
 		{
@@ -346,6 +474,9 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _nextCallDateChanged, value);
 		}
 
+		/// <summary>
+		/// Комментарии оператора
+		/// </summary>
 		[Display(Name = "Комментарии оператора")]
 		public virtual IList<OnlineOrderOperatorComments> OperatorComments
 		{
@@ -363,11 +494,231 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _hasService, value);
 		}
 
+				/// <summary>
+		/// Состояние интеграции онлайн-заказа с Mindbox
+		/// </summary>
+		public virtual OnlineOrderMindboxState MindboxState
+		{
+			get => _mindboxState;
+			set
+			{
+				if(_mindboxState == value)
+				{
+					return;
+				}
+
+				_mindboxState = value;
+
+				if(_mindboxState != null)
+				{
+					_mindboxState.OnlineOrder = this;
+				}
+
+				OnPropertyChanged(nameof(MindboxState));
+			}
+		}
+
+		private OnlineOrderMindboxState GetOrCreateMindboxState()
+		{
+			if(_mindboxState is null)
+			{
+				MindboxState = new OnlineOrderMindboxState();
+			}
+
+			return _mindboxState;
+		}
+
 		/// <summary>
+		/// Идентификатор заказа в Mindbox
+		/// </summary>
+		[Display(Name = "ID заказа в Mindbox")]
+		public virtual long? MindboxOrderId
+		{
+			get => _mindboxState?.MindboxOrderId;
+			set => GetOrCreateMindboxState().MindboxOrderId = value;
+		}
+
+		/// <summary>
+		/// Ключ идемпотентности операции Mindbox
+		/// </summary>
+		[Display(Name = "Ключ идемпотентности Mindbox")]
+		public virtual Guid? MindboxTransactionId
+		{
+			get => _mindboxState?.MindboxTransactionId;
+			set => GetOrCreateMindboxState().MindboxTransactionId = value;
+		}
+
+		/// <summary>
+		/// Количество списанных бонусов
+		/// </summary>
+		[Display(Name = "Списано бонусов")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _mindboxState?.BonusesWrittenOff ?? 0;
+			set => GetOrCreateMindboxState().BonusesWrittenOff = value;
+		}
+
+		/// <summary>
+		/// Количество бонусов к начислению
+		/// </summary>
+		[Display(Name = "Бонусов к начислению")]
+		public virtual int? BonusesToEarn
+		{
+			get => _mindboxState?.BonusesToEarn;
+			set => GetOrCreateMindboxState().BonusesToEarn = value;
+		}
+
+		/// <summary>
+		/// Списание бонусов подтверждено Mindbox либо не зависит от Mindbox
+		/// </summary>
+		public virtual bool AreBonusesWrittenOffConfirmed =>
+			BonusesWrittenOff <= 0
+			|| !MindboxTransactionId.HasValue
+			|| MindboxStatus == MindboxCounterpartyOutboxStatus.Sent;
+
+		/// <summary>
+		/// Заказ ожидает повторного обращения клиента после ошибки списания бонусов
+		/// </summary>
+		public virtual bool IsAwaitingClient =>
+			MindboxState?.AwaitingClientSince != null;
+
+		/// <summary>
+		/// Дата, с которой заказ ожидает повторного обращения клиента
+		/// </summary>
+		[Display(Name = "Ожидает клиента с")]
+		public virtual DateTime? AwaitingClientSince
+		{
+			get => _mindboxState?.AwaitingClientSince;
+			set => GetOrCreateMindboxState().AwaitingClientSince = value;
+		}
+
+		/// <summary>
+		/// Статус отправки онлайн-заказа в Mindbox
+		/// </summary>
+		[Display(Name = "Статус отправки в Mindbox")]
+		public virtual MindboxCounterpartyOutboxStatus MindboxStatus
+		{
+			get => _mindboxState?.MindboxStatus ?? MindboxCounterpartyOutboxStatus.Unknown;
+			set => GetOrCreateMindboxState().MindboxStatus = value;
+		}
+
+		/// <summary>
+		/// Текст последней ошибки Mindbox
+		/// </summary>
+		[Display(Name = "Последняя ошибка Mindbox")]
+		public virtual string MindboxLastError
+		{
+			get => _mindboxState?.MindboxLastError;
+			set => GetOrCreateMindboxState().MindboxLastError = value;
+		}
+
+		/// <summary>
+		/// Дата последней попытки отправки в Mindbox
+		/// </summary>
+		[Display(Name = "Дата последней попытки Mindbox")]
+		public virtual DateTime? MindboxLastAttemptAt
+		{
+			get => _mindboxState?.MindboxLastAttemptAt;
+			set => GetOrCreateMindboxState().MindboxLastAttemptAt = value;
+		}
+
+		/// <summary>
+		/// Количество попыток отправки в Mindbox
+		/// </summary>
+		[Display(Name = "Количество попыток Mindbox")]
+		public virtual int MindboxAttempts
+		{
+			get => _mindboxState?.MindboxAttempts ?? 0;
+			set => GetOrCreateMindboxState().MindboxAttempts = value;
+		}
+
+		/// <summary>
+		/// HTTP-код последнего ответа Mindbox
+		/// </summary>
+		[Display(Name = "HTTP-код последнего ответа Mindbox")]
+		public virtual int? MindboxLastHttpStatusCode
+		{
+			get => _mindboxState?.MindboxLastHttpStatusCode;
+			set => GetOrCreateMindboxState().MindboxLastHttpStatusCode = value;
+		}
+
+		/// <summary>
+		/// Статус последнего ответа Mindbox
+		/// </summary>
+		[Display(Name = "Статус последнего ответа Mindbox")]
+		public virtual string MindboxLastStatus
+		{
+			get => _mindboxState?.MindboxLastStatus;
+			set => GetOrCreateMindboxState().MindboxLastStatus = value;
+		}
+
+		/// <summary>
+		/// Идентификатор последней ошибки Mindbox
+		/// </summary>
+		[Display(Name = "ID последней ошибки Mindbox")]
+		public virtual string MindboxLastErrorId
+		{
+			get => _mindboxState?.MindboxLastErrorId;
+			set => GetOrCreateMindboxState().MindboxLastErrorId = value;
+		}
+
+		/// <summary>
+		/// Снимок состава и статусов онлайн-заказа в Mindbox
+		/// </summary>
+		[Display(Name = "Снимок состава и статусов Mindbox")]
+		public virtual string MindboxSnapshot
+		{
+			get => _mindboxState?.MindboxSnapshot;
+			set => GetOrCreateMindboxState().MindboxSnapshot = value;
+		}
+
+		/// <summary>
+		/// Дата обновления снимка Mindbox
+		/// </summary>
+		[Display(Name = "Дата обновления снимка Mindbox")]
+		public virtual DateTime? MindboxSnapshotUpdatedAt
+		{
+			get => _mindboxState?.MindboxSnapshotUpdatedAt;
+			set => GetOrCreateMindboxState().MindboxSnapshotUpdatedAt = value;
+		}
+
+		/// <summary>
+		/// Дата последнего изменения для Mindbox
+		/// </summary>
+		[Display(Name = "Дата последнего изменения для Mindbox")]
+		public virtual DateTime? MindboxLastChangeAt
+		{
+			get => _mindboxState?.MindboxLastChangeAt;
+			set => GetOrCreateMindboxState().MindboxLastChangeAt = value;
+		}
+
+		/// <summary>
+		/// Дата постановки онлайн-заказа в очередь Mindbox
+		/// </summary>
+		[Display(Name = "Дата постановки в очередь Mindbox")]
+		public virtual DateTime? MindboxSyncRequestedAt
+		{
+			get => _mindboxState?.MindboxSyncRequestedAt;
+			set => GetOrCreateMindboxState().MindboxSyncRequestedAt = value;
+		}
+
+		/// <summary>
+		/// Признак доступности бонусов клиенту
+		/// </summary>
+		[Display(Name = "Бонусы доступны клиенту")]
+		public virtual bool BonusesAvailable
+		{
+			get => _mindboxState?.BonusesAvailable ?? false;
+			set => GetOrCreateMindboxState().BonusesAvailable = value;
+		}
+/// <summary>
 		/// Версия онлайн заказа
 		/// </summary>
 		public abstract OnlineOrderVersion OrderVersion { get; }
 		
+		/// <summary>
+		/// Позиции онлайн-заказа как элементы продажи
+		/// </summary>
 		public virtual IEnumerable<ISaleItem> SaleItems => OnlineOrderItems;
 
 		/// <summary>
@@ -411,6 +762,11 @@ namespace Vodovoz.Domain.Orders
 				&& secondsFromCreated < timeToTransferToManualProcessing;
 		}
 
+		/// <summary>
+		/// Переводит онлайн-заказ в статус «Заказ оформлен» и связывает его с выставленными ERP-заказами
+		/// </summary>
+		/// <param name="orders">Выставленные ERP-заказы</param>
+		/// <param name="employee">Сотрудник, у которого в работе заявка</param>
 		public virtual void SetOrderPerformed(IEnumerable<Order> orders, Employee employee = null)
 		{
 			if(employee != null)
@@ -426,6 +782,11 @@ namespace Vodovoz.Domain.Orders
 			OnlineOrderStatus = OnlineOrderStatus.OrderPerformed;
 		}
 
+		/// <summary>
+		/// Обновляет платёжные и доставочные данные онлайн-заказа по запросу на изменение
+		/// </summary>
+		/// <param name="deliverySchedule">Новое время доставки</param>
+		/// <param name="data">Данные запроса на изменение онлайн-заказа</param>
 		public virtual void UpdateOnlineOrder(DeliverySchedule deliverySchedule, UpdateOnlineOrderFromChangeRequest data)
 		{
 			UpdateOnlineOrderPaymentData(
@@ -433,6 +794,14 @@ namespace Vodovoz.Domain.Orders
 			UpdateOnlineOrderDeliveryData(deliverySchedule, data.DeliveryScheduleId, data.DeliveryDate, data.IsFastDelivery);
 		}
 		
+		/// <summary>
+		/// Обновляет данные об оплате онлайн-заказа
+		/// </summary>
+		/// <param name="paymentType">Форма оплаты</param>
+		/// <param name="paymentSource">Источник оплаты</param>
+		/// <param name="paymentStatus">Статус оплаты</param>
+		/// <param name="unPaidReason">Причина неоплаты</param>
+		/// <param name="onlinePayment">Номер оплаты</param>
 		public virtual void UpdateOnlineOrderPaymentData(
 			OnlineOrderPaymentType? paymentType,
 			OnlinePaymentSource? paymentSource,
@@ -472,6 +841,13 @@ namespace Vodovoz.Domain.Orders
 			}
 		}
 		
+		/// <summary>
+		/// Обновляет данные о доставке онлайн-заказа
+		/// </summary>
+		/// <param name="deliverySchedule">Новое время доставки</param>
+		/// <param name="deliveryScheduleId">Идентификатор времени доставки</param>
+		/// <param name="deliveryDate">Новая дата доставки</param>
+		/// <param name="isFastDelivery">Признак доставки за час</param>
 		public virtual void UpdateOnlineOrderDeliveryData(
 			DeliverySchedule deliverySchedule,
 			int? deliveryScheduleId,
@@ -489,6 +865,12 @@ namespace Vodovoz.Domain.Orders
 			IsFastDelivery = isFastDelivery;
 		}
 
+		/// <summary>
+		/// Пытается перевести неоплаченный онлайн-заказ на ручную обработку по истечении времени ожидания
+		/// </summary>
+		/// <param name="timeToTransferInSeconds">Время ожидания до перевода на ручную обработку в секундах</param>
+		/// <param name="message">Сообщение о причине перевода</param>
+		/// <returns>true, если заказ переведён на ручную обработку; иначе false</returns>
 		public virtual bool TryMoveToManualProcessingWithoutPaymentByUnPaidReason(
 			double timeToTransferInSeconds,
 			string message)
@@ -508,13 +890,26 @@ namespace Vodovoz.Domain.Orders
 			return false;
 		}
 
+		/// <summary>
+		/// Устанавливает признак того, что точка доставки не принадлежит контрагенту
+		/// </summary>
+		/// <param name="value">Признак несоответствия точки доставки контрагенту</param>
 		public virtual void SetDeliveryPointNotBelongCounterparty(bool value) => IsDeliveryPointNotBelongCounterparty = value;
 
+		/// <summary>
+		/// Возвращает строковое представление онлайн-заказа
+		/// </summary>
+		/// <returns>Строковое представление онлайн-заказа</returns>
 		public override string ToString()
 		{
 			return Id > 0 ? $"{OnlineOrderName} №{Id} от {_deliveryDate:d}" : $"Новый {OnlineOrderName.ToLower()}";
 		}
 
+		/// <summary>
+		/// Проверяет корректность данных онлайн-заказа
+		/// </summary>
+		/// <param name="validationContext">Контекст валидации</param>
+		/// <returns>Результаты валидации</returns>
 		public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
 		{
 			if(NextCallDateChanged != null && NextCallDate < NextCallDateChanged.Value.Date)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Vodovoz.Domain.Orders;
 
@@ -17,10 +17,11 @@ namespace VodovozBusiness.Nodes
 		public decimal RoundedOurPrice => Math.Round(OurPrice, 2);
 		public decimal? OurDiscountMoneyFromPromoSet { get; set; }
 		public decimal OurAdditionalDiscountMoney { get; set; }
+		public int BonusesWrittenOff { get; set; }
 		public decimal? NomenclaturePrice { get; set; }
 		public int NomenclatureUnit { get; set; }
 		public bool IsDiscountInMoney { get; set; }
-		public decimal OurSum => Math.Round(PromoSetsCount * OurPrice - OurAdditionalDiscountMoney, 2);
+		public decimal OurSum => Math.Round(PromoSetsCount * OurPrice - OurAdditionalDiscountMoney - BonusesWrittenOff, 2);
 		public string DiscountReasonNames { get; set; }
 		public OnlineOrderPromoSetNode PromoSet { get; set; }
 		public OnlineOrderErrorState? OnlineOrderErrorState { get; set; }

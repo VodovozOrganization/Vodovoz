@@ -918,7 +918,7 @@
     counterparty.name,
     ROUND(SUM(order_items.price * IFNULL(order_items.actual_count, order_items.count)), 2) AS SumWithoutDiscount,
     order_items.discount,
-    order_items.discount_money,
+    order_items.discount_money + IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)) AS discount_money,
     IFNULL(
           (SELECT GROUP_CONCAT(dr.name ORDER BY dr.name SEPARATOR ', ')
            FROM discount_reasons_order_items dri

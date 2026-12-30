@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Autofac;
 using Gamma.GtkWidgets;
@@ -78,19 +78,41 @@ namespace Vodovoz.SidePanel.InfoViews
 			ytreeLastOrders.RowActivated += OnOrdersRowActivated;
 			ytreeLastOrders.Selection.Changed += OnOrdersSelectionChanged;
 
+			ytreeLastOrders.HeadersVisible = true;
 			ytreeLastOrders.ColumnsConfig = ColumnsConfigFactory.Create<Order>()
 				.AddColumn("Дата")
 				.AddTextRenderer(node => node.DeliveryDate.HasValue ? node.DeliveryDate.Value.ToString("dd.MM.yy") : String.Empty)
-				.AddColumn("Тип оплаты")
+				.AddColumn("Оплата")
 				.AddTextRenderer(node => GetDisplayShortName(node.PaymentType))
-				.AddColumn("Бутылей")
+				.AddColumn("Бут.")
 				.AddNumericRenderer(node => node.Total19LBottlesToDeliver).Editing(false)
+				.AddColumn("Бонусы")
+				.AddTextRenderer(node => GetOrderBonusesInfo(node))
 				.Finish();
 
 			textviewComment.Buffer.Changed += OnTextviewCommentBufferChanged;
 			textviewComment.FocusOutEvent += OnTextviewCommentFocusOut;
 
 			logisticsRequirementsView.ViewModel = new LogisticsRequirementsViewModel(GetLogisticsRequirements(), _commonServices);
+		}
+
+		private static string GetOrderBonusesInfo(Order order)
+		{
+			var writtenOff = order.OrderItems?.Sum(item => item.BonusesWrittenOff) ?? 0;
+			var earned = order.OnlineOrder?.BonusesToEarn;
+
+			var parts = new System.Collections.Generic.List<string>();
+			if(writtenOff > 0)
+			{
+				parts.Add($"Списано: {writtenOff}");
+			}
+
+			if(earned.HasValue && earned.Value > 0)
+			{
+				parts.Add($"Начислено: {earned.Value}");
+			}
+
+			return parts.Count > 0 ? string.Join("; ", parts) : "—";
 		}
 
 		private void Refresh(object changedObj)

@@ -30,7 +30,7 @@ namespace TrueMarkWorker.Factories
 					ProductCost =
 						string.IsNullOrWhiteSpace(_order.Client.INN)
 						? null
-						: ((oi.Price * (oi.ActualCount ?? oi.Count) - oi.DiscountMoney) * 100).ToString("F2")
+						: (oi.ActualSum * 100).ToString("F2")
 				})
 				.ToList();
 

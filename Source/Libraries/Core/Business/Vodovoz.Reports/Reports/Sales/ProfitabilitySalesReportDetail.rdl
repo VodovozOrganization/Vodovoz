@@ -3014,7 +3014,7 @@ SELECT
     n.official_name AS nomenclature_name,
     n.weight AS weight,
     IFNULL(oi.actual_count, oi.count) AS items_count,
-    (SELECT ((items_count * oi.price) - oi.discount_money)) AS total_price,
+    (SELECT GREATEST(0, (items_count * oi.price) - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(items_count))) AS total_price,
     (SELECT (if(items_count = 0, 0, total_price / items_count))) AS order_item_price,
     #Пр-во/закупка - если групповая себестоимость то себестоимость, иначе цена закупки
     (

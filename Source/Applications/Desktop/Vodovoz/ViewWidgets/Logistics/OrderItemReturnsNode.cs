@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using QS.Extensions.Observable.Collections.List;
 using System.Linq;
 using Vodovoz.Domain.Goods;
@@ -193,7 +193,22 @@ namespace Vodovoz
 			}
 		}
 
-		public decimal Sum => Price * ActualCount - DiscountMoney;
+		public int BonusesWrittenOff => IsEquipment
+			? OrderEquipment.OrderItem?.BonusesWrittenOff ?? 0
+			: _orderItem.BonusesWrittenOff;
+
+		public decimal Sum
+		{
+			get
+			{
+				var sum = Math.Round(Price * ActualCount - DiscountMoney, 2);
+				var bonusesWrittenOff = ActualCount > 0
+					? (IsEquipment ? OrderEquipment.OrderItem?.BonusesWrittenOff ?? 0 : _orderItem.BonusesWrittenOff)
+					: 0;
+
+				return Math.Max(0, Math.Round(sum - bonusesWrittenOff, 2));
+			}
+		}
 		public string PromoSetName { get; }
 	}
 }

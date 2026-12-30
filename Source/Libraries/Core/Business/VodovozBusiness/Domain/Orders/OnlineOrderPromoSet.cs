@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using QS.DomainModel.Entity;
@@ -19,6 +19,7 @@ namespace VodovozBusiness.Domain.Orders
 		private int _receivedPromoSetId;
 		private decimal _count = -1;
 		private decimal _price;
+		private int _bonusesWrittenOff;
 		private OnlineOrder _onlineOrder;
 		private PromotionalSet _promoSet;
 		private IList<DiscountReasonBase> _discountReasons = new List<DiscountReasonBase>();
@@ -45,6 +46,16 @@ namespace VodovozBusiness.Domain.Orders
 		{
 			get => _count;
 			protected set => SetField(ref _count, value);
+		}
+
+		/// <summary>
+		/// Списано бонусов Mindbox
+		/// </summary>
+		[Display(Name = "Списано бонусов")]
+		public virtual int BonusesWrittenOff
+		{
+			get => _bonusesWrittenOff;
+			set => SetField(ref _bonusesWrittenOff, value);
 		}
 
 		/// <summary>

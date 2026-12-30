@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Vodovoz.Core.Domain.Goods;
 
 namespace Vodovoz.Core.Data.Sale
@@ -29,7 +29,11 @@ namespace Vodovoz.Core.Data.Sale
 		/// </summary>
 		public decimal? PriceWithoutDiscount { get; set; }
 		/// <summary>
-		/// Сумма со скидкой
+		/// Цена с учетом всех скидок ERP, но без списания бонусов
+		/// </summary>
+		public decimal? PriceWithoutBonuses { get; set; }
+		/// <summary>
+		/// Сумма позиции с учётом скидок и списанных бонусов
 		/// </summary>
 		public decimal CurrentSum { get; set; }
 		/// <summary>

@@ -27,6 +27,7 @@ namespace Vodovoz.EntityRepositories.Orders
 					&& onlineOrder.DeliveryDate == currentOnlineOrder.DeliveryDate
 					&& onlineOrder.DeliveryScheduleId == currentOnlineOrder.DeliveryScheduleId
 					&& onlineOrder.OnlineOrderSum == currentOnlineOrder.OnlineOrderSum
+					&& (onlineOrder.MindboxState == null || onlineOrder.MindboxState.AwaitingClientSince == null)
 				select onlineOrder;
 
 			return createdAt.HasValue
@@ -47,6 +48,7 @@ namespace Vodovoz.EntityRepositories.Orders
 		{
 			var onlineOrders = from onlineOrder in uow.Session.Query<OnlineOrder>()
 				where onlineOrder.OnlineOrderStatus == OnlineOrderStatus.WaitingForPayment
+					&& (onlineOrder.MindboxState == null || onlineOrder.MindboxState.AwaitingClientSince == null)
 				select onlineOrder;
 
 			return onlineOrders.ToList();

@@ -358,7 +358,8 @@ namespace Vodovoz.ViewModels.Edo
 					e.UndeliveredOrder.OldOrder.OnlineOrder?.Id,
 					e.UndeliveredOrder.OldOrder.Id,
 					e.UndeliveredOrder.NewOrder.Id,
-					e.UndeliveredOrder.UndeliveryDetalization?.Name
+					e.UndeliveredOrder.UndeliveryDetalization?.Name,
+					rescheduledOrderDeliveryDate: e.UndeliveredOrder.NewOrder.DeliveryDate
 				);
 				_notificationPublisher.TryPublish(_cancelOrderUow, customerOrderRescheduledEvent);
 			}

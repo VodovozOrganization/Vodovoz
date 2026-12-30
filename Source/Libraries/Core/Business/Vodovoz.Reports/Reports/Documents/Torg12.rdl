@@ -25,7 +25,7 @@
 	order_items.price AS item_price,
 	IFNULL(order_items.include_nds, 0) as include_nds,
 	order_items.discount AS item_discount,
-	order_items.discount_money AS item_discount_money,
+	order_items.discount_money + IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)) AS item_discount_money,
     CASE
         WHEN organizations.is_usn_mode = 1 THEN
             COALESCE(vr_organization.vat_rate_value, 0)
@@ -176,7 +176,7 @@ WHERE
         select NUMBER_TO_STRING_DESCRIPTION(
                        ifnull(
                                sum(
-                                       Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money, 2)
+                                       GREATEST(0, Round(ifnull(oi.actual_count, oi.count) * oi.price - oi.discount_money - IFNULL(oi.bonuses_written_off, 0) * SIGN(ifnull(oi.actual_count, oi.count)), 2))
                                ),
                                0)
                )

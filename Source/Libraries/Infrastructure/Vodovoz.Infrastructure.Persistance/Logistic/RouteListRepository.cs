@@ -1494,7 +1494,7 @@ SELECT
 FROM
 	(SELECT
 		IFNULL(oi.actual_count, oi.count) AS items_count,
-		(SELECT ((items_count * oi.price) - oi.discount_money)) AS total_price, 
+		(SELECT GREATEST(0, ROUND(items_count * oi.price - oi.discount_money - oi.bonuses_written_off * SIGN(items_count), 2))) AS total_price,
 		#Пр-во/закупка - если групповая себестоимость то себестоимость, иначе цена закупки
 		(
 			IF(n.using_in_group_price_set,

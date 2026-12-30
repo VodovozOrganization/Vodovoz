@@ -27,6 +27,11 @@ namespace CustomerNotifications.Contracts
 		public int? RescheduledNewOrderId { get; }
 
 		/// <summary>
+		/// Дата доставки нового перенесенного заказа
+		/// </summary>
+		public DateTime? RescheduledOrderDeliveryDate { get; }
+
+		/// <summary>
 		/// Сообщение клиенту недовезённого заказа
 		/// </summary>
 		public string UndeliveryCustomerMessage { get; }
@@ -47,7 +52,8 @@ namespace CustomerNotifications.Contracts
 			int? onlineOrderId = null,
 			int? orderId = null,
 			int? rescheduledOrderId = null,
-			string undeliveryCustomerMessage = null)
+			string undeliveryCustomerMessage = null,
+			DateTime? rescheduledOrderDeliveryDate = null)
 		{
 			if(onlineOrderId == null && orderId == null)
 			{
@@ -57,6 +63,7 @@ namespace CustomerNotifications.Contracts
 			OnlineOrderId = onlineOrderId;
 			OrderId = orderId;
 			RescheduledNewOrderId = rescheduledOrderId;
+			RescheduledOrderDeliveryDate = rescheduledOrderDeliveryDate;
 			UndeliveryCustomerMessage = undeliveryCustomerMessage;
 			CustomerNotificationEventType = customerNotificationEventType;
 			EventSource = source ?? Source.MobileApp;

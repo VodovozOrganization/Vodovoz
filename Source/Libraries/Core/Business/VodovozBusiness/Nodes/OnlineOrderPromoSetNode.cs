@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Vodovoz.Domain.Orders;
 
@@ -29,10 +29,11 @@ namespace VodovozBusiness.Nodes
 		}
 
 		public decimal? ReceivedSum => ReceivedPrice.HasValue
-			? Math.Round(Count * ReceivedPrice.Value - (ReceivedDiscountMoney ?? 0), 2)
+			? Math.Round(Count * ReceivedPrice.Value - (ReceivedDiscountMoney ?? 0) - BonusesWrittenOff, 2)
 			: (decimal?)null;
 
 		public decimal RoundedOurPrice { get; set; }
+		public int BonusesWrittenOff { get; set; }
 		public decimal? NomenclaturePrice => null;
 		public decimal? OurDiscountMoneyFromPromoSet => null;
 		public decimal OurAdditionalDiscountMoney { get; set; }

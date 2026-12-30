@@ -1,4 +1,4 @@
-using Autofac;
+﻿using Autofac;
 using NHibernate;
 using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
@@ -45,8 +45,10 @@ namespace Vodovoz.Domain.Orders
 		private Nomenclature _nomenclature;
 		private PromotionalSet _promoSet;
 		private PersonalDiscount _personalDiscount;
+		private string _mindboxLineId;
 		private IObservableList<DiscountReasonBase> _discountReasons = new ObservableList<DiscountReasonBase>();
 		private IObservableList<DiscountReasonBase> _originalDiscountReasons = new ObservableList<DiscountReasonBase>();
+		private IList<OnlineOrderItemOrderItem> _mindboxAllocations = new List<OnlineOrderItemOrderItem>();
 		private INomenclatureSettings _nomenclatureSettings => ScopeProvider.Scope.Resolve<INomenclatureSettings>();
 
 		protected OrderItem()
@@ -124,6 +126,26 @@ namespace Vodovoz.Domain.Orders
 			set => SetField(ref _personalDiscount, value);
 		}
 
+		/// <summary>
+		/// Идентификатор строки заказа в Mindbox
+		/// </summary>
+		[Display(Name = "ID строки в Mindbox")]
+		public virtual string MindboxLineId
+		{
+			get => _mindboxLineId;
+			set => SetField(ref _mindboxLineId, value);
+		}
+
+		/// <summary>
+		/// Распределения строки по строкам online-заказа
+		/// </summary>
+		[Display(Name = "Распределение по online-заказу")]
+		public virtual IList<OnlineOrderItemOrderItem> MindboxAllocations
+		{
+			get => _mindboxAllocations;
+			set => SetField(ref _mindboxAllocations, value);
+		}
+
 		[Display(Name = "Основания скидки на товар")]
 		public virtual IObservableList<DiscountReasonBase> DiscountReasons
 		{
@@ -162,6 +184,7 @@ namespace Vodovoz.Domain.Orders
 			&& Nomenclature.GetCategoriesForShipment().Contains(Nomenclature.Category);
 
 		public virtual decimal GetDiscount => IsDiscountInMoney ? DiscountMoney : Discount;
+
 		public virtual decimal CurrentRawPrice => Price * CurrentCount;
 
 		public virtual void SetNomenclature(Nomenclature nomenclature)
@@ -322,20 +345,19 @@ namespace Vodovoz.Domain.Orders
 			}
 
 			var organization = Order.Contract?.Organization;
-
 			var vatRateVersion = Nomenclature.GetEffectiveVatRateVersion(organization, Order.DeliveryDate);
-			
+
 			if(vatRateVersion == null)
 			{
 				throw new InvalidOperationException($"У товара #{Nomenclature.Id} отсутствует версия НДС на дату доставки #{Order.DeliveryDate}");
 			}
-			
-			ValueAddedTax =  CanUseVAT() ? vatRateVersion.VatRate.VatNumericValue : 0;
-			
+
+			ValueAddedTax = CanUseVAT() ? vatRateVersion.VatRate.VatNumericValue : 0;
+
 			RecalculateVAT();
 		}
 
-		private void RecalculateVAT()
+		protected override void RecalculateVAT()
 		{
 			if(Order == null)
 			{
@@ -348,7 +370,7 @@ namespace Vodovoz.Domain.Orders
 				return;
 			}
 
-			if(CanUseVAT() && ValueAddedTax.HasValue)
+			if(ValueAddedTax.HasValue)
 			{
 				IncludeNDS = Math.Round(ActualSum * ValueAddedTax.Value / (1 + ValueAddedTax.Value), 2);
 			}
@@ -361,7 +383,7 @@ namespace Vodovoz.Domain.Orders
 				NHibernateUtil.Initialize(Order);
 			}
 
-			bool canUseVAT = true;
+			var canUseVAT = true;
 
 			if(Order.Contract?.Organization != null)
 			{

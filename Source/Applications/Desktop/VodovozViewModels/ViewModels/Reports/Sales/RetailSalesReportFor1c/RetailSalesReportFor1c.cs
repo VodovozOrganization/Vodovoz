@@ -49,7 +49,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.Sales.RetailSalesReportFor1c
 					if(groupedRowsDict.TryGetValue(key, out var existingRow))
 					{
 						existingRow.Amount += item.CurrentCount;
-						existingRow.Sum += item.Sum;
+						existingRow.Sum += item.ActualSum;
 						existingRow.Nds += item.CurrentNDS;
 					}
 					else
@@ -61,7 +61,7 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.Sales.RetailSalesReportFor1c
 							Code1c = item.Nomenclature.Code1c,
 							Nomenclature = item.Nomenclature.Name,
 							Price = item.Price,
-							Sum = item.Sum,
+							Sum = item.ActualSum,
 							Nds = item.CurrentNDS
 						};
 					}

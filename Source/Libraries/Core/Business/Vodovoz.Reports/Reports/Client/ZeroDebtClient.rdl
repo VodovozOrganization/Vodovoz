@@ -492,7 +492,7 @@
 	#Сумма последнего заказа с водой
 	(
         SELECT
-            SUM(order_items.price * IFNULL(order_items.actual_count, order_items.count) - order_items.discount_money)
+            SUM(GREATEST(0, ROUND(order_items.price * IFNULL(order_items.actual_count, order_items.count) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(IFNULL(order_items.actual_count, order_items.count)), 2)))
         FROM
             orders
             LEFT JOIN order_items ON order_items.order_id = orders.id

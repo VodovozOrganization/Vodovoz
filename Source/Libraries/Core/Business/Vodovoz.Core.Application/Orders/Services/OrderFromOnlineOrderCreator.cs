@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -183,10 +183,17 @@ namespace Vodovoz.Core.Application.Orders.Services
 		private void FillOrderGoods(IUnitOfWork uow, Order order, OnlineOrder onlineOrder, bool manualCreation)
 		{
 			var onlineOrderV2 = onlineOrder.As<OnlineOrderV2>();
+			var applyBonuses = onlineOrder.AreBonusesWrittenOffConfirmed;
 
 			if(onlineOrderV2 is null)
 			{
-				FillOrderGoodsFromOnlineOrder(uow, order, onlineOrder.OnlineOrderItems, onlineOrder.OnlineRentPackages, manualCreation);
+				FillOrderGoodsFromOnlineOrder(
+					uow,
+					order,
+					onlineOrder.OnlineOrderItems,
+					onlineOrder.OnlineRentPackages,
+					manualCreation,
+					applyBonuses);
 			}
 			else
 			{
@@ -196,7 +203,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 					onlineOrderV2.OnlineOrderItems,
 					onlineOrderV2.PromoSets,
 					onlineOrderV2.OnlineRentPackages,
-					manualCreation);
+					manualCreation,
+					applyBonuses);
 			}
 		}
 
@@ -214,9 +222,10 @@ namespace Vodovoz.Core.Application.Orders.Services
 			Order order,
 			IEnumerable<IProduct> onlineOrderItems,
 			IEnumerable<OnlineFreeRentPackage> onlineRentPackages,
-			bool manualCreation)
+			bool manualCreation,
+			bool applyBonuses)
 		{
-			AddOrderItems(uow, order, onlineOrderItems, manualCreation);
+			AddOrderItems(uow, order, onlineOrderItems, manualCreation, applyBonuses);
 			AddFreeRentPackages(uow, order, onlineRentPackages);
 		}
 
@@ -226,9 +235,10 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IEnumerable<OnlineOrderItem> onlineOrderItems,
 			IEnumerable<OnlineOrderPromoSet> promoSets,
 			IEnumerable<OnlineFreeRentPackage> onlineRentPackages,
-			bool manualCreation)
+			bool manualCreation,
+			bool applyBonuses)
 		{
-			AddNomenclatures(uow, order, onlineOrderItems, promoSets, manualCreation);
+			AddNomenclatures(uow, order, onlineOrderItems, promoSets, manualCreation, applyBonuses);
 			AddFreeRentPackages(uow, order, onlineRentPackages);
 		}
 
@@ -236,16 +246,18 @@ namespace Vodovoz.Core.Application.Orders.Services
 			IUnitOfWork uow,
 			Order order,
 			IEnumerable<IProduct> onlineOrderItems,
-			bool manualCreation = false)
+			bool manualCreation = false,
+			bool applyBonuses = true)
 		{
-			AddNomenclatures(uow, order, onlineOrderItems, manualCreation);
+			AddNomenclatures(uow, order, onlineOrderItems, manualCreation, applyBonuses);
 		}
 
 		private void AddNomenclatures(
 			IUnitOfWork uow,
 			Order order,
 			IEnumerable<IProduct> onlineOrderItems,
-			bool manualCreation = false)
+			bool manualCreation = false,
+			bool applyBonuses = true)
 		{
 			var onlineOrderPromoSets = onlineOrderItems
 				.Where(x => x.PromoSet != null)
@@ -255,15 +267,15 @@ namespace Vodovoz.Core.Application.Orders.Services
 				onlineOrderItems
 					.Where(x => x.PromoSet is null);
 
-			TryAddPromoSets(uow, order, onlineOrderPromoSets);
+			TryAddPromoSets(uow, order, onlineOrderPromoSets, applyBonuses);
 
 			if(manualCreation)
 			{
-				TryAddOtherItemsFromManualCreationOrder(uow, order, otherItems);
+				TryAddOtherItemsFromManualCreationOrder(uow, order, otherItems, applyBonuses);
 			}
 			else
 			{
-				TryAddOtherItemsFromAutoCreationOrder(uow, order, otherItems);
+				TryAddOtherItemsFromAutoCreationOrder(uow, order, otherItems, applyBonuses);
 			}
 		}
 		
@@ -272,27 +284,33 @@ namespace Vodovoz.Core.Application.Orders.Services
 			Order order,
 			IEnumerable<IProduct> onlineOrderItems,
 			IEnumerable<OnlineOrderPromoSet> promoSets,
-			bool manualCreation = false)
+			bool manualCreation = false,
+			bool applyBonuses = true)
 		{
-			TryAddPromoSets(uow, order, promoSets);
+			TryAddPromoSets(uow, order, promoSets, applyBonuses);
 
 			if(manualCreation)
 			{
-				TryAddOtherItemsFromManualCreationOrder(uow, order, onlineOrderItems);
+				TryAddOtherItemsFromManualCreationOrder(uow, order, onlineOrderItems, applyBonuses);
 			}
 			else
 			{
-				TryAddOtherItemsFromAutoCreationOrder(uow, order, onlineOrderItems);
+				TryAddOtherItemsFromAutoCreationOrder(uow, order, onlineOrderItems, applyBonuses);
 			}
 		}
 
-		private void TryAddPromoSets(IUnitOfWork uow, Order order, ILookup<int, IProduct> onlineOrderPromoSets)
+		private void TryAddPromoSets(
+			IUnitOfWork uow,
+			Order order,
+			ILookup<int, IProduct> onlineOrderPromoSets,
+			bool applyBonuses = true)
 		{
 			var addedPromoSetsForNewClients = new Dictionary<int, bool>();
 			
 			foreach(var onlineOrderItemGroup in onlineOrderPromoSets)
 			{
 				var promoSet = onlineOrderItemGroup.First().PromoSet;
+				var existingOrderItems = order.OrderItems.ToList();
 				
 				if(promoSet.PromotionalSetForNewClients && addedPromoSetsForNewClients.Any())
 				{
@@ -336,16 +354,26 @@ namespace Vodovoz.Core.Application.Orders.Services
 						break;
 					}
 				}
+
+				foreach(var onlineOrderItem in onlineOrderItemGroup)
+				{
+					ApplyBonusesWrittenOff(order, onlineOrderItem, existingOrderItems, applyBonuses);
+				}
 			}
 		}
 		
-		private void TryAddPromoSets(IUnitOfWork uow, Order order, IEnumerable<OnlineOrderPromoSet> onlineOrderPromoSets)
+		private void TryAddPromoSets(
+			IUnitOfWork uow,
+			Order order,
+			IEnumerable<OnlineOrderPromoSet> onlineOrderPromoSets,
+			bool applyBonuses = true)
 		{
 			var addedPromoSetsForNewClients = new Dictionary<int, bool>();
 			
 			foreach(var onlineOrderPromoSet in onlineOrderPromoSets)
 			{
 				var promoSet = onlineOrderPromoSet.PromoSet;
+				var existingOrderItems = order.OrderItems.ToList();
 				
 				if(promoSet.PromotionalSetForNewClients && addedPromoSetsForNewClients.Any())
 				{
@@ -376,10 +404,69 @@ namespace Vodovoz.Core.Application.Orders.Services
 						break;
 					}
 				}
+
+				ApplyPromoSetBonuses(
+					order,
+					existingOrderItems,
+					onlineOrderPromoSet.BonusesWrittenOff,
+					onlineOrderPromoSet.Id.ToString(),
+					applyBonuses);
+			}
+		}
+
+		private static void ApplyPromoSetBonuses(
+			Order order,
+			IReadOnlyCollection<OrderItem> existingOrderItems,
+			int bonusesWrittenOff,
+			string mindboxLineId,
+			bool applyBonuses = true)
+		{
+			var addedOrderItems = order.OrderItems
+				.Where(orderItem => !existingOrderItems.Contains(orderItem))
+				.ToList();
+
+			if(addedOrderItems.Count == 0)
+			{
+				return;
+			}
+
+			if(!string.IsNullOrWhiteSpace(mindboxLineId))
+			{
+				foreach(var orderItem in addedOrderItems)
+				{
+					orderItem.MindboxLineId = mindboxLineId;
+				}
+			}
+
+			if(!applyBonuses || bonusesWrittenOff <= 0)
+			{
+				return;
+			}
+
+			var weights = addedOrderItems.ToDictionary(orderItem => orderItem, orderItem => orderItem.ActualSum);
+			var totalWeight = weights.Values.Sum();
+			var remaining = bonusesWrittenOff;
+
+			for(var i = 0; i < addedOrderItems.Count; i++)
+			{
+				var orderItem = addedOrderItems[i];
+				var bonus = i == addedOrderItems.Count - 1
+					? remaining
+					: totalWeight > 0
+						? (int)Math.Round(bonusesWrittenOff * weights[orderItem] / totalWeight, MidpointRounding.AwayFromZero)
+						: 0;
+
+				bonus = Math.Min(bonus, remaining);
+				orderItem.BonusesWrittenOff = bonus;
+				remaining -= bonus;
 			}
 		}
 		
-		private void TryAddOtherItemsFromManualCreationOrder(IUnitOfWork uow, Order order, IEnumerable<IProduct> otherItems)
+		private void TryAddOtherItemsFromManualCreationOrder(
+			IUnitOfWork uow,
+			Order order,
+			IEnumerable<IProduct> otherItems,
+			bool applyBonuses = true)
 		{
 			foreach(var product in otherItems)
 			{
@@ -393,6 +480,8 @@ namespace Vodovoz.Core.Application.Orders.Services
 				{
 					continue;
 				}
+
+				var existingOrderItems = order.OrderItems.ToList();
 
 				if(product is OnlineOrderItem onlineOrderItem
 					&& onlineOrderItem.OnlineOrderErrorState.HasValue
@@ -427,10 +516,16 @@ namespace Vodovoz.Core.Application.Orders.Services
 							)
 						);
 				}
+
+				ApplyBonusesWrittenOff(order, product, existingOrderItems, applyBonuses);
 			}
 		}
 		
-		private void TryAddOtherItemsFromAutoCreationOrder(IUnitOfWork uow, Order order, IEnumerable<IProduct> onlineOrderItems)
+		private void TryAddOtherItemsFromAutoCreationOrder(
+			IUnitOfWork uow,
+			Order order,
+			IEnumerable<IProduct> onlineOrderItems,
+			bool applyBonuses = true)
 		{
 			foreach(var onlineOrderItem in onlineOrderItems)
 			{
@@ -438,7 +533,9 @@ namespace Vodovoz.Core.Application.Orders.Services
 				{
 					continue;
 				}
-				
+
+				var existingOrderItems = order.OrderItems.ToList();
+
 				order.AddNomenclature(
 					uow,
 					_contractUpdater,
@@ -454,6 +551,46 @@ namespace Vodovoz.Core.Application.Orders.Services
 						giftItem: onlineOrderItem.GiftItem
 						)
 					);
+
+				ApplyBonusesWrittenOff(order, onlineOrderItem, existingOrderItems, applyBonuses);
+			}
+		}
+
+		private void ApplyBonusesWrittenOff(
+			Order order,
+			IProduct onlineOrderItem,
+			IReadOnlyCollection<OrderItem> existingOrderItems,
+			bool applyBonuses = true)
+		{
+			if(onlineOrderItem is OnlineOrderItem item)
+			{
+				var addedOrderItems = order.OrderItems
+					.Where(orderItem => !existingOrderItems.Contains(orderItem))
+					.ToList();
+
+				var orderItem = addedOrderItems
+					.FirstOrDefault(orderItem => orderItem.Nomenclature?.Id == item.NomenclatureId)
+					?? addedOrderItems.LastOrDefault()
+					?? order.OrderItems.FirstOrDefault(orderItem =>
+						orderItem.Nomenclature?.Id == item.NomenclatureId
+						&& !orderItem.MindboxAllocations.Any(allocation => allocation.OnlineOrderItem?.Id == item.Id));
+
+				if(orderItem is null)
+				{
+					return;
+				}
+
+				orderItem.BonusesWrittenOff = applyBonuses ? item.BonusesWrittenOff : 0;
+				orderItem.MindboxLineId = item.Id.ToString();
+
+				orderItem.MindboxAllocations.Add(new OnlineOrderItemOrderItem
+				{
+					OnlineOrderItem = item,
+					OrderItem = orderItem,
+					MindboxLineId = item.Id.ToString(),
+					Quantity = item.Count,
+					BonusesWrittenOff = item.BonusesWrittenOff
+				});
 			}
 		}
 

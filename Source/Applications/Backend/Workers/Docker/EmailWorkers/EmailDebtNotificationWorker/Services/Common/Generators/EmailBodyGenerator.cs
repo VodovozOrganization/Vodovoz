@@ -243,7 +243,7 @@ namespace EmailDebtNotificationWorker.Services.Common.Generators
 						<td>{document.Order.Id}</td>
 						<td>{document.UpdNum}</td>
 						<td>{document.TaxcomDocflow.CreationTime:dd.MM.yyyy}</td>
-						<td>{document.Order.OrderItems.Sum(oi => (oi.ActualCount ?? oi.Count) * oi.Price - oi.DiscountMoney):N2}</td>
+						<td>{document.Order.OrderItems.Sum(oi => oi.Price * (oi.ActualCount ?? oi.Count) - oi.GetDiscountMoneyWithBonuses(oi.ActualCount ?? oi.Count)):N2}</td>
 					</tr>");
 			}
 

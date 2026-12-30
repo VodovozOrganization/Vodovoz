@@ -724,6 +724,14 @@ namespace Vodovoz.Core.Domain.Orders
 		public virtual decimal OrderSum => OrderPositiveSum - OrderNegativeSum;
 
 		/// <summary>
+		/// Обновляет привязанные к заказу суммы после изменения списанных на строку бонусов
+		/// </summary>
+		public virtual void NotifyOrderItemBonusesChanged()
+		{
+			OnPropertyChanged(nameof(OrderSum));
+		}
+
+		/// <summary>
 		/// Вся положительная сумма заказа
 		/// </summary>
 		public virtual decimal OrderPositiveSum

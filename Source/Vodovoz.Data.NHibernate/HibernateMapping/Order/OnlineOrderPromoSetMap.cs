@@ -1,4 +1,4 @@
-﻿using FluentNHibernate.Mapping;
+using FluentNHibernate.Mapping;
 using VodovozBusiness.Domain.Orders;
 
 namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
@@ -21,6 +21,10 @@ namespace Vodovoz.Data.NHibernate.HibernateMapping.Order
 			
 			Map(x => x.Price)
 				.Column("price")
+				.Not.Nullable();
+
+			Map(x => x.BonusesWrittenOff)
+				.Column("bonuses_written_off")
 				.Not.Nullable();
 
 			References(x => x.OnlineOrder)

@@ -253,7 +253,7 @@ namespace Edo.Documents.Services
 				Name = orderItem.Nomenclature.OfficialName,
 				Count = orderItem.CurrentCount,
 				Price = orderItem.Price,
-				DiscountMoney = orderItem.DiscountMoney,
+				DiscountMoney = orderItem.GetDiscountMoneyWithBonuses(orderItem.CurrentCount),
 				IncludeVat = orderItem.IncludeNDS ?? 0,
 				ValueAddedTax = orderItem.ValueAddedTax,
 				OKEI = orderItem.Nomenclature.Unit.OKEI,

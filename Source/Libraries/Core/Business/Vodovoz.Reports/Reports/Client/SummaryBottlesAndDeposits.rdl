@@ -36,7 +36,7 @@
 #sum if it's order
         WHEN docs.doc_name = 'Заказ' THEN
             (SELECT
-                 IF(docs.doc_status &lt;&gt; 'WaitForPayment', ROUND(SUM(order_items.price * COALESCE(order_items.actual_count, order_items.count, 0) - order_items.discount_money)), 0)
+                 IF(docs.doc_status &lt;&gt; 'WaitForPayment', ROUND(SUM(GREATEST(0, ROUND(order_items.price * COALESCE(order_items.actual_count, order_items.count, 0) - order_items.discount_money - IFNULL(order_items.bonuses_written_off, 0) * SIGN(COALESCE(order_items.actual_count, order_items.count, 0)), 2)))), 0)
              FROM
                  order_items
              WHERE

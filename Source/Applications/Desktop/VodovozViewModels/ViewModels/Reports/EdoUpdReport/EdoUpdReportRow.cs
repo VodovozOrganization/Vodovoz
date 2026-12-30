@@ -16,7 +16,8 @@ namespace Vodovoz.ViewModels.ViewModels.Reports.EdoUpdReport
 		public decimal Count { get; set; }
 		public decimal Price { get; set; }
 		public decimal DiscountMoney { get; set; }
-		public decimal Sum => Price * Count - DiscountMoney;
+		public decimal BonusesWrittenOff { get; set; }
+		public decimal Sum => Price * Count - DiscountMoney - BonusesWrittenOff;
 		public EdoDocFlowStatus? EdoDocFlowStatus { get; set; }
 		public EdoDocumentStatus? NewEdoDocFlowStatus { get; set; }
 		public string EdoDocError { get; set; }
