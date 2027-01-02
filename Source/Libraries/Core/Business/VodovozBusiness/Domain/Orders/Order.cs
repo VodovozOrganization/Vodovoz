@@ -964,13 +964,23 @@ namespace Vodovoz.Domain.Orders
 				);
 			}
 
-			if(Contract?.Organization?.Id == organizationSettings.VodovozOrganizationId
-				&& DeliveryDate >= organizationSettings.AquaLineStartDate)
+			// После оформления организация не проверяется, чтобы не мешать доставке, закрытию и отмене заказа
+			var isOrderRegistration =
+				OrderStatus.IsIn(OrderStatus.NewOrder, OrderStatus.WaitForPayment, OrderStatus.Accepted)
+				&& newStatus != OrderStatus.Closed
+				&& !isCancellingOrder;
+
+			if(isOrderRegistration
+				&& Contract?.Organization?.Id == organizationSettings.VodovozOrganizationId
+				&& DeliveryDate >= organizationSettings.AquaLineStartDate
+				&& !ServicesConfig.CommonServices.CurrentPermissionService.ValidatePresetPermission(
+					OrderPermissions.CanSetOrganizationFromOrderAndCounterparty))
 			{
 				yield return new ValidationResult(
-					"Заказ на организацию ООО \"Веселый Водовоз\" не может быть оформлен на дату доставки " +
-					$"начиная с {organizationSettings.AquaLineStartDate:dd.MM.yyyy}",
-					new[] { nameof(DeliveryDate) }
+					"Недостаточно прав для оформления заказа на организацию ООО \"Веселый Водовоз\" с датой доставки " +
+					$"начиная с {organizationSettings.AquaLineStartDate:dd.MM.yyyy}. " +
+					"Проверьте организацию в заказе и в карточке клиента или обратитесь к сотруднику с правом на выбор организации.",
+					new[] { nameof(OurOrganization) }
 				);
 			}
 

@@ -101,5 +101,13 @@ namespace Vodovoz.Core.Domain.Permissions
 			Name = "Пользователь может выбирать премиальные скидки",
 			Description = "Пользователь может выбирать премиальные скидки")]
 		public static string CanChoosePremiumDiscount => "can_choose_premium_discount";
+
+		/// <summary>
+		/// Пользователь может выбирать организацию в заказе и контрагенте
+		/// </summary>
+		[Display(
+			Name = "Пользователь может выбирать организацию в заказе и контрагенте",
+			Description = "Пользователь может выбирать организацию в заказе и контрагенте")]
+		public static string CanSetOrganizationFromOrderAndCounterparty => "can_set_organization_from_order_and_counterparty";
 	}
 }
